@@ -316,9 +316,10 @@ test('from the installed command: init a workspace, doctor it, list it, self-upd
   const { h, env } = home();
   const remote = makeRemote();
   assert.equal(install({ ...env, AIK_REPO_URL: remote.url }).status, 0);
-  let r = run(h, ['init', 'fjord-aik', '--team', 'Fjord Freight']);
+  const wsDir = path.join(h, 'fjord-aik');
+  let r = run(h, ['init', 'fjord-aik', wsDir, '--team', 'Fjord Freight']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  const ws = fs.realpathSync(path.join(h, 'fjord-aik'));
+  const ws = fs.realpathSync(wsDir);
   assert.equal(run(h, ['doctor', ws]).status, 0);
   r = run(h, ['list']);
   assert.match(r.stdout, /fjord-aik {2}\(Fjord Freight\)/);
@@ -412,6 +413,7 @@ test('aik list and add: only what init or add recorded; a moved folder is report
   assert.match(list, /folder not found/);
   const notWs = path.join(base, 'plain');
   fs.mkdirSync(notWs);
+  fs.writeFileSync(path.join(notWs, 'app.txt'), 'not starter-only\n');
   const r = aik(['add', notWs], { env });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /not an aik workspace/);
@@ -463,8 +465,9 @@ test('self-update --check reports, and self-update repairs, an installed command
 test('aik doctor warns, with the fix, when the installed command is not on PATH, and says ok when it is', () => {
   const { h, env } = home();
   assert.equal(install({ ...env, AIK_REPO_URL: makeRemote().url }).status, 0);
-  assert.equal(run(h, ['init', 'fjord-aik', '--team', 'Fjord Freight']).status, 0);
-  const ws = path.join(h, 'fjord-aik');
+  const wsDir2 = path.join(h, 'fjord-aik');
+  assert.equal(run(h, ['init', 'fjord-aik', wsDir2, '--team', 'Fjord Freight']).status, 0);
+  const ws = wsDir2;
   let r = run(h, ['doctor', ws], { PATH: process.env.PATH, SHELL: '/bin/zsh' });
   assert.equal(r.status, 0, 'a PATH warning is not a failure: ' + r.stdout);
   assert.match(r.stdout, /warn {2}.*\.local\/bin\/aik exists but .*\.local\/bin is not on your PATH.*self-update.*export PATH="\$HOME\/\.local\/bin:\$PATH"/);

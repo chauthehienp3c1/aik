@@ -35,7 +35,7 @@ test('init rejects crafted names and non-empty targets, and writes nothing outsi
   write(path.join(dir, 'keep.txt'), 'x');
   const r = aik(['init', 'ok-name', dir]);
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /not empty/);
+  assert.match(r.stderr, /starter files alone/);
   assert.equal(fs.readFileSync(path.join(dir, 'keep.txt'), 'utf8'), 'x');
   // a hostile --team cannot inject YAML
   const r2 = aik(['init', 'team-y', path.join(base, 'y'), '--team', 'Evil"\nengine_version: 9.9.9']);
