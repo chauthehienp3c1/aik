@@ -26,7 +26,7 @@ You need:
 - [Cursor](https://cursor.com)
 - Mac, Linux or WSL
 
-Status: working draft, v0.9.2. [What is and is not built](docs/status.md)
+Status: working draft, v0.9.3. [What is and is not built](docs/status.md)
 
 ## Get started
 
@@ -43,7 +43,7 @@ Status: working draft, v0.9.2. [What is and is not built](docs/status.md)
 1. **Install, once**
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.9.2/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.9.3/install.sh | bash
    aik --version
    ```
 
