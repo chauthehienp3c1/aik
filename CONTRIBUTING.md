@@ -6,7 +6,7 @@ Thanks for your interest. This project is maintained by Cam Chau ([@chauthehienp
 
 The project is licensed under the [Apache License 2.0](LICENSE). Contributions are made under the [Contributor Licence Agreement](CLA.md): you keep your copyright and grant the maintainer a perpetual, irrevocable licence to use, sublicense and relicense your contribution under any terms.
 
-**Opening a pull request means you agree to the [CLA](CLA.md).** This is not yet enforced automatically: the CLA Assistant GitHub app is not installed, so nothing checks or records your agreement. The CLA is a plain-language draft and has not been reviewed by a lawyer.
+**You must sign the [CLA](CLA.md) before your first pull request can be merged.** The [CLA Assistant](https://cla-assistant.io) bot comments on your pull request with a link; sign in with GitHub and click "I agree". It records your agreement once, and the required `license/cla` check then passes on all your future pull requests. The CLA is a plain-language draft and has not been reviewed by a lawyer.
 
 ## How to contribute
 
