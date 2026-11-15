@@ -7,6 +7,12 @@ import { spawnSync } from 'node:child_process';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEMO = path.join(ROOT, 'examples', 'demo-workspace');
 
+/** Minimal PATH for subprocess tests: no developer `aik` install, only system + Node. */
+export function minimalPath(...prefix) {
+  const base = ['/usr/bin', '/bin', path.dirname(process.execPath)];
+  return [...prefix, ...base].join(':');
+}
+
 export function tmp(prefix = 'aik-test-') {
   return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
 }

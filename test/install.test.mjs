@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, tmp, write, aik } from './helpers.mjs';
+import { ROOT, tmp, write, aik, minimalPath } from './helpers.mjs';
 import { parse } from '../engine/scripts/lib/yaml-lite.mjs';
 import { splitFrontmatter } from '../engine/scripts/lib/frontmatter.mjs';
 
@@ -14,7 +14,19 @@ const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 const TAG = `v${PKG.version}`;
 const INSTALL = path.join(ROOT, 'install.sh');
 const MARK = '# added by aik installer';
-const gitc = (cwd, ...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd, encoding: 'utf8' });
+const gitc = (cwd, ...args) =>
+  spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: { ...process.env, GIT_EDITOR: 'true', VISUAL: 'true' },
+  });
+
+/** Lightweight tag ref without invoking an editor (CI has no GIT_EDITOR). */
+function tagAtHead(dir, tag) {
+  const head = gitc(dir, 'rev-parse', 'HEAD').stdout.trim();
+  assert.ok(head);
+  assert.equal(gitc(dir, 'update-ref', `refs/tags/${tag}`, head).status, 0);
+}
 
 /** A local git repository standing in for the GitHub one: the current engine tagged TAG, plus optional later releases. */
 function makeRemote(extraVersions = []) {
@@ -26,20 +38,33 @@ function makeRemote(extraVersions = []) {
   gitc(dir, 'init', '-q', '-b', 'main');
   gitc(dir, 'add', '-A');
   gitc(dir, 'commit', '-q', '-m', 'release');
-  gitc(dir, 'tag', TAG);
+  tagAtHead(dir, TAG);
+  gitc(dir, 'branch', '-f', TAG);
   for (const v of extraVersions) {
     const pj = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
     pj.version = v;
     fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(pj, null, 2) + '\n');
     gitc(dir, 'commit', '-q', '-am', `release ${v}`);
-    gitc(dir, 'tag', `v${v}`);
+    const vt = `v${v}`;
+    tagAtHead(dir, vt);
+    gitc(dir, 'branch', '-f', vt);
   }
   return { dir, url: `file://${dir}` };
 }
 
 function home() {
   const h = tmp('aik-inst-home-');
-  return { h, env: { HOME: h, SHELL: '/bin/bash', PATH: `${h}/.local/bin:${process.env.PATH}`, AIK_HOME: '', AIK_BIN_DIR: '', AIK_VERSION: '' } };
+  return {
+    h,
+    env: {
+      HOME: h,
+      SHELL: '/bin/bash',
+      PATH: minimalPath(),
+      AIK_HOME: '',
+      AIK_BIN_DIR: '',
+      AIK_VERSION: '',
+    },
+  };
 }
 
 // A test must never link into, or edit, anything real: the candidate folders are pinned to a path that does not exist
@@ -48,6 +73,7 @@ const NO_CANDIDATES = '/nonexistent/aik-test-candidates';
 
 function install(env, args = [], shell = '/bin/bash') {
   const e = { ...process.env, AIK_BIN_CANDIDATES: NO_CANDIDATES, ...env };
+  if (!Object.hasOwn(env, 'PATH')) e.PATH = minimalPath();
   delete e.AIK_NO_MODIFY_PATH;
   if (env.AIK_NO_MODIFY_PATH !== undefined) e.AIK_NO_MODIFY_PATH = env.AIK_NO_MODIFY_PATH;
   assert.ok(e.HOME.startsWith(os.tmpdir()) || e.HOME.startsWith('/tmp') || e.HOME.startsWith('/private'), `test HOME must be temporary: ${e.HOME}`);
@@ -73,7 +99,7 @@ test('the installer pins the release it ships with', () => {
 
 test('--dry-run says what it would do and changes nothing', () => {
   const { h, env } = home();
-  const r = install({ ...env, AIK_REPO_URL: makeRemote().url }, ['--dry-run']);
+  const r = install({ ...env, AIK_REPO_URL: makeRemote().url, PATH: minimalPath(path.join(h, '.local', 'bin')) }, ['--dry-run']);
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, /This will, and nothing else/);
   assert.match(r.out, /already on your PATH, so no shell startup file is edited\. Nothing uses sudo/);
@@ -334,8 +360,8 @@ test('from the installed command: init a workspace, doctor it, list it, self-upd
   fs.writeFileSync(path.join(remote.dir, 'package.json'), JSON.stringify(pj, null, 2) + '\n');
   write(path.join(remote.dir, 'global/skills/aik/SKILL.md'), fs.readFileSync(path.join(remote.dir, 'global/skills/aik/SKILL.md'), 'utf8') + '\nA line from a later release.\n');
   gitc(remote.dir, 'commit', '-q', '-am', 'later');
-  gitc(remote.dir, 'tag', 'v9.9.9');
-  gitc(remote.dir, 'tag', 'v10.0.0-rc1');
+  tagAtHead(remote.dir, 'v9.9.9');
+  tagAtHead(remote.dir, 'v10.0.0-rc1');
   r = run(h, ['self-update', '--check']);
   assert.match(r.stdout, /v9\.9\.9 is available/, r.stdout + r.stderr);
   assert.equal(run(h, ['--version']).stdout.trim(), PKG.version, '--check changes nothing');
@@ -389,7 +415,7 @@ test('self-update leaves a skill folder that is not ours alone', () => {
   pj.version = '9.9.9';
   fs.writeFileSync(path.join(remote.dir, 'package.json'), JSON.stringify(pj));
   gitc(remote.dir, 'commit', '-q', '-am', 'later');
-  gitc(remote.dir, 'tag', 'v9.9.9');
+  tagAtHead(remote.dir, 'v9.9.9');
   const r = run(h, ['self-update']);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /is not the aik skill/);
@@ -442,7 +468,7 @@ test('self-update --check reports, and self-update repairs, an installed command
   const base = '/usr/bin:/bin:' + path.dirname(process.execPath);
   assert.equal(install({ ...env, AIK_NO_MODIFY_PATH: '1', AIK_REPO_URL: makeRemote().url, PATH: base }).status, 0);
   assert.ok(!fs.existsSync(path.join(h, '.zshrc')));
-  const outside = { PATH: process.env.PATH, SHELL: '/bin/zsh' };
+  const outside = { PATH: base, SHELL: '/bin/zsh' };
   let r = run(h, ['self-update', '--check'], outside);
   assert.match(r.stdout, /warning: .*is not on your PATH.*command not found: aik/, r.stdout + r.stderr);
   assert.ok(!fs.existsSync(path.join(h, '.zshrc')), '--check edits nothing');
@@ -458,7 +484,7 @@ test('self-update --check reports, and self-update repairs, an installed command
   assert.match(r.stdout, /already puts/);
   assert.equal(fs.readFileSync(path.join(h, '.zshrc'), 'utf8').split(MARK).length, 2, 'one marked line, not two');
   // on PATH: silent
-  r = run(h, ['self-update'], { PATH: `${h}/.local/bin:${process.env.PATH}`, SHELL: '/bin/zsh' });
+  r = run(h, ['self-update'], { PATH: `${h}/.local/bin:${base}`, SHELL: '/bin/zsh' });
   assert.ok(!/PATH/.test(r.stdout), r.stdout);
 });
 
@@ -468,10 +494,10 @@ test('aik doctor warns, with the fix, when the installed command is not on PATH,
   const wsDir2 = path.join(h, 'fjord-aik');
   assert.equal(run(h, ['init', 'fjord-aik', wsDir2, '--team', 'Fjord Freight']).status, 0);
   const ws = wsDir2;
-  let r = run(h, ['doctor', ws], { PATH: process.env.PATH, SHELL: '/bin/zsh' });
+  let r = run(h, ['doctor', ws], { PATH: minimalPath(), SHELL: '/bin/zsh' });
   assert.equal(r.status, 0, 'a PATH warning is not a failure: ' + r.stdout);
   assert.match(r.stdout, /warn {2}.*\.local\/bin\/aik exists but .*\.local\/bin is not on your PATH.*self-update.*export PATH="\$HOME\/\.local\/bin:\$PATH"/);
-  r = run(h, ['doctor', ws], { PATH: `${h}/.local/bin:${process.env.PATH}` });
+  r = run(h, ['doctor', ws], { PATH: `${h}/.local/bin:${minimalPath()}` });
   assert.match(r.stdout, /ok {4}the aik command is on your PATH/);
   // an engine that is not the installed one (a clone run by hand) says nothing about PATH
   r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'aik'), 'doctor', ws], { encoding: 'utf8', env: { ...process.env, HOME: h, AIK_HOME: path.join(h, '.aik') } });
