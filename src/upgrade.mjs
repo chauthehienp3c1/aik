@@ -11,6 +11,7 @@ import { LOCK_PATH, readLock, isManagedPath } from '../engine/scripts/lib/lock.m
 import { loadConfig, setTopLevelScalar } from '../engine/scripts/lib/workspace.mjs';
 import { ENGINE_ROOT, engineInfo, managedFileMap, managedHashes, compareVersions } from './managed.mjs';
 import { planPlaceholderRefresh, applyPlaceholderRefresh, recordPlaceholders } from './placeholders.mjs';
+import { planReadmeRefresh, applyReadmeRefresh, recordRendered } from './readme.mjs';
 
 function stamp() {
   return new Date().toISOString().replace(/[:.]/g, '-');
@@ -61,15 +62,18 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
   }
 
   const placeholders = planPlaceholderRefresh(ws, engineRoot, lock);
+  const readme = planReadmeRefresh(ws, engineRoot, lock, cfg);
 
   const versionChange = pinned !== info.version || cfg.engine_version !== info.version;
-  const changes = plan.add.length + plan.update.length + plan.remove.length + migrations.length + skipped.length + placeholders.refresh.length + (versionChange ? 1 : 0);
+  const changes = plan.add.length + plan.update.length + plan.remove.length + migrations.length + skipped.length + placeholders.refresh.length + (readme.action === 'refresh' ? 1 : 0) + (versionChange ? 1 : 0);
   log(`Engine ${info.version} (workspace pinned to ${pinned}, schema ${wsSchema} -> ${info.schemaVersion})`);
   log(`  engine files: ${plan.add.length} to add, ${plan.update.length} to update, ${plan.remove.length} to remove, ${plan.same.length} unchanged`);
   for (const rel of plan.edited) log(`  edited by hand (will be backed up to .atlas/backup/ first): ${rel}`);
   for (const rel of skipped) log(`  ignoring lock entry outside the managed area: ${rel}`);
   if (placeholders.refresh.length) log(`  placeholder pages to refresh (unedited since the engine shipped them): ${placeholders.refresh.map((p) => p.rel).join(', ')}`);
   if (placeholders.leftAlone.length) log(`  placeholder pages left alone (their text is not a version the engine shipped, so someone has edited them): ${placeholders.leftAlone.join(', ')}`);
+  if (readme.action === 'refresh') log('  README.md to refresh (it is still exactly what an engine release wrote, so nobody has edited it)');
+  if (readme.action === 'left-alone') log('  README.md left alone (it has been edited, so it is the team\'s; the engine\'s current one is workspace-template/README.md in the engine checkout)');
   if (migrations.length) log(`  schema migrations to run: ${migrations.map((m) => path.basename(m)).join(', ')}`);
   if (fs.existsSync(path.join(ws, '.git'))) {
     try {
@@ -110,6 +114,7 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
     while (dir !== ws && fs.readdirSync(dir).length === 0 && isManagedPath(path.relative(ws, dir) + '/')) { fs.rmdirSync(dir); dir = path.dirname(dir); }
   }
   applyPlaceholderRefresh(ws, engineRoot, placeholders.refresh);
+  applyReadmeRefresh(ws, readme);
   const actions = [];
   for (const m of migrations) {
     const mod = await import(pathToFileURL(m).href);
@@ -120,7 +125,7 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
   cfgText = setTopLevelScalar(cfgText, 'schema_version', info.schemaVersion);
   fs.writeFileSync(cfgFile, cfgText);
   const files = Object.fromEntries([...nextHashes.entries()].sort(([a], [b]) => a.localeCompare(b)));
-  writeFileEnsured(safeJoin(ws, LOCK_PATH), JSON.stringify({ engine_version: info.version, schema_version: info.schemaVersion, files, placeholders: recordPlaceholders(ws, engineRoot) }, null, 2) + '\n');
+  writeFileEnsured(safeJoin(ws, LOCK_PATH), JSON.stringify({ engine_version: info.version, schema_version: info.schemaVersion, files, placeholders: recordPlaceholders(ws, engineRoot), rendered: recordRendered(ws, engineRoot, cfg) }, null, 2) + '\n');
   for (const script of ['sync-status.mjs', 'build-index.mjs']) {
     if (fs.existsSync(path.join(ws, 'scripts', script))) execFileSync(process.execPath, [path.join(ws, 'scripts', script), '--workspace', ws], { stdio: 'pipe' });
   }

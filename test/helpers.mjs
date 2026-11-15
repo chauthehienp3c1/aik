@@ -25,7 +25,9 @@ export function node(args, opts = {}) {
 }
 
 export const script = (ws, name, extra = []) => node([path.join(ws, 'scripts', name), '--workspace', ws, ...extra]);
-export const atlas = (args, opts) => node([path.join(ROOT, 'bin', 'atlas'), ...args], opts);
+// Tests never write to the real ~/.atlas: the workspace record goes to a per-process temp directory.
+export const TEST_ATLAS_HOME = tmp('atlas-home-');
+export const atlas = (args, opts = {}) => node([path.join(ROOT, 'bin', 'atlas'), ...args], { ...opts, env: { ...process.env, ATLAS_HOME: TEST_ATLAS_HOME, ...(opts.env ?? {}) } });
 
 export function write(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

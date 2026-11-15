@@ -2,7 +2,7 @@
 
 ## How `atlas upgrade` finds the engine
 
-It does not download anything. **The engine is the checkout that `bin/atlas` lives in.** To move a workspace to a release (for example v0.3.0), check that tag out in your `team-atlas` clone, then run its `bin/atlas upgrade <workspace>`. The command warns if the checkout has uncommitted changes or is not at a release tag, because then the version it stamps may not match a published release. It refuses to downgrade (a workspace pinned to 0.3.0 will not accept 0.2.0 files).
+It does not download anything. **The engine is the checkout that `bin/atlas` lives in.** To move a workspace to a release, make the engine that release (installed with `install.sh`: `atlas self-update`; your own clone: check the tag out), then run `atlas upgrade <workspace>`. The command warns if the checkout has uncommitted changes or is not at a release tag, because then the version it stamps may not match a published release. It refuses to downgrade (a workspace pinned to 0.3.0 will not accept 0.2.0 files).
 
 ## Engine-managed files (replaced on upgrade)
 
@@ -58,3 +58,13 @@ After the upgrade, run `/atlas-refresh` (re-cite each statement from the current
 **Placeholder pages.** A page still saying `status: placeholder` is replaced with the new template wording only when its text is byte-for-byte (line endings aside) a placeholder an engine release shipped: the hash is in `.atlas/engine.lock.json` (workspaces initialised from 0.3.0 on) or in the engine's `src/placeholder-history.json` (the v0.1.0 and v0.2.0 pages). An edited placeholder, and any page whose status is not `placeholder`, is left alone and listed in the output. A page the template ships that the workspace does not have is never created. `atlas upgrade --check` shows what would be refreshed.
 
 After the upgrade: run `node scripts/lint-work.mjs`, and read `AGENTS.md` and `WORKING-AGREEMENT.md` (they are replaced; the authority section changed from "code wins" to authority by question).
+
+## Upgrading from 0.3.x to 0.4.0 (schema 3, no migration)
+
+0.4.0 changes no file format, so there is no migration and `lint-kb` is unaffected. The upgrade copies the new engine files and does one more thing: **it refreshes `README.md` if it is provably untouched.** The README is rendered once by `atlas init` and is the team's from then on, so an engine release that improves it used to leave every workspace on the old one. The rule is the one used for placeholder pages:
+
+- the README is replaced only if its text (line endings aside) is **exactly what an engine release wrote**: the hash `init` or a previous upgrade recorded in `.atlas/engine.lock.json` under `rendered`, **or** it equals an earlier release's README template (`src/readme-history.json` in the engine: v0.1.0, v0.2.0, v0.3.0) in every character outside the `{{name}}`, `{{team}}`, version, date and URL slots, with each slot holding a plausible value (the workspace's own name and team, a version number, a date);
+- anything else (one word changed, a section added, a different title) is a README the team has edited. It is left alone, and the upgrade says so (the current template is `workspace-template/README.md` in the engine, to copy from by hand);
+- a README that does not exist is not created; a README already equal to the new one is skipped; `--check` reports a pending refresh.
+
+The new README states no engine version or date, so it does not go stale at the next release. The upgrade writes nothing outside the workspace.

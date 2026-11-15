@@ -1,5 +1,5 @@
 {
-  "engine_version": "0.3.0",
+  "engine_version": "0.4.0",
   "schema_version": 3,
   "files": {
     ".atlas/adapters/confluence.md": "b76574d91bf58cbe2e9da3a6671dee57ae1f2e5955057b5edd2827f92e7ed17b",
@@ -24,16 +24,16 @@
     ".cursor/skills/atlas-ask/SKILL.md": "0632bd6dafc45837ef06ee394d6bd198c8e9aecb1e2df16870626f43d00d056e",
     ".cursor/skills/atlas-brief/SKILL.md": "0f8508c3a42021a11c06b2f577fd1743f71ee5b13ffeead3a6e6d2994bae398f",
     ".cursor/skills/atlas-check/SKILL.md": "f9ab3c03f85e5359a13170e4dcc92ffff0f8a302730717278df99ceec2075435",
-    ".cursor/skills/atlas-ingest/SKILL.md": "0e706efcaca11bb4934e432b9300283da9b39aa7ac7dddef1dafc3959a9277a5",
+    ".cursor/skills/atlas-ingest/SKILL.md": "b3c78efe38fae360c4a2b7c0a575ff104bbc296bc60eae9bee0af9dd04020746",
     ".cursor/skills/atlas-onboard/role-guides.md": "cc5bd39ff3c163264b4ef7074ba9c710c9dcb8e98f03450d0adcbf92a1317986",
-    ".cursor/skills/atlas-onboard/SKILL.md": "0620e639386a54d7170ca3b717c8723e22aa9eb5efc1f2d4cc52561750ccf3ea",
+    ".cursor/skills/atlas-onboard/SKILL.md": "f53567c08a60ad5d0daff09b479fa4c3438d04a30164e5921a9a5c6544454418",
     ".cursor/skills/atlas-reconcile/SKILL.md": "194ad1caa2bea6bdd8c97fbde471f8ea37626546d83f49be7838f01a41889845",
     ".cursor/skills/atlas-refresh/SKILL.md": "5e53103b843927066f7acd304668fda55bab07a4f3664594b3e86175c1878505",
     ".cursor/skills/atlas-shape/SKILL.md": "87ca0ccb4931d85f8d44a510c91a54cad0c511233d42018e16d3a3455e3db087",
     ".cursor/skills/atlas-verify/completeness-brief.md": "8265be63b4a6a6f80f640e99a570354916f5a185bf3c30f15129eb5271b22de1",
     ".cursor/skills/atlas-verify/SKILL.md": "b67afd8b49a364d515ae9c646260fa5ba862a8c6fb0fe3079543b9c6a2a1f46f",
     ".cursor/skills/atlas-verify/verifier-brief.md": "dd0c5fdb6c3beebae8e29e1daf983d6438a1e9cdeb359c78d9462e688f29d0ae",
-    "AGENTS.md": "1524865d45905b731b73c5aa909b4295afa8b8e9474f2f8ada30e0333676e5af",
+    "AGENTS.md": "cb44ec5cf18cfad0c6267a7575876c92a642cb1ff2f35140e92cb23f98dceaa9",
     "scripts/adapters/github-pr.mjs": "688a794a302dc6bafba9b914949d97bb9819768a96b10a478a87ed8774a45c64",
     "scripts/adapters/markdown.mjs": "52482cc0c3fc174cf828f567d962df9de80c83ca58ba10e950f76d2c90cf03c8",
     "scripts/adapters/pdf.mjs": "28fe880ba5f267d04a425d65a8a7ec64493a6d3e6e64e3bb71882f52c0272737",
@@ -95,5 +95,6 @@
     "kb/domain/overview.md": "56fee1aac3b6e61a5eb99a5736ea24014ae289bac278fa0121d0dd128f4a0dda",
     "kb/risks-and-debt.md": "f2c7834f3549e4e69dc0bb5065c421fcb50fde6bb9245ba6214430e30c509e68",
     "kb/system/integrations.md": "7e752129e45c1572b309a1712f4f5e3593d12750bc7872bc7fc7617465e411ed"
-  }
+  },
+  "rendered": {}
 }

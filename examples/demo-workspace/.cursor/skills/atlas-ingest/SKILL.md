@@ -57,7 +57,7 @@ Check the tools with `node scripts/doctor.mjs` if you are unsure.
    - Compare the source's date with how much the code it describes has changed since (`git log --since=<date> -- <path>`).
    - Verdict: **reliable** (claims check out), **mixed** (some right, some wrong), **stale** (describes an older system), **unverified** (not checked yet, or nothing checkable).
    - Record it: `node scripts/ingest.mjs mark <id> --reliability <verdict> --note "<what you checked and found>"`.
-   - File a finding for each contradiction between this source and the code, each side cited: `node scripts/findings.mjs new ...` (`node scripts/findings.mjs list` first). Do not edit either side and do not decide which is right; a person closes the finding.
+   - File a finding for each contradiction between this source and the code (or another source), each side cited with a citation from `node scripts/cite.mjs`, never a line number typed from memory: `node scripts/findings.mjs new ...` (`node scripts/findings.mjs list` first). Do not edit either side and do not decide which is right; a person closes the finding.
 6. **Report** to the user: what was registered, the tier, the verdict with the evidence behind it, and anything that could not be read.
 7. Add a line under `## Unreleased` in `CHANGELOG.md` (`Added source <id> (<type>)`) and run `node scripts/lint-kb.mjs` so any page citing the source still resolves.
 

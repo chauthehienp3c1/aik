@@ -7,6 +7,7 @@ import { LOCK_PATH } from '../engine/scripts/lib/lock.mjs';
 import { runDoctor } from '../engine/scripts/doctor.mjs';
 import { ENGINE_ROOT, engineInfo, managedFileMap, managedHashes } from './managed.mjs';
 import { recordPlaceholders } from './placeholders.mjs';
+import { recordRendered } from './readme.mjs';
 
 function defaultTeam(name) {
   const base = name.replace(/-atlas$/, '');
@@ -62,7 +63,7 @@ export function initWorkspace(name, targetArg, { team, git = true, engineRoot = 
     fs.copyFileSync(abs, dest);
     files[rel] = hashes.get(rel);
   }
-  const lock = { engine_version: info.version, schema_version: info.schemaVersion, files: Object.fromEntries(Object.entries(files).sort()), placeholders: recordPlaceholders(target, engineRoot) };
+  const lock = { engine_version: info.version, schema_version: info.schemaVersion, files: Object.fromEntries(Object.entries(files).sort()), placeholders: recordPlaceholders(target, engineRoot), rendered: recordRendered(target, engineRoot, { workspace: name, team: teamName }) };
   writeFileEnsured(safeJoin(target, LOCK_PATH), JSON.stringify(lock, null, 2) + '\n');
 
   if (git && !fs.existsSync(path.join(target, '.git'))) {

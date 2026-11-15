@@ -95,7 +95,7 @@ Do not write a plausible page from general knowledge about the kind of system th
 
 **2. Every statement in a `kb/` page cites a source.** The unit is a paragraph, a list item, a table row or a code block: each carries
 at least one Markdown footnote marker `[^1]`. Exempt: headings, the one-line summary under the title, the generated review banner,
-units made only of links (navigation), a list item that only introduces a list, and questions on `kb/open-questions.md`. One footnote covers its whole
+units made only of links (navigation: a line such as "See [x](y)" has words of its own, so it is a statement), a list item that only introduces a list (a lead-in *paragraph* is not exempt: make it a heading, or cite it), and questions on `kb/open-questions.md`. One footnote covers its whole
 unit, so keep units short, one claim per bullet or row. The definitions go in the `## Evidence` section at the bottom:
 
 ```markdown
@@ -171,7 +171,7 @@ Create artifacts with `node scripts/work.mjs new <kind> <ID> --owner "Name"`, an
 - **Outcomes** (`outcome`) may cite only reports that have been ingested. With none, the result is an open question, never an estimate.
 - **An approved artifact is not yours to edit.** `approval` is written only by `scripts/work.mjs approve`, run by the owner at a terminal. Never write or copy it, and never tell anyone an artifact is approved on their behalf.
   If an approved artifact needs to change, say what should change and why, and let the owner edit it and approve it again.
-- **Raise a finding rather than fix quietly** whenever a skill meets a mismatch (see "Authority" above). `scripts/scope-check.mjs` and `scripts/lint-work.mjs` report some mismatches mechanically; the rest you notice by reading.
+- **Raise a finding rather than fix quietly** whenever a skill meets a mismatch (see "Authority" above). Take each side's citation from `node scripts/cite.mjs`; a line number typed from memory is wrong often enough that the linter rejects it. `scripts/scope-check.mjs` and `scripts/lint-work.mjs` report some mismatches mechanically; the rest you notice by reading.
 - A generated view (`left-out-<artifact>.md`, `findings/index.md`, `kb/doc-vs-code.md`) is never edited by hand: rerun its script.
 
 ## Evidence labels

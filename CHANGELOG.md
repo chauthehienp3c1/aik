@@ -3,6 +3,20 @@
 Engine releases, following [semver](https://semver.org). A workspace pins the release it was initialised or upgraded from (`engine_version` in `atlas.config.yaml`).
 While the engine is 0.x, minor releases may change behaviour; each entry says what a workspace maintainer needs to do.
 
+## 0.4.0 - 2026-11-15
+
+The way in: one command to install, and a README that starts with what to type.
+
+- **`install.sh`**, fetched at a release tag and piped to bash. It checks Node 18.17+ and git, puts the engine in `~/.atlas/engine`, links `atlas` at `~/.local/bin/atlas`, installs one global Cursor skill (`/atlas`) in `~/.cursor/skills/atlas`, and prints the next step. It says what it will do first (`--dry-run` stops there), uses no sudo, edits no shell startup file (it prints the PATH line instead), is safe to run twice, pins a release (`ATLAS_VERSION` or `--version` to choose another), and stops without changing anything if an `atlas` that is not ours, a `~/.cursor/skills/atlas` that is not ours, or a foreign `~/.atlas/engine` exists. The engine is fetched without credentials (the repository is public); a logged-in `gh` is a fallback for a private fork. macOS, Linux and WSL; not native Windows. [docs/install.md](docs/install.md).
+- **`atlas self-update [--to vX.Y.Z] [--check]`** moves the installed engine to the latest release (it refuses local changes and does not touch an engine outside `~/.atlas`) and refreshes the `/atlas` skill, then lists workspaces still on an older engine.
+- **`atlas list` and `atlas add`**: a small record (`~/.atlas/workspaces.json`: name, team, folder, date; nothing else) of the workspaces `atlas init` or `atlas add` saw, with the engine each is on. `init` records the workspace it creates.
+- **The global `/atlas` skill** is a front door, not a second engine: outside a workspace it explains atlas, finds a workspace or creates one with `atlas init`, and says which folder to open; inside one it hands over to that workspace's own `atlas-*` skills. The nine workspace skills stay in each workspace.
+- **README rewritten as a guide**: what this is in a few sentences, then seven numbered steps to onboard to a team (install, get the team's workspace - clone it if it exists, create it only if not, one workspace per team - open it in Cursor, ingest, onboard, ask, share), each with what you should see. Reference (scripts, adapters, upgrade mechanics, what is and is not built) moved below a divider. The workspace README has the same treatment, for a new member and for a current member.
+- **`atlas upgrade` refreshes an unedited `README.md`**, by the rule used for placeholder pages: only when it is exactly what an engine release wrote (hash in the lock, `rendered`) or matches an earlier template everywhere outside its name, team, version and date slots. An edited README is left alone and reported. The new README states no version or date, so it does not go stale.
+- Found by having a model follow the guide from the top (twice): the guide now says warnings about optional tools are fine, that the code clone can be in any folder, that transcripts need their meeting date, what happens when a second agent cannot be started; the onboarding skill skips sources already in the manifest and explains how to register a clone for an existing workspace; findings take their citations from `cite.mjs`; `AGENTS.md` says a lead-in paragraph and a "See [x](y)" line need a citation.
+
+Upgrading from 0.3.x: `atlas upgrade` as usual. No schema change, no migration. An unedited README is refreshed; an edited one is left alone. To install the engine the new way, run the install command in the README (it will not touch workspaces).
+
 ## 0.3.0 - 2026-11-15
 
 A way of working on top of the knowledge base: people own intent and decisions, agents produce detail and check it, and a mismatch between layers becomes a finding a person closes. Written for any cross-functional team (product, design, engineering, quality, data, operations), not for one role. [docs/lifecycle.md](docs/lifecycle.md) has the whole picture, including what each check does and does not cover.

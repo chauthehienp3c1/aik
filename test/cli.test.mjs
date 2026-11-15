@@ -94,7 +94,7 @@ test('upgrade removes engine files the new engine no longer ships, and runs sche
   const engineRoot = tmp('fake-engine-');
   for (const d of ['engine', 'workspace-template']) fs.cpSync(path.join(ROOT, d), path.join(engineRoot, d), { recursive: true });
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  pkg.version = '0.4.0';
+  pkg.version = '9.0.0';
   write(path.join(engineRoot, 'package.json'), JSON.stringify(pkg));
   write(path.join(engineRoot, 'engine', 'schema', 'version.json'), JSON.stringify({ schema_version: 4 }));
   write(path.join(engineRoot, 'engine', 'schema', 'migrations', '0003-from-3-to-4.mjs'), `
@@ -113,9 +113,9 @@ test('upgrade removes engine files the new engine no longer ships, and runs sche
   assert.ok(!fs.existsSync(path.join(dir, 'templates', 'decision.md')));
   assert.match(fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'), /migrated to schema 4/);
   const cfg = fs.readFileSync(path.join(dir, 'atlas.config.yaml'), 'utf8');
-  assert.match(cfg, /engine_version: "0\.4\.0"/);
+  assert.match(cfg, /engine_version: "9\.0\.0"/);
   assert.match(cfg, /schema_version: 4/);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, '.atlas', 'engine.lock.json'), 'utf8')).engine_version, '0.4.0');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, '.atlas', 'engine.lock.json'), 'utf8')).engine_version, '9.0.0');
   // and an older engine refuses to downgrade
   await assert.rejects(() => upgradeWorkspace(dir, { log() {} }), /downgrades are not supported/);
 });

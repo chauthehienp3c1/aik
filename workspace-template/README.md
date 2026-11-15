@@ -1,26 +1,34 @@
 # {{team}} knowledge base (`{{name}}`)
 
-A shared, checked-in understanding of the system the {{team}} team builds: how it is put together, how the main flows work, why it is the way it is,
-and what is still unknown. It exists so that a new member can catch up fast, and so that current members keep one trustworthy picture instead of
-scattered, ageing documents.
+What the {{team}} team builds, how it fits together and why, kept in git: **every statement cites its source** (code and lines, or a quoted passage of a document, transcript or pull request), and what nobody could find out is on the [open questions](kb/open-questions.md) list instead of being guessed. It exists so a new member catches up fast and the team keeps one trustworthy picture. A banner under each page's title says how far it has been checked, by a second agent and by a person. Nobody can promise a language model never invents anything; this makes an invented statement hard to get in and visible when it has not been confirmed.
 
-Everything here is Markdown (with Mermaid diagrams) in git. **Every statement in a page cites a source** (a footnote pointing at code and lines, or at a quoted passage of a document, transcript or pull request), pages are labelled **Verified**
-(every statement rests on code or git history) or **Documented only** (some rest on a document or transcript), and anything nobody could find out is on the [open questions](kb/open-questions.md) list instead of being guessed.
-Under each page's title, a banner says exactly how far the page has been checked: by a second agent, and by a person. Nobody can promise a language model never invents anything; this setup makes an invented statement hard to get in, and makes it visible when it has not been confirmed.
+Ingested text is committed here. If your team handles sensitive data (health, finance, HR), check company policy before you add material, and keep this repository on the company's own git host.
 
-> **Current state of this workspace:** created with team-atlas {{engine_version}} on {{date}}. The pages under `kb/` are **placeholders until someone fills them in**;
-> nothing here has been checked yet. Start with `/atlas-onboard`.
+## Start here
 
-## If you are new to the team
+### You are new to the team
 
-1. Clone this repository and open the folder in [Cursor](https://cursor.com). Nothing else to install beyond Node 18+ and git
-   (`node scripts/doctor.mjs` checks, and tells you what an optional tool is needed for).
-2. In Cursor's agent chat, run **`/atlas-onboard`**. It asks your role, background, first task, how much time you have and what sources exist outside the repo,
-   then walks you through in stages: map the sources, a ten-minute orientation, depth for your role, your first task. It stops after each stage so you can steer.
-3. Read your reading path in [`roles/`](roles/): [developer](roles/developer.md), [tech lead](roles/tech-lead.md), [BA / product](roles/ba-product.md),
-   [designer](roles/designer.md), [QA](roles/qa.md). The [index](kb/index.md) lists every page by topic and by role.
-4. Once the knowledge base has content, `/atlas-onboard` reads it first and only adds what your role is missing.
-5. [`CHANGELOG.md`](CHANGELOG.md) is "what changed since I last looked".
+1. **Get the folder and open it in Cursor.** `git clone` this repository, then File > Open Folder in [Cursor](https://cursor.com). The `/atlas-...` commands only exist when this folder is the open one. You need Node 18.17+ and git; there is nothing to install.
+2. **Check your setup.** In Cursor's terminal: `node scripts/doctor.mjs`. You should see `0 failure(s)`. A warning names an optional tool (for example `pdftotext`, only needed for PDFs).
+3. **Clone the team's code** (any folder) if you have not already, and tell this workspace where it is, so citations can be checked against it. Create `.atlas/local.yaml` (git-ignored, because the path differs per machine) with one line per code repository listed in `sources/manifest.yaml`:
+   ```yaml
+   repo_paths:
+     <source id>: /path/to/your/clone
+   ```
+   Then `node scripts/lint-kb.mjs` should report the code citations as resolved rather than UNCHECKED.
+4. **Run `/atlas-onboard`** in Cursor's agent chat. It asks your role, background, first task, how much time you have and where your clones of the code are. Answer in one message.
+5. **Steer at each stop.** It works in stages (map the sources, a one-page orientation readable in ten minutes, depth for your role, your first task) and stops after each one. Say "continue" or tell it where to go deeper. If the knowledge base already has content it reads that first and adds only what your role is missing.
+6. **Read your path** in [`roles/`](roles/) ([developer](roles/developer.md), [tech lead](roles/tech-lead.md), [BA / product](roles/ba-product.md), [designer](roles/designer.md), [QA](roles/qa.md)). The [index](kb/index.md) lists every page by topic and by role; [`CHANGELOG.md`](CHANGELOG.md) is "what changed since I last looked".
+7. **Keep going.** Ask questions with `/atlas-ask`. Say "test me" during onboarding and it asks five questions about what you should know by now.
+
+### Nobody has filled this in yet
+
+If the pages under `kb/` say they are placeholders and `sources/manifest.yaml` lists no sources, you are the first person here. Add material before onboarding, because no page is written without a source:
+
+1. Have a local clone of the team's code repository (any folder).
+2. Run `/atlas-ingest` and give it the code repository first (everything else is checked against it), then exported documents (put the raw files in `sources/exports/`, which is never committed), meeting transcripts (`.vtt` is best) and pull requests. Confluence, OneDrive and Rally have no adapter yet: export from them, then ingest the export.
+3. Run `/atlas-onboard` (steps 4 and 5 above).
+4. Put the result on a branch and open a pull request for a teammate to review.
 
 ## If you are a current member
 
@@ -85,8 +93,7 @@ AGENTS.md  .cursor/skills/atlas-*  templates/  scripts/  .atlas/      ENGINE-MAN
 
 **Engine-managed files** are exactly those listed in `.atlas/engine.lock.json`. If you edit one by hand, `atlas upgrade` saves your version under `.atlas/backup/` (git-ignored) and replaces it.
 Team-specific agent guidance goes in `.cursor/rules/` (not managed).
-Engine version here: **{{engine_version}}** (`engine_version` in `atlas.config.yaml`). To move to a newer engine, someone with a clone of
-[team-atlas]({{engine_source}}) runs `git fetch --tags && git checkout vX.Y.Z` there, then `bin/atlas upgrade <path-to-this-workspace>`, and sends the diff as a pull request.
+The engine version this workspace is on is `engine_version` in `atlas.config.yaml`. To move to a newer one, someone with the `atlas` command (install it once per machine, see [team-atlas](https://github.com/chauthehienp3c1/team-atlas)) runs `atlas self-update`, then `atlas upgrade .` in this folder, and sends the diff as a pull request.
 
 ## Privacy and isolation
 

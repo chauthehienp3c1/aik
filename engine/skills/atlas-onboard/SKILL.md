@@ -37,14 +37,14 @@ everything below. The reasoning behind the main rules, so you can handle cases t
 
 ## Intake
 
-Ask these before starting, in one message, skipping anything the person has already said:
+Ask these before starting, in one message, skipping anything the person has already said, and skipping sources that are already in `sources/manifest.yaml` (check it first, and ask only about what is missing):
 
 1. **Role**: developer, tech lead, BA or product, designer, QA, or something else.
 2. **Background**: what they already know (the domain, the tech stack, similar systems). This sets how much to explain.
 3. **First task or area** they will own, if known.
 4. **Time available** to catch up (a day? two weeks?). This decides how deep stage 3 goes.
 5. **Sources outside the repo**: Confluence, OneDrive/SharePoint, Rally or Jira, shared drives, meeting recordings, anything else.
-   Also ask for the **paths of local clones of the team's code repositories**; you cannot verify anything without the code.
+   Also ask for the **paths of local clones of the team's code repositories**; you cannot verify anything without the code. If the manifest already lists the repository (a member cloning a workspace the team has), do not re-ingest it (that would replace the snapshot the existing pages cite): write the clone's path into `.atlas/local.yaml` (`repo_paths: {<source id>: <path>}`, git-ignored) and run `node scripts/lint-kb.mjs` to see the code citations resolve.
 
 For each source, follow the `atlas-ingest` skill (`.cursor/skills/atlas-ingest/SKILL.md`) so it lands in `sources/normalized/`
 with a manifest entry. If a source cannot be reached (no access, no adapter yet), say so plainly and carry on; do not fill
@@ -62,7 +62,7 @@ Inventory what exists: code repos, doc sets, tickets, transcripts, PRs. Then jud
 
 Report which docs are worth reading, which are stale, which to ignore, and what could not be accessed. Record each verdict with
 `node scripts/ingest.mjs mark <source-id> --reliability reliable|mixed|stale|unverified --note "<what you checked>"`, and
-file every contradiction you found as a finding (`node scripts/findings.mjs new ...`: what the doc says and what the code does, each side cited; `kb/doc-vs-code.md` is generated from these and never edited by hand). A person decides whether the doc is stale or the code is unfinished.
+file every contradiction you found as a finding (`node scripts/findings.mjs new ...`: what the doc says and what the code does, each side cited with a citation from `node scripts/cite.mjs`, never a line number typed from memory; `kb/doc-vs-code.md` is generated from these and never edited by hand). A person decides whether the doc is stale or the code is unfinished.
 
 **Stop.** Present the inventory and verdicts; ask whether to continue or adjust.
 
