@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Aik own
 
+This skill exists because: AI generated it; the human owner is accountable for understanding it, validating it, and being able to explain it.
+
 A note records what the owner answered about something they hand over, and the line each answer rests on. It shows where the owner was unsure; it does **not** prove they understood it, and it never blocks anything. There is no score, no pass mark and no per-person total: you record answers, never grades.
 Read `WORKING-AGREEMENT.md` and the "Work artifacts" section of `AGENTS.md` first. Only the owner answers; you ask, compare and write down.
 
