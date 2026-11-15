@@ -54,6 +54,7 @@ kb/                        the knowledge base people read; index.md is generated
 roles/                     reading paths per role; links into kb/, no copied content       (yours)
 work/<ID>/                 one folder per work item: slim artifacts, briefs, checks         (yours; upgrade never touches it)
 findings/                  one small file per mismatch; index.md is generated               (yours; upgrade never touches it)
+ownership/                 owners' answers about what they hand over; index.md is generated (yours; upgrade never touches it)
 publish/                   your site templates and the Confluence record                    (yours; upgrade never touches it)
 WORKING-AGREEMENT.md       one page: stages, tiers, budgets, who decides what              (ENGINE-MANAGED)
 sources/manifest.yaml      each source: type, location, trust tier, commit/fetch date      (written by ingest)

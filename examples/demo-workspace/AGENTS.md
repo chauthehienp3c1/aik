@@ -29,6 +29,7 @@ checked (the page's review banner says exactly that).
 | `sources/exports/` | Raw files. **Never committed** (they can hold credentials, customer data, HR content). | the person who exported them |
 | `work/<ID>/` | One folder per work item: `opportunity.md`, `epic.md`, `feature.md`, `story.md`, `design-note.md` (owned by a person), and generated `brief-<role>.md`, `check.md`, `release-note.md`, and one `left-out-<artifact>.md` per slim artifact. Kinds and sections come from the `lifecycle` block of the config. | people own intent; you draft and check, via the skills |
 | `findings/` | One small file per mismatch between two layers, plus a generated `index.md`. `kb/doc-vs-code.md` is generated from it. | you raise (`scripts/findings.mjs new`); only a person decides |
+| `ownership/` | Ownership notes: an owner's answers to a few questions about something they hand over, each with the line it rests on, plus a generated `index.md`. A note for a file of a registered repo may instead live in that repo's own `ownership/`, if the person chose that. | you record (`scripts/own.mjs record`); only a person signs |
 | `WORKING-AGREEMENT.md` | How the team works: stages, tiers, budgets, who decides what. | engine-managed |
 | `aik.config.yaml` | Engine version pin, roles, declared sources, publish targets, grounding mode, optional lifecycle. | the team |
 | `.aik/verify/` | Verification packets and reports. Git-ignored, regenerated. | `scripts/verify-packet.mjs` and the verifier |
@@ -39,13 +40,16 @@ Skills: `/aik-onboard` (new member), `/aik-ask` (answer a question and write it 
 `/aik-refresh` (re-verify what went stale), `/aik-verify` (an independent agent checks a page or artifact before it is proposed),
 `/aik-shape` (slim a long original to a one-screen artifact, or gate a new one), `/aik-brief` (generate the detail a role needs when it picks work up),
 `/aik-check` (compare a story with its parent, a change with its story and brief, a release note with what merged),
-`/aik-reconcile` (compare any two layers and file findings), `/aik-explore` (a newcomer who does not know what to ask: you play a curious newcomer in their role, they get questions and cited answers).
+`/aik-reconcile` (compare any two layers and file findings), `/aik-explore` (a newcomer who does not know what to ask: you play a curious newcomer in their role, they get questions and cited answers),
+`/aik-own` (the owner of an artifact, a document or a pull request answers a few evidence-backed questions about it; you record the note, they sign it).
 
 People in a terminal type `aik <verb>` (`aik status` says where the workspace stands and the one next thing to do); each verb runs one of the scripts below, which you can call directly as `node scripts/<name>.mjs`. A verb is its script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `aik run <script>` reaches the rest. The skills above run only in Cursor chat, so when a step needs one, tell the person to type it there.
 
 Read the index first and open only the pages you need. Read `sources/normalized/` and the team's code
 repositories (the paths in `.aik/local.yaml`, or the remote in the manifest). Everything you read and write
-stays inside this workspace: never copy workspace content into another repository, and never write outside it.
+stays inside this workspace: never copy workspace content into another repository, and never write outside it. The one exception is
+`scripts/own.mjs record`, which may write an ownership note under `ownership/` of a registered repo after the person chose that with `scripts/own.mjs place`: the note quotes only that
+repo's own text, and nothing is committed or pushed there.
 
 ## Trust order for sources
 
@@ -178,8 +182,9 @@ Create artifacts with `node scripts/work.mjs new <kind> <ID> --owner "Name"`, an
 - **Outcomes** (`outcome`) may cite only reports that have been ingested. With none, the result is an open question, never an estimate.
 - **An approved artifact is not yours to edit.** `approval` is written only by `scripts/work.mjs approve`, run by the owner at a terminal. Never write or copy it, and never tell anyone an artifact is approved on their behalf.
   If an approved artifact needs to change, say what should change and why, and let the owner edit it and approve it again.
+- **An ownership note is the owner's, not yours.** `/aik-own` asks the owner two or three questions about what they hand over and `scripts/own.mjs record` writes their answers with the line each rests on. Never answer for the owner, never show the supported option before they answer, never compute or imply a score, and never write `signed` or run `scripts/own.mjs sign`: only a person at a terminal signs (`scripts/own.mjs sign`, or `scripts/work.mjs approve` in the same confirmation). A note shows what the owner answered, not that they understood it. `ownership/index.md` is generated: never edit it.
 - **Raise a finding rather than fix quietly** whenever a skill meets a mismatch (see "Authority" above). Take each side's citation from `node scripts/cite.mjs`; a line number typed from memory is wrong often enough that the linter rejects it. `scripts/scope-check.mjs` and `scripts/lint-work.mjs` report some mismatches mechanically; the rest you notice by reading.
-- A generated view (`left-out-<artifact>.md`, `findings/index.md`, `kb/doc-vs-code.md`) is never edited by hand: rerun its script.
+- A generated view (`left-out-<artifact>.md`, `findings/index.md`, `kb/doc-vs-code.md`, `ownership/index.md`) is never edited by hand: rerun its script.
 
 ## Evidence labels
 

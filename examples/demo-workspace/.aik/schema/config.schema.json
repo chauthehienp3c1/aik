@@ -75,6 +75,17 @@
       "additionalProperties": false,
       "properties": { "max_age_days": { "type": "integer", "minimum": 1 } }
     },
+    "ownership": {
+      "type": "object",
+      "description": "Optional. How ownership notes (scripts/own.mjs, /aik-own) are asked for and where notes for another repo are kept. Absent means mode suggest, 3 questions, expected for the high tier only, and ask each person where notes for a repo go.",
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["off", "suggest", "expect"], "description": "off: never asked for; suggest: expected only for the tiers in expect_tiers; expect: expected for every artifact an owner approves. Warnings only, never a block." },
+        "questions": { "enum": [2, 3, 4, 5], "description": "How many questions /aik-own asks." },
+        "expect_tiers": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,30}$", "patternHint": "a tier name such as high" } },
+        "place_default": { "enum": ["ask", "repo", "workspace"], "description": "Where notes for a document in another registered repo are kept. ask: each person is asked once per repo and the answer is remembered in .aik/local.yaml." }
+      }
+    },
     "adapters": {
       "type": "object",
       "description": "Optional. How each source type is brought in. Absent means manual for all. See .aik/adapters/README.md.",

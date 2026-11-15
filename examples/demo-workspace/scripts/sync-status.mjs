@@ -6,10 +6,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMain } from './lib/fs-safe.mjs';
-import { loadConfig, resolveWorkspace, groundingMode } from './lib/workspace.mjs';
+import { loadConfig, loadManifest, loadLocal, resolveWorkspace, groundingMode } from './lib/workspace.mjs';
 import { listPages, isPlaceholder, isGenerated } from './lib/kb.mjs';
 import { resolveLifecycle } from './lib/lifecycle.mjs';
 import { listWork, isArtifact, workBanner } from './lib/work.mjs';
+import { ownershipPolicy, bannerInput } from './lib/own.mjs';
 import { bannerText, withBanner } from './lib/status.mjs';
 import { hint, cliUsage } from './lib/cli-hint.mjs';
 
@@ -38,9 +39,11 @@ export function syncStatus(ws, { check = false } = {}) {
     }
   }
   const lc = resolveLifecycle(config);
+  const policy = ownershipPolicy(config);
+  const ownCtx = fs.existsSync(path.join(ws, 'work')) ? { manifest: loadManifest(ws, { check: false }), local: loadLocal(ws) } : {};
   for (const a of fs.existsSync(path.join(ws, 'work')) ? listWork(ws, lc) : []) {
     if (!isArtifact(a) || a.error || !a.data || !lc.kinds[a.kind]) continue;
-    const nextBody = withBanner(a.body, workBanner(a.data, a.body, lc.kinds[a.kind]));
+    const nextBody = withBanner(a.body, workBanner(a.data, a.body, lc.kinds[a.kind], bannerInput(ws, a, lc.kinds[a.kind], policy, ownCtx)));
     if (nextBody === a.body) continue;
     changed.push(a.rel);
     if (!check) {

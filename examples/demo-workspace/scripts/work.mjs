@@ -18,7 +18,8 @@ import { listWork, isArtifact, workHash, workState, leftOutFile, bodyWords } fro
 import { leftOutState } from './lib/left-out.mjs';
 import { lintWork } from './lint-work.mjs';
 import { syncStatus } from './sync-status.mjs';
-import { hint, cliUsage } from './lib/cli-hint.mjs';
+import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
+import { ownershipPolicy, isExpected, noteState, signNote, workNoteFile, OUTCOME } from './lib/own.mjs';
 
 const USAGE = cliUsage(`Usage:
   node scripts/work.mjs new <kind> <ID> [--role <role>] [--title "..."] [--owner "Name"] [--origin "..."]
@@ -32,9 +33,10 @@ new      writes work/<ID>/<kind>.md from templates/work/<kind>.md, with the fron
          <ID> names a folder under work/, so it is letters, digits, dots, hyphens and underscores only.
 approve  records that the owner has read the artifact and stands behind it, with a hash of its text, so editing it
          afterwards shows the approval as out of date. For a slim artifact it also requires an up-to-date left-out list.
+         When you have an unsigned, current ownership note for it (/aik-own), the same confirmation signs it too.
          An agent must never run it, edit approval in frontmatter, or tell a user an artifact is approved for them.`);
 
-function whoAmI(ws, given) {
+export function whoAmI(ws, given) {
   if (given) return given.trim();
   try { return git(['config', 'user.name'], { cwd: ws }).trim(); } catch { return ''; }
 }
@@ -133,12 +135,21 @@ async function main() {
       if (lo.state !== 'current') { console.error(`${rel} is a slim artifact: approve it only after reading what it left out. ${lo.state === 'missing' ? 'There is no left-out list.' : `The left-out list is out of date (${lo.why}).`} Run: ${hint('left-out', rel)}`); process.exit(1); }
       seen = `It leaves out ${lo.result.uncited.length} block(s) of the original (${lo.result.piles.cues.length} look like a rule, limit or number): see work/${art.id}/${leftOutFile(art.file)}.\n`;
     }
+    // an ownership note of this owner's that is current and unsigned is signed in the same confirmation
+    const policy = ownershipPolicy(loadConfig(ws));
+    const noteFile = workNoteFile(ws, rel);
+    const note = noteFile ? noteState(ws, noteFile) : null;
+    const signs = note && !note.broken && note.signed === 'none' && note.fresh === 'current' && String(note.parsed.data.owner).trim().toLowerCase() === name.toLowerCase() ? note.parsed.items : null;
+    if (signs) seen += `This also signs your ownership note (${signs.length} answers, ${signs.filter((i) => i.outcome === OUTCOME.unsure).length} not sure).\n`;
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     const answer = await rl.question(`You are about to record that ${name} has read ${rel} and stands behind it.\n${seen}Type the title ("${art.data.title}") to confirm: `);
     rl.close();
     if (answer.trim() !== art.data.title) { console.error('Title did not match; nothing recorded.'); process.exit(1); }
     recordApproval(ws, rel, name);
-    console.log(`Recorded: ${rel} approved by ${name} on ${today()}. Commit the change as part of your pull request.`);
+    if (signs) { signNote(ws, noteFile, name); syncStatus(ws); }
+    console.log(`Recorded: ${rel} approved by ${name} on ${today()}${signs ? ', and your ownership note signed' : ''}. Commit the change as part of your pull request.`);
+    const hasCurrentNote = note && !note.broken && note.signed === 'current' && note.fresh === 'current';
+    if (!signs && !hasCurrentNote && isExpected(policy, art, lc.kinds[art.kind])) console.log(`The team expects an ownership note for this ${art.kind}: ${inCursor('/aik-own')} ${rel} when you can. Nothing is blocked.`);
     return;
   }
   console.error(`Unknown command "${cmd}".\n\n${USAGE}`);
