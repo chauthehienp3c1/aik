@@ -16,7 +16,14 @@ roles: [developer, tech-lead, ba-product, designer, qa]
 # Sources the team keeps in this knowledge base. Filled by scripts/ingest.mjs (details live in sources/manifest.yaml).
 sources: []
 
-# Publish targets (one-way copies). None are implemented yet; see .atlas/publishers/.
+# Publish settings (optional). `node scripts/publish.mjs pages|markdown|confluence` works without any, with cautious defaults.
+# To set your own site template or a Confluence space, list them here, for example:
+#   - target: pages
+#     template: acme        # a folder under publish/ (start one with: node scripts/publish.mjs template acme)
+#   - target: confluence
+#     base_url: https://yourteam.atlassian.net/wiki
+#     space: PAY
+# Details: .atlas/docs/publishing.md
 publish: []
 
 # How strictly pages stay within their sources.

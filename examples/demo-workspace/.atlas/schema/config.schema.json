@@ -34,7 +34,18 @@
       "items": {
         "type": "object",
         "required": ["target"],
-        "properties": { "target": { "enum": ["confluence", "docs-site"] } }
+        "additionalProperties": false,
+        "properties": {
+          "target": { "enum": ["markdown", "pages", "confluence"] },
+          "include": { "type": "array", "items": { "type": "string" } },
+          "exclude": { "type": "array", "items": { "type": "string" } },
+          "out": { "type": "string" },
+          "template": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$" },
+          "base_url": { "type": "string" },
+          "space": { "type": "string", "pattern": "^[A-Za-z0-9~_-]{1,255}$" },
+          "parent": { "type": ["string", "integer"] },
+          "title_prefix": { "type": "string", "maxLength": 80 }
+        }
       }
     },
     "grounding": {

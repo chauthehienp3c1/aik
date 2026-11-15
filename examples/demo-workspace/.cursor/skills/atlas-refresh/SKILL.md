@@ -15,10 +15,8 @@ agent (`atlas-verify`) checks the result. Changing a citation's commit number wi
 
 ## 1. Get the report
 
-1. Make sure sources are current. For each code repo, update the local clone yourself only if the user wants that (a fetch/pull is theirs to decide), then
-   re-register it so the manifest records the new commit: `node scripts/ingest.mjs repo <clone> --id <id>`. For other sources, re-ingest the new export under the same id
-   (`node scripts/ingest.mjs markdown <file> --id <id>` and so on): the manifest keeps the old `modified` date when the content is unchanged.
-2. Run `node scripts/check-stale.mjs`. Exit status 2 means there are findings. It groups pages as:
+1. Make sure sources are current: run `node scripts/sync-sources.mjs` (add `--pull` only if the user asks you to pull their clones; a fetch or pull is theirs to decide). It records each registered clone's commit, fetches pull requests again, re-ingests export files that changed, says plainly what it could not do, and ends with the report below. Anything it lists as "cannot" (a Confluence or OneDrive export, a recording) needs the user to export it again into `sources/exports/` under the same name; then run `node scripts/ingest.mjs folder` and sync again. Do not pretend such a source is current. Full steps: `.atlas/docs/refresh.md`.
+2. The report is the end of the sync output (or run `node scripts/check-stale.mjs`). Exit status 2 means there are findings. It groups pages as:
    - **Stale**: confirmed. Files under the page's `paths` changed since its `verified_at.commit`, or a non-repo source changed after the page was verified.
    - **Possibly stale**: it could not confirm (no local clone, or the page's commit is missing from the clone). Treat as stale until you check.
    - **Cites a source that is not in the manifest**: fix the citation or ingest the source.

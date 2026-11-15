@@ -18,6 +18,7 @@ export const MANAGED_PREFIXES = [
   '.atlas/adapters/',
   '.atlas/publishers/',
   '.atlas/schema/',
+  '.atlas/docs/',
 ];
 
 export function isManagedPath(rel) {

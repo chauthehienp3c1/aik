@@ -7,8 +7,10 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadManifest, saveManifest, loadLocal, saveLocal, resolveWorkspace, replaceTopLevelBlock, readYamlFile } from './lib/workspace.mjs';
 import { stringify } from './lib/yaml-lite.mjs';
+import { git, stripCredentials } from './lib/git.mjs';
 import { assertName, safeJoin, writeFileEnsured, today, isMain } from './lib/fs-safe.mjs';
 import { normalizedHash } from './lib/citations.mjs';
+import { ingestFolder, renderFolderReport } from './lib/folder-ingest.mjs';
 import { SOURCE_TYPES, IMPLEMENTED_TYPES, TRUST_TIERS, DEFAULT_TRUST } from './lib/constants.mjs';
 
 const USAGE = `Usage:
@@ -18,6 +20,8 @@ const USAGE = `Usage:
   node scripts/ingest.mjs pdf <file.pdf> [--id ID]                              needs pdftotext (poppler)
   node scripts/ingest.mjs transcript <file.vtt|file.txt> [--id ID] [--date YYYY-MM-DD]
   node scripts/ingest.mjs github-pr <owner/name> [--id ID] [--limit N] [--state merged|open|closed|all] [--since YYYY-MM-DD]   needs gh
+  node scripts/ingest.mjs folder [dir] [--trust TIER] [--date YYYY-MM-DD]       every .md/.pdf/.vtt/.txt in a folder (default sources/exports)
+  node scripts/ingest.mjs locate <id> <path-to-clone>                           tell this machine where a repo source's clone is (changes nothing else)
   node scripts/ingest.mjs mark <id> --reliability reliable|mixed|stale|unverified [--note TEXT]
 
 Common options: --workspace DIR, --trust ${TRUST_TIERS.join('|')}, --ai-generated, --note TEXT
@@ -31,7 +35,7 @@ const OPTIONS = {
   reliability: { type: 'string' }, help: { type: 'boolean' },
 };
 
-function slugify(s) {
+export function slugify(s) {
   return s.toLowerCase().replace(/\.[a-z0-9]{1,5}$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 63);
 }
 
@@ -57,6 +61,7 @@ export async function ingestSource(ws, type, input, opts) {
 
   const adapter = await import(`./adapters/${type}.mjs`); // type is validated against a fixed list above
   const res = await adapter.ingest({ input, ...opts });
+  if (opts.guard) opts.guard(res.markdown); // lets a caller refuse before anything is written
   const manifest = loadManifest(ws);
   const existing = manifest.sources.find((s) => s.id === id);
   if (existing && existing.type !== type) throw new Error(`Source id "${id}" is already used by a ${existing.type} source; choose another --id`);
@@ -64,6 +69,10 @@ export async function ingestSource(ws, type, input, opts) {
   const date = today();
   const m = res.metadata;
   const contentChanged = !existing || existing.content_hash !== m.contentHash;
+  if (opts.onlyIfChanged && existing && !contentChanged && existing.trust === trust) {
+    // nothing to say about this source: write nothing, so a routine refresh leaves no diff
+    return { id, entry: existing, normalized: existing.normalized, notes: [], created: false, changed: false, previousCommit: existing.commit };
+  }
   const entry = {
     id, type, location: m.location, trust,
     ...(m.commit ? { commit: m.commit } : {}),
@@ -76,6 +85,8 @@ export async function ingestSource(ws, type, input, opts) {
     ...(type === 'repo' ? {} : { reliability: existing && !contentChanged && existing.reliability ? existing.reliability : 'unverified' }),
     ...(type !== 'repo' && existing && !contentChanged && existing.reliability_note ? { reliability_note: existing.reliability_note } : {}),
     ...(opts.note ? { note: opts.note } : existing?.note ? { note: existing.note } : {}),
+    // what was asked of gh, so a later refresh fetches the same thing
+    ...(type === 'github-pr' ? { fetch_args: { limit: String(opts.limit ?? 30), state: opts.state ?? 'merged', ...(opts.since ? { since: opts.since } : {}) } } : {}),
   };
 
   const front = {
@@ -94,14 +105,37 @@ export async function ingestSource(ws, type, input, opts) {
   manifest.sources = [...manifest.sources.filter((s) => s.id !== id), entry].sort((a, b) => a.id.localeCompare(b.id));
   saveManifest(ws, manifest);
   updateConfigSources(ws, entry);
-  if (m.localPath) {
+  const fileBased = ['markdown', 'pdf', 'transcript'].includes(type);
+  if (m.localPath || fileBased) {
+    // machine-local: lets "sync-sources" find the original again on this machine
     const local = loadLocal(ws);
-    local.repo_paths[id] = m.localPath;
+    if (m.localPath) local.repo_paths[id] = m.localPath;
+    if (fileBased) local.export_paths[id] = path.resolve(input);
     saveLocal(ws, local);
   }
   const notes = [...res.notes];
   if (existing && contentChanged && existing.reliability && existing.reliability !== 'unverified') notes.push('source content changed, so its reliability was reset to "unverified": spot-check it again');
-  return { id, entry, normalized: `sources/normalized/${id}.md`, notes, created: !existing };
+  return { id, entry, normalized: `sources/normalized/${id}.md`, notes, created: !existing, changed: contentChanged, previousCommit: existing?.commit };
+}
+
+function locate(ws, id, dir) {
+  const entry = loadManifest(ws).sources.find((s) => s.id === id);
+  if (!entry) throw new Error(`No source "${id}" in sources/manifest.yaml`);
+  if (entry.type !== 'repo') throw new Error(`"${id}" is a ${entry.type} source, not a code repository`);
+  if (!dir) throw new Error('Give the path of your clone: node scripts/ingest.mjs locate <id> <path-to-clone>');
+  const abs = path.resolve(dir);
+  if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) throw new Error(`${abs} is not a folder`);
+  let root;
+  try { root = git(['-C', abs, 'rev-parse', '--show-toplevel']).trim(); } catch { throw new Error(`${abs} is not inside a git repository`); }
+  const notes = [];
+  try {
+    const remote = stripCredentials(git(['-C', root, 'remote', 'get-url', 'origin']).trim());
+    if (entry.location && !/^\(local only\)/.test(entry.location) && remote !== entry.location) notes.push(`its "origin" is ${remote}, but the manifest says ${entry.location}: make sure this is the right repository`);
+  } catch { notes.push('it has no "origin" remote, so it cannot be compared with the manifest'); }
+  const local = loadLocal(ws);
+  local.repo_paths[id] = root;
+  saveLocal(ws, local);
+  return { root, notes };
 }
 
 function mark(ws, id, { reliability, note }) {
@@ -122,6 +156,21 @@ async function main() {
   if (values.help || positionals.length === 0) { console.log(USAGE); return; }
   const [type, input] = positionals;
   const ws = resolveWorkspace(values.workspace);
+  if (type === 'folder') {
+    if (values.trust && !TRUST_TIERS.includes(values.trust)) throw new Error(`--trust must be one of ${TRUST_TIERS.join(', ')}`);
+    const dir = input ?? path.join(ws, 'sources', 'exports');
+    console.log(`Ingesting ${input ?? 'sources/exports'} ...`);
+    const { rows, counts } = await ingestFolder(ws, dir, { ingestSource, trust: values.trust, date: values.date, note: values.note });
+    console.log(renderFolderReport(rows, counts));
+    if (counts.added + counts.updated) console.log('\nThe new sources are "unverified". Next: ask the agent to run /atlas-ingest to spot-check them against the code, and read each normalized file for private content before committing.');
+    return;
+  }
+  if (type === 'locate') {
+    const r = locate(ws, input, positionals[2]);
+    console.log(`Recorded ${r.root} as the clone of "${input}" on this machine (.atlas/local.yaml, not committed).`);
+    for (const n of r.notes) console.log(`  note: ${n}`);
+    return;
+  }
   if (type === 'mark') {
     const e = mark(ws, input, { reliability: values.reliability, note: values.note });
     console.log(`Marked ${e.id} as ${e.reliability}.`);

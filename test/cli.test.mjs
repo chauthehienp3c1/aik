@@ -92,7 +92,7 @@ test('upgrade ignores lock entries that point at team content or outside the wor
 test('upgrade removes engine files the new engine no longer ships, and runs schema migrations', async () => {
   // a fake "next" engine: a copy of this one at 0.4.0 with schema 4, a removed skill file and a migration
   const engineRoot = tmp('fake-engine-');
-  for (const d of ['engine', 'workspace-template']) fs.cpSync(path.join(ROOT, d), path.join(engineRoot, d), { recursive: true });
+  for (const d of ['engine', 'workspace-template', 'docs']) fs.cpSync(path.join(ROOT, d), path.join(engineRoot, d), { recursive: true });
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   pkg.version = '9.0.0';
   write(path.join(engineRoot, 'package.json'), JSON.stringify(pkg));

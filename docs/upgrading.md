@@ -15,13 +15,14 @@ The authoritative list is `.atlas/engine.lock.json` in the workspace (path -> co
 | `templates/` | `engine/templates/` |
 | `scripts/` | `engine/scripts/` |
 | `.atlas/adapters/`, `.atlas/publishers/` | `engine/adapters/`, `engine/publishers/` (docs) |
+| `.atlas/docs/` | `docs/` (the five task pages a workspace README links to) |
 | `.atlas/schema/` | `engine/schema/` (without `migrations/`, which run from the engine, not the workspace) |
 
 `upgrade` checks every path against this allow-list before it writes or deletes, even when the lock file lists something else, so a damaged or hostile lock file cannot reach team content.
 
 ## Team-owned files (never touched)
 
-`kb/`, `roles/`, `sources/` (manifest, normalized, exports), `CHANGELOG.md`, `README.md`, `.github/workflows/`, `.gitignore`, and the team's values in `atlas.config.yaml`. The only lines of `atlas.config.yaml` the engine ever rewrites are `engine_version`, `schema_version` and the `sources:` block (when `ingest` registers a source); comments elsewhere are kept. One exception: a schema migration may rewrite the file formats named in `engine/schema/README.md`; the upgrade prints what each migration did.
+`kb/`, `roles/`, `sources/` (manifest, normalized, exports), `publish/` (a team's own site templates and the Confluence record), `CHANGELOG.md`, `README.md`, `.github/workflows/`, `.gitignore`, and the team's values in `atlas.config.yaml`. The only lines of `atlas.config.yaml` the engine ever rewrites are `engine_version`, `schema_version` and the `sources:` block (when `ingest` registers a source); comments elsewhere are kept. One exception: a schema migration may rewrite the file formats named in `engine/schema/README.md`; the upgrade prints what each migration did.
 
 Files that come from `workspace-template/` (workflows, README, `.gitignore`, role paths) are copied once by `init` and are the team's from then on; when the engine's templates change, the engine CHANGELOG says what to copy over by hand.
 
@@ -68,3 +69,14 @@ After the upgrade: run `node scripts/lint-work.mjs`, and read `AGENTS.md` and `W
 - a README that does not exist is not created; a README already equal to the new one is skipped; `--check` reports a pending refresh.
 
 The new README states no engine version or date, so it does not go stale at the next release. The upgrade writes nothing outside the workspace.
+
+## Upgrading from 0.4.x to 0.5.0 (schema 3, no migration)
+
+No file format changes and no migration. Run `atlas upgrade` and then `atlas doctor`.
+
+- **New engine files.** `scripts/publish.mjs`, `scripts/sync-sources.mjs`, `.atlas/publishers/pages/default/` (the default site template) and `.atlas/docs/` (task pages: sources, refresh, publishing, status, workspace) arrive with the usual scripts. `.atlas/docs/` is a new engine-managed folder.
+- **Team-owned, never touched:** `publish/`, where a team keeps a site template (`node scripts/publish.mjs template <name>` creates one) and, after a Confluence publish, `publish/confluence-state.json`.
+- **`publish:` in `atlas.config.yaml` is now checked strictly.** Targets are `markdown`, `pages` and `confluence`; `docs-site` (which never did anything) is now `pages`, and `lint` names an entry it does not understand. Add `include`, `exclude`, `out`, `template` as wanted; Confluence also takes `base_url`, `space`, `parent`, `title_prefix`.
+- **The README is not refreshed** if the team edited it. The 0.5.0 README is much shorter; the template is `workspace-template/README.md` in the engine, to copy by hand. An unedited one is replaced as in 0.4.0.
+- **`.gitignore`** is the team's and is not changed. New workspaces ignore `_site/` and `_markdown/` (publish output); add them by hand if you do not want to commit a generated copy.
+- Nothing publishes by itself, and nothing in the weekly workflow changes: its issue now points at `node scripts/sync-sources.mjs` because the issue text comes from `check-stale.mjs`.

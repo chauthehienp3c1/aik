@@ -177,7 +177,15 @@ export function render(report, format) {
     for (const n of report.notes) out.push(md ? `- ${n}` : `  - ${n}`);
     out.push('');
   }
-  if (md) out.push('_Next step: ask the agent to run the `atlas-refresh` skill on the pages above, then review the resulting pull request._');
+  if (md) {
+    out.push('**To refresh** (details: `.atlas/docs/refresh.md`):');
+    out.push('');
+    out.push('1. On a machine with the code clones, run `node scripts/sync-sources.mjs` (brings the sources up to date and lists the pages again).');
+    out.push('2. Ask the agent to run `/atlas-refresh` on the pages listed above. It re-checks only those.');
+    out.push('3. A teammate reviews the resulting pull request.');
+    out.push('');
+    out.push('_This weekly check cannot see new code commits or re-exported documents by itself: it only compares what the manifest already records._');
+  }
   return out.join('\n');
 }
 

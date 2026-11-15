@@ -1,7 +1,14 @@
-# Publisher: Confluence
+# Publisher: confluence
 
-**Status: PLANNED. Not implemented.** No script exists; `publish: - target: confluence` in the config does nothing in this engine version.
+`node scripts/publish.mjs confluence [--apply] [--overwrite]`. **Not yet run against a real Confluence**: it targets the Confluence Cloud REST API (`<base_url>/rest/api/content`, version 1) with an account email and API token, and was only tested against a stand-in server. Data Center and Server (personal access tokens) are not supported.
 
-Intended behaviour, following the [publisher contract](README.md): map `kb/` pages to a Confluence page tree under a configured parent page (folders become parent pages, `kb/index.md` becomes the space home), convert Markdown to Confluence storage format, push Mermaid as rendered images or a Mermaid macro if the instance has one, and stamp each page "Generated from <repo> at <commit> - edit the repository, not this page". Re-publishing replaces page bodies; pages are matched by a page id stored in a `publish-state` file (committed), so renames do not duplicate.
+Settings in `publish:`: `base_url` (`https://<site>.atlassian.net/wiki`; https only), `space` (a space key), optional `parent` (page id), `title_prefix`, `include`, `exclude`.
 
-Open design questions for whoever builds it: which authentication to use and where the token lives; whether to delete Confluence pages for retired `kb/` pages; how to handle Confluence's page size limits.
+- **Dry run by default.** It prints what it would create or update and sends nothing. `--apply` sends.
+- **Credentials** are `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN` from the environment. They are never written to config, state, logs or error messages (the token is scrubbed from anything it prints).
+- **Only its own pages.** Created pages are recorded (id, title, content hash, version) in `publish/confluence-state.json`, which holds no secrets and is committed. Updates go only to those ids. A title that already exists in the space is reported, never taken over. A page that leaves the publish set is reported and left in place.
+- **Edited in Confluence.** If a page's version moved on since the last publish, it is skipped and reported; `--overwrite` replaces the edit.
+- **Marked as generated.** Every page starts with an info panel saying it is generated from the workspace and must not be edited there.
+- **Structure.** `kb/index.md` becomes the parent page (named "<team> knowledge base"); other pages are its children. Links between pages become page links by title; links to unpublished pages become plain text.
+- **Diagrams.** Confluence has no built-in Mermaid, so a diagram is a code block with the Mermaid source under a one-line caption.
+- It stops at once on a 401 or 403 (credentials) or 429 (rate limit), and on a network failure; a problem with one page is recorded and the run continues. State is saved after every page.

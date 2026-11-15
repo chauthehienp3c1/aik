@@ -10,5 +10,9 @@ sources/exports/*
 # Verification packets and reports (atlas-verify): regenerated, not committed.
 .atlas/verify/
 
+# Generated copies made by scripts/publish.mjs (commit one only if you mean to).
+_site/
+_markdown/
+
 .DS_Store
 node_modules/

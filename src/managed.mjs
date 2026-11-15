@@ -23,6 +23,10 @@ const MAPPING = [
   ['schema', '.atlas/schema'],
 ];
 
+// Task guides from the engine's docs/ that every workspace carries (as .atlas/docs/<name>), so the
+// workspace README can link to them and they match the engine version the workspace is on.
+export const SHIPPED_DOCS = ['sources.md', 'refresh.md', 'publishing.md', 'status.md', 'workspace.md'];
+
 /** Map of workspace-relative path -> absolute source file in the engine checkout. */
 export function managedFileMap(root = ENGINE_ROOT) {
   const map = new Map();
@@ -34,6 +38,11 @@ export function managedFileMap(root = ENGINE_ROOT) {
       if (src === 'schema' && rel.startsWith('migrations/')) continue; // migrations run from the engine, not the workspace
       map.set(`${dest}/${rel}`, path.join(engine, src, rel));
     }
+  }
+  for (const name of SHIPPED_DOCS) {
+    const file = path.join(root, 'docs', name);
+    if (!fs.existsSync(file)) throw new Error(`Engine bug: docs/${name} is listed in SHIPPED_DOCS but missing`);
+    map.set(`.atlas/docs/${name}`, file);
   }
   for (const rel of map.keys()) {
     if (!isManagedPath(rel)) throw new Error(`Engine bug: ${rel} is outside the managed prefixes in lock.mjs`);

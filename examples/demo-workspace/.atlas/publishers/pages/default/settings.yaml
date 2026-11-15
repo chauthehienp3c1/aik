@@ -1,0 +1,6 @@
+# Optional settings for this template. Allowed keys: title, footer, mermaid_script.
+#
+# title:           Site name (default: "<team> knowledge base")
+# footer:          One line of text at the bottom of every page
+# mermaid_script:  https:// address of a Mermaid script. Off by default, so diagrams show as their
+#                  source text. Setting it makes every page that has a diagram load that script.

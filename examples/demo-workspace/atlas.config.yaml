@@ -7,7 +7,7 @@ workspace: demo-workspace
 team: "Pebble Pizza"
 
 # The engine release this workspace was initialised or last upgraded from (pinned; see README).
-engine_version: "0.4.0"
+engine_version: "0.5.0"
 engine_source: "https://github.com/chauthehienp3c1/team-atlas"
 
 # Reading paths live in roles/<role>.md. To add a role, list it here and create roles/<role>.md.
@@ -34,7 +34,14 @@ sources:
     type: transcript
     location: support-sync.vtt
 
-# Publish targets (one-way copies). None are implemented yet; see .atlas/publishers/.
+# Publish settings (optional). `node scripts/publish.mjs pages|markdown|confluence` works without any, with cautious defaults.
+# To set your own site template or a Confluence space, list them here, for example:
+#   - target: pages
+#     template: acme        # a folder under publish/ (start one with: node scripts/publish.mjs template acme)
+#   - target: confluence
+#     base_url: https://yourteam.atlassian.net/wiki
+#     space: PAY
+# Details: .atlas/docs/publishing.md
 publish: []
 
 refresh:

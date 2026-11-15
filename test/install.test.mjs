@@ -18,7 +18,7 @@ const gitc = (cwd, ...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'use
 function makeRemote(extraVersions = []) {
   const dir = path.join(tmp('atlas-remote-'), 'team-atlas');
   fs.mkdirSync(dir, { recursive: true });
-  for (const p of ['package.json', 'install.sh', 'bin', 'src', 'engine', 'global', 'workspace-template']) {
+  for (const p of ['package.json', 'install.sh', 'bin', 'src', 'engine', 'global', 'workspace-template', 'docs']) {
     fs.cpSync(path.join(ROOT, p), path.join(dir, p), { recursive: true, filter: (s) => !s.includes('node_modules') });
   }
   gitc(dir, 'init', '-q', '-b', 'main');

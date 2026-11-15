@@ -1,0 +1,44 @@
+# OPTIONAL example. Nothing runs it until you copy it to .github/workflows/ in your workspace repository.
+#
+# Builds the knowledge base site (node scripts/publish.mjs pages) and deploys it with GitHub Pages.
+#
+# Before you use it, decide who may read the site. On most GitHub plans a Pages site is PUBLIC even
+# when the repository is private. Turning Pages on (Settings > Pages > Source: GitHub Actions) is a
+# separate step that only a person with admin rights should take; this file does not do it.
+#
+# It runs only when someone starts it by hand (Actions tab > Run workflow). Add a schedule or a push
+# trigger yourself if you want that, after you have looked at the first result.
+name: Publish knowledge base site
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build the site (fails if the knowledge base does not lint clean)
+        run: node scripts/publish.mjs pages
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -35,3 +35,16 @@ jobs:
           cp -R examples/demo-workspace "$RUNNER_TEMP/demo"
           printf 'repo_paths:\n  pebble-api: %s\n' "$RUNNER_TEMP/pebble-api" > "$RUNNER_TEMP/demo/.atlas/local.yaml"
           node "$RUNNER_TEMP/demo/scripts/lint-kb.mjs" --workspace "$RUNNER_TEMP/demo" --require-checked
+      - name: Demo workspace builds into a site that hangs together (default template, then a team-supplied one)
+        run: |
+          rm -rf "$RUNNER_TEMP/site-demo"
+          cp -R examples/demo-workspace "$RUNNER_TEMP/site-demo"
+          PUBLISH="$RUNNER_TEMP/site-demo/scripts/publish.mjs"
+          WS="$RUNNER_TEMP/site-demo"
+          node "$PUBLISH" --workspace "$WS" pages
+          node examples/check-site.mjs "$WS/_site"
+          node "$PUBLISH" --workspace "$WS" template acme
+          printf '%s\n' '<!doctype html><html><head><title>{{page_title}}</title><link rel="stylesheet" href="{{root}}assets/style.css"></head><body class="acme">{{nav}}<main>{{meta}}{{content}}</main><footer>{{generated}}</footer></body></html>' > "$WS/publish/acme/template.html"
+          node "$PUBLISH" --workspace "$WS" pages --template acme --out _site-acme
+          grep -q 'class="acme"' "$WS/_site-acme/kb/flows/place-order.html"
+          node examples/check-site.mjs "$WS/_site-acme"
