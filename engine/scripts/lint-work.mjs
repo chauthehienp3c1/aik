@@ -15,6 +15,7 @@ import { segmentBody, needsCitation, plainText } from './lib/claims.mjs';
 import { SECRET_PATTERNS } from './lib/secrets.mjs';
 import { leftOutState } from './lib/left-out.mjs';
 import { listFindings, findingHash, stateOf, renderIndex, renderDocVsCode, FINDINGS_INDEX, DOC_VS_CODE } from './lib/findings.mjs';
+import { ownershipPolicy, bannerInput, lintOwnership } from './lib/own.mjs';
 import { cliUsage } from './lib/cli-hint.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/lint-work.mjs [--workspace <dir>] [--strict] [--require-checked] [--json]
@@ -27,11 +28,13 @@ Checks every artifact in work/<ID>/ and every finding in findings/ against the l
             nothing, or that cites nothing from its original; a citation that is malformed or does not resolve
             (including a quote that is not verbatim); a check with a criterion missing, out of order, or marked
             "met" with no evidence; a finding with an unevidenced side; a stale review banner; stale generated
-            views (findings/index.md, kb/doc-vs-code.md); secret-shaped strings
+            views (findings/index.md, kb/doc-vs-code.md, ownership/index.md); secret-shaped strings; an ownership note
+            that is malformed, about something that no longer exists, or whose signature does not match its text
   warnings  over the word budget (unless budget_reason says why); a section the kind does not define; text repeated
             from the parent or a linked kb page; a high-tier item with no design note, or a design note on a lower
             tier; approvals and checks that are out of date; a left-out list that is missing or stale; a criterion
-            with no evidence; open findings are listed in the summary
+            with no evidence; an ownership note that is unsigned or whose quoted lines changed, or one the team expects
+            (ownership.mode, high tier) and nobody has recorded; open findings are listed in the summary
   --strict            treat warnings as errors
   --require-checked   treat citations that could not be resolved (code with no local clone) as errors
 
@@ -57,7 +60,9 @@ export function lintWork(ws, { requireChecked = false } = {}) {
   for (const p of lc.problems) add('aik.config.yaml', 1, 'error', 'lifecycle-config', p);
   const manifest = loadManifest(ws);
   const sourceIds = new Set(manifest.sources.map((s) => s.id));
-  const resolver = createResolver(ws, manifest, loadLocal(ws));
+  const local = loadLocal(ws);
+  const resolver = createResolver(ws, manifest, local);
+  const policy = ownershipPolicy(config);
   const roles = new Set(config.roles);
   const workSchema = loadSchema('work');
   const findingSchema = loadSchema('finding');
@@ -263,11 +268,14 @@ export function lintWork(ws, { requireChecked = false } = {}) {
     if (st.approval === 'outdated') add(file, 1, 'warning', 'approval-outdated', 'the artifact changed after its owner approved it; the owner needs to approve it again');
     if (st.agent === 'outdated') add(file, 1, 'warning', 'verification-outdated', 'the artifact changed after the claims check passed, so it no longer counts; run aik-verify again');
     if (st.completeness === 'outdated') add(file, 1, 'warning', 'completeness-outdated', 'the artifact changed after the completeness check passed, so it no longer counts; run aik-verify (completeness) again');
-    const expected = workBanner(d, a.body, kd).join('\n');
+    const expected = workBanner(d, a.body, kd, bannerInput(ws, a, kd, policy, { manifest, local })).join('\n');
     const m = new RegExp(`${BANNER_START}[\\s\\S]*?${BANNER_END}`).exec(a.body);
     if (!m) add(file, a.bodyStartLine, 'error', 'status-banner-missing', 'the status banner is missing; run node scripts/sync-status.mjs');
     else if (m[0] !== expected) add(file, a.bodyStartLine, 'error', 'status-banner-stale', 'the status banner does not match the artifact records; run node scripts/sync-status.mjs (never edit the banner by hand)');
   }
+
+  // ownership notes (this workspace's ownership/) and the artifacts that are expected to have one
+  for (const f of lintOwnership(ws, { config, manifest, local, arts, lc, policy })) add(f.file, f.line, f.level, f.code, f.msg);
 
   // findings
   const fl = hasFindings ? listFindings(ws) : [];

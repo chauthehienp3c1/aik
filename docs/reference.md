@@ -46,7 +46,7 @@ aik upgrade ../my-team-aik          # apply, then review `git diff` and open a p
 
 If you manage an engine clone yourself instead of installing with `install.sh`: `git fetch --tags && git checkout vX.Y.Z` in it, then `bin/aik upgrade <workspace>`. The engine is whichever checkout contains the `aik` you run.
 
-`upgrade` replaces **only engine-managed files** (listed in the workspace's `.aik/engine.lock.json`, and only under `AGENTS.md`, `WORKING-AGREEMENT.md`, `.cursor/skills/aik-*`, `templates/`, `scripts/`, `.aik/adapters|publishers|schema|docs/`), runs any schema migration, and restamps the version. It never touches `kb/` (apart from the placeholder refresh below), `sources/`, `roles/`, `work/`, `findings/`, `publish/` (a team's own site templates and Confluence record), `CHANGELOG.md`, workflows or the team's values in `aik.config.yaml`.
+`upgrade` replaces **only engine-managed files** (listed in the workspace's `.aik/engine.lock.json`, and only under `AGENTS.md`, `WORKING-AGREEMENT.md`, `.cursor/skills/aik-*`, `templates/`, `scripts/`, `.aik/adapters|publishers|schema|docs/`), runs any schema migration, and restamps the version. It never touches `kb/` (apart from the placeholder refresh below), `sources/`, `roles/`, `work/`, `findings/`, `ownership/`, `publish/` (a team's own site templates and Confluence record), `CHANGELOG.md`, workflows or the team's values in `aik.config.yaml`.
 
 **Placeholder pages are refreshed too, but only when they are provably untouched.** A `kb/` page is replaced with the new template version only if the template ships a page at that path, the workspace page still says `status: placeholder`, and its text is byte-for-byte (line endings aside) a placeholder this engine or an earlier release shipped (init records the hashes in the lock; the engine also knows the v0.1.0 and v0.2.0 ones). Anything else is left alone, and `upgrade` says which pages it left. A page a team has written in is never replaced. If someone edited an engine-managed file by hand, the edit is saved under `.aik/backup/` before it is replaced. **An unedited `README.md` is refreshed the same way** (it must be exactly what an engine release wrote, or match an earlier release's template everywhere but its name, team, version and date); an edited one is the team's and is left alone. More in [docs/upgrading.md](docs/upgrading.md).
 
@@ -55,18 +55,18 @@ If you manage an engine clone yourself instead of installing with `install.sh`: 
 ```text
 README.md  CHANGELOG.md  package.json   no dependencies; "type": "module"
 install.sh                 the one-time installer (fetched at a release tag and piped to bash); docs/install.md says what it does
-bin/aik                  CLI: init | upgrade | doctor | list | add | self-update, plus workspace verbs (status, ingest, sync, stale, lint, index, banners, cite, findings, work, review, publish, explore, adapters, run)
+bin/aik                  CLI: init | upgrade | doctor | list | add | self-update, plus workspace verbs (status, ingest, sync, stale, lint, index, banners, cite, findings, work, review, publish, explore, adapters, own, run)
 src/                       the CLI's implementation (init, upgrade, self-update, running a workspace's scripts, the per-machine home, README refresh, managed-file mapping)
 global/skills/aik/       the one global Cursor skill (/aik), installed into ~/.cursor/skills by install.sh; not copied into workspaces
 engine/                    copied into every workspace by init/upgrade
   AGENTS.md                always-on agent rules: trust order, grounding rules, page style
   WORKING-AGREEMENT.md     one page: stages, tiers, budgets, who decides what (role-neutral)
-  skills/                  aik-onboard, aik-ask, aik-explore, aik-ingest, aik-refresh, aik-verify, aik-shape, aik-brief, aik-check, aik-reconcile
+  skills/                  aik-onboard, aik-ask, aik-explore, aik-ingest, aik-refresh, aik-verify, aik-shape, aik-brief, aik-check, aik-reconcile, aik-own
   adapters/                one doc per input type (the scripts are in scripts/adapters/)
   publishers/              the publishers' contract and docs, the default site template, an example Pages workflow
   templates/               page, flow, component, decision, and work/ (one per artifact kind)
-  scripts/                 build-index, check-stale, lint-kb, lint-work, work, left-out, findings, scope-check, ingest, sync-sources, publish, explore, adapters, doctor, sync-status, cite, verify-packet, verify-stamp, review, adapters/, lib/
-  schema/                  config, manifest, frontmatter, work and finding schemas, plus migrations/
+  scripts/                 build-index, check-stale, lint-kb, lint-work, work, own, left-out, findings, scope-check, ingest, sync-sources, publish, explore, adapters, doctor, sync-status, cite, verify-packet, verify-stamp, review, adapters/, lib/
+  schema/                  config, manifest, frontmatter, work, finding and ownership schemas, plus migrations/
 workspace-template/        the empty skeleton `aik init` starts from
 examples/demo-workspace/   a FICTIONAL project (Pebble Pizza) for demos and for testing the engine
 examples/make-pebble-api.mjs  builds the fictional repo the demo refers to
@@ -90,6 +90,7 @@ The schemas live under `engine/schema/` (not at the repository top) because a wo
 | `/aik-brief` | whoever picks the work up | Generates the detail one role needs: what exists today (cited and linted) and clearly labelled proposals that never flow into `kb/`. |
 | `/aik-check` | QA, reviewers | Compares a change with the story's criteria and the brief's scope: a cited verdict per criterion (or "no evidence"), files outside the brief, `kb/` pages the change touches. |
 | `/aik-reconcile` | the team | Lists where documents, artifacts and code disagree as findings, puts each decision to a person, and updates only what a decision says is wrong. |
+| `/aik-own` | whoever hands over an artifact, a document or a pull request | Accepts a path, a folder, a repo folder or a GitHub or document URL; asks two or three questions about the material (wrong options come from the material, every question has "Not sure"), compares the answers with quoted lines, and records an ownership note the owner signs at a terminal. Answers, never scores; never blocks. `/aik-own review <target>` shows a note and suggests follow-up questions, and writes nothing. [Ownership notes](lifecycle.md#ownership-notes-the-owner-can-explain-what-they-hand-over). |
 
 ### The scripts
 
@@ -112,6 +113,7 @@ The schemas live under `engine/schema/` (not at the repository top) because a wo
 | `scripts/publish.mjs` | One-way copies of the pages: Markdown bundle, static site, Confluence. Refuses unless `lint-kb` is clean. [Publishing](publishing.md). |
 | `scripts/lint-work.mjs` | Checks work artifacts and findings: sections, size, parents, citations of slim artifacts, criteria and evidence, approvals and checks that went out of date. `lint-kb` runs it too. [What it does and does not check](docs/lifecycle.md). |
 | `scripts/work.mjs` | `new` scaffolds an artifact (validated id and kind), `list`, and `approve`, which records an owner's approval and only runs at a terminal. |
+| `scripts/own.mjs` | `aik own`: `due` (what is waiting for you), `resolve` (a path, folder, repo folder or URL to targets on this machine; no network), `place` (where notes for another repo's files go; asked once per repo, remembered in `.aik/local.yaml`), `record` (validate and write a note; derives each outcome; refuses a quote that is not word for word in the material), `sign` (the owner, at a terminal only), `show [--paste]`, `list`, `index [--check]` (generates `ownership/index.md`). [Ownership notes](lifecycle.md#ownership-notes-the-owner-can-explain-what-they-hand-over). |
 | `scripts/left-out.mjs` | Lists, mechanically, every block of an original that a slim artifact does not cite, sorted by whether it looks like a rule, limit or number. |
 | `scripts/findings.mjs` | `new` raises a mismatch with both sides cited; `decide` records a person's decision and only runs at a terminal; regenerates `findings/index.md` and `kb/doc-vs-code.md`. |
 | `scripts/scope-check.mjs` | Compares the files a change touched (read-only `gh pr view`, or `git diff --name-only`) with a brief's declared paths and the `kb/` pages that rest on them. |

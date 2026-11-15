@@ -1,6 +1,6 @@
 # Schemas
 
-Five file formats are versioned together by `schema_version` (see `version.json`):
+Six file formats are versioned together by `schema_version` (see `version.json`):
 
 | File | Format | Owned by |
 |---|---|---|
@@ -9,6 +9,7 @@ Five file formats are versioned together by `schema_version` (see `version.json`
 | `frontmatter.schema.json` | the block at the top of every `kb/` page | the team and the agent |
 | `work.schema.json` | the block at the top of every `work/<ID>/<kind>.md` artifact | the team and the agent; `approval`, `verification` and `completeness_check` are written only by scripts |
 | `finding.schema.json` | the block at the top of every `findings/F-NNNN.md` | agents raise findings with `scripts/findings.mjs new`; `decision` is written only by `findings.mjs decide`, at a terminal |
+| `ownership.schema.json` | the block at the top of every ownership note under `ownership/` | written by `scripts/own.mjs record`; `signed` is written only by `own.mjs sign` (or `work.mjs approve`), at a terminal. An optional `ownership:` block of `aik.config.yaml` is described in `config.schema.json` |
 
 The schemas are plain JSON Schema (draft-07 keywords), checked by a small validator in
 `scripts/lib/schema.mjs`. It understands only the keywords these files use, so keep new
