@@ -4,10 +4,10 @@ Each input type has one adapter. All adapters share one contract, so the knowled
 
 1. **Produce** a Markdown file with metadata in `sources/normalized/<id>.md`:
    frontmatter (`source_id`, `type`, `location`, `trust`, `fetched`, `commit` for repos, `meeting_date` for transcripts, `content_hash`, `adapter`), then the content as Markdown.
-2. **Record** the source in `sources/manifest.yaml`: `id`, `type`, `location`, `trust` tier, `commit` (repos), `fetched` date, `modified` date (when the content last actually changed), `content_hash`, `normalized` path, and a `reliability` verdict (`unverified` until someone spot-checks it).
+2. **Record** the source in `sources/manifest.yaml`: `id`, `type`, `location`, `trust` tier, `commit` (repos), `fetched` date, `modified` date (when the content last actually changed), `content_hash` (of the raw input), `normalized_hash` (of the normalized file as written; `lint-kb` refuses quotes against a file that no longer matches it), `normalized` path, and a `reliability` verdict (`unverified` until someone spot-checks it).
 3. **Never copy** code repositories into the workspace, and never write outside `sources/normalized/`, `sources/manifest.yaml`, `atlas.config.yaml` (its `sources` block) and `.atlas/local.yaml`.
 
-Skills read **only** `sources/normalized/` and the code repositories themselves.
+Skills read **only** `sources/normalized/` and the code repositories themselves. Pages cite lines of the normalized files with a verbatim quote, so **never edit a normalized file by hand**: fix the raw export and re-ingest.
 
 | Adapter | Status | Implemented as | Relies on | Default trust |
 |---|---|---|---|---|

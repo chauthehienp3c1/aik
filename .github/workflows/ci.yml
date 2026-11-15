@@ -24,7 +24,14 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Tests
         run: npm test
-      - name: Demo workspace passes the engine's own checks
+      - name: Demo workspace passes the engine's own checks (code citations unchecked, as in a workspace's CI)
         run: |
-          node examples/demo-workspace/scripts/doctor.mjs --workspace examples/demo-workspace --skip-tools
+          node examples/demo-workspace/scripts/doctor.mjs --workspace examples/demo-workspace --skip-tools --require-sources
           node examples/demo-workspace/scripts/lint-kb.mjs --workspace examples/demo-workspace
+      - name: Demo workspace passes with every code citation resolved against the fictional repo
+        run: |
+          rm -rf "$RUNNER_TEMP/demo" "$RUNNER_TEMP/pebble-api"
+          node examples/make-pebble-api.mjs "$RUNNER_TEMP/pebble-api"
+          cp -R examples/demo-workspace "$RUNNER_TEMP/demo"
+          printf 'repo_paths:\n  pebble-api: %s\n' "$RUNNER_TEMP/pebble-api" > "$RUNNER_TEMP/demo/.atlas/local.yaml"
+          node "$RUNNER_TEMP/demo/scripts/lint-kb.mjs" --workspace "$RUNNER_TEMP/demo" --require-checked

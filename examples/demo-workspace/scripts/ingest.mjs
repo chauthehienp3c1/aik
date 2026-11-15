@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util';
 import { loadManifest, saveManifest, loadLocal, saveLocal, resolveWorkspace, replaceTopLevelBlock, readYamlFile } from './lib/workspace.mjs';
 import { stringify } from './lib/yaml-lite.mjs';
 import { assertName, safeJoin, writeFileEnsured, today, isMain } from './lib/fs-safe.mjs';
+import { normalizedHash } from './lib/citations.mjs';
 import { SOURCE_TYPES, IMPLEMENTED_TYPES, TRUST_TIERS, DEFAULT_TRUST } from './lib/constants.mjs';
 
 const USAGE = `Usage:
@@ -85,7 +86,10 @@ export async function ingestSource(ws, type, input, opts) {
     adapter: type,
   };
   const out = safeJoin(ws, 'sources', 'normalized', `${id}.md`);
-  writeFileEnsured(out, `---\n${stringify(front)}---\n\n${res.markdown.replace(/\n*$/, '\n')}`);
+  const normalizedText = `---\n${stringify(front)}---\n\n${res.markdown.replace(/\n*$/, '\n')}`;
+  writeFileEnsured(out, normalizedText);
+  // Recorded so lint-kb can tell if the normalized file is edited after ingest (quotes are checked against it).
+  entry.normalized_hash = normalizedHash(normalizedText);
 
   manifest.sources = [...manifest.sources.filter((s) => s.id !== id), entry].sort((a, b) => a.id.localeCompare(b.id));
   saveManifest(ws, manifest);

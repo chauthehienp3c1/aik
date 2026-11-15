@@ -9,8 +9,8 @@ import { parse } from '../engine/scripts/lib/yaml-lite.mjs';
 const skillsDir = path.join(ROOT, 'engine', 'skills');
 const skills = fs.readdirSync(skillsDir);
 
-test('there are exactly the four skills, each a valid Cursor skill', () => {
-  assert.deepEqual(skills.sort(), ['atlas-ask', 'atlas-ingest', 'atlas-onboard', 'atlas-refresh']);
+test('there are exactly the five skills, each a valid Cursor skill', () => {
+  assert.deepEqual(skills.sort(), ['atlas-ask', 'atlas-ingest', 'atlas-onboard', 'atlas-refresh', 'atlas-verify']);
   for (const s of skills) {
     const text = fs.readFileSync(path.join(skillsDir, s, 'SKILL.md'), 'utf8');
     const m = /^---\n([\s\S]*?)\n---\n/.exec(text);

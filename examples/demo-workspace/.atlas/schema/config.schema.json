@@ -37,6 +37,13 @@
         "properties": { "target": { "enum": ["confluence", "docs-site"] } }
       }
     },
+    "grounding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inference": { "enum": ["forbid", "label"] }
+      }
+    },
     "refresh": {
       "type": "object",
       "additionalProperties": false,

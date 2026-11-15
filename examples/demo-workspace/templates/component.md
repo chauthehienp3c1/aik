@@ -7,7 +7,7 @@ sources:
   - repo: <source-id>
     paths: [<component/path/>]
 verified_at: { date: YYYY-MM-DD, commit: <hex-commit-hash> }
-evidence: verified
+evidence: verified            # verified only if every statement cites code or git history/PRs; otherwise documented-only
 ---
 
 # <Component name>
@@ -15,11 +15,13 @@ evidence: verified
 > <The same one-line summary.>
 
 <!-- Describe one component: its job, boundaries, what it talks to, how to run it, who owns it.
-     One flowchart showing the component and its direct neighbours (about a dozen nodes at most). -->
+     One flowchart showing the component and its direct neighbours (about a dozen nodes at most); every box and arrow
+     must be named in a cited statement below. The review banner is generated (sync-status.mjs).
+     Every paragraph, list item and table row ends with a footnote marker; definitions go in "Evidence". See templates/page.md. -->
 
 ## What it is responsible for
 
-<Two or three sentences. What it owns, and what it deliberately does not.>
+<Two or three sentences, each backed by a footnote. What it owns, as the code shows.> [^1]
 
 ## How it connects
 
@@ -30,24 +32,25 @@ flowchart LR
   This --> Other[Other service]
 ```
 
-| Neighbour | Direction | How (HTTP, queue, shared table, ...) | Evidence |
-|---|---|---|---|
-| ... | in / out | ... | Verified |
+| Neighbour | Direction | How (HTTP, queue, shared table, ...) |
+|---|---|---|
+| <neighbour named in the code> | in / out | <as the cited code shows> [^2] |
 
 ## Run it and test it
 
-<Commands as they actually work (mark which you ran). Never include credentials: say where they are configured.>
+<Commands as the repository's README, scripts or CI define them, each cited. Mark which you ran. Never include credentials: say where they are configured.> [^3]
 
 ## Who to ask
 
-<From commit and review history: names and what they know. Say this is from history.>
+<Names from commit and review history, each cited to the commit list or PR. Say what they worked on, not what they "know".> [^4]
 
 ## Open questions
 
-<Gaps, each also in [open-questions](../open-questions.md).>
+<Gaps, each as a question, also in [open-questions](../open-questions.md).>
 
 ## Evidence
 
-- **Verified** - <what you saw>: `<path>`
-- **Documented only** - <claim>: <doc>
-- **Inferred** - <claim>, because <evidence>
+[^1]: [<source-id>@<commit>] <path/to/file.ext>:<first>-<last>
+[^2]: [<source-id>@<commit>] <path/to/file.ext>:<first>-<last>
+[^3]: [<source-id>@<commit>] <path/to/file.ext>:<first>-<last>
+[^4]: [<source-id>] L<first>-<last> "<verbatim line from the repo snapshot's commit list>"

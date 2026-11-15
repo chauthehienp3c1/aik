@@ -116,6 +116,9 @@ export function setTopLevelScalar(text, key, value) {
   return text.replace(re, line);
 }
 
+/** How inferred statements are treated: 'forbid' (default; they become questions) or 'label'. */
+export const groundingMode = (config) => config.grounding?.inference ?? 'forbid';
+
 export function parseArgsOrExit(parseArgs, config, usage) {
   try {
     return parseArgs(config);

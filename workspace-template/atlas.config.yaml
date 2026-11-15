@@ -19,6 +19,12 @@ sources: []
 # Publish targets (one-way copies). None are implemented yet; see .atlas/publishers/.
 publish: []
 
+# How strictly pages stay within their sources.
+#   inference: forbid  (default) no statement in a kb/ page may be the agent's own inference; it becomes a question in kb/open-questions.md.
+#   inference: label   pages may contain statements labelled "**Inferred:**" (each still citing what it rests on).
+grounding:
+  inference: forbid
+
 refresh:
   # Pages not re-verified for this many days are listed as "aging" by check-stale.
   max_age_days: 90

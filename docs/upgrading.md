@@ -21,7 +21,7 @@ The authoritative list is `.atlas/engine.lock.json` in the workspace (path -> co
 
 ## Team-owned files (never touched)
 
-`kb/`, `roles/`, `sources/` (manifest, normalized, exports), `CHANGELOG.md`, `README.md`, `.github/workflows/`, `.gitignore`, and the team's values in `atlas.config.yaml`. The only lines of `atlas.config.yaml` the engine ever rewrites are `engine_version`, `schema_version` and the `sources:` block (when `ingest` registers a source); comments elsewhere are kept. One exception: a schema migration (none exist yet) may rewrite the file formats named in `engine/schema/README.md`; the upgrade prints what each migration did.
+`kb/`, `roles/`, `sources/` (manifest, normalized, exports), `CHANGELOG.md`, `README.md`, `.github/workflows/`, `.gitignore`, and the team's values in `atlas.config.yaml`. The only lines of `atlas.config.yaml` the engine ever rewrites are `engine_version`, `schema_version` and the `sources:` block (when `ingest` registers a source); comments elsewhere are kept. One exception: a schema migration may rewrite the file formats named in `engine/schema/README.md`; the upgrade prints what each migration did.
 
 Files that come from `workspace-template/` (workflows, README, `.gitignore`, role paths) are copied once by `init` and are the team's from then on; when the engine's templates change, the engine CHANGELOG says what to copy over by hand.
 
@@ -30,8 +30,19 @@ Files that come from `workspace-template/` (workflows, README, `.gitignore`, rol
 1. Reads the workspace lock and the engine checkout's version and schema version.
 2. Computes the plan: files to add, update, remove (files the lock lists that the new engine no longer ships), unchanged. With `--check` it prints the plan and exits 1 if anything would change.
 3. Saves any engine file that was **edited by hand** (its hash differs from the lock) under `.atlas/backup/<timestamp>/`, git-ignored, then replaces it.
-4. Runs schema migrations from the workspace's `schema_version` to the engine's, in order (`engine/schema/migrations/NNNN-from-A-to-B.mjs`; there are none yet).
-5. Restamps `engine_version` and `schema_version`, rewrites the lock, regenerates `kb/index.md`.
+4. Runs schema migrations from the workspace's `schema_version` to the engine's, in order (`engine/schema/migrations/NNNN-from-A-to-B.mjs`).
+5. Restamps `engine_version` and `schema_version`, rewrites the lock, refreshes the review-status banner of every page (`sync-status`), and regenerates `kb/index.md`.
 6. Leaves the result uncommitted. Review `git diff` and send it as a pull request.
 
 If a migration fails part-way, the workspace is a git repository: `git checkout . && git clean -fd .atlas` returns it to where it was (the lock is written last, so `atlas doctor` also reports the half-applied state).
+
+## Upgrading from 0.1.x to 0.2.0 (schema 1 to 2)
+
+0.2.0 adds claim-level citations, which existing pages do not have, so **this upgrade will make `lint-kb` fail on every filled-in page until it is re-cited.** That is deliberate: it is the check doing its job on content written without it. The migration (`0001-from-1-to-2.mjs`) does only what is safe to do mechanically:
+
+- adds `grounding: { inference: forbid }` to `atlas.config.yaml` (strict mode; set `label` to keep labelled inferences);
+- records `normalized_hash` for each source in `sources/manifest.yaml` from the normalized files **as they are now**, and sets the manifest's `schema_version: 2`. This trusts the files as found: if one was hand-edited before the upgrade, re-ingest it from the original;
+- adds `.atlas/verify/` to `.gitignore`;
+- **lists** the filled-in pages that have no citations and the pages marked `evidence: inferred`, so you know what to re-cite. It does not touch their text and does not invent citations.
+
+After the upgrade, run `/atlas-refresh` (re-cite each statement from the current sources, remove what no source supports, turn inferences into open questions) and then `/atlas-verify` on each page. `sync-status` adds the review banner to every page right away, saying plainly that nothing has been checked by a second agent or a person. Existing pages are drafts until then.

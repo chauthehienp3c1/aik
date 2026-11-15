@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { copyDemo, script, write, page, DEMO, node } from './helpers.mjs';
 
+const CITED = '\n# T\n\n> One line.\n\nCheckout rejects an empty cart and charges the order. [^1]\n\n## Evidence\n\n[^1]: [pebble-api@2d462c2] src/orders/checkout.ts:3-6\n';
+
 const GOOD_FM = `title: T
 summary: One line.
 roles: [developer]
@@ -12,9 +14,10 @@ sources:
 verified_at: { date: 2026-11-15, commit: 2d462c2 }
 evidence: verified`;
 
-function lintWith(files) {
+function lintWith(files, { sync = false } = {}) {
   const ws = copyDemo();
   for (const [rel, text] of Object.entries(files)) write(path.join(ws, rel), text);
+  if (sync) script(ws, 'sync-status.mjs');
   const r = script(ws, 'lint-kb.mjs');
   return { ...r, codes: [...r.stdout.matchAll(/\[([a-z-]+)\]/g)].map((m) => m[1]) };
 }
@@ -26,7 +29,7 @@ test('the demo workspace passes lint, doctor and the index check', () => {
 });
 
 test('a well-formed new page passes', () => {
-  const r = lintWith({ 'kb/flows/ok.md': page(GOOD_FM.replace('roles: [developer]', 'roles: [developer]\nkind: flow'), '\n# T\n\n> s\n\n## Evidence\n\n- **Verified** - x: `src/orders/checkout.ts`\n') });
+  const r = lintWith({ 'kb/flows/ok.md': page(GOOD_FM.replace('roles: [developer]', 'roles: [developer]\nkind: flow'), CITED) }, { sync: true });
   assert.match(r.stdout, /index-stale/); // new page not yet in the generated index: proves the index is checked
   assert.deepEqual(r.codes.filter((c) => c !== 'index-stale'), []);
 });
@@ -84,9 +87,10 @@ test('placeholders only need title, summary, roles and status', () => {
 
 test('--strict turns warnings into failure', () => {
   const ws = copyDemo();
-  write(path.join(ws, 'kb/x.md'), page(GOOD_FM, '\n# T\n\nno evidence section\n'));
+  write(path.join(ws, 'kb/x.md'), page(GOOD_FM, CITED.replace(/\n## Evidence[\s\S]*$/, '\n[^1]: [pebble-api@2d462c2] src/orders/checkout.ts:3-6\n')));
+  script(ws, 'sync-status.mjs');
   node([path.join(ws, 'scripts', 'build-index.mjs'), '--workspace', ws]);
-  assert.equal(script(ws, 'lint-kb.mjs').status, 0);
+  assert.equal(script(ws, 'lint-kb.mjs').status, 0, script(ws, 'lint-kb.mjs').stdout);
   assert.equal(script(ws, 'lint-kb.mjs', ['--strict']).status, 1);
 });
 

@@ -13,4 +13,4 @@ This page will hold: a diagram and short description of the main parts of the sy
 
 **Filled in by:** `/atlas-onboard` writes it once the code has been read; `/atlas-ask` extends it.
 
-When you fill it in: replace this text, remove `status: placeholder` from the frontmatter, and add `sources`, `verified_at` and `evidence` (see `templates/page.md`).
+When you fill it in: replace this text, remove `status: placeholder` from the frontmatter, add `sources`, `verified_at` and `evidence`, and cite a source for every statement (see `templates/page.md`). No sources registered yet? Ingest them first (`/atlas-ingest`); do not write a page from general knowledge.

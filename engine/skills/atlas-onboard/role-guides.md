@@ -1,49 +1,59 @@
 # Role guides for stage 3
 
 Pick the person's role. Do the "everyone" block too. Each bullet names the page that should hold the finding (paths are
-suggestions: reuse an existing page when one covers it). Every page: template from `templates/`, evidence labels, evidence section
-at the bottom, one diagram at most. If the kb already has a page, update it instead of adding a second.
+suggestions: reuse an existing page when one covers it). Every page: template from `templates/`, a footnote citation on every statement
+(definitions in the evidence section at the bottom), one diagram at most. If the kb already has a page, update it instead of adding a second.
+
+**What a guide asks you to find is not always something a page may say.** A page states only what a registered source states, with a citation (see
+`AGENTS.md`, "Grounding"). So where a guide below asks for a count, a rate, a ranking, a comparison or a judgement (ownership concentration, CI failure rate,
+"how consistent", "ranked by likelihood"), you may work it out and tell the person in chat, with the command that produced it so they can rerun it, but it does not go into a
+`kb/` page unless a source states it. Where a guide asks what you could only reason out, it becomes a question on `kb/open-questions.md`. A page that is thinner but true beats a
+rich page nobody can check.
 
 Stop after each numbered chunk and let the person steer.
 
 ## Everyone
 
 - The glossary (`kb/glossary.md`), the system map (`kb/system/map.md`), who owns what, and current priorities (`kb/current/`).
-- **Who owns what**: from `git shortlog -sn --since=1.year -- <path>` and PR reviewers per area. Describe knowledge concentration in
-  plain terms ("most changes to `payments/` in the last year are by two people"). Names come from history, not guesses.
+- **Who owns what**: cite a CODEOWNERS file or the repo snapshot's commit list for the names it shows. Counts from `git shortlog -sn --since=1.year -- <path>` and PR reviewers per area
+  are for the conversation (give the command), not for a page, unless the snapshot or another source contains them. Names come from history, never from guesses.
 - **Current priorities**: from the last 60-90 days of commits and PRs and the ticket backlog; mark which is which.
 
 ## Developer
 
 1. **Local setup, run, test, deploy**: find the real commands in README/Makefile/scripts/CI. **Verify the local commands by running
-   them where possible**; record which worked, with what versions, and what failed and how it was fixed. Explain how deployment works by
-   reading the CI/deploy definitions; **never deploy or touch shared environments**. -> `kb/delivery/local-setup.md`, `kb/delivery/release.md`.
+   them where possible** and tell the person what worked and what failed. The page states the commands as the README, scripts or CI define them (cited);
+   what happened when you ran them is a conversation fact, not a page fact. Explain how deployment works by
+   reading the CI/deploy definitions (cited); **never deploy or touch shared environments**. -> `kb/delivery/local-setup.md`, `kb/delivery/release.md`.
 2. **Code layout and where changes go**: what each top-level directory is for, and which directories a new endpoint / screen / job /
    migration / config change would touch. -> `kb/system/code-layout.md`.
 3. **One real request traced end to end** with file references at each hop (entry point, validation, business logic, persistence,
    outbound calls, response). Pick a request that matters to the product. -> `kb/flows/<name>.md` (`sequenceDiagram`).
 4. **Conventions the code actually follows**, one exemplar file each (error handling, logging, tests, naming, dependency injection,
-   API shape). Observe the majority pattern in recent code, not the style guide; where they differ, note it in `kb/doc-vs-code.md`.
+   API shape), each cited to the lines of the exemplar. Do not claim a pattern is "the majority" or "usual": cite the example and say it is an example. Where a
+   style guide and the example differ, note it in `kb/doc-vs-code.md` with both cited.
    -> `kb/delivery/conventions.md`.
 5. **How a change gets from branch to production**: branch naming, review rules, CI stages, environments, approvals, rollout and rollback.
    -> `kb/delivery/release.md`.
-6. **Gotchas**: fragile areas, high-churn files (`git log --since=90.days --name-only` counts), recent reverts and hotfixes
-   (`git log --grep=revert -i`, hotfix branches), flaky tests. -> `kb/risks-and-debt.md`.
+6. **Gotchas**, limited to what a source states: reverts and hotfixes in the commit list, TODO/FIXME comments, known-issue docs, skipped tests (each cited). Churn counts and "flaky"
+   judgements are for the conversation. -> `kb/risks-and-debt.md`.
 
 ## Tech lead
 
 1. **Architecture and boundaries**, including where the real structure differs from the diagrams: draw the system from code (imports,
    deployment config, service-to-service calls), then compare with documented diagrams and record differences in `kb/doc-vs-code.md`.
    -> `kb/system/map.md`, `kb/system/<component>.md`.
-2. **Key decisions and rationale**, each marked *recorded* (a decision record, ADR or PR description says so) or *inferred* (you reasoned
-   from code and history; say from what). One page per decision. -> `kb/decisions/NNNN-<slug>.md` (`templates/decision.md`).
-3. **Ownership and knowledge concentration** from commit history (bus-factor style: areas where one person wrote most of the code).
-   -> `kb/system/ownership.md`.
-4. **Delivery health**: release cadence (tags, deploys), CI reliability (failure rate of recent runs if `gh` is available), test coverage
-   *in practice* (what tests exist for the risky areas, not a coverage percentage alone). -> `kb/delivery/health.md`.
-5. **Incidents and fixes**: from hotfix PRs, reverts, postmortem docs (check them against code). -> `kb/risks-and-debt.md`.
-6. **Work in flight**: open PRs, active branches, in-progress tickets. -> `kb/current/in-flight.md`.
-7. **Debt and risk, ranked by likelihood and how soon** it would bite (a table: item, likelihood, when, evidence). -> `kb/risks-and-debt.md`.
+2. **Key decisions and rationale**, only as recorded: what the code shows, and what a decision record, ADR, PR description or transcript says about why (attributed, with a quote).
+   Where no source records the reason, the page says "no record of the reason was found" and the confirming question goes on `kb/open-questions.md` with a person to ask: do not reconstruct a
+   rationale from code and history, even a likely one. One page per decision. -> `kb/decisions/NNNN-<slug>.md` (`templates/decision.md`).
+3. **Ownership** as sources state it (CODEOWNERS, the commit list in the repo snapshot, PR authors and reviewers in a `github-pr` source), each cited. Concentration ("one person wrote most of it") is a count: give it in the conversation
+   with the command. -> `kb/system/ownership.md`.
+4. **Delivery health** from what the definitions say: tags, release workflows, CI stages and which tests exist for the areas in question, each cited. Failure rates and coverage judgements are for the conversation.
+   -> `kb/delivery/health.md`.
+5. **Incidents and fixes**: from hotfix PRs, reverts and postmortem docs (check them against code), each cited. -> `kb/risks-and-debt.md`.
+6. **Work in flight**: open PRs, active branches, in-progress tickets, each cited to the `github-pr` source or ticket export. -> `kb/current/in-flight.md`.
+7. **Debt and risk**: list the items a source states (TODO/FIXME, known-issue docs, reverts, skipped tests), each cited. Do not rank them by likelihood or timing: that is a judgement. If the person wants a ranking,
+   give it in the conversation and say it is your opinion; the team can add its own ranking to the page with its own criteria. -> `kb/risks-and-debt.md`.
 
 ## BA or product
 
@@ -53,20 +63,20 @@ Plain language, no code in the text, but keep the source references (in `## Evid
 2. **Business processes, step by step, with actors and rules**: who does what, in what order, what decides the outcome.
    -> `kb/domain/<process>.md` (`flowchart`, or `stateDiagram-v2` for a status lifecycle).
 3. **Business rules as implemented**, and where they differ from the requirements or docs (record in `kb/doc-vs-code.md`).
-   -> `kb/domain/business-rules.md` (a table: rule, where implemented, matches requirements?).
+   -> `kb/domain/business-rules.md` (a table: rule, where implemented; a mismatch with the requirements goes in `kb/doc-vs-code.md` with both sides cited).
 4. **User roles and permissions**: who can do what, as the code enforces it. -> `kb/domain/roles-and-permissions.md`.
 5. **What is built, partly built, and only planned**: cross-check tickets/backlog against code and feature flags.
-   -> `kb/domain/built-vs-planned.md` (a table with an evidence label per row).
+   -> `kb/domain/built-vs-planned.md` (a table: item, what the ticket/doc says, what the code shows; each cell cited).
 6. **Open questions for stakeholders**: decisions that need a business answer, with who could answer. -> `kb/open-questions.md`.
 
 ## Designer
 
 1. **User-facing surfaces and main journeys as implemented**: screens/pages/emails/notifications, and the main paths between them,
    from routes and components. -> `kb/flows/<journey>.md`.
-2. **The design system in practice**: components actually used (and how often), tokens, theming, where styles are ad hoc, how consistent it
-   is. -> `kb/system/design-system.md`.
+2. **The design system in practice**: the components, tokens and theming files that exist, each cited. How often a component is used, or how consistent the styling is, are counts and judgements:
+   for the conversation. -> `kb/system/design-system.md`.
 3. **States handled or missing**: for each main surface, which of empty / loading / error / permission-denied / offline are handled
-   (a table: surface x state, with evidence). -> `kb/system/ui-states.md`.
+   (a table: surface x state, each cell citing the code that handles it; a state with no handling code is a question, not a cell saying "missing"). -> `kb/system/ui-states.md`.
 4. **Where implementation differs from the design source** (Figma or similar, when accessible): record in `kb/doc-vs-code.md`.
 5. **Accessibility and responsive behaviour**, as far as code shows (labels, roles, focus handling, breakpoints). Say plainly that code
    alone cannot confirm actual accessibility. -> `kb/system/accessibility.md`.
@@ -80,8 +90,8 @@ Same spirit: what a tester needs in the first weeks, verified rather than assume
    what they actually cover. -> `kb/delivery/test-strategy.md`.
 2. **Environments and test data**: which environments exist, how to get access (describe the process; never copy credentials), how
    test data is created, what is shared and what is isolated. -> `kb/delivery/environments-and-data.md`.
-3. **Coverage gaps**: risky areas with little or no automated coverage. -> `kb/risks-and-debt.md`.
-4. **Flaky or high-risk areas**: from CI history, reverts, hotfixes, high-churn code. -> `kb/risks-and-debt.md`.
+3. **What the tests cover**: which test files exist for which areas, each cited. "Little or no coverage" is an absence: put it to the person in conversation, and as a question if it matters. -> `kb/risks-and-debt.md`.
+4. **Flaky or high-risk areas** only as sources state them: reverts and hotfixes in the commit list, skipped tests, known-issue docs, each cited. -> `kb/risks-and-debt.md`.
 5. **How defects flow**: where they are reported, triaged, fixed, verified, released; who decides severity. -> `kb/delivery/defect-flow.md`.
 6. **Acceptance and business rules to test against**, linking to the domain pages. -> link to `kb/domain/`.
 

@@ -7,7 +7,7 @@ sources:
   - repo: <source-id>
     paths: [<entry/point/>, <other/relevant/path/>]
 verified_at: { date: YYYY-MM-DD, commit: <hex-commit-hash> }
-evidence: verified
+evidence: verified            # verified only if every statement cites code or git history/PRs; otherwise documented-only
 ---
 
 # <Flow name>
@@ -15,11 +15,13 @@ evidence: verified
 > <The same one-line summary.>
 
 <!-- A flow page traces one end-to-end path. Name the actors, then the steps, then what goes wrong.
-     One sequenceDiagram, about a dozen participants and messages at most; split by sub-flow beyond that. -->
+     One sequenceDiagram, about a dozen participants and messages at most; split by sub-flow beyond that.
+     Every participant and message must be named in a cited statement below; the review banner is generated (sync-status.mjs).
+     Every paragraph, list item and table row ends with a footnote marker; definitions go in "Evidence". See templates/page.md. -->
 
 ## Who and what is involved
 
-<Plain-language list of actors and systems. Link terms to the glossary.>
+- <Actor or system, as the code or source names it.> [^1]
 
 ## The happy path
 
@@ -34,20 +36,21 @@ sequenceDiagram
   API-->>U: response
 ```
 
-<A numbered walkthrough of the same steps, in words, with the business rule at each step.>
+1. <Step, with the business rule at that step, as the code states it.> [^1]
+2. <Next step.> [^2]
 
 ## Where it can fail
 
-| Step | Failure | What happens | Evidence |
-|---|---|---|---|
-| ... | ... | ... | Verified |
+| Step | Failure | What happens |
+|---|---|---|
+| <step> | <failure the code handles or raises> | <what the cited code does> [^3] |
 
 ## Open questions
 
-<Gaps, each also in [open-questions](../open-questions.md) with who to ask.>
+<Gaps, each as a question, also in [open-questions](../open-questions.md) with who to ask.>
 
 ## Evidence
 
-- **Verified** - <step N>: `<path/to/file.ext>` (<function>)
-- **Documented only** - <claim>: <doc>
-- **Inferred** - <claim>, because <evidence>
+[^1]: [<source-id>@<commit>] <path/to/file.ext>:<first>-<last>
+[^2]: [<source-id>@<commit>] <path/to/file.ext>:<first>-<last>
+[^3]: [<source-id>@<commit>] <path/to/file.ext>:<first>-<last>

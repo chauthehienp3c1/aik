@@ -1,49 +1,54 @@
 ---
 title: <Decision as a short statement, e.g. "Kitchen tickets go through a queue">
-summary: <One line: what was decided and why, and whether that is recorded or inferred.>
+summary: <One line: what was decided, and where it is recorded.>
 roles: [tech-lead, developer]
 kind: decision
 sources:
   - repo: <source-id>
     paths: [<where the decision shows up in code>]
+  # - transcript: <source-id>       # or markdown / github-pr: wherever the decision or its reason is recorded
 verified_at: { date: YYYY-MM-DD, commit: <hex-commit-hash> }
-evidence: inferred            # recorded in a decision record/PR -> documented-only or verified; reasoned from code and history -> inferred
+evidence: documented-only     # documented-only when the reason comes from a doc, PR or transcript; verified only if every statement cites code or git history/PRs
 ---
 
 # <Decision>
 
 > <The same one-line summary.>
 
-<!-- One page per decision. The most important line is the status: was this decision written down by the team (recorded),
-     or are you reconstructing it from code and history (inferred)? A reconstructed rationale is a hypothesis: say so,
-     and put the confirming question on the open-questions list with a person to ask. -->
-
-**Status:** <Recorded in <where> | Inferred from <evidence>>
+<!-- One page per decision. State only what the sources record: what the code shows (cited to code), and what a record says about WHY
+     (cited to the doc, PR or transcript with a verbatim quote, attributed: "In the 3 Sep sync, Ada said ..."). If no source records the reason,
+     do NOT reconstruct one. Write "No record of the reason was found", and put the question on open-questions.md with a person to ask.
+     This template has no "inferred" status: reasoning from code and history belongs in a question, not in the page (see AGENTS.md rule 4).
+     Every paragraph, list item and table row ends with a footnote marker; definitions go in "Evidence". See templates/page.md. -->
 
 ## What was decided
 
-<One paragraph, in plain language.>
+<One paragraph, in plain language, of what the code shows.> [^1]
 
-## Why
+## Why, as recorded
 
-<The reasons, as recorded, or as inferred (with the reasoning).>
+<The reason as a source states it, attributed and cited, with the quote in the footnote. Or: "No record of the reason was found in the registered sources." Nothing else.> [^2]
 
-## Alternatives that were (or could have been) considered
+## Alternatives the record mentions
 
-| Alternative | Why not (recorded or inferred) |
+| Alternative | What the record says about it |
 |---|---|
-| ... | ... |
+| <only alternatives named in a source> | <as the source states it> [^2] |
 
 ## What it means today
 
-<Consequences visible in the code and the team's work. Link to the component and flow pages it shapes.>
+- <A consequence visible in the code, as the cited lines show.> [^1]
 
 ## Who to ask
 
-<Who made or reviewed the change, from history. If the rationale is inferred, name the person to confirm it with.>
+<Who wrote the change (from the commit list) or who stated the reason (the speaker or author). Cited.> [^3]
+
+## Open questions
+
+<The confirming question, also in [open-questions](../open-questions.md) with the person to ask.>
 
 ## Evidence
 
-- **Verified** - <where the decision shows up in code>: `<path>`
-- **Documented only** - <the record, if any>: <ADR / PR / doc>
-- **Inferred** - <the rationale>, because <evidence>
+[^1]: [<source-id>@<commit>] <path/to/file.ext>:<first>-<last>
+[^2]: [<source-id>] @<HH:MM:SS> "<verbatim quote of what was said>"
+[^3]: [<source-id>] L<first>-<last> "<verbatim line from the commit list>"

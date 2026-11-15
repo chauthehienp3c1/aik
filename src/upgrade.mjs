@@ -115,7 +115,9 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
   fs.writeFileSync(cfgFile, cfgText);
   const files = Object.fromEntries([...nextHashes.entries()].sort(([a], [b]) => a.localeCompare(b)));
   writeFileEnsured(safeJoin(ws, LOCK_PATH), JSON.stringify({ engine_version: info.version, schema_version: info.schemaVersion, files }, null, 2) + '\n');
-  execFileSync(process.execPath, [path.join(ws, 'scripts', 'build-index.mjs'), '--workspace', ws], { stdio: 'pipe' });
+  for (const script of ['sync-status.mjs', 'build-index.mjs']) {
+    if (fs.existsSync(path.join(ws, 'scripts', script))) execFileSync(process.execPath, [path.join(ws, 'scripts', script), '--workspace', ws], { stdio: 'pipe' });
+  }
   for (const a of actions) log(`  migration: ${a}`);
   log(`Upgraded to ${info.version}. Review with \`git diff\`, then commit it as a pull request.`);
   if (plan.edited.length) log(`Hand-edited engine files were saved under ${path.relative(ws, backupDir)}/ (git-ignored).`);

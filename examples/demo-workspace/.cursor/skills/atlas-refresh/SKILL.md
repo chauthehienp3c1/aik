@@ -10,7 +10,8 @@ The knowledge base is only useful while it is true. Sources move (code changes, 
 checked against (`verified_at` and `sources[].paths`), so we can tell which pages might be wrong without re-reading everything. This skill does the re-checking,
 only where it is needed, and packages the result as a change a teammate can review, because a refresh is itself a claim that things are still true.
 
-`AGENTS.md` governs the standards. In particular: re-verification means looking at the code (or the source) again, not rereading the page and agreeing with it.
+`AGENTS.md` governs the standards. In particular: re-verification means looking at the code (or the source) again, not rereading the page and agreeing with it. Concretely, every statement on a refreshed page is **re-cited**: its footnote is rewritten from the current source (new commit, new lines, a quote copied from the current text), and a second
+agent (`atlas-verify`) checks the result. Changing a citation's commit number without re-reading the code is the cheap way to make a stale page look fresh; the verifier exists to catch it, and you are not allowed to be that verifier.
 
 ## 1. Get the report
 
@@ -30,11 +31,11 @@ For each page in the report, in order of how many readers depend on it (use the 
 
 1. **See what changed.** For repo sources: `git -C <clone> diff <old-commit>..HEAD -- <paths>` (and `git log` for intent: commit messages and PRs tell you why).
    For documents: compare the new normalized file with what the page says.
-2. **Re-check each claim the changes could touch** against the code or source, as you would when writing the page fresh. Keep the page's structure; change only what is
-   now wrong or incomplete.
-3. **Update the evidence.** If a claim is no longer verifiable, downgrade its label (Verified -> Documented only or Inferred) or move it to `kb/open-questions.md`; do not leave
-   it standing with its old label. A claim that no longer holds is corrected; one that vanished is removed.
-4. **Re-stamp** `verified_at` with today's date and the repo's current commit (`git -C <clone> rev-parse HEAD`) **only when you re-checked the whole page**. If you only checked part of it, leave
+2. **Re-check each statement the changes could touch** against the code or source, as you would when writing the page fresh, using `node scripts/cite.mjs` to find the current lines. Keep the page's structure; change only what is
+   now wrong or incomplete. A statement whose citation no longer resolves (the quote is gone, the lines moved, the file was deleted) is not "stale wording": the source no longer says it.
+3. **Update the evidence.** If a statement is no longer supported by a source, **remove it** or move the question to `kb/open-questions.md`; do not leave it standing, and do not weaken it to "was". If a statement now rests only on a doc, the page becomes `documented-only`. A statement that no longer holds is
+   corrected; one that vanished is removed. Never turn a gap into an inference to keep a page whole: the gap is a question.
+4. **Re-stamp** `verified_at` with today's date and the repo's current commit (`git -C <clone> rev-parse HEAD`) **only when you re-checked the whole page**, and re-cite every code citation at that commit (the linter requires it). If you only checked part of it, leave
    the stamp, and say in the page which part is newly checked. A stamp is a promise that the page was checked at that point; do not make it cheaply.
 5. If a page's subject was removed from the system, retire the page (delete it, and note it in the changelog) rather than leaving a description of something that no longer exists.
    Fix links to it.
@@ -45,7 +46,8 @@ Do not touch pages that are not in the report unless you notice they are wrong; 
 
 ## 3. Regenerate and record
 
-1. `node scripts/build-index.mjs` then `node scripts/lint-kb.mjs`; fix everything reported.
+1. Run the `atlas-verify` skill on every page you changed (a separate agent checks the new text against the sources; you may not check your own refresh). Then `node scripts/sync-status.mjs`, `node scripts/build-index.mjs` and `node scripts/lint-kb.mjs`; fix everything reported.
+   Editing a page voids its earlier second-agent check and human review (the banner says so), which is why the pull request needs a person to run `node scripts/review.mjs` on pages that matter.
 2. `node scripts/check-stale.mjs` again: the pages you re-verified should be gone from the report. If one is still listed, you either did not re-stamp it or the cause is
    something else (read the reason).
 3. Update `CHANGELOG.md`: convert `## Unreleased` into a dated entry (and start a fresh empty `## Unreleased` above it):
@@ -74,3 +76,5 @@ The workspace is a git repository, and a refresh is meant to be a pull request t
 The weekly GitHub workflow runs `check-stale` in CI, where the team's code repositories are **not checked out**. It can therefore report: pages whose source documents changed after
 they were verified, pages whose repo commit differs from the manifest's commit (as "possibly stale"), pages citing unknown sources, and pages not verified for a long time. It cannot see new
 commits in a code repo that nobody has re-ingested. That is why a person (or you) re-ingests repos before a refresh, and why a quiet weekly report is not proof that nothing changed.
+For the same reason `lint-kb` in CI reports code citations as **unchecked** (it cannot open the code), not as passed: run `node scripts/lint-kb.mjs --require-checked` locally with your clones registered to resolve them. Citations to documents, transcripts and PRs are checked in CI, including against edits
+to the normalized files.

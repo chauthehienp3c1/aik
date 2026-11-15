@@ -9,3 +9,6 @@ sources/exports/*
 
 .DS_Store
 node_modules/
+
+# Verification packets and reports (atlas-verify): regenerated, not committed.
+.atlas/verify/

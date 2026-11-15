@@ -24,6 +24,7 @@
           "modified": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "patternHint": "YYYY-MM-DD" },
           "content_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
           "normalized": { "type": "string" },
+          "normalized_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
           "ai_generated": { "type": "boolean" },
           "reliability": { "enum": ["reliable", "mixed", "stale", "unverified"] },
           "reliability_note": { "type": "string" },

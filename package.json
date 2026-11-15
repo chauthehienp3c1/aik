@@ -1,6 +1,6 @@
 {
   "name": "team-atlas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Engine for team knowledge bases: Cursor skills, scripts, templates and a small CLI. Contains no company content.",
   "private": true,
   "type": "module",

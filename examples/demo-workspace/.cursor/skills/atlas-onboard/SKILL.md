@@ -10,13 +10,15 @@ A person has joined a team that already has a lot of material: code, pull reques
 large amount of documentation, much of it AI-generated, so fluent but of unknown accuracy. Your job is to get them
 productive quickly *and* leave the workspace knowledge base better than you found it, so the next person starts further ahead.
 
-Read `AGENTS.md` first if it is not already in context: the trust order, evidence labels and page style there apply to
+Read `AGENTS.md` first if it is not already in context: the trust order, grounding rules and page style there apply to
 everything below. The reasoning behind the main rules, so you can handle cases this skill does not cover:
 
 - **Code is the highest source, and docs are claims.** New joiners believe what they read and repeat it to the team. A doc that
   sounds right but describes last year's system does more harm than no doc. So you verify before you assert.
 - **Gaps become questions, not guesses.** "I could not find this" is useful and honest; a plausible invention is not. Put gaps on
   `kb/open-questions.md`, with a suggested person to ask (who wrote or reviewed the code).
+- **A page contains only what a registered source states, with a citation.** Not your reasoning, not what a system like this usually does, not a summary of your impressions. The person will repeat what they read here to the team, so a
+  fluent sentence with no source behind it is the most expensive thing you can write. `AGENTS.md` ("Grounding") has the rules and the citation format; a script checks them and a second agent verifies the rest.
 - **Stop at the end of each stage.** The person knows things you do not (what they care about, what they already know). Let them steer.
 - **Wide and shallow first, deep only where their role and first task need it.** Ten shallow-but-true pages beat one deep tangent.
 
@@ -29,6 +31,9 @@ everything below. The reasoning behind the main rules, so you can handle cases t
    - **Knowledge base has content**: a previous joiner or the team has been here. Follow "When the knowledge base already has
      content" at the end, instead of re-investigating from scratch.
 3. Check the tools: `node scripts/doctor.mjs`. Missing tools matter only for the sources the person actually has.
+4. **No sources, no pages.** Run `node scripts/doctor.mjs --require-sources`. If it fails (nothing is registered), you may still do the intake and help register sources with the `atlas-ingest` skill, but **write no page under `kb/`** until at
+   least one source is registered, and say so plainly. If the person has nothing to ingest yet, tell them what could be (a local clone of the team's code, exports of design docs, meeting transcripts, pull requests) and stop here. Never produce a
+   plausible-looking orientation from general knowledge of the domain, the team's name, or the contents of this skill.
 
 ## Intake
 
@@ -57,14 +62,14 @@ Inventory what exists: code repos, doc sets, tickets, transcripts, PRs. Then jud
 
 Report which docs are worth reading, which are stale, which to ignore, and what could not be accessed. Record each verdict with
 `node scripts/ingest.mjs mark <source-id> --reliability reliable|mixed|stale|unverified --note "<what you checked>"`, and
-record every contradiction you found in `kb/doc-vs-code.md` (what the doc says, what the code does, where each was seen, and
+record every contradiction you found in `kb/doc-vs-code.md` (what the doc says and what the code does, each side cited, and
 who to ask whether the doc is stale or the code is unfinished).
 
 **Stop.** Present the inventory and verdicts; ask whether to continue or adjust.
 
 ## Stage 2: One-page orientation, readable in ten minutes
 
-Write `kb/orientation.md` (use `templates/page.md`, `kind: overview`). It covers:
+Write `kb/orientation.md` (use `templates/page.md`, `kind: overview`). Every paragraph, list item and table row carries a footnote citation (find locations with `node scripts/cite.mjs`, copy quotes from its output, never from memory). It covers only what the sources state:
 
 - what the product does and for whom
 - the main parts and how they connect
@@ -73,11 +78,11 @@ Write `kb/orientation.md` (use `templates/page.md`, `kind: overview`). It covers
 - the vocabulary heard in meetings
 
 with **one flowchart**. Also create or extend `kb/glossary.md` (terms as the team uses them, one line each, linked to where they matter)
-and `kb/system/map.md` (flowchart of the main parts) if you have verified enough to draw them. Vocabulary from meeting transcripts is
-fine for the glossary, but mark a term "heard in meetings" until the code confirms it.
+and `kb/system/map.md` (flowchart of the main parts) only if every box and arrow is named in a cited statement on the page. Vocabulary from meeting transcripts can go in the glossary as what was said ("the team says X, in the 3 Sep sync", cited with the
+transcript time), not as a definition, until the code or a doc confirms it; a name or number that appears only in a transcript is a likely speech-to-text error, so confirm it elsewhere before stating it.
 
 For "what the team is working on now", use git history and PRs first (they show what is actually active), tickets second (intent),
-and transcripts last (discussion). Say which is which.
+and transcripts last (discussion). Say which is which, citing each (the repo snapshot's commit list, a PR, a ticket export, a transcript turn). Do not summarise a direction or theme the sources do not state.
 
 **Stop.** Ask whether the orientation matches the person's expectations and where they want to go deeper.
 
@@ -91,13 +96,15 @@ General rules for this stage:
 
 - Prefer **verifying by doing** where it is safe: run local build and test commands to confirm they work. Never deploy, never migrate a
   shared database, never touch shared environments.
-- Every claim gets an evidence label and a source in the page's `## Evidence` section. Set `verified_at` (date and repo commit)
-  and `sources[].paths` so `check-stale` can notice when it ages.
+- Every statement gets a footnote citation, defined in the page's `## Evidence` section. Set `verified_at` (date and repo commit), cite code at that commit, and list
+  `sources[].paths` so `check-stale` can notice when it ages. The page's `evidence:` label follows from the citations (`AGENTS.md`, rule 5).
+- What you work out rather than read (counts, rankings, "it looks like", why something was probably done) does not go on a page. Tell the person in the conversation, labelled as your reading, and put what is worth confirming on
+  `kb/open-questions.md` as a question with a person to ask.
 - Write the findings into `kb/` as pages (not only into the chat) so they outlive this conversation. Use the templates, one
   Mermaid diagram per page at most, of the fixed type for the page kind.
 - Create `roles/<role>.md` as a reading path: an ordered list of links into `kb/` with one line on why each matters. Never copy
   content into it. If the role already has a path, extend it only with what this person's role needs.
-- Things only people know (why, what is about to change) go on `kb/open-questions.md` with a suggested person to ask.
+- Things only people know (why, what is about to change) go on `kb/open-questions.md` with a suggested person to ask. A decision page states the reason only if a source records it (attributed, quoted); otherwise it says no record was found.
 
 Work in this order and **stop after each chunk** the role guide defines (not after every page): the person's time budget from the
 intake decides how many chunks you do now.
@@ -109,10 +116,16 @@ Cover: the code and docs it touches; the pattern similar past changes followed (
 could go wrong (fragile areas, coupling, hidden dependencies, tests that cover it and tests that do not). Keep this in the conversation unless
 parts are useful to everyone, in which case put those parts in the relevant `kb/` page.
 
+## Before anything is proposed: verify
+
+You wrote these pages, so you cannot check them. For **every page you added or changed** (including open-questions, glossary and doc-vs-code entries), run the `atlas-verify` skill: a separate agent checks each statement and diagram element against the
+cited text, and whatever is not supported is removed or becomes a question. Do this after each stage's pages are written, before presenting them as ready or offering them for commit. If you cannot start a separate agent, say so and leave the pages unverified; their banner then says
+"second-agent check: not done". Never tell the person a page is verified, or reviewed by a human, beyond what its banner says.
+
 ## After the walk-through: questions and answers
 
-Stay available for questions in Q&A mode: answer with evidence and labels, and write anything new back to the knowledge base
-(the `atlas-ask` skill describes how). If the person asks to be tested, ask **five questions** about what they should know by now,
+Stay available for questions in Q&A mode: answer only from the sources, with citations; say "the sources do not say" when they do not, and add the question to `kb/open-questions.md`; mark general background as such and keep it out of statements about the team's system
+(`AGENTS.md`, rule 9). Write anything new back to the knowledge base (the `atlas-ask` skill describes how). If the person asks to be tested, ask **five questions** about what they should know by now,
 drawn from the pages you built, one at a time, then correct their answers with references (file paths or page links). Do not hint
 at answers beforehand, and say when an answer is genuinely uncertain in the knowledge base rather than pretending it is settled.
 
@@ -128,12 +141,14 @@ A previous joiner or the team has been here. The pages are an asset and also a l
 3. Add **only** what this role needs and is missing, using stage 3's role guide as a checklist rather than a script.
 4. Still do the intake, and still stop at the end of each stage; the stages become shorter because you are reading, not discovering.
 5. Do not delete other people's pages. If a page is wrong, correct it and note the correction in `CHANGELOG.md`; if you cannot tell,
-   put the doubt on `kb/open-questions.md`.
+   put the doubt on `kb/open-questions.md`. Pages written before citations existed (a workspace upgraded from engine 0.1) fail the linter until each statement is cited: treat them as drafts to re-cite with `atlas-refresh`, not as sources.
+6. Pages that a person has reviewed (their banner says so) are the team's most trusted content: change them only with a reason, and expect the change to need review again.
 
 ## Finish
 
-- `node scripts/build-index.mjs` then `node scripts/lint-kb.mjs`; fix everything it reports.
+- `atlas-verify` has passed on every page you added or changed (or you have said it could not be run).
+- `node scripts/sync-status.mjs`, `node scripts/build-index.mjs` then `node scripts/lint-kb.mjs`; fix everything it reports.
 - Add entries under `## Unreleased` in `CHANGELOG.md` for the pages you added or changed.
-- Offer to put the changes on a branch (`atlas/onboard-<name>`) and commit them, for a current team member to review as a pull request.
+- Offer to put the changes on a branch (`atlas/onboard-<name>`) and commit them, for a current team member to review as a pull request. The reviewer confirms pages with `node scripts/review.mjs` (you never run it).
   Do not push or open the PR unless asked.
-- Tell the person what you could not verify and what is on the open-questions list.
+- Tell the person what you could not verify, what you removed or turned into questions because the sources did not support it, and what is on the open-questions list. Say which pages are still unreviewed by a human: all of them, until a teammate runs the review.

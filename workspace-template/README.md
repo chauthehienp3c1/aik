@@ -4,9 +4,9 @@ A shared, checked-in understanding of the system the {{team}} team builds: how i
 and what is still unknown. It exists so that a new member can catch up fast, and so that current members keep one trustworthy picture instead of
 scattered, ageing documents.
 
-Everything here is Markdown (with Mermaid diagrams) in git. Pages say how sure they are: **Verified** (seen in code, tests or config),
-**Documented only** (a doc says so), or **Inferred** (reasoned, with the evidence stated). Anything nobody could find out is on the
-[open questions](kb/open-questions.md) list instead of being guessed.
+Everything here is Markdown (with Mermaid diagrams) in git. **Every statement in a page cites a source** (a footnote pointing at code and lines, or at a quoted passage of a document, transcript or pull request), pages are labelled **Verified**
+(every statement rests on code or git history) or **Documented only** (some rest on a document or transcript), and anything nobody could find out is on the [open questions](kb/open-questions.md) list instead of being guessed.
+Under each page's title, a banner says exactly how far the page has been checked: by a second agent, and by a person. Nobody can promise a language model never invents anything; this setup makes an invented statement hard to get in, and makes it visible when it has not been confirmed.
 
 > **Current state of this workspace:** created with team-atlas {{engine_version}} on {{date}}. The pages under `kb/` are **placeholders until someone fills them in**;
 > nothing here has been checked yet. Start with `/atlas-onboard`.
@@ -26,17 +26,19 @@ Everything here is Markdown (with Mermaid diagrams) in git. Pages say how sure t
 
 | I want to... | Do this |
 |---|---|
-| Ask how something works | **`/atlas-ask`** (or just ask in a Cursor chat in this folder). It checks the knowledge base, then the sources, answers with evidence labels, and writes what it learned back as a new or updated page. |
+| Ask how something works | **`/atlas-ask`** (or just ask in a Cursor chat in this folder). It answers only from the sources, with citations, says so when the sources do not contain the answer (and records the question), and writes what it learned back as a new or updated page. |
+| Check a page independently | **`/atlas-verify`**. A separate agent checks every statement and diagram element against the text it cites. The other skills run it before proposing changes. |
 | Add a source (repo, doc, transcript, PRs) | **`/atlas-ingest`**. Put raw files in `sources/exports/` first. See [adapters](.atlas/adapters/README.md) for what each input type needs. |
 | Bring stale pages up to date | **`/atlas-refresh`**. It uses `node scripts/check-stale.mjs` to find what is out of date and re-verifies only those pages. |
 | Fix or add a page by hand | Copy a template from [`templates/`](templates/), fill the frontmatter, then run the two commands below. |
-| Review someone's change | Every change is a pull request. Check the evidence labels and `## Evidence` section, spot-check a claim or two, check `CHANGELOG.md`. |
+| Review someone's change | Every change is a pull request. Open the citations on a few statements and check they say what the page says, look at the page's review banner, check `CHANGELOG.md`. Then confirm pages you have checked: `node scripts/review.mjs kb/<page>.md` (in a terminal; it asks you to type the page title). |
 
 After any edit to `kb/`:
 
 ```bash
+node scripts/sync-status.mjs   # refreshes the review banner under each page title
 node scripts/build-index.mjs   # regenerates kb/index.md from page frontmatter
-node scripts/lint-kb.mjs       # frontmatter, links, diagrams, secrets, index freshness
+node scripts/lint-kb.mjs       # citations, frontmatter, links, diagrams, secrets, index freshness
 ```
 
 Refreshes and ingests are meant to go through a **pull request** that a current team member reviews. The agent prepares the branch; it does not push or merge unless you ask.
@@ -44,9 +46,18 @@ CI runs [lint on every pull request](.github/workflows/atlas-lint.yml) and a [we
 
 ### What the checks do and do not tell you
 
-- `lint-kb` verifies structure: frontmatter against the schema, evidence rules (a "verified" page must cite a repo; a repo source needs a commit), roles and sources exist, internal
-  links resolve, diagrams are of the allowed type for the page kind and not oversized, nothing resembles a common secret, the index is current.
-  It does **not** verify that a diagram renders (only `lint-kb --mermaid-cli`, with the Mermaid CLI installed, does), that any claim is true, or that a "verified" page really was checked. That is review's job.
+Three layers, each catching what the one before cannot:
+
+| Layer | What it checks | What it cannot check |
+|---|---|---|
+| **Script** (`lint-kb`, runs on every pull request) | Every paragraph, list item, table row and code block has a citation. Each citation points at a real source, a real file (unedited since ingest), a line range, pull request or transcript time that exists, and a quote that appears word for word in the cited place; code citations exist at their commit (when a clone is registered). Every box and arrow in a diagram is named in a cited statement. No inferred statements (strict mode). Structure, links, secrets. | That the quote *supports* the sentence. That a source is itself right. |
+| **Second agent** (`/atlas-verify`) | An independent agent, given only the page and the cited text, judges each statement (supported / partly / not supported) and each diagram box and arrow. Anything not supported is removed or becomes a question. | It is a language model: it can misjudge a paraphrase in either direction. It checks nothing the page omits. |
+| **Human** (`node scripts/review.mjs`) | A teammate read the page and spot-checked it. The page then says who and when. | A person can also be wrong or in a hurry. Any later edit voids the review, shown in the banner. |
+
+Residual risks: a paraphrase the second agent misjudges; a source that is itself wrong (the trust order and `kb/doc-vs-code.md` exist for this: code outranks documents); and everything the knowledge base simply leaves out.
+
+- `lint-kb` does **not** verify that a diagram renders (only `lint-kb --mermaid-cli`, with the Mermaid CLI installed, does).
+- **In CI, code citations cannot be opened**, because the code repos are not checked out. `lint-kb` reports them as *unchecked* in its summary, never as passed; run `node scripts/lint-kb.mjs --require-checked` locally with your clones registered to resolve them.
 - The **weekly check runs in CI where the team's code repos are not checked out**. It reports documents that changed after pages were verified, repo commits that differ from the manifest's, unknown sources and
   pages not re-verified in 90 days. It cannot see new commits in a repo until someone re-ingests it, so a quiet report is not proof nothing changed. Run `node scripts/check-stale.mjs` locally, with your clones registered, for confirmed answers.
 
@@ -81,9 +92,13 @@ Engine version here: **{{engine_version}}** (`engine_version` in `atlas.config.y
 
 | Command | What it does |
 |---|---|
-| `node scripts/doctor.mjs` | Checks config, engine files, manifest, `.gitignore`, and the tools adapters need |
+| `node scripts/doctor.mjs [--require-sources]` | Checks config, engine files, manifest, `.gitignore`, and the tools adapters need |
 | `node scripts/build-index.mjs [--check]` | Regenerates (or checks) `kb/index.md` |
-| `node scripts/lint-kb.mjs [--strict] [--mermaid-cli]` | Lints the knowledge base |
+| `node scripts/lint-kb.mjs [--strict] [--require-checked] [--mermaid-cli]` | Lints the knowledge base, including citations |
+| `node scripts/sync-status.mjs [--check]` | Refreshes the review-status banner under each page title |
+| `node scripts/cite.mjs show\|find\|code ...` | Finds the exact lines, PR numbers and timestamps to cite |
+| `node scripts/verify-packet.mjs <page>` / `verify-stamp.mjs <page> --report ...` | Used by `/atlas-verify` |
+| `node scripts/review.mjs <page>` | A person records that they reviewed a page (interactive terminal only) |
 | `node scripts/check-stale.mjs [--format markdown\|json]` | Lists pages out of date relative to their sources |
 | `node scripts/ingest.mjs <type> <input> --id <id>` | Registers and normalizes a source (`--help` for all adapters) |
 

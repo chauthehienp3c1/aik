@@ -14,6 +14,10 @@ as far as they are concerned.
 `AGENTS.md` has the trust order. Remember why it matters here: a source's tier decides how its claims are treated, and an AI-generated or undated
 document is a set of claims to check, however fluent.
 
+**Ingest is also what makes citations checkable.** Pages cite lines of `sources/normalized/<id>.md`, with a verbatim quote, and the manifest records a hash of that file at ingest (`normalized_hash`). `lint-kb` refuses a quote against a normalized file that no longer matches its hash, so
+a source cannot be quietly edited to agree with a page. Never edit a normalized file by hand: fix the problem in the export and re-ingest. Re-ingesting changed content changes the hash, and pages that quoted the old text will fail lint until they are re-checked, which is the intended
+way for a changed source to reach the pages built on it.
+
 ## Choose the adapter
 
 | The thing you have | Adapter | How | Needs |
@@ -46,8 +50,8 @@ Check the tools with `node scripts/doctor.mjs` if you are unsure.
    will record only its file name.
 4. **Read what was produced.** Open `sources/normalized/<id>.md` and the new manifest entry. Check the adapter's notes it printed (truncated PRs, no text
    extracted from a scanned PDF, uncommitted changes in a repo). If the extraction is poor (garbled tables, empty text), say so and consider an alternative route
-   (export to Markdown from the source tool). **Check the file for secrets or personal data** before it is committed; if there are any, remove them from the
-   normalized file or do not commit it, and tell the user.
+   (export to Markdown from the source tool). **Check the file for secrets or personal data** before it is committed. If there are any, remove them from the raw export and re-ingest (so the recorded hash matches), or do not commit the normalized file, and tell the user.
+   Do not redact the normalized file in place: the lint will then report it as edited after ingest.
 5. **Judge reliability by spot-checking** (skip for `repo`, which is the reference for the others):
    - Pick five to ten specific claims (file paths, service names, endpoints, config keys, command lines, dates) and look for them in the code.
    - Compare the source's date with how much the code it describes has changed since (`git log --since=<date> -- <path>`).
@@ -63,7 +67,8 @@ Check the tools with `node scripts/doctor.mjs` if you are unsure.
   the commit; the path of your local clone goes in `.atlas/local.yaml` (git-ignored) because it differs per machine. `check-stale` needs that clone to say which files changed.
   With `--url <remote>` and no path you get a reference-only entry.
 - **transcript**: a record of one discussion. Its facts about *why* and *who* are valuable; its claims about *what was built* need confirming against code, PRs or tickets.
-  Pass `--date` so the meeting date is recorded.
+  Speech-to-text mangles names, numbers and product terms, so tell the user which of those in the transcript look doubtful (a product name that matches nothing in the code, a figure that seems off) and confirm them elsewhere before any page states them. Pages cite a turn by its timestamp
+  (`@00:12:31`) with a verbatim quote, so keep timestamps: ask for the `.vtt` export rather than a `.txt` where you can. Pass `--date` so the meeting date is recorded.
 - **github-pr**: bodies and comments are clipped; this gives you what changed, why, and who reviewed. It does not replace reading the diff of a PR that matters.
 - **pdf**: text layer only, no OCR. Tables and columns can come out jumbled.
 

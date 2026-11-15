@@ -9,15 +9,16 @@ import { loadConfig, loadManifest, engineSchemaVersion, resolveWorkspace } from 
 import { readLock, isManagedPath } from './lib/lock.mjs';
 import { sha256File, isInside, isMain } from './lib/fs-safe.mjs';
 import { hasCommand, run } from './lib/git.mjs';
-const USAGE = `Usage: node scripts/doctor.mjs [--workspace <dir>] [--skip-tools]
-  --skip-tools  do not check for git/gh/pdftotext/mmdc (used in CI, where adapters are not run)
+const USAGE = `Usage: node scripts/doctor.mjs [--workspace <dir>] [--skip-tools] [--require-sources]
+  --skip-tools       do not check for git/gh/pdftotext/mmdc (used in CI, where adapters are not run)
+  --require-sources  fail unless at least one source is registered (the skills run this first: no sources, no knowledge pages)
 Exit status: 0 healthy (warnings allowed), 1 at least one failure.`;
 
 /**
  * @param {string} ws workspace root
  * @param {{version:string, hashes:Map<string,string>}} [engine] supplied by bin/atlas when run from an engine checkout
  */
-export function runDoctor(ws, engine, { skipTools = false } = {}) {
+export function runDoctor(ws, engine, { skipTools = false, requireSources = false } = {}) {
   const checks = [];
   const ok = (m) => checks.push({ level: 'ok', msg: m });
   const warn = (m) => checks.push({ level: 'warn', msg: m });
@@ -84,6 +85,9 @@ export function runDoctor(ws, engine, { skipTools = false } = {}) {
     }
     if (!declared.size && !ingested.size) ok('no sources registered yet (expected for a new workspace)');
   }
+  if (requireSources && manifest && manifest.sources.length === 0) {
+    fail('no sources are registered, so there is nothing the knowledge base could be written from. Ingest sources first (the atlas-ingest skill): a code repo, documents, meeting transcripts or pull requests. Do not write knowledge pages without them.');
+  }
 
   // tools
   if (skipTools) {
@@ -119,10 +123,10 @@ export function printDoctor(result) {
 
 function main() {
   let args;
-  try { args = parseArgs({ options: { workspace: { type: 'string' }, 'skip-tools': { type: 'boolean' }, help: { type: 'boolean' } }, strict: true }); } catch (e) { console.error(`${e.message}\n\n${USAGE}`); process.exit(1); }
+  try { args = parseArgs({ options: { workspace: { type: 'string' }, 'skip-tools': { type: 'boolean' }, 'require-sources': { type: 'boolean' }, help: { type: 'boolean' } }, strict: true }); } catch (e) { console.error(`${e.message}\n\n${USAGE}`); process.exit(1); }
   if (args.values.help) { console.log(USAGE); return; }
   const ws = resolveWorkspace(args.values.workspace);
-  const r = runDoctor(ws, undefined, { skipTools: args.values['skip-tools'] });
+  const r = runDoctor(ws, undefined, { skipTools: args.values['skip-tools'], requireSources: args.values['require-sources'] });
   printDoctor(r);
   process.exit(r.failed ? 1 : 0);
 }

@@ -30,7 +30,7 @@ function stripConfig(text) {
   return t;
 }
 
-function codeLines(text) {
+export function codeLines(text) {
   return stripConfig(text)
     .split('\n')
     .map((l) => l.replace(/%%.*$/, '').trimEnd())

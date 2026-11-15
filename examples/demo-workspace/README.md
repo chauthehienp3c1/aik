@@ -11,10 +11,10 @@ This is a complete workspace, created with `atlas init` and then filled in by ha
 | Open | To see |
 |---|---|
 | [`kb/index.md`](kb/index.md) | The generated index, by topic and by role |
-| [`kb/orientation.md`](kb/orientation.md) | A ten-minute overview with one diagram and evidence labels |
+| [`kb/orientation.md`](kb/orientation.md) | A ten-minute overview: one diagram, a citation on every statement |
 | [`kb/system/map.md`](kb/system/map.md) | A system map (`flowchart`) |
 | [`kb/flows/place-order.md`](kb/flows/place-order.md) | A flow (`sequenceDiagram`), **deliberately stale** (see below) |
-| [`kb/decisions/0001-kitchen-tickets-via-queue.md`](kb/decisions/0001-kitchen-tickets-via-queue.md) | A decision marked *inferred*, with a person to ask |
+| [`kb/decisions/0001-kitchen-tickets-via-queue.md`](kb/decisions/0001-kitchen-tickets-via-queue.md) | A decision whose reason is one person's account in a meeting, attributed and quoted, with a person to ask |
 | [`kb/domain/order-lifecycle.md`](kb/domain/order-lifecycle.md) | A status lifecycle (`stateDiagram-v2`) |
 | [`kb/doc-vs-code.md`](kb/doc-vs-code.md) | Contradictions between an AI-generated draft and the code |
 | [`kb/open-questions.md`](kb/open-questions.md) | Gaps recorded as questions, each with someone to ask |
@@ -30,7 +30,7 @@ From this folder (Node 18+, nothing to install):
 ```bash
 node scripts/doctor.mjs         # healthy; warns if optional tools are missing
 node scripts/build-index.mjs --check
-node scripts/lint-kb.mjs        # passes
+node scripts/lint-kb.mjs        # passes; reports the code citations as UNCHECKED (no clone yet, as in CI)
 node scripts/check-stale.mjs    # see below
 ```
 
@@ -44,6 +44,9 @@ node ../make-pebble-api.mjs /tmp/pebble-api        # from examples/demo-workspac
 mkdir -p .atlas && printf 'repo_paths:\n  pebble-api: /tmp/pebble-api\n' > .atlas/local.yaml   # git-ignored
 node scripts/check-stale.mjs                       # now: stale, naming src/payments/charge.ts
 ```
+
+With the clone registered, `node scripts/lint-kb.mjs --require-checked` also opens every code citation (commit, file, line range): all 57 citations in the demo then resolve.
+The pages show **no second-agent check and no human review** in their banners: that is the honest state of the demo, because nobody has run `/atlas-verify` or `node scripts/review.mjs` on them.
 
 (`.atlas/local.yaml` is git-ignored; delete it to go back to the no-clone report.)
 
