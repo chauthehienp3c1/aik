@@ -2,11 +2,28 @@
 
 Four steps. Run them on a machine that has the team's code clones.
 
-1. `atlas sync`
-   Brings each source up to date where it can, then lists the pages that leaves out of date.
-2. For each source it says it could not refresh (Confluence, OneDrive, a recording), export it again, save it in `sources/exports/` under the same name, and run `atlas ingest folder`. Then run step 1 again.
-3. In chat: `/atlas-refresh`. It re-checks the pages listed, and only those.
-4. Open a pull request for a teammate to review.
+1. **Sync**
+
+   ```bash
+   atlas sync
+   ```
+
+   It brings each source up to date where it can, then lists the pages that leaves out of date.
+2. **Export again** each source it says it could not refresh (Confluence, OneDrive, a recording). Save it in `sources/exports/` under the same name, then:
+
+   ```bash
+   atlas ingest folder
+   ```
+
+   Then run step 1 again.
+3. **Re-check the pages.** In Cursor chat (not the terminal):
+
+   ```text
+   /atlas-refresh
+   ```
+
+   It re-checks the pages listed, and only those.
+4. **Open a pull request** for a teammate to review.
 
 If step 1 ends with "Nothing to refresh", stop there.
 

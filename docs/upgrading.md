@@ -88,3 +88,7 @@ No file format changes and no migration. Run `atlas upgrade` and then `atlas doc
 - **New engine files.** `scripts/status.mjs` and `scripts/lib/cli-hint.mjs` (what `atlas status` and the `atlas <verb>` hints use). The other scripts change only in the follow-up hints they print and in `--help`; `atlas <verb>` runs the workspace's own copy, so a workspace that has not been upgraded has no `status` yet (`atlas status` says so and names `atlas upgrade`).
 - **Team-owned, never touched:** `roles/`, and the `roles:` list in `atlas.config.yaml`. New workspaces list `solution-designer` and get `roles/solution-designer.md`; an existing one does not. To add it, put `solution-designer` in `roles:` and copy `workspace-template/roles/solution-designer.md` from the engine to `roles/`. The onboarding role guide for it arrives with the upgrade.
 - **The README** is replaced only if it is an unedited release README (as above); the 0.5.0 one counts. The new one is built around a worked example and uses `atlas <verb>`; `node scripts/<script>.mjs` still works.
+
+## Upgrading from 0.6.0 to 0.6.1 (schema 3, no migration)
+
+No behaviour change. Run `atlas upgrade`. The workspace README and the task pages in `.atlas/docs/` are reformatted; the content is the same. An unedited 0.6.0 README is replaced (as above); an edited one is left alone and reported.

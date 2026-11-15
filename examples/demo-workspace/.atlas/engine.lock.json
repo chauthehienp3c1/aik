@@ -1,5 +1,5 @@
 {
-  "engine_version": "0.6.0",
+  "engine_version": "0.6.1",
   "schema_version": 3,
   "files": {
     ".atlas/adapters/confluence.md": "30b00c7dcf4a1a63b8b9e8df0c61394a210135cc0281960cc70ca08dd31c2ae0",
@@ -11,10 +11,10 @@
     ".atlas/adapters/README.md": "9130e15341ea9312106792c8c18123ac1da35c48c414615f7d478e330ca82687",
     ".atlas/adapters/repo.md": "23ed450ebd32d93c1350671d6ed156f8a220aafd9db70dd714f86258f705eb6c",
     ".atlas/adapters/transcript.md": "08ef3a1311ac54660b4e0ea3f6b0f1757f4728123bcf1d41726fbdc96ce43e8f",
-    ".atlas/docs/publishing.md": "88a786da7c457ebb675c86fe150b8a32a6dac372831f5ebdf330dceb916bf5cd",
-    ".atlas/docs/refresh.md": "1dc3341bda61d1c343d4e04bca7e440c11cad334cbd2842c85a099e1fb5514f2",
-    ".atlas/docs/sources.md": "c8847b04a79526fdae145cd9d5cbb6a7309e88750d44ba0341cd04a37c8df337",
-    ".atlas/docs/status.md": "615282acf5978bd73ca7121df93d167e9c228a3ce3e33b683a76e6163f3342c9",
+    ".atlas/docs/publishing.md": "7aa40f945b77b029eaa484f3c27af2e4b6ac82c2b7184897fe8aeac7e59ef0ae",
+    ".atlas/docs/refresh.md": "3201875859a2a011d63256754a4fcc8908452000f218aa03540854061f8dbd9c",
+    ".atlas/docs/sources.md": "71e6b93c192c9a7fd87355ffe8bd996db548e004846bcd5fdc671087c8ee3096",
+    ".atlas/docs/status.md": "8c2328c72bf4167b1ea5ad4ed8845e68c193fc4c452085e7f031f63ac4e6395a",
     ".atlas/docs/workspace.md": "c014dd93d29efaee9724ef1d2fe9b110fd1a2a6a48548720798f356593c50eab",
     ".atlas/publishers/confluence.md": "f100c32e2818305826cd8831417bc0d8762a13879f57498872504eafb3a0e82c",
     ".atlas/publishers/markdown.md": "b39b0a35317c3a4ad32c37769d6f2a4cba77826a24633b217616cd828e967f6d",

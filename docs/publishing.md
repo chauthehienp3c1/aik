@@ -6,15 +6,26 @@ Publishing makes a one-way copy of the pages. The workspace in git stays the onl
 
 ## Markdown files
 
-1. `atlas publish markdown`
+1. **Publish:**
+
+   ```bash
+   atlas publish markdown
+   ```
 2. Open `_markdown/`: the pages, each with its review banner, and a README saying it is a copy.
 
 ## A website (GitHub Pages or any web host)
 
-1. `atlas publish pages`
-2. Open `_site/index.html` in a browser to look at it.
-3. Decide who may see it (see the warning above). The command builds the site and stops: it never pushes, never switches on GitHub Pages and never changes a repository setting.
-4. To put it online, a person with admin rights copies `.atlas/publishers/pages-workflow.yml` to `.github/workflows/`, switches on Pages (Settings > Pages > Source: GitHub Actions) and runs the workflow by hand. Or upload `_site/` to any web host.
+1. **Build the site:**
+
+   ```bash
+   atlas publish pages
+   ```
+2. **Look at it:** open `_site/index.html` in a browser.
+3. **Decide who may see it** (see the warning above). The command builds the site and stops: it never pushes, never switches on GitHub Pages and never changes a repository setting.
+4. **Put it online.** Upload `_site/` to any web host, or have a person with admin rights:
+   - copy `.atlas/publishers/pages-workflow.yml` to `.github/workflows/`
+   - switch on Pages (Settings > Pages > Source: GitHub Actions)
+   - run the workflow by hand
 
 Add `_site/` and `_markdown/` to `.gitignore` unless you mean to commit them.
 

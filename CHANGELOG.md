@@ -3,6 +3,17 @@
 Engine releases, following [semver](https://semver.org). A workspace pins the release it was initialised or upgraded from (`engine_version` in `atlas.config.yaml`).
 While the engine is 0.x, minor releases may change behaviour; each entry says what a workspace maintainer needs to do.
 
+## 0.6.1 - 2026-11-15
+
+README formatting only. No behaviour change, no schema change, no migration.
+
+- **Both READMEs reformatted to be scanned.** Each step is a short bold title, its commands in a fenced `bash` block (one per line, so GitHub's copy button works), and a line or two on what you see. What you type in Cursor chat is in its own `text` block, labelled "Cursor chat (not the terminal)". Alternatives (the team has a workspace / nobody does) are two labelled blocks; parallel items (how to get each kind of material, which files are skipped or refused) are lists and tables; the intro is split into what atlas does, the four terms, requirements and status. Wording is shorter and plainer; no step, command or fact was added or removed. The engine README is 728 words (was 635) and a workspace's 539 (was 466) because fences and table rules count as words; the prose alone is about 100 words shorter in the engine README.
+- **The opening steps of `docs/sources.md`, `docs/refresh.md` and `docs/publishing.md`** get the same treatment; the reference below them is unchanged.
+- **Tests:** the README budgets are raised to 735 and 545 words; the command check now reads fenced blocks too; a new test checks that terminal commands sit in `bash` blocks and Cursor commands in labelled `text` blocks.
+- `src/readme-history.json` records the 0.6.0 workspace README, so an unedited 0.6.0 README is refreshed on upgrade like the earlier ones.
+
+Upgrading from 0.6.0: `atlas upgrade`. An unedited README is replaced; an edited one is left alone and reported.
+
 ## 0.6.0 - 2026-11-15
 
 Everything runs from `atlas`, a role for people who design the solution, and a README that walks one newcomer from "I just joined" to "I am reading something useful".

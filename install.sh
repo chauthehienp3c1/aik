@@ -1,7 +1,7 @@
 #!/bin/sh
 # team-atlas installer: run once per machine.
 #
-#   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/team-atlas/v0.6.0/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/team-atlas/v0.6.1/install.sh | bash
 #
 # What it does (it prints this before doing it, and --dry-run prints it and stops):
 #   1. puts the engine (a git checkout of a release) in   $ATLAS_HOME/engine        default ~/.atlas/engine
@@ -20,7 +20,7 @@
 main() {
   set -eu
 
-  DEFAULT_VERSION="v0.6.0"
+  DEFAULT_VERSION="v0.6.1"
   DRY_RUN=0
   VERSION="${ATLAS_VERSION:-}"
   EXPLICIT=0
@@ -30,7 +30,7 @@ main() {
     case "$1" in
       --dry-run) DRY_RUN=1 ;;
       --version)
-        [ $# -ge 2 ] || die "--version needs a value, for example --version v0.6.0"
+        [ $# -ge 2 ] || die "--version needs a value, for example --version v0.6.1"
         VERSION="$2"; EXPLICIT=1; shift ;;
       -h|--help)
         say "atlas installer. Puts the engine in ~/.atlas/engine, links ~/.local/bin/atlas, installs the /atlas Cursor skill."
@@ -45,7 +45,7 @@ main() {
 
   # ---- validate everything that came from outside before it is used anywhere --------------------------------------
   case "$VERSION" in [0-9]*) VERSION="v$VERSION" ;; esac
-  printf '%s' "$VERSION" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,60}$' || die "invalid version: it must look like v0.6.0"
+  printf '%s' "$VERSION" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,60}$' || die "invalid version: it must look like v0.6.1"
   case "$VERSION" in *..*|*/|*//*) die "invalid version: $VERSION" ;; esac
 
   REPO="${ATLAS_REPO:-chauthehienp3c1/team-atlas}"

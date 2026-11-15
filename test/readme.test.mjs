@@ -10,8 +10,10 @@ import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
 
 // The engine README leads with what atlas does for you, then one worked example from start to finish, then three lines on
 // keeping current. The workspace README is the same story for a teammate, as tasks. Budgets: v0.5.0 had 444 and 346 words;
-// the worked example buys the engine README about 180 more, and the four terms and the Cursor hand-off the workspace README about 120.
-const BUDGET = { engine: 640, workspace: 475 };
+// v0.6.0 had 635 and 466 (dense prose with commands inline). v0.6.1 moves every command into a fenced block, parallel items into
+// lists and tables, and cuts prose: the count rises (about 725 and 535) because the fences, table rules and one-command-per-line
+// blocks count as words, while the prose alone falls (about 560 to 460 in the engine README, 450 to 435 in the workspace one).
+const BUDGET = { engine: 735, workspace: 545 };
 const words = (t) => t.trim().split(/\s+/).length;
 
 const engineReadme = readFile(path.join(ROOT, 'README.md'));
@@ -80,7 +82,11 @@ for (const [name, text] of [['engine README', engineReadme], ['workspace README'
   test(`${name}: every atlas command and slash skill it shows exists`, () => {
     const help = atlas(['help']).stdout;
     const core = new Set(['init', 'add', 'list', 'doctor', 'upgrade', 'self-update', 'help', '--version']);
-    for (const m of text.matchAll(/`atlas (--?[a-z]+|[a-z-]+)/g)) {
+    // inline `atlas verb` and every command line in a fenced bash block
+    const fenced = [...text.matchAll(/```bash\n([\s\S]*?)```/g)].map((b) => b[1]).join('\n');
+    const verbs = [...text.matchAll(/`atlas (--?[a-z]+|[a-z-]+)/g), ...fenced.matchAll(/^\s*atlas (--?[a-z]+|[a-z-]+)/gm)];
+    assert.ok(verbs.length >= 5, 'commands were found');
+    for (const m of verbs) {
       const verb = m[1];
       assert.ok(core.has(verb) || Object.hasOwn(VERBS, verb) || verb === 'run', `atlas ${verb}`);
       assert.match(help, new RegExp(`${verb.startsWith('-') ? '' : '\\b'}${verb}\\b`), `atlas help names ${verb}`);
@@ -89,6 +95,26 @@ for (const [name, text] of [['engine README', engineReadme], ['workspace README'
     const ingest = node([path.join(ROOT, 'engine', 'scripts', 'ingest.mjs'), '--help']).stdout;
     for (const sub of ['folder', 'locate', 'repo']) assert.match(ingest, new RegExp(`ingest\\.mjs ${sub}`));
     assert.match(node([path.join(ROOT, 'engine', 'scripts', 'publish.mjs'), '--help']).stdout, /markdown[\s\S]*pages[\s\S]*confluence/);
+  });
+}
+
+for (const [name, text] of [['engine README', engineReadme], ['workspace README', workspaceReadme]]) {
+  test(`${name}: terminal commands are in bash blocks, Cursor chat in text blocks that say so, and nobody mixes them`, () => {
+    const lines = text.split('\n');
+    let open = null;
+    lines.forEach((line, i) => {
+      const f = /^\s*```(\w*)\s*$/.exec(line);
+      if (f) { open = open ? null : { lang: f[1], at: i }; return; }
+      if (!open) return;
+      if (open.lang === 'bash') assert.ok(!/^\s*\/atlas-/.test(line), `line ${i + 1}: a Cursor command in a terminal block`);
+      if (open.lang === 'text' && /^\s*\/atlas-/.test(line)) {
+        const before = lines.slice(Math.max(0, open.at - 3), open.at).join(' ');
+        assert.match(before, /Cursor chat \(not the terminal\)/, `line ${i + 1}: a Cursor command needs its "Cursor chat (not the terminal)" label`);
+      }
+    });
+    assert.equal(open, null, 'every fence is closed');
+    // no run of prose holds a command typed inline in a step: a step title may name one, the command itself is in a block
+    for (const l of lines.filter((x) => /^\d+\.\s/.test(x))) assert.ok((l.match(/`atlas [a-z-]+/g) ?? []).length <= 1, `a step with several commands inline: "${l}"`);
   });
 }
 

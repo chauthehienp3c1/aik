@@ -6,10 +6,22 @@ Pick what you have. Each kind is two or three lines.
 
 ## A folder of mixed files (the quick way)
 
-1. Put the files in `sources/exports/` (git-ignored, never committed), or any folder.
-2. Run `atlas ingest folder` (or `... folder <path>`).
-3. Read the report. Each file says what happened and what it could not tell.
-4. Ask `/atlas-ingest` to spot-check the new sources against the code.
+1. **Put the files** in `sources/exports/` (git-ignored, never committed), or any folder.
+2. **Import them:**
+
+   ```bash
+   atlas ingest folder
+   ```
+
+   Or name a folder: `atlas ingest folder <path>`.
+3. **Read the report.** Each file says what happened and what it could not tell.
+4. **Spot-check.** In Cursor chat (not the terminal):
+
+   ```text
+   /atlas-ingest
+   ```
+
+   It checks the new sources against the code.
 
 The command picks the adapter by file type: `.md` and text documents, `.pdf`, `.vtt` and `.txt` transcripts. It does not guess what matters:
 
@@ -22,8 +34,23 @@ Running it again is safe: unchanged files are reported as unchanged and nothing 
 
 ## Code repository
 
-1. Have a clone anywhere (`git clone <url>`).
-2. In chat: `/atlas-ingest`, "the code is at `~/code/pebble-api`". Or: `atlas ingest repo ~/code/pebble-api --id pebble-api`.
+1. **Clone it**, anywhere:
+
+   ```bash
+   git clone <url> ~/code/pebble-api
+   ```
+2. **Import it**, in the terminal:
+
+   ```bash
+   atlas ingest repo ~/code/pebble-api --id pebble-api
+   ```
+
+   Or in Cursor chat (not the terminal):
+
+   ```text
+   /atlas-ingest
+   the code is at ~/code/pebble-api
+   ```
 
 Do the code first: everything else is checked against it. The clone is only read. On another machine, `atlas ingest locate pebble-api ~/code/pebble-api` records where your clone is.
 
