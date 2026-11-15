@@ -3,7 +3,7 @@
 **Status:** implemented. **How:** script, `scripts/adapters/pdf.mjs`. **Relies on:** `pdftotext` from poppler (macOS: `brew install poppler`; Debian/Ubuntu: `apt install poppler-utils`). The script reports clearly when it is missing; nothing else is needed.
 
 ```bash
-node scripts/ingest.mjs pdf sources/exports/payments-spec.pdf --id payments-spec
+node scripts/ingest.mjs pdf sources/exports/requirements-spec.pdf --id requirements-spec
 ```
 
 Extracts the PDF's text layer with `pdftotext -layout` and writes it to `sources/normalized/<id>.md`, with `<!-- page N -->` markers so claims can cite pages.

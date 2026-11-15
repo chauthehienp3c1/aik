@@ -15,7 +15,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig, loadManifest, loadLocal, resolveWorkspace } from './lib/workspace.mjs';
-import { listPages, isPlaceholder } from './lib/kb.mjs';
+import { listPages, isPlaceholder, isGenerated } from './lib/kb.mjs';
+import { listFindings, stateOf } from './lib/findings.mjs';
 import { git } from './lib/git.mjs';
 import { DEFAULT_MAX_AGE_DAYS } from './lib/constants.mjs';
 import { today, isMain } from './lib/fs-safe.mjs';
@@ -23,7 +24,7 @@ import { today, isMain } from './lib/fs-safe.mjs';
 const USAGE = `Usage: node scripts/check-stale.mjs [--workspace <dir>] [--format text|markdown|json] [--today YYYY-MM-DD]
 
 Exit status: 0 nothing needs attention, 2 findings (stale, possibly stale, unknown source or
-aging pages), 1 error. Pass the findings to the atlas-refresh skill.`;
+aging pages, or open findings in findings/), 1 error. Pass the findings to the atlas-refresh skill.`;
 
 const norm = (p) => p.replace(/\\/g, '/').replace(/^\.\//, '');
 
@@ -62,6 +63,7 @@ export function checkStale(ws, { now = today() } = {}) {
   for (const page of listPages(ws)) {
     if (page.error || !page.data) { results.push({ page: page.rel, status: 'unchecked', reasons: ['frontmatter unreadable (run lint-kb)'] }); continue; }
     if (isPlaceholder(page)) { results.push({ page: page.rel, status: 'placeholder', reasons: [] }); continue; }
+    if (isGenerated(page)) continue; // written from findings/, has no sources to go stale
     const d = page.data;
     const reasons = [];
     const rank = { current: 0, aging: 1, unchecked: 2, possibly: 3, unknown: 4, stale: 5 };
@@ -125,8 +127,10 @@ export function checkStale(ws, { now = today() } = {}) {
     stale: count('stale'), possibly: count('possibly'), unknown: count('unknown'), aging: count('aging'),
     unchecked: count('unchecked'), current: count('current'), placeholder: count('placeholder'),
   };
-  const actionable = summary.stale + summary.possibly + summary.unknown + summary.aging;
-  return { today: now, summary, actionable, results, notes };
+  const openFindings = listFindings(ws).filter((f) => f.data && f.named && stateOf(f) !== 'decided').map((f) => ({ id: f.data.id, title: f.data.title, affects: f.data.affects ?? [] }));
+  summary.findings = openFindings.length;
+  const actionable = summary.stale + summary.possibly + summary.unknown + summary.aging + summary.findings;
+  return { today: now, summary, actionable, results, openFindings, notes };
 }
 
 const ORDER = ['stale', 'possibly', 'unknown', 'aging', 'unchecked', 'current', 'placeholder'];
@@ -147,8 +151,8 @@ export function render(report, format) {
   out.push(md ? '## Knowledge base freshness report' : 'Knowledge base freshness report');
   out.push('');
   const s = report.summary;
-  out.push(`${report.actionable === 0 ? 'Nothing needs attention.' : `${report.actionable} page(s) need attention.`} ` +
-    `stale ${s.stale}, possibly stale ${s.possibly}, unknown source ${s.unknown}, aging ${s.aging}, current ${s.current}, placeholders ${s.placeholder}, not checkable ${s.unchecked}.`);
+  out.push(`${report.actionable === 0 ? 'Nothing needs attention.' : `${report.actionable} item(s) need attention.`} ` +
+    `stale ${s.stale}, possibly stale ${s.possibly}, unknown source ${s.unknown}, aging ${s.aging}, current ${s.current}, placeholders ${s.placeholder}, not checkable ${s.unchecked}, open findings ${s.findings}.`);
   out.push('');
   for (const st of ORDER) {
     const rows = report.results.filter((r) => r.status === st);
@@ -161,6 +165,11 @@ export function render(report, format) {
         for (const reason of r.reasons) out.push(md ? `  - ${reason}` : `    - ${reason}`);
       }
     }
+    out.push('');
+  }
+  if (report.openFindings.length) {
+    out.push(md ? `### Open findings (${report.openFindings.length}) - mismatches waiting for a person to decide` : `Open findings (${report.openFindings.length}) - mismatches waiting for a person to decide`);
+    for (const f of report.openFindings) out.push(md ? `- \`${f.id}\` ${f.title}${f.affects.length ? ` (${f.affects.join(', ')})` : ''}` : `  ${f.id} ${f.title}`);
     out.push('');
   }
   if (report.notes.length) {

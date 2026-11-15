@@ -1,6 +1,6 @@
 ---
 name: atlas-verify
-description: Has a separate, independent agent check every statement and every diagram box and arrow of a knowledge-base page against the exact source text it cites, removes or turns into questions whatever is not supported, and records the pass on the page. Use when a page is about to be proposed for commit (atlas-onboard, atlas-ask and atlas-refresh run it), when someone asks to verify or fact-check a page, or when a page's review banner says the second-agent check is missing or out of date.
+description: Has a separate, independent agent check every statement and every diagram box and arrow of a knowledge-base page or work artifact against the exact source text it cites, removes or turns into questions whatever is not supported, and records the pass; for a slimmed work artifact it also has a second agent check that nothing material was dropped from the original. Use when a page or artifact is about to be proposed for commit (atlas-onboard, atlas-ask, atlas-refresh, atlas-shape, atlas-brief and atlas-check run it), when someone asks to verify or fact-check a page or artifact, or when a review banner says the second-agent check is missing or out of date.
 disable-model-invocation: true
 ---
 
@@ -40,10 +40,29 @@ A checker with no access to that reasoning has only the page and the sources, wh
    `node scripts/sync-status.mjs`, `node scripts/build-index.mjs`, `node scripts/lint-kb.mjs`.
 6. **Tell the user** how many items were checked, what was removed or turned into questions, and that the page is **not yet human-reviewed** (a teammate runs `node scripts/review.mjs kb/<page>.md`; you never do).
 
+## Work artifacts, and the completeness check
+
+**The claims check works the same on a `work/` artifact**: `node scripts/verify-packet.mjs work/<ID>/<file>.md` and the same steps. A brief's "Proposed" section and an outcome's uncited "Expected" are not checked as facts, only that they are labelled and kept apart.
+
+**The completeness check** is the other direction, for an artifact that shortens an original (`derived_from`). The claims check asks "does each line say what the original says?"; it cannot see what was left out. This asks "did dropping the rest lose a rule?":
+
+1. `node scripts/left-out.mjs work/<ID>/<file>.md` and `node scripts/lint-work.mjs` first: the artifact must be lint-clean.
+2. `node scripts/verify-packet.mjs work/<ID>/<file>.md --completeness` writes `.atlas/verify/<name>.completeness.packet.md`: the artifact, and every block of the original it does not cite, as B1..Bn.
+3. Launch **one new subagent** (a different model from the writer if you can choose) with only this, the packet path filled in:
+
+   > Read `.cursor/skills/atlas-verify/completeness-brief.md` and follow it exactly. Your packet is `.atlas/verify/<name>.completeness.packet.md`. Write your report to `.atlas/verify/<name>.completeness.report.json`. You may read only the files the packet names. Reply with a two-line summary of your counts.
+
+   Give it nothing else: not the conversation, not what you think matters, not which blocks you are unsure about.
+4. Read the report; do not edit it. For each block judged `missing`: add the line to the artifact with its citation, or ask the owner whether it is out of scope. A block that changes what is built, for whom, what is excluded or when it is done is not "not relevant", however it is worded. Do not reword the report or argue the block away.
+5. After any change, run again from step 1 with a **new** agent. When no block is `missing`: `node scripts/verify-stamp.mjs work/<ID>/<file>.md --completeness --report .atlas/verify/<name>.completeness.report.json`, then `node scripts/sync-status.mjs`.
+6. Tell the user how many blocks were judged and how many were covered, not relevant and missing, and that this is a second reader's opinion, not approval: the owner still reads the left-out list and approves.
+
+A completeness pass means a separate reader found no block that changes behaviour, scope or acceptance and is absent from the artifact. It does not mean the artifact is right, and it cannot find something the original never said.
+
 ## What a pass means, and what it does not
 
 A pass means: a separate reader found each statement stated by the cited text and each diagram element backed by a cited statement, at the time of the check, for this exact page text. It does not mean the page is true: the verifier can misjudge a paraphrase in either direction
-(it will sometimes accept a subtle overreach and sometimes reject a correct statement); the source itself can be wrong (that is what the trust order and `kb/doc-vs-code.md` are for); and nothing checks what the page leaves out. The banner under each page says what was and was not done; do not
+(it will sometimes accept a subtle overreach and sometimes reject a correct statement); the source itself can be wrong (that is what the trust order and the findings register are for); and nothing checks what the page leaves out. The banner under each page says what was and was not done; do not
 say more than it does.
 
 Editing a page after the pass changes its hash, so the banner then says "changed since": run this skill again rather than leaving a stale stamp.

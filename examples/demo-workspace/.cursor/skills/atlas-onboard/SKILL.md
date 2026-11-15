@@ -62,8 +62,7 @@ Inventory what exists: code repos, doc sets, tickets, transcripts, PRs. Then jud
 
 Report which docs are worth reading, which are stale, which to ignore, and what could not be accessed. Record each verdict with
 `node scripts/ingest.mjs mark <source-id> --reliability reliable|mixed|stale|unverified --note "<what you checked>"`, and
-record every contradiction you found in `kb/doc-vs-code.md` (what the doc says and what the code does, each side cited, and
-who to ask whether the doc is stale or the code is unfinished).
+file every contradiction you found as a finding (`node scripts/findings.mjs new ...`: what the doc says and what the code does, each side cited; `kb/doc-vs-code.md` is generated from these and never edited by hand). A person decides whether the doc is stale or the code is unfinished.
 
 **Stop.** Present the inventory and verdicts; ask whether to continue or adjust.
 
@@ -118,7 +117,7 @@ parts are useful to everyone, in which case put those parts in the relevant `kb/
 
 ## Before anything is proposed: verify
 
-You wrote these pages, so you cannot check them. For **every page you added or changed** (including open-questions, glossary and doc-vs-code entries), run the `atlas-verify` skill: a separate agent checks each statement and diagram element against the
+You wrote these pages, so you cannot check them. For **every page you added or changed** (including open-questions and glossary entries; findings are checked by the linter), run the `atlas-verify` skill: a separate agent checks each statement and diagram element against the
 cited text, and whatever is not supported is removed or becomes a question. Do this after each stage's pages are written, before presenting them as ready or offering them for commit. If you cannot start a separate agent, say so and leave the pages unverified; their banner then says
 "second-agent check: not done". Never tell the person a page is verified, or reviewed by a human, beyond what its banner says.
 

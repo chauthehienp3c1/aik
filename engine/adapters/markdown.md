@@ -3,7 +3,7 @@
 **Status:** implemented. **How:** script, `scripts/adapters/markdown.mjs`. **Relies on:** nothing.
 
 ```bash
-node scripts/ingest.mjs markdown sources/exports/checkout-design.md --id checkout-design [--ai-generated]
+node scripts/ingest.mjs markdown sources/exports/design-doc.md --id design-doc [--ai-generated]
 ```
 
 Reads one UTF-8 Markdown file (up to 5 MB), normalises line endings, and writes it to `sources/normalized/<id>.md`. The source's own frontmatter, if any, is kept as a visible code block so it cannot be mistaken for the normalized file's metadata.

@@ -4,9 +4,9 @@
 
 > Start here, then open only the pages you need. Pick your reading path in [`roles/`](../roles/).
 
-15 page(s): 4 verified, 6 documented only, 0 inferred, 5 not filled in yet.
+15 page(s): 4 verified, 5 documented only, 0 inferred, 5 not filled in yet.
 
-Review status of the 10 filled-in page(s): 0 confirmed by a human, 0 checked by a second agent only, 10 neither. Each page shows its own status under its title; a page nobody on the team has reviewed is an agent draft.
+Review status of the 9 filled-in page(s): 0 confirmed by a human, 0 checked by a second agent only, 9 neither. Each page shows its own status under its title; a page nobody on the team has reviewed is an agent draft.
 
 ## By topic
 
@@ -45,7 +45,7 @@ Review status of the 10 filled-in page(s): 0 confirmed by a human, 0 checked by 
 
 ### Risks and gaps
 
-- [Doc vs code](doc-vs-code.md) - Places where the AI-generated design draft and the code say different things. _(Documented only, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
+- [Doc vs code](doc-vs-code.md) - Every mismatch found between a document, an artifact and the code, from findings/. Generated; do not edit. _(generated from findings/, not reviewed as prose)_
 - [Open questions](open-questions.md) - What the sources do not say, and who to ask. _(Documented only, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
 - [Risks and debt](risks-and-debt.md) - Fragile areas, debt and risks, ranked by likelihood and how soon they would matter. _(not filled in yet)_
 
@@ -54,7 +54,7 @@ Review status of the 10 filled-in page(s): 0 confirmed by a human, 0 checked by 
 ### Everyone
 
 - [Current work](current/overview.md) - Work in flight and current priorities, from recent commits, PRs and tickets. _(not filled in yet)_
-- [Doc vs code](doc-vs-code.md) - Places where the AI-generated design draft and the code say different things. _(Documented only, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
+- [Doc vs code](doc-vs-code.md) - Every mismatch found between a document, an artifact and the code, from findings/. Generated; do not edit. _(generated from findings/, not reviewed as prose)_
 - [Flows](flows/overview.md) - The end-to-end flows documented so far; each has its own page. _(Verified, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
 - [Glossary](glossary.md) - The team's vocabulary for the ordering system, one line per term, each as the code or a meeting defines it. _(Documented only, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
 - [Open questions](open-questions.md) - What the sources do not say, and who to ask. _(Documented only, checked 2026-11-15; no second-agent check; NOT human-reviewed)_

@@ -13,6 +13,9 @@ import { diagramModel, mentions } from './diagram-model.mjs';
 import { diagramType } from './mermaid.mjs';
 import { contentHash } from './status.mjs';
 import { sha256 } from './fs-safe.mjs';
+import { resolveLifecycle, parseArtifactFileName } from './lifecycle.mjs';
+import { workHash, mustCite } from './work.mjs';
+import { computeLeftOut } from './left-out.mjs';
 
 const CONTEXT = 2;
 
@@ -38,6 +41,15 @@ export function buildPacket(ws, pageRel) {
   if (!data) return { problems: [`${pageRel} has no frontmatter`] };
   if (data.status === 'placeholder') return { problems: [`${pageRel} is a placeholder; there is nothing to verify`] };
   const config = loadConfig(ws, { check: false });
+  const isWork = pageRel.startsWith('work/');
+  let kindDef = null;
+  if (isWork) {
+    const lc = resolveLifecycle(config);
+    const k = parseArtifactFileName(lc, pageRel.split('/').pop());
+    kindDef = k ? lc.kinds[k.kind] : null;
+    if (!kindDef) return { problems: [`${pageRel} is not an artifact of a known kind`] };
+  }
+  const hashOf = () => (isWork ? workHash(data, body) : contentHash(data, body));
   const manifest = loadManifest(ws);
   const resolver = createResolver(ws, manifest, loadLocal(ws));
   const { defs } = parseFootnotes(body, bodyStartLine);
@@ -55,7 +67,8 @@ export function buildPacket(ws, pageRel) {
   const questionsPage = pageRel === 'kb/open-questions.md';
   const claims = [];
   for (const u of seg.units) {
-    if (needsCitation(u, { summary: data.summary, questionsPage })) { problems.push(`line ${u.line}: statement has no citation ("${plainText(u.text).slice(0, 60)}"). Run lint-kb first`); continue; }
+    const uncited = isWork ? mustCite(kindDef, typeof data.derived_from === 'string', u) : needsCitation(u, { summary: data.summary, questionsPage });
+    if (uncited) { problems.push(`line ${u.line}: statement has no citation ("${plainText(u.text).slice(0, 60)}"). Run lint-${isWork ? 'work' : 'kb'} first`); continue; }
     if (u.refs.length) claims.push(u);
   }
   if (problems.length) return { problems };
@@ -65,14 +78,17 @@ export function buildPacket(ws, pageRel) {
   const claimId = new Map();
   lines.push(`# Verification packet for ${pageRel}`, '');
   lines.push(`Page title: ${data.title}`);
-  lines.push(`Page content hash: ${contentHash(data, body)}`);
-  lines.push(`Strict inference mode: ${groundingMode(config) === 'forbid' ? 'on (the page must contain no inferred statements)' : 'off (inferred statements are allowed if labelled)'}`);
+  lines.push(`Page content hash: ${hashOf()}`);
+  if (isWork) lines.push(`Artifact kind: ${data.kind}${data.derived_from ? `; a slim version of the original "${data.derived_from}", so every line must be stated by the passage it cites` : ''}. Sections that are an agent's proposal (${(kindDef.proposal_sections ?? []).join(', ') || 'none'}) are not judged here.`);
+  else lines.push(`Strict inference mode: ${groundingMode(config) === 'forbid' ? 'on (the page must contain no inferred statements)' : 'off (inferred statements are allowed if labelled)'}`);
   lines.push('', 'Judge each item below against the source text shown with it, and nothing else. Item ids are in the headings.', '');
 
-  lines.push('## S1 - the one-line summary', '');
-  lines.push(`Statement: ${data.summary}`, '');
-  lines.push('This line has no citation of its own. It is supported only if everything it asserts is stated by the statements C1... below.', '');
-  ids.push('S1');
+  if (data.summary) {
+    lines.push('## S1 - the one-line summary', '');
+    lines.push(`Statement: ${data.summary}`, '');
+    lines.push('This line has no citation of its own. It is supported only if everything it asserts is stated by the statements C1... below.', '');
+    ids.push('S1');
+  }
 
   claims.forEach((u, i) => {
     const id = `C${i + 1}`;
@@ -84,7 +100,7 @@ export function buildPacket(ws, pageRel) {
     for (const ref of u.refs) {
       const c = cits.get(ref);
       lines.push(`Citation [^${ref}]: ${citationLabel(c.cit)}`);
-      lines.push(`Trust tier of this source: ${manifest.sources.find((s) => s.id === c.cit.source)?.trust}`);
+      lines.push(`Trust tier of this source: ${manifest.sources.find((s) => s.id === c.cit.source)?.trust ?? 'a file in this workspace'}`);
       lines.push('Source text (cited lines marked with ">", surrounding lines for context):', '', '```');
       if (c.res.all) lines.push(numbered(c.res.all, c.res.startLine, c.res.endLine));
       else lines.push(c.res.text);
@@ -125,6 +141,47 @@ export function buildPacket(ws, pageRel) {
   lines.push('## How to answer', '', 'Write a JSON report with one result per id above, exactly these ids:', '', '```json',
     JSON.stringify({ page: pageRel, packet_sha256: '<copy from the first line of this packet>', verifier: '<your name and model>', results: ids.map((id) => ({ id, verdict: 'supported | partly supported | not supported', note: 'required unless supported: say what is wrong, quoting the source' })) }, null, 2), '```', '');
 
+  const bodyText = lines.join('\n');
+  const sha = sha256(bodyText);
+  return { text: `<!-- packet_sha256: ${sha} -->\n${bodyText}`, ids, sha, problems: [] };
+}
+
+export const COMPLETENESS_VERDICTS = ['covered', 'not relevant', 'missing'];
+
+/**
+ * The completeness packet for a slim artifact: the artifact itself, then every block of its original that it does
+ * not cite, each to be judged as covered / not relevant / missing. Same deterministic hash discipline as buildPacket.
+ */
+export function buildCompletenessPacket(ws, rel) {
+  const text0 = fs.readFileSync(path.join(ws, rel), 'utf8');
+  const { data, body, bodyStartLine } = splitFrontmatter(text0);
+  if (!data?.derived_from) return { problems: [`${rel} has no derived_from, so there is no original to check it against`] };
+  const lc = resolveLifecycle(loadConfig(ws, { check: false }));
+  const a = { rel, id: rel.split('/')[1], data, body, bodyStartLine };
+  const r = computeLeftOut(ws, a);
+  if (r.problems.length) return { problems: r.problems.map((p) => `${p}. Fix it (run node scripts/lint-work.mjs) before checking completeness`) };
+  void lc;
+  const ids = r.uncited.map((b) => `B${b.n}`);
+  const lines = [
+    `# Completeness packet for ${rel}`, '',
+    `Artifact: ${data.title}`,
+    `Artifact content hash: ${workHash(data, body)}`,
+    `Original: "${r.id}" (${r.rel}), ${r.totals.blocks} blocks; the artifact cites ${r.totals.cited} of them. ${r.uncited.length} are not cited and are listed below.`, '',
+    'The artifact below is a short version of a long original. Every line of it cites the original. Your job is the opposite',
+    'direction: for each block of the original that the artifact does NOT cite, decide whether dropping it lost something.', '',
+    'Verdicts, per block:',
+    '- covered: the artifact already says this (name the artifact line that does)',
+    '- not relevant: the block adds no rule, limit, number, condition, exception, actor, ordering, scope or acceptance condition (background, repetition, boilerplate, aspiration). Say in a few words why',
+    '- missing: the block states something that changes what is built, who it is for, what is out of scope, or when it is done, and the artifact does not say it',
+    'When unsure between "not relevant" and "missing", choose "missing": the owner can dismiss it, but cannot recover what nobody flagged.',
+    'Do not add requirements of your own, do not judge whether the original is right, and do not edit anything.', '',
+    '## The artifact', '', '```markdown', body.replace(/<!-- atlas:status[\s\S]*?<!-- \/atlas:status -->\n?/, '').trim(), '```', '',
+  ];
+  for (const b of r.uncited) {
+    lines.push(`## B${b.n} - original lines ${b.start === b.end ? b.start : `${b.start}-${b.end}`}${b.section ? `, under "${b.section}"` : ''}`, '', ...b.text.split('\n').map((l) => `    ${l}`), '');
+  }
+  lines.push('## How to answer', '', 'Write a JSON report with one result per block id above, exactly these ids:', '', '```json',
+    JSON.stringify({ page: rel, packet_sha256: '<copy from the first line of this packet>', verifier: '<your name and model>', results: ids.map((id) => ({ id, verdict: 'covered | not relevant | missing', note: 'required for every verdict: the artifact line, or the reason, or what is missing' })) }, null, 2), '```', '');
   const bodyText = lines.join('\n');
   const sha = sha256(bodyText);
   return { text: `<!-- packet_sha256: ${sha} -->\n${bodyText}`, ids, sha, problems: [] };

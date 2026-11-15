@@ -7,12 +7,15 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMain } from './lib/fs-safe.mjs';
 import { loadConfig, resolveWorkspace, groundingMode } from './lib/workspace.mjs';
-import { listPages, isPlaceholder } from './lib/kb.mjs';
+import { listPages, isPlaceholder, isGenerated } from './lib/kb.mjs';
+import { resolveLifecycle } from './lib/lifecycle.mjs';
+import { listWork, isArtifact, workBanner } from './lib/work.mjs';
 import { bannerText, withBanner } from './lib/status.mjs';
 
 const USAGE = `Usage: node scripts/sync-status.mjs [--workspace <dir>] [--check]
 
-Writes (or refreshes) the generated review-status banner right under each filled-in page's title.
+Writes (or refreshes) the generated review-status banner right under each filled-in page's title
+and under the title of each work/ artifact.
   --check   do not write; exit 1 if any banner is missing or out of date
 Never edit a banner by hand: it is derived from the verification and human_review records in frontmatter,
 which are written only by scripts/verify-stamp.mjs and scripts/review.mjs.`;
@@ -22,7 +25,7 @@ export function syncStatus(ws, { check = false } = {}) {
   const inference = groundingMode(config);
   const changed = [];
   for (const page of listPages(ws)) {
-    if (page.error || !page.data || isPlaceholder(page)) continue;
+    if (page.error || !page.data || isPlaceholder(page) || isGenerated(page)) continue;
     const banner = bannerText(page.data, page.body, { inference });
     const nextBody = withBanner(page.body, banner);
     if (nextBody === page.body) continue;
@@ -31,6 +34,17 @@ export function syncStatus(ws, { check = false } = {}) {
       const text = page.text.replace(/\r\n?/g, '\n');
       const at = text.length - page.body.length;
       fs.writeFileSync(path.join(ws, page.rel), text.slice(0, at) + nextBody);
+    }
+  }
+  const lc = resolveLifecycle(config);
+  for (const a of fs.existsSync(path.join(ws, 'work')) ? listWork(ws, lc) : []) {
+    if (!isArtifact(a) || a.error || !a.data || !lc.kinds[a.kind]) continue;
+    const nextBody = withBanner(a.body, workBanner(a.data, a.body, lc.kinds[a.kind]));
+    if (nextBody === a.body) continue;
+    changed.push(a.rel);
+    if (!check) {
+      const text = a.text.replace(/\r\n?/g, '\n');
+      fs.writeFileSync(path.join(ws, a.rel), text.slice(0, text.length - a.body.length) + nextBody);
     }
   }
   return changed;

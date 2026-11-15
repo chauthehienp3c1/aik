@@ -22,6 +22,9 @@ function lintWith(files, { sync = false } = {}) {
   return { ...r, codes: [...r.stdout.matchAll(/\[([a-z-]+)\]/g)].map((m) => m[1]) };
 }
 
+// the demo's work item deliberately has one warning: a criterion with no evidence (that is what its check shows)
+const DEMO_NOISE = ['index-stale', 'criterion-no-evidence'];
+
 test('the demo workspace passes lint, doctor and the index check', () => {
   assert.equal(node([path.join(DEMO, 'scripts', 'lint-kb.mjs'), '--workspace', DEMO]).status, 0);
   assert.equal(node([path.join(DEMO, 'scripts', 'build-index.mjs'), '--workspace', DEMO, '--check']).status, 0);
@@ -31,7 +34,7 @@ test('the demo workspace passes lint, doctor and the index check', () => {
 test('a well-formed new page passes', () => {
   const r = lintWith({ 'kb/flows/ok.md': page(GOOD_FM.replace('roles: [developer]', 'roles: [developer]\nkind: flow'), CITED) }, { sync: true });
   assert.match(r.stdout, /index-stale/); // new page not yet in the generated index: proves the index is checked
-  assert.deepEqual(r.codes.filter((c) => c !== 'index-stale'), []);
+  assert.deepEqual(r.codes.filter((c) => !DEMO_NOISE.includes(c)), []);
 });
 
 test('bad frontmatter is rejected', () => {
@@ -82,7 +85,7 @@ test('secrets are rejected', () => {
 
 test('placeholders only need title, summary, roles and status', () => {
   const r = lintWith({ 'kb/x.md': page('title: P\nsummary: Not filled in yet.\nroles: [all]\nstatus: placeholder', '\n# P\n') });
-  assert.deepEqual(r.codes.filter((c) => c !== 'index-stale'), []);
+  assert.deepEqual(r.codes.filter((c) => !DEMO_NOISE.includes(c)), []);
 });
 
 test('--strict turns warnings into failure', () => {

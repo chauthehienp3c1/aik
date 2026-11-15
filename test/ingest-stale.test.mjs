@@ -50,7 +50,7 @@ test('check-stale: a document that changed after the page was verified is stale;
   const m = path.join(ws, 'sources', 'manifest.yaml');
   fs.writeFileSync(m, fs.readFileSync(m, 'utf8').replace(/(id: ordering-design[\s\S]*?modified: )2026-11-15/, '$12026-11-20'));
   const r = JSON.parse(script(ws, 'check-stale.mjs', ['--format', 'json']).stdout);
-  assert.ok(r.results.some((x) => x.page === 'kb/doc-vs-code.md' && x.status === 'stale'));
+  assert.ok(r.results.some((x) => x.page === 'kb/decisions/0001-kitchen-tickets-via-queue.md' && x.status === 'stale'));
   const later = JSON.parse(script(ws, 'check-stale.mjs', ['--format', 'json', '--today', '2027-06-01']).stdout);
   assert.ok(later.summary.aging > 0);
 });

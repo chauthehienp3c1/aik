@@ -14,6 +14,30 @@ sources:
     reliability: reliable
     reliability_note: "The queue between checkout and kitchen display exists in code (src/kitchen/tickets.ts). The stated reason (display crashes on Fridays) cannot be verified from code; see the decision page."
     normalized_hash: cea14e349db1b050250dcd5e9a1cfb7c153122fb73879b63ec2ddf98c79f298a
+  - id: notify-prd-original
+    type: markdown
+    location: notify-prd.md
+    trust: ai-or-undated
+    fetched: 2026-11-15
+    modified: 2026-11-15
+    content_hash: 67ea481c13aa36b795dfec2cd92b86d904823d8ef51458c150d16b4f3fcab415
+    normalized: sources/normalized/notify-prd-original.md
+    ai_generated: true
+    reliability: mixed
+    normalized_hash: 3da616f2d145d38ac66ab4f08c080e2f9d1d974b7380d3368c4c0206a103c495
+    reliability_note: "Generated draft, mostly filler. Its statement that no text is sent today does not match the code (F-0005); its quiet-hours rule is in section 8."
+  - id: notify-story-original
+    type: markdown
+    location: notify-story.md
+    trust: ai-or-undated
+    fetched: 2026-11-15
+    modified: 2026-11-15
+    content_hash: a12afb2d24d00b4d0117fdb62144775603205f69c2df408e3a34555052b27f00
+    normalized: sources/normalized/notify-story-original.md
+    ai_generated: true
+    reliability: mixed
+    normalized_hash: 4c802bb1459ddf772260be553cd130669f3dbb0090fe78e72c5a125ba544ded6
+    reliability_note: "Generated draft. Names a status (delivering) that the code does not have (F-0006); its acceptance scenarios are the useful part."
   - id: ordering-design
     type: markdown
     location: ordering-design.md
@@ -37,3 +61,13 @@ sources:
     content_hash: 0c73b504f43c148e3e97d322502597e170831231de79a0d34e6ca38f696a4d62
     normalized: sources/normalized/pebble-api.md
     normalized_hash: 65bdd731d078551c24c7d8866098e93ae890e0c58c51489d99e85d31bcd654da
+  - id: support-sync-2026-11-10
+    type: transcript
+    location: support-sync.vtt
+    trust: transcript
+    fetched: 2026-11-15
+    modified: 2026-11-10
+    content_hash: befbb88bfe56947b6ccadca34f6c955aff8c9d5930acfdf70e59852390d7a4f5
+    normalized: sources/normalized/support-sync-2026-11-10.md
+    reliability: unverified
+    normalized_hash: b35a70c1930eaf69c488461fd849169dabce0bac94ee359b4c397fa5798dbbe5

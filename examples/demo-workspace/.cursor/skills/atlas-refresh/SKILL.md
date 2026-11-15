@@ -39,7 +39,7 @@ For each page in the report, in order of how many readers depend on it (use the 
    the stamp, and say in the page which part is newly checked. A stamp is a promise that the page was checked at that point; do not make it cheaply.
 5. If a page's subject was removed from the system, retire the page (delete it, and note it in the changelog) rather than leaving a description of something that no longer exists.
    Fix links to it.
-6. If the update reveals the page contradicts a doc, add or update the entry in `kb/doc-vs-code.md`. If you hit a question only a person can answer, put it on
+6. If the update reveals the page contradicts a doc or an approved artifact, do not quietly rewrite the page to one side. File a finding with both sides cited (`node scripts/findings.mjs new ...`; `node scripts/findings.mjs list` first). If you hit a question only a person can answer, put it on
    `kb/open-questions.md` with someone to ask.
 
 Do not touch pages that are not in the report unless you notice they are wrong; then fix them, and say so.
@@ -53,7 +53,7 @@ Do not touch pages that are not in the report unless you notice they are wrong; 
 3. Update `CHANGELOG.md`: convert `## Unreleased` into a dated entry (and start a fresh empty `## Unreleased` above it):
 
    ```markdown
-   ## 2026-11-15 - refresh (shop-api a1b2c3d, checkout-design)
+   ## 2026-11-15 - refresh (app-repo a1b2c3d, design-doc)
 
    - Updated `kb/flows/place-order.md`: payment now retries once; evidence still Verified.
    - Corrected `kb/system/map.md`: the notifier is a separate service as of this commit.

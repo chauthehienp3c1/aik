@@ -30,6 +30,11 @@ Under each page's title, a banner says exactly how far the page has been checked
 | Check a page independently | **`/atlas-verify`**. A separate agent checks every statement and diagram element against the text it cites. The other skills run it before proposing changes. |
 | Add a source (repo, doc, transcript, PRs) | **`/atlas-ingest`**. Put raw files in `sources/exports/` first. See [adapters](.atlas/adapters/README.md) for what each input type needs. |
 | Bring stale pages up to date | **`/atlas-refresh`**. It uses `node scripts/check-stale.mjs` to find what is out of date and re-verifies only those pages. |
+| Shorten a long requirement, epic, feature or story | **`/atlas-shape`**. It writes a one-screen version in which every line quotes the original, lists what it left out, and files a finding if the original contradicts the code. You read it and approve it. |
+| Start work on a story | **`/atlas-brief`**. It generates the detail your role needs: what exists today (cited) and clearly labelled proposals. |
+| Check a change against its story | **`/atlas-check`**. A verdict per acceptance criterion, each citing the change or saying "no evidence", plus files outside the brief's scope. |
+| Sync documents with what was built | **`/atlas-reconcile`**. Lists every place two layers disagree as a finding; the team decides each one, then only what a decision says is wrong is updated. |
+| Decide a finding or approve an artifact | In a terminal: `node scripts/findings.mjs decide F-0001 ...` and `node scripts/work.mjs approve work/<ID>/<kind>.md`. Agents cannot do either. |
 | Fix or add a page by hand | Copy a template from [`templates/`](templates/), fill the frontmatter, then run the two commands below. |
 | Review someone's change | Every change is a pull request. Open the citations on a few statements and check they say what the page says, look at the page's review banner, check `CHANGELOG.md`. Then confirm pages you have checked: `node scripts/review.mjs kb/<page>.md` (in a terminal; it asks you to type the page title). |
 
@@ -54,7 +59,7 @@ Three layers, each catching what the one before cannot:
 | **Second agent** (`/atlas-verify`) | An independent agent, given only the page and the cited text, judges each statement (supported / partly / not supported) and each diagram box and arrow. Anything not supported is removed or becomes a question. | It is a language model: it can misjudge a paraphrase in either direction. It checks nothing the page omits. |
 | **Human** (`node scripts/review.mjs`) | A teammate read the page and spot-checked it. The page then says who and when. | A person can also be wrong or in a hurry. Any later edit voids the review, shown in the banner. |
 
-Residual risks: a paraphrase the second agent misjudges; a source that is itself wrong (the trust order and `kb/doc-vs-code.md` exist for this: code outranks documents); and everything the knowledge base simply leaves out.
+Residual risks: a paraphrase the second agent misjudges; a source that is itself wrong (the trust order and the findings register `kb/doc-vs-code.md` exist for this: the code is the evidence for what exists, and a difference is a finding for a person to decide); and everything the knowledge base simply leaves out. For work artifacts, see [`WORKING-AGREEMENT.md`](WORKING-AGREEMENT.md) and the engine's `docs/lifecycle.md` for what each check does and does not cover.
 
 - `lint-kb` does **not** verify that a diagram renders (only `lint-kb --mermaid-cli`, with the Mermaid CLI installed, does).
 - **In CI, code citations cannot be opened**, because the code repos are not checked out. `lint-kb` reports them as *unchecked* in its summary, never as passed; run `node scripts/lint-kb.mjs --require-checked` locally with your clones registered to resolve them.
@@ -67,6 +72,9 @@ Residual risks: a paraphrase the second agent misjudges; a source that is itself
 atlas.config.yaml          engine version pin, roles, declared sources, publish targets   (yours)
 kb/                        the knowledge base people read; index.md is generated           (yours)
 roles/                     reading paths per role; links into kb/, no copied content       (yours)
+work/<ID>/                 one folder per work item: slim artifacts, briefs, checks         (yours; upgrade never touches it)
+findings/                  one small file per mismatch; index.md is generated               (yours; upgrade never touches it)
+WORKING-AGREEMENT.md       one page: stages, tiers, budgets, who decides what              (ENGINE-MANAGED)
 sources/manifest.yaml      each source: type, location, trust tier, commit/fetch date      (written by ingest)
 sources/normalized/        every input converted to Markdown plus metadata                 (written by ingest)
 sources/exports/           raw files; NOT in git (see below)

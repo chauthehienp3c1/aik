@@ -7,6 +7,7 @@
 //   [^2]: [ordering-design] L19-19 "An order that is not paid within 15 minutes"  lines of sources/normalized/<id>.md
 //   [^3]: [kitchen-sync-2026-09-03] @00:00:10 "the display app used to crash"     transcript turn by timestamp
 //   [^4]: [pebble-api-prs] #123 "Retry the card charge once"                      a pull request in a github-pr source
+//   [^5]: [work/PEB-42/story.md] L12-14 "No text between 22:00 and 07:00"        lines of a workspace file (findings and generated work artifacts only)
 //
 // What resolving proves: the source exists in the manifest, the normalized file is the one that
 // was ingested (hash), the line range is inside the file, the PR or timestamp exists, and the
@@ -15,7 +16,7 @@
 // cited text supports the statement it is attached to: that is the second agent's job.
 import fs from 'node:fs';
 import path from 'node:path';
-import { sha256 } from './fs-safe.mjs';
+import { sha256, safeJoin } from './fs-safe.mjs';
 import { git } from './git.mjs';
 
 export const QUOTE_MIN_CHARS = 20;
@@ -25,7 +26,10 @@ export const RANGE_WARN_LINES = { code: 80, text: 40 };
 
 const DEF_RE = /^\[\^([A-Za-z0-9_-]+)\]:[ \t]+(.*)$/;
 const REF_RE = /\[\^([A-Za-z0-9_-]+)\](?!:)/g;
-const CITE_RE = /^\[([a-z0-9][a-z0-9-]{0,62})(?:@([0-9a-f]{7,64}))?\][ \t]+(\S+)(?:[ \t]+"((?:[^"\\]|\\.)*)")?[ \t]*$/;
+// A source id, or (for findings and generated work artifacts) a workspace file under work/ or kb/.
+const WS_FILE = String.raw`(?:work|kb)\/[A-Za-z0-9][A-Za-z0-9._\/-]{0,160}\.md`;
+const CITE_RE = new RegExp(String.raw`^\[([a-z0-9][a-z0-9-]{0,62}|${WS_FILE})(?:@([0-9a-f]{7,64}))?\][ \t]+(\S+)(?:[ \t]+"((?:[^"\\]|\\.)*)")?[ \t]*$`);
+export const isWorkspaceFileSource = (id) => /^(?:work|kb)\//.test(id);
 
 /** Footnote definitions and references in a page body (code fences are ignored). */
 export function parseFootnotes(body, startLine = 1) {
@@ -177,7 +181,27 @@ export function createResolver(ws, manifest, local) {
     return null;
   }
 
+  /** A citation of a file inside this workspace (an approved artifact or a page), by line range with a verbatim quote. */
+  function resolveWorkspaceFile(cit) {
+    const fail = (code, msg) => ({ status: 'error', code, msg });
+    if (cit.kind !== 'lines') return fail('citation-locator', `"${cit.source}" is a workspace file: cite it as L<a>-<b> with a quote`);
+    if (cit.commit) return fail('citation-locator', 'only code citations carry @commit');
+    if (cit.quote === null) return fail('citation-quote-required', 'a quote is required: copy the shortest supporting passage verbatim');
+    if (cit.source.split('/').some((seg) => seg === '..' || seg === '.')) return fail('citation-path-invalid', `path "${cit.source}" must not contain ".."`);
+    let abs;
+    try { abs = safeJoin(ws, cit.source); } catch { return fail('citation-path-invalid', `${cit.source} is outside the workspace`); }
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) return fail('citation-file-missing', `${cit.source} does not exist`);
+    const lines = splitLines(fs.readFileSync(abs, 'utf8'));
+    const r = checkRange(cit, lines, cit.source);
+    if (r) return fail(r.code, r.msg);
+    const text = lines.slice(cit.start - 1, cit.end).join('\n');
+    const q = checkQuote(cit, text, `in ${cit.source} lines ${cit.start}-${cit.end}`);
+    if (q) return fail(q.code, q.msg);
+    return { status: 'ok', text, startLine: cit.start, endLine: cit.end, all: lines };
+  }
+
   function resolve(cit, { pageCommit } = {}) {
+    if (isWorkspaceFileSource(cit.source)) return resolveWorkspaceFile(cit);
     const src = byId.get(cit.source);
     if (!src) return { status: 'error', code: 'citation-source-unknown', msg: `source "${cit.source}" is not in sources/manifest.yaml` };
     const fail = (code, msg) => ({ status: 'error', code, msg });

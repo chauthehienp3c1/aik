@@ -9,8 +9,8 @@ import { parse } from '../engine/scripts/lib/yaml-lite.mjs';
 const skillsDir = path.join(ROOT, 'engine', 'skills');
 const skills = fs.readdirSync(skillsDir);
 
-test('there are exactly the five skills, each a valid Cursor skill', () => {
-  assert.deepEqual(skills.sort(), ['atlas-ask', 'atlas-ingest', 'atlas-onboard', 'atlas-refresh', 'atlas-verify']);
+test('there are exactly the nine skills, each a valid Cursor skill', () => {
+  assert.deepEqual(skills.sort(), ['atlas-ask', 'atlas-brief', 'atlas-check', 'atlas-ingest', 'atlas-onboard', 'atlas-reconcile', 'atlas-refresh', 'atlas-shape', 'atlas-verify']);
   for (const s of skills) {
     const text = fs.readFileSync(path.join(skillsDir, s, 'SKILL.md'), 'utf8');
     const m = /^---\n([\s\S]*?)\n---\n/.exec(text);
@@ -30,6 +30,8 @@ test('skills, rules and READMEs only mention scripts and flags that exist', () =
   const docs = [
     ...walk(skillsDir).map((f) => path.join(skillsDir, f)),
     path.join(ROOT, 'engine', 'AGENTS.md'),
+    path.join(ROOT, 'engine', 'WORKING-AGREEMENT.md'),
+    path.join(ROOT, 'docs', 'lifecycle.md'),
     path.join(ROOT, 'workspace-template', 'README.md'),
     path.join(ROOT, 'README.md'),
     ...walk(path.join(ROOT, 'engine', 'adapters')).map((f) => path.join(ROOT, 'engine', 'adapters', f)),
@@ -50,8 +52,8 @@ test('skills, rules and READMEs only mention scripts and flags that exist', () =
   assert.ok(checked > 10);
 });
 
-test('every template carries frontmatter and an Evidence section', () => {
-  for (const f of walk(path.join(ROOT, 'engine', 'templates'))) {
+test('every page template carries frontmatter and an Evidence section', () => {
+  for (const f of walk(path.join(ROOT, 'engine', 'templates')).filter((x) => !x.includes('/'))) {
     const text = fs.readFileSync(path.join(ROOT, 'engine', 'templates', f), 'utf8');
     assert.match(text, /^## Evidence/m, `${f}: Evidence section`);
     assert.match(text, /^---\ntitle:/, `${f}: frontmatter`);

@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "findings/F-NNNN.md frontmatter",
+  "description": "One mismatch between two layers (a document and the code, an artifact and its parent, a change and its scope, two documents). Small on purpose: what was expected, what was observed, both cited, and a decision a person records. decision is written only by scripts/findings.mjs decide at a terminal.",
+  "type": "object",
+  "required": ["id", "title", "date", "raised_by", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^F-\\d{4,}$", "patternHint": "F-0001" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "patternHint": "YYYY-MM-DD" },
+    "raised_by": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "affects": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 },
+      "description": "Artifacts or pages the mismatch touches (workspace paths)."
+    },
+    "status": { "enum": ["open", "decided"] },
+    "decision": {
+      "type": "object",
+      "required": ["decided_by", "date", "resolution", "content_hash"],
+      "additionalProperties": false,
+      "properties": {
+        "decided_by": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "patternHint": "YYYY-MM-DD" },
+        "resolution": { "enum": ["document-is-wrong", "code-is-wrong", "intentional", "not-a-mismatch"] },
+        "note": { "type": "string", "maxLength": 300 },
+        "content_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    }
+  },
+  "if": {
+    "required": ["status"],
+    "properties": {
+      "status": { "const": "decided" }
+    }
+  },
+  "then": { "required": ["decision"] }
+}

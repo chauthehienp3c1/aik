@@ -3,6 +3,22 @@
 Engine releases, following [semver](https://semver.org). A workspace pins the release it was initialised or upgraded from (`engine_version` in `atlas.config.yaml`).
 While the engine is 0.x, minor releases may change behaviour; each entry says what a workspace maintainer needs to do.
 
+## 0.3.0 - 2026-11-15
+
+A way of working on top of the knowledge base: people own intent and decisions, agents produce detail and check it, and a mismatch between layers becomes a finding a person closes. Written for any cross-functional team (product, design, engineering, quality, data, operations), not for one role. [docs/lifecycle.md](docs/lifecycle.md) has the whole picture, including what each check does and does not cover.
+
+- **Seven stages** (discover, define, design, build, verify, release, learn) and **nine artifact kinds** (opportunity, epic, feature, story, design-note, brief per role, check, release-note, outcome), kept short by budgets (about 300 words for a human-owned artifact, 600 for a brief) that warn rather than block. Stages, kinds, budgets and sections are config (`lifecycle:` in `atlas.config.yaml`), not code.
+- **Tiers** (small, medium, high): the agent proposes, a person confirms; high needs a design-note.
+- **`WORKING-AGREEMENT.md`** (one page, engine-managed) and an authority-by-question section in `AGENTS.md` that replaces "the code wins".
+- **Slimming that cannot quietly lose or invent:** `atlas-shape` rewrites a long original so that every line cites it word for word; `left-out.mjs` lists, mechanically, every block of the original that the slim version does not cite; a second agent checks the list for completeness (`atlas-verify`). Each artifact gets its own `left-out-<artifact>.md`.
+- **Findings:** `findings/F-NNNN.md`, one per mismatch, both sides cited; only a person at a terminal can decide one (`findings.mjs decide`). Generated `findings/index.md` and `kb/doc-vs-code.md`.
+- **New skills:** `atlas-shape`, `atlas-brief`, `atlas-check`, `atlas-reconcile`. `atlas-refresh`, `atlas-ask`, `atlas-ingest` and `atlas-onboard` now file findings instead of silently choosing a side.
+- **New scripts:** `lint-work` (also run by `lint-kb`), `work` (new, list, approve), `left-out`, `findings`, `scope-check` (change against its brief; read-only `gh`/`git`). Schema version 3 with migration `0002`; `work.schema.json` and `finding.schema.json`.
+- **`atlas upgrade` refreshes unedited placeholder pages** and never touches one a team has written in; `--check` shows them.
+- Domain-specific examples in the engine docs were made neutral. The demo workspace now carries one work item through every stage from deliberately bloated originals.
+
+Upgrading from 0.2.x: `git checkout v0.3.0` in your engine clone, then `atlas upgrade`. Nothing in `kb/` is rewritten; see [docs/upgrading.md](docs/upgrading.md) for the migration and the placeholder pages.
+
 ## 0.2.0 - 2026-11-15
 
 Grounding: a claim without a checkable source can no longer get into the knowledge base unnoticed, and a reader can see how far each page has been checked. This does not (and cannot) guarantee that a model never states something untrue; [docs/grounding.md](docs/grounding.md) says what each layer checks and what still gets through.

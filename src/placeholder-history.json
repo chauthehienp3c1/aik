@@ -1,0 +1,51 @@
+{
+  "_note": "sha256 of every placeholder page that earlier engine releases (v0.1.0, v0.2.0) shipped under kb/, line endings normalised to LF. atlas upgrade refreshes a placeholder page only if the workspace copy matches one of these (or the hash recorded in its lock file) AND says status: placeholder. Workspaces created from 0.3.0 on record the hashes themselves in .atlas/engine.lock.json, so this file is not extended for later releases.",
+  "kb/current/overview.md": [
+    "4419faf579df5d6a96dec90051698b3ffdba6ca34e2d14dd5918b2a9efbddd9a",
+    "1629f0cc865fe9a9d376356123376373f383011015b710048fa83f912bbb10b2"
+  ],
+  "kb/decisions/overview.md": [
+    "445232232bd7ec4644b4f075003876f85bf9a978ce4bc9131a9134d6d7fccf25",
+    "41e4994e0e8f05b542edda057de944f778fbdcd501c8688ce1a4900bd422f70b"
+  ],
+  "kb/delivery/overview.md": [
+    "9b83c84c37cd05b3d2b4c48755d5e2a32d731fa3ec04ac0d119daab88c09f5db",
+    "33fd928eba18323f0a5892dc86b635a9ca397fac8685fbbe7ae12101df1de330"
+  ],
+  "kb/doc-vs-code.md": [
+    "be4107fac8c112bcd4d6797918e6ddf7b28b0b90ab60bdcf2ec2e61d4ac4a0ff",
+    "464bf36bf8c4651a94565a944cb8cced3627eb480dd678baa4fc9473d04d25c5"
+  ],
+  "kb/domain/overview.md": [
+    "5b938a49cae2fed1ac3cbc6decbae807ea8b5aa1cda7b16aa7fb96910d751977",
+    "56fee1aac3b6e61a5eb99a5736ea24014ae289bac278fa0121d0dd128f4a0dda"
+  ],
+  "kb/flows/overview.md": [
+    "bec6ff9d72b6ad8243a5d1194edb51619df49c963878682c7f2f5d2b0613ecd4",
+    "dad7a3a783ba732852ebb49cf6a3f50aa1f43bb8eab84170ed70477ef141a87f"
+  ],
+  "kb/glossary.md": [
+    "23ec3fc3d02f03bfb42c212dd899b925f2b401eae1d269f6d49fcec373614dc6",
+    "820aae1f8f9d78a9ae866df5a414d9861316131efc9ad787b23a0b59e3c9f05c"
+  ],
+  "kb/open-questions.md": [
+    "3987b5614da9d20512e2a6474b251cbfe2829905e59e5d7c0ec687074e3093c1",
+    "0e417b382e1969b4bc10d2dcd74a238bd791fdd8ec325c3067ef41b9b1f260a5"
+  ],
+  "kb/orientation.md": [
+    "dacde1d1303cc6f0d19d530a3bffdddffc8b517f6007022ac7c58639ffb931d1",
+    "4e3b7bf97d37202e52bbf1b4316f0767ffe8e6addc8752ce5cc8c5db52b567d2"
+  ],
+  "kb/risks-and-debt.md": [
+    "54868afb858ac64a9f939fee609bf80dad639fd5856ba8d1ecb8b14b4308fa0b",
+    "f2c7834f3549e4e69dc0bb5065c421fcb50fde6bb9245ba6214430e30c509e68"
+  ],
+  "kb/system/integrations.md": [
+    "375adcb022d01f4cd3c4dd32ba7856896c59dd74e0804c08ed7ef50e2f4e18d9",
+    "7e752129e45c1572b309a1712f4f5e3593d12750bc7872bc7fc7617465e411ed"
+  ],
+  "kb/system/map.md": [
+    "e8d0175b169c19b843908e85853a1e2674396dc20d538eb4a595dec41268f3fd",
+    "92dd29cf387f147bad903f18d89d0abec0141f802fb7c0fb236f4affca50ccf1"
+  ]
+}

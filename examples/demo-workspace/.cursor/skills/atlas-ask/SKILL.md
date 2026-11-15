@@ -34,7 +34,7 @@ Go in trust order (code, tests, config and CI first; then git history and PRs; t
   do not copy it into the workspace.
 - **Everything else** is in `sources/normalized/`, listed in `sources/manifest.yaml` with a trust tier and a reliability verdict. A source marked
   `stale` or `unverified` is a claim to check against the code, not a fact.
-- A doc that disagrees with the code: the code wins for what happens today. Record the disagreement in `kb/doc-vs-code.md`.
+- A doc that disagrees with the code: the code is the evidence for what exists today, but do not pick a side or edit either. Say in the answer that they disagree and what each says, and file a finding (see below); the team decides which is wrong.
 - A meeting transcript that says something was decided: confirm it against code, a PR or a ticket before saying it happened.
 - If you can run something locally to check (a test, a build), that is stronger than reading; never touch shared environments or deploy.
 
@@ -60,7 +60,7 @@ Do this in the same turn, unless the question was trivial or personal (for examp
   Only what you could cite goes in; the rest of your answer stays in the conversation or becomes a question.
 - **Update an existing page** when it covers the topic but was incomplete or wrong. Change only what you checked, keep its structure, and re-stamp
   `verified_at` **only if you re-checked all of the page's statements**; otherwise leave the stamp and say in the page which parts are newly checked. Any edit invalidates the page's earlier second-agent check and human review (their banner will say so).
-- **`kb/doc-vs-code.md`** for each contradiction you found (what the doc says and what the code does, each side cited, who to ask).
+- **A finding** for each contradiction you found: `node scripts/findings.mjs new --title "..." --expected "..." --expected-cite "<citation>" --observed "..." --observed-cite "<citation>"` (both sides cited; `node scripts/findings.mjs list` first, to avoid a duplicate). `kb/doc-vs-code.md` is generated from the findings; never edit it by hand. Only a person closes a finding.
 - **`kb/open-questions.md`** for each gap or unconfirmed observation (the question, why it matters, who to ask).
 - **`kb/glossary.md`** for a term the team uses that the glossary lacks, defined only as a source defines it.
 - If a page was a placeholder, replace its placeholder text and remove `status: placeholder`; the page then needs `sources`, `verified_at`, `evidence` and a citation on every statement.

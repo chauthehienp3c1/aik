@@ -5,8 +5,8 @@
 A code repository is referenced by remote URL and commit; it is never copied into the workspace. The agent reads the code in place from your local clone.
 
 ```bash
-node scripts/ingest.mjs repo ../shop-api --id shop-api                  # from a local clone
-node scripts/ingest.mjs repo --url https://github.com/acme/shop-api.git --id shop-api   # reference only
+node scripts/ingest.mjs repo ../app-repo --id app-repo                  # from a local clone
+node scripts/ingest.mjs repo --url https://github.com/acme/app-repo.git --id app-repo   # reference only
 ```
 
 What it records:

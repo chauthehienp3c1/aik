@@ -2,7 +2,7 @@
 
 ## How `atlas upgrade` finds the engine
 
-It does not download anything. **The engine is the checkout that `bin/atlas` lives in.** To move a workspace to v0.2.0, check that tag out in your `team-atlas` clone, then run its `bin/atlas upgrade <workspace>`. The command warns if the checkout has uncommitted changes or is not at a release tag, because then the version it stamps may not match a published release. It refuses to downgrade (a workspace pinned to 0.2.0 will not accept 0.1.0 files).
+It does not download anything. **The engine is the checkout that `bin/atlas` lives in.** To move a workspace to a release (for example v0.3.0), check that tag out in your `team-atlas` clone, then run its `bin/atlas upgrade <workspace>`. The command warns if the checkout has uncommitted changes or is not at a release tag, because then the version it stamps may not match a published release. It refuses to downgrade (a workspace pinned to 0.3.0 will not accept 0.2.0 files).
 
 ## Engine-managed files (replaced on upgrade)
 
@@ -46,3 +46,15 @@ If a migration fails part-way, the workspace is a git repository: `git checkout 
 - **lists** the filled-in pages that have no citations and the pages marked `evidence: inferred`, so you know what to re-cite. It does not touch their text and does not invent citations.
 
 After the upgrade, run `/atlas-refresh` (re-cite each statement from the current sources, remove what no source supports, turn inferences into open questions) and then `/atlas-verify` on each page. `sync-status` adds the review banner to every page right away, saying plainly that nothing has been checked by a second agent or a person. Existing pages are drafts until then.
+
+## Upgrading from 0.2.x to 0.3.0 (schema 2 to 3)
+
+0.3.0 adds the way of working ([lifecycle.md](lifecycle.md)). Nothing in `kb/` is rewritten and `lint-kb` does not start failing on existing pages. `atlas upgrade` does these things:
+
+- copies the new engine files (`WORKING-AGREEMENT.md`, four skills, `templates/work/`, `lint-work`, `work`, `left-out`, `findings`, `scope-check` and two schemas) and replaces the changed ones, saving any hand-edited engine file under `.atlas/backup/`;
+- runs migration `0002-from-2-to-3.mjs`: adds a commented-out `lifecycle:` block to `atlas.config.yaml` (nothing changes until you uncomment and edit it), creates `work/` with a README and `findings/` with `.gitkeep`, and **lists** a hand-written `kb/doc-vs-code.md` if you have one (it is not rewritten; `findings.mjs index` will not overwrite it);
+- refreshes **placeholder pages**, see below.
+
+**Placeholder pages.** A page still saying `status: placeholder` is replaced with the new template wording only when its text is byte-for-byte (line endings aside) a placeholder an engine release shipped: the hash is in `.atlas/engine.lock.json` (workspaces initialised from 0.3.0 on) or in the engine's `src/placeholder-history.json` (the v0.1.0 and v0.2.0 pages). An edited placeholder, and any page whose status is not `placeholder`, is left alone and listed in the output. A page the template ships that the workspace does not have is never created. `atlas upgrade --check` shows what would be refreshed.
+
+After the upgrade: run `node scripts/lint-work.mjs`, and read `AGENTS.md` and `WORKING-AGREEMENT.md` (they are replaced; the authority section changed from "code wins" to authority by question).

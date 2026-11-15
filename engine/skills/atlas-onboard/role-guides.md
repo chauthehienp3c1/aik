@@ -31,7 +31,7 @@ Stop after each numbered chunk and let the person steer.
    outbound calls, response). Pick a request that matters to the product. -> `kb/flows/<name>.md` (`sequenceDiagram`).
 4. **Conventions the code actually follows**, one exemplar file each (error handling, logging, tests, naming, dependency injection,
    API shape), each cited to the lines of the exemplar. Do not claim a pattern is "the majority" or "usual": cite the example and say it is an example. Where a
-   style guide and the example differ, note it in `kb/doc-vs-code.md` with both cited.
+   style guide and the example differ, file a finding with both sides cited (`node scripts/findings.mjs new`).
    -> `kb/delivery/conventions.md`.
 5. **How a change gets from branch to production**: branch naming, review rules, CI stages, environments, approvals, rollout and rollback.
    -> `kb/delivery/release.md`.
@@ -41,7 +41,7 @@ Stop after each numbered chunk and let the person steer.
 ## Tech lead
 
 1. **Architecture and boundaries**, including where the real structure differs from the diagrams: draw the system from code (imports,
-   deployment config, service-to-service calls), then compare with documented diagrams and record differences in `kb/doc-vs-code.md`.
+   deployment config, service-to-service calls), then compare with documented diagrams and file each difference as a finding (`node scripts/findings.mjs new`, both sides cited).
    -> `kb/system/map.md`, `kb/system/<component>.md`.
 2. **Key decisions and rationale**, only as recorded: what the code shows, and what a decision record, ADR, PR description or transcript says about why (attributed, with a quote).
    Where no source records the reason, the page says "no record of the reason was found" and the confirming question goes on `kb/open-questions.md` with a person to ask: do not reconstruct a
@@ -62,8 +62,8 @@ Plain language, no code in the text, but keep the source references (in `## Evid
 1. **Domain glossary**: the business terms as the system uses them, and where a term means two things. -> `kb/glossary.md`.
 2. **Business processes, step by step, with actors and rules**: who does what, in what order, what decides the outcome.
    -> `kb/domain/<process>.md` (`flowchart`, or `stateDiagram-v2` for a status lifecycle).
-3. **Business rules as implemented**, and where they differ from the requirements or docs (record in `kb/doc-vs-code.md`).
-   -> `kb/domain/business-rules.md` (a table: rule, where implemented; a mismatch with the requirements goes in `kb/doc-vs-code.md` with both sides cited).
+3. **Business rules as implemented**, and where they differ from the requirements or docs (file a finding).
+   -> `kb/domain/business-rules.md` (a table: rule, where implemented; a mismatch with the requirements is a finding with both sides cited).
 4. **User roles and permissions**: who can do what, as the code enforces it. -> `kb/domain/roles-and-permissions.md`.
 5. **What is built, partly built, and only planned**: cross-check tickets/backlog against code and feature flags.
    -> `kb/domain/built-vs-planned.md` (a table: item, what the ticket/doc says, what the code shows; each cell cited).
@@ -77,7 +77,7 @@ Plain language, no code in the text, but keep the source references (in `## Evid
    for the conversation. -> `kb/system/design-system.md`.
 3. **States handled or missing**: for each main surface, which of empty / loading / error / permission-denied / offline are handled
    (a table: surface x state, each cell citing the code that handles it; a state with no handling code is a question, not a cell saying "missing"). -> `kb/system/ui-states.md`.
-4. **Where implementation differs from the design source** (Figma or similar, when accessible): record in `kb/doc-vs-code.md`.
+4. **Where implementation differs from the design source** (Figma or similar, when accessible): file a finding.
 5. **Accessibility and responsive behaviour**, as far as code shows (labels, roles, focus handling, breakpoints). Say plainly that code
    alone cannot confirm actual accessibility. -> `kb/system/accessibility.md`.
 6. **How design work reaches engineering**: handoff process, who reviews UI changes, where specs live. -> `kb/delivery/design-handoff.md`.

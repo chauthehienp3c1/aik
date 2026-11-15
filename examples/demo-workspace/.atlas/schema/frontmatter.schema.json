@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "kb/ page frontmatter",
-  "description": "Every page under kb/ (except the generated index) starts with this block. Indexing, refresh and linting all read it. A page with status: placeholder only needs title, summary, roles and status.",
+  "description": "Every page under kb/ (except the generated index) starts with this block. Indexing, refresh and linting all read it. A page with status: placeholder only needs title, summary, roles and status; a page with generated: findings needs only title, summary and roles.",
   "type": "object",
   "required": ["title", "summary", "roles"],
   "additionalProperties": false,
@@ -17,6 +17,10 @@
       "enum": ["overview", "system-map", "component", "flow", "lifecycle", "data", "domain", "decision", "delivery", "current", "reference"]
     },
     "status": { "enum": ["current", "placeholder"] },
+    "generated": {
+      "enum": ["findings"],
+      "description": "Set on a page the engine writes from other files (kb/doc-vs-code.md is written from findings/). Such a page has no citations of its own; lint-kb checks that it matches what the generator would write now. Never edit it by hand."
+    },
     "sources": {
       "type": "array",
       "items": {
@@ -82,5 +86,9 @@
   },
   "if": { "required": ["status"], "properties": { "status": { "const": "placeholder" } } },
   "then": {},
-  "else": { "required": ["sources", "verified_at", "evidence"] }
+  "else": {
+    "if": { "required": ["generated"] },
+    "then": {},
+    "else": { "required": ["sources", "verified_at", "evidence"] }
+  }
 }

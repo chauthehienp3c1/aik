@@ -11,6 +11,7 @@ export const LOCK_PATH = '.atlas/engine.lock.json';
  */
 export const MANAGED_PREFIXES = [
   'AGENTS.md',
+  'WORKING-AGREEMENT.md',
   '.cursor/skills/atlas-',
   'templates/',
   'scripts/',

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig, loadManifest, loadLocal, loadSchema, resolveWorkspace, groundingMode } from './lib/workspace.mjs';
 import { validate } from './lib/schema.mjs';
-import { listPages, kindOf, isPlaceholder, INDEX_FILE } from './lib/kb.mjs';
+import { listPages, kindOf, isPlaceholder, isGenerated, INDEX_FILE } from './lib/kb.mjs';
 import { walk, isInside, isMain } from './lib/fs-safe.mjs';
 import { splitFrontmatter } from './lib/frontmatter.mjs';
 import { extractMermaid, checkBlock, mermaidCliAvailable, parseWithCli } from './lib/mermaid.mjs';
@@ -16,6 +16,9 @@ import { parseFootnotes, parseCitation, createResolver } from './lib/citations.m
 import { segmentBody, needsCitation, plainText, wordCount } from './lib/claims.mjs';
 import { diagramModel, uncoveredElements } from './lib/diagram-model.mjs';
 import { reviewState, bannerText } from './lib/status.mjs';
+import { SECRET_PATTERNS } from './lib/secrets.mjs';
+import { lintWork } from './lint-work.mjs';
+import { resolveLifecycle, parseArtifactFileName } from './lib/lifecycle.mjs';
 
 const USAGE = `Usage: node scripts/lint-kb.mjs [--workspace <dir>] [--strict] [--require-checked] [--mermaid-cli] [--json]
 
@@ -53,17 +56,6 @@ const ATTRIBUTED = /\b(said|says|asked|answered|stated|mentioned|described|expla
 const BANNER_START_RE = '<!-- atlas:status';
 const BANNER_END_RE = '<!-- /atlas:status -->';
 
-const SECRET_PATTERNS = [
-  [/-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/, 'private key block'],
-  [/\bAKIA[0-9A-Z]{16}\b/, 'AWS access key id'],
-  [/\bgh[pousr]_[A-Za-z0-9]{30,}\b/, 'GitHub token'],
-  [/\bgithub_pat_[A-Za-z0-9_]{30,}\b/, 'GitHub token'],
-  [/\bxox[baprs]-[A-Za-z0-9-]{10,}/, 'Slack token'],
-  [/\bsk-[A-Za-z0-9]{20,}\b/, 'API secret key'],
-  [/\bAIza[0-9A-Za-z_-]{35}\b/, 'Google API key'],
-  [/\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s/]+/i, 'URL with embedded credentials'],
-];
-
 function stripCode(text) {
   return text.replace(/^(\s*)```[\s\S]*?^\s*```\s*$/gm, (m) => m.replace(/[^\n]/g, ' ')).replace(/`[^`\n]*`/g, (m) => ' '.repeat(m.length));
 }
@@ -87,6 +79,7 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
   const sourceById = new Map(manifest.sources.map((s) => [s.id, s]));
   const allowedRoles = new Set([...config.roles, 'all']);
   const fmSchema = loadSchema('frontmatter');
+  const lifecycle = resolveLifecycle(config);
   const useCli = mermaidCli;
   if (useCli && !mermaidCliAvailable()) {
     throw new Error('--mermaid-cli was requested but "mmdc" is not installed (npm i -g @mermaid-js/mermaid-cli).');
@@ -109,6 +102,12 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
       const [pathPart, anchor] = target.split('#');
       const resolved = pathPart ? path.resolve(path.dirname(abs), decodeURIComponent(pathPart)) : abs;
       if (!isInside(ws, resolved)) { add(file, line, 'error', 'link-escape', `link leaves the workspace: ${target}`); continue; }
+      if (file.startsWith('kb/')) {
+        const rel = path.relative(ws, resolved).split(path.sep).join('/');
+        const art = /^work\/[^/]+\/([^/]+\.md)$/.exec(rel);
+        const k = art && parseArtifactFileName(lifecycle, art[1]);
+        if (k && (lifecycle.kinds[k.kind].proposal_sections ?? []).length) add(file, line, 'error', 'kb-from-brief', `links to ${rel}, which contains an agent's proposals. Knowledge pages state what the sources show; they are updated from merged code and ingested sources, never from a brief`);
+      }
       if (!fs.existsSync(resolved)) { add(file, line, 'error', 'link-broken', `internal link does not resolve: ${target}`); continue; }
       if (anchor && resolved.endsWith('.md') && fs.statSync(resolved).isFile()) {
         const slugs = headingSlugs(fs.readFileSync(resolved, 'utf8'));
@@ -297,7 +296,8 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
         if (!Array.isArray(s.paths) || s.paths.length === 0) add(file, 1, 'warning', 'repo-paths', `repo source "${id}" lists no paths, so check-stale cannot tell which changes affect this page`);
       }
     }
-    if (!placeholder) {
+    const generated = isGenerated(page);
+    if (!placeholder && !generated) {
       if (d.evidence === 'verified' && !hasRepo) add(file, 1, 'error', 'evidence-verified', '"verified" means seen in code, tests or config, so the page needs a repo source; otherwise use documented-only or inferred');
       if (hasRepo && !d.verified_at?.commit) add(file, 1, 'error', 'commit-missing', 'page cites a repo source, so verified_at.commit is required (check-stale compares against it)');
       if (!/^##\s+Evidence\b/m.test(stripCode(page.body))) add(file, page.bodyStartLine, 'warning', 'evidence-section', 'no "## Evidence" section at the bottom of the page');
@@ -306,7 +306,7 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
     }
     checkLinks(file, page.body, page.bodyStartLine - 1);
     checkMermaid(file, page.body, page.bodyStartLine, kindOf(page));
-    if (!placeholder) checkGrounding(page, d, kindOf(page));
+    if (!placeholder && !generated) checkGrounding(page, d, kindOf(page));
   }
   for (const [id, bad] of resolver.integrity) if (bad.level === 'warning') add('sources/manifest.yaml', 1, 'warning', bad.code, bad.msg);
 
@@ -329,9 +329,16 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
     checkLinks(INDEX_FILE, fs.readFileSync(indexFile, 'utf8'));
   }
 
+  const work = lintWork(ws, { requireChecked });
+  findings.push(...work.findings);
+  citations.total += work.stats.citations;
+  citations.unchecked += work.stats.unchecked;
+  for (const [id, n] of Object.entries(work.stats.uncheckedBy ?? {})) citations.uncheckedBy[id] = (citations.uncheckedBy[id] ?? 0) + n;
+  citations.checked += work.stats.citations - work.stats.unchecked;
+
   const errors = findings.filter((f) => f.level === 'error').length;
   const warnings = findings.length - errors;
-  return { findings, errors, warnings, pages: pages.length, citations, review: reviewCounts, failed: errors > 0 || (strict && warnings > 0) };
+  return { findings, errors, warnings, pages: pages.length, work: work.stats, citations, review: reviewCounts, failed: errors > 0 || (strict && warnings > 0) };
 }
 
 function main() {
@@ -352,6 +359,8 @@ function main() {
   else {
     for (const f of r.findings) console.log(`${f.file}:${f.line} ${f.level} [${f.code}] ${f.msg}`);
     console.log(`\nlint-kb: ${r.pages} page(s) checked, ${r.errors} error(s), ${r.warnings} warning(s).`);
+    const w = r.work;
+    if (w.artifacts || w.findingsOpen || w.findingsDecided) console.log(`Work: ${w.artifacts} artifact(s) (${w.approved} approved by their owner), ${w.findingsOpen} open finding(s), ${w.findingsDecided} decided (also checked by lint-work).`);
     const c = r.citations;
     const unchecked = Object.entries(c.uncheckedBy).map(([id, n]) => `${n} in "${id}"`).join(', ');
     console.log(`Citations: ${c.total} found, ${c.checked} resolved against their sources, ${c.unchecked} UNCHECKED${c.unchecked ? ` (code in a repo with no local clone registered: ${unchecked}; register clones in .atlas/local.yaml and use --require-checked to enforce them)` : ''}.`);

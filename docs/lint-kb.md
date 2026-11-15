@@ -2,6 +2,8 @@
 
 `node scripts/lint-kb.mjs [--strict] [--require-checked] [--mermaid-cli] [--json]` in a workspace. How this fits with the second-agent check and human review is in [grounding.md](grounding.md).
 
+`lint-kb` also runs `lint-work` on `work/` and `findings/` (see [lifecycle.md](lifecycle.md)) and fails if that does.
+
 ## It verifies (errors fail the run; warnings fail only with `--strict`)
 
 | Check | Level |

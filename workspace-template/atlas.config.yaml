@@ -28,3 +28,23 @@ grounding:
 refresh:
   # Pages not re-verified for this many days are listed as "aging" by check-stale.
   max_age_days: 90
+
+# Working agreement (engine 0.3.0). The stages, artifact kinds, tiers and word budgets in WORKING-AGREEMENT.md are the
+# engine's defaults and apply as they are. To change them, uncomment and edit; anything you leave out keeps its default.
+# Overrides merge per kind and per setting. See docs/lifecycle.md in the engine for every setting.
+#
+# lifecycle:
+#   budgets: { human_words: 300, brief_words: 600 }
+#   tiers:
+#     high_triggers:
+#       - a contract, schema or event that other teams or systems consume changes
+#       - money moves
+#   kinds:
+#     story:
+#       sections: [Objective, In scope, Out of scope, Acceptance criteria, Open questions]
+#     spike:                         # a new kind: needs a stage and sections, and templates/work/spike.md
+#       stage: discover
+#       owner_role: tech-lead
+#       sections: [Question, Findings, Open questions]
+#     release-note:
+#       enabled: false               # switch a default kind off

@@ -92,8 +92,7 @@ test('doctor --require-sources: an empty workspace has nothing to write pages fr
 test('migration 1 -> 2 on a v0.1-shaped workspace: adds the new config, hashes and ignore entry, and says which pages now need citations', async () => {
   const ws = copyDemo();
   // make it look like a 0.1.0 workspace: schema 1, no grounding block, no normalized hashes, no .atlas/verify ignore, no citations
-  edit(ws, 'atlas.config.yaml', 'schema_version: 2', 'schema_version: 1');
-  edit(ws, 'atlas.config.yaml', 'engine_version: "0.2.0"', 'engine_version: "0.1.0"');
+  fs.writeFileSync(path.join(ws, 'atlas.config.yaml'), readFile(path.join(ws, 'atlas.config.yaml')).replace(/^schema_version: \d+/m, 'schema_version: 1').replace(/^engine_version: ".*"/m, 'engine_version: "0.1.0"'));
   edit(ws, 'atlas.config.yaml', 'grounding:\n  inference: forbid\n', '');
   fs.writeFileSync(path.join(ws, 'sources/manifest.yaml'), readFile(path.join(ws, 'sources/manifest.yaml')).replace('schema_version: 2', 'schema_version: 1').replace(/^ *normalized_hash: .*\n/gm, ''));
   fs.writeFileSync(path.join(ws, '.gitignore'), readFile(path.join(ws, '.gitignore')).replace('.atlas/verify/\n', ''));
@@ -106,8 +105,9 @@ test('migration 1 -> 2 on a v0.1-shaped workspace: adds the new config, hashes a
   assert.equal(r.applied, true);
   const out = logs.join('\n');
   assert.match(readFile(path.join(ws, 'atlas.config.yaml')), /grounding:\n {2}inference: forbid/);
-  assert.match(readFile(path.join(ws, 'atlas.config.yaml')), /schema_version: 2/);
-  assert.equal([...readFile(path.join(ws, 'sources/manifest.yaml')).matchAll(/normalized_hash: [0-9a-f]{64}/g)].length, 3);
+  assert.match(readFile(path.join(ws, 'atlas.config.yaml')), /schema_version: 3/);
+  const manifestText = readFile(path.join(ws, 'sources/manifest.yaml'));
+  assert.equal([...manifestText.matchAll(/normalized_hash: [0-9a-f]{64}/g)].length, [...manifestText.matchAll(/^ {2}- id: /gm)].length);
   assert.match(readFile(path.join(ws, '.gitignore')), /\.atlas\/verify\//);
   assert.match(out, /NEEDS ATTENTION: \d+ filled-in page\(s\) have no citations.*kb\/glossary\.md/);
   assert.match(out, /evidence: inferred.*kb\/decisions\/overview\.md/);
@@ -118,7 +118,7 @@ test('migration 1 -> 2 on a v0.1-shaped workspace: adds the new config, hashes a
   assert.equal(lint.status, 1);
   assert.ok(codesOf(lint).includes('claim-uncited'));
   assert.ok(codesOf(lint).includes('inference-forbidden'));
-  // running it again changes nothing (the workspace is now at schema 2)
+  // running it again changes nothing (the workspace is now at the engine's schema)
   const again = [];
   const r2 = await upgradeWorkspace(ws, { log: (m) => again.push(m) });
   assert.equal(r2.applied, false);

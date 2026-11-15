@@ -1,10 +1,12 @@
 <!-- ENGINE-MANAGED by team-atlas. Do not edit: `atlas upgrade` replaces this file (edits are backed up to .atlas/backup/).
      Team-specific agent guidance belongs in .cursor/rules/ instead. -->
-# Working rules for the team knowledge base
+# Working rules for the team knowledge base and way of working
 
-This repository is a team's knowledge base about a system it builds: pages in `kb/`, the sources they
-rest on in `sources/`, and reading paths per role in `roles/`. People use it to get up to speed and to
-keep the shared understanding honest. You are one of the writers, and often the main one, so the
+This repository is a team's knowledge base about a product it builds and runs: pages in `kb/`, the sources they
+rest on in `sources/`, and reading paths per role in `roles/`. It is also where the team's work is kept short and
+checked: artifacts in `work/` (opportunities, epics, features, stories, briefs, checks) and mismatches in `findings/`.
+`WORKING-AGREEMENT.md` is the one-page agreement for how people and agents share that work; read it before you
+create or change anything in `work/`. People use all of this to get up to speed and to keep the shared understanding honest. You are one of the writers, and often the main one, so the
 standards below exist to keep what you write trustworthy. A new joiner will repeat what they read here
 to the team, which is why a plausible guess that reads like a fact is the worst thing this repository
 can contain.
@@ -25,12 +27,18 @@ checked (the page's review banner says exactly that).
 | `sources/manifest.yaml` | Every source: type, location, trust tier, commit or fetch date, hash of its normalized file. | `scripts/ingest.mjs` |
 | `sources/normalized/` | Every input converted to Markdown plus metadata. Citations point here. **Never edit these files**: a citation to an edited file fails the lint. | `scripts/ingest.mjs` |
 | `sources/exports/` | Raw files. **Never committed** (they can hold credentials, customer data, HR content). | the person who exported them |
-| `atlas.config.yaml` | Engine version pin, roles, declared sources, publish targets, grounding mode. | the team |
+| `work/<ID>/` | One folder per work item: `opportunity.md`, `epic.md`, `feature.md`, `story.md`, `design-note.md` (owned by a person), and generated `brief-<role>.md`, `check.md`, `release-note.md`, and one `left-out-<artifact>.md` per slim artifact. Kinds and sections come from the `lifecycle` block of the config. | people own intent; you draft and check, via the skills |
+| `findings/` | One small file per mismatch between two layers, plus a generated `index.md`. `kb/doc-vs-code.md` is generated from it. | you raise (`scripts/findings.mjs new`); only a person decides |
+| `WORKING-AGREEMENT.md` | How the team works: stages, tiers, budgets, who decides what. | engine-managed |
+| `atlas.config.yaml` | Engine version pin, roles, declared sources, publish targets, grounding mode, optional lifecycle. | the team |
 | `.atlas/verify/` | Verification packets and reports. Git-ignored, regenerated. | `scripts/verify-packet.mjs` and the verifier |
-| `AGENTS.md`, `.cursor/skills/atlas-*`, `templates/`, `scripts/`, `.atlas/` | Engine-managed. | `atlas upgrade` only |
+| `AGENTS.md`, `WORKING-AGREEMENT.md`, `.cursor/skills/atlas-*`, `templates/`, `scripts/`, `.atlas/` | Engine-managed. | `atlas upgrade` only |
 
 Skills: `/atlas-onboard` (new member), `/atlas-ask` (answer a question and write it back), `/atlas-ingest` (register a source),
-`/atlas-refresh` (re-verify what went stale), `/atlas-verify` (an independent agent checks a page before it is proposed).
+`/atlas-refresh` (re-verify what went stale), `/atlas-verify` (an independent agent checks a page or artifact before it is proposed),
+`/atlas-shape` (slim a long original to a one-screen artifact, or gate a new one), `/atlas-brief` (generate the detail a role needs when it picks work up),
+`/atlas-check` (compare a story with its parent, a change with its story and brief, a release note with what merged),
+`/atlas-reconcile` (compare any two layers and file findings).
 
 Read the index first and open only the pages you need. Read `sources/normalized/` and the team's code
 repositories (the paths in `.atlas/local.yaml`, or the remote in the manifest). Everything you read and write
@@ -51,10 +59,31 @@ When sources disagree, the higher one wins for "what happens today". Highest fir
 6. **AI-generated or undated docs** - claims to check, not facts. They read fluently and can be wrong in ways
    that are invisible without checking, so fluency is not evidence.
 
-When a doc and the code disagree, the code wins for what happens today, and the disagreement is itself recorded in
-`kb/doc-vs-code.md`: it is either stale documentation or an unfinished intention, and the reader will want to ask the
-team which. A faithful restatement of a wrong source is still wrong: the citation proves you copied it, not that it is true,
-which is why the trust order decides what you state as current fact.
+## Authority: who decides what
+
+The trust order above says how much weight a source carries as evidence. It does not say which layer is *right* when two layers
+disagree. That depends on the question:
+
+| The question | What is authoritative |
+|---|---|
+| What is the problem, and for whom? | Users and data: an ingested report, recording or export. A document's opinion of the problem is a claim to check. |
+| What was intended? | The approved artifact in `work/` (its approval record is current). A draft, a generated artifact or a long original is not an intention until its owner approves it. |
+| What exists today? | The code, tests and config (then history and PRs). |
+| Was it done as intended? | Neither side alone: this is the comparison, and a difference is a finding. |
+
+A mismatch between any two layers is a **finding**, never something you resolve by choosing a side:
+
+- **A `kb/` page describing what happens today:** the code decides what to write, as in the trust order. Write what the code does, cite it, and
+  where a document says otherwise, file a finding so the team can see it. The code "winning" here is about what a knowledge page says, not a verdict on which
+  side is correct: the finding is how a person decides that.
+- **An approved artifact says X and the code does Y:** neither wins. Raise a finding with both sides cited (`node scripts/findings.mjs new`) and stop.
+  Do not edit the artifact to match the code, do not edit the code to match the artifact, and do not answer as if one of them were settled.
+- **An artifact disagrees with its parent, a change goes beyond its story's scope, or two documents contradict each other:** the same. A finding, both sides cited.
+- **Only one side can be cited:** that is a gap, not a mismatch. It goes on `kb/open-questions.md` (or the artifact's Open questions), with a person to ask.
+
+A finding is closed only by a person (`scripts/findings.mjs decide`, which needs a terminal). The resolution (`document-is-wrong`, `code-is-wrong`, `intentional`, `not-a-mismatch`)
+is theirs; acting on it is a separate change that you may then propose. `kb/doc-vs-code.md` and `findings/index.md` are generated from the findings and are never edited by hand.
+A faithful restatement of a wrong source is still wrong: a citation proves you copied it, not that it is true.
 
 ## Grounding: what may go into a page
 
@@ -125,6 +154,26 @@ General background that helps a newcomer (what a message queue is) is fine in ch
 **10. Gaps are questions, not guesses.** If something cannot be found, put it on `kb/open-questions.md` with a suggested person to ask and why, drawn from who wrote or reviewed the relevant code.
 Things that live only in people's heads (why a decision was made, what is about to change) become questions the same way.
 
+## Work artifacts: what you may write in `work/`
+
+People own intent and decisions; you produce detail and check it. The point of every rule here is that a person's reading gets shorter and their decision clearer.
+The stages, kinds, tiers and budgets are in `WORKING-AGREEMENT.md`; the kinds and their required sections are in the `lifecycle` block of `atlas.config.yaml` (engine defaults if absent).
+Create artifacts with `node scripts/work.mjs new <kind> <ID> --owner "Name"`, and check them with `node scripts/lint-work.mjs` (`lint-kb` runs it too).
+
+- **Size.** `node scripts/work.mjs list` shows each artifact's words against its budget. An artifact has the sections its kind lists and stays near its word budget (about 300 words for an artifact a person owns, 600 for a brief). Budgets warn rather than block;
+  go over only with a stated `budget_reason`. Do not add background, vision, risks or stakeholders sections nobody asked for. Link to the parent and to `kb/` pages; never repeat them.
+- **Slimming a long original** (`/atlas-shape`): the artifact sets `derived_from: <source id>` and **every line cites the original with a verbatim quote**, exactly as a `kb/` page does. Do not add a requirement, reword a rule into something stronger,
+  or fill a gap. A point that is unclear or contradictory becomes an open question for the owner. Then run `node scripts/left-out.mjs`: it lists, mechanically, every block of the original the artifact does not cite, and a second agent checks that nothing
+  that changes behaviour, scope or acceptance was dropped.
+- **Briefs** (`/atlas-brief`) are generated per role when someone picks the work up. "What exists today" is cited and linted exactly like a `kb/` page. "Proposed" is visibly your proposal: it is not fact, never flows into `kb/`, and the owner decides what is used.
+  This is the only place in the repository where you may state something no source says, and only under that label.
+- **Tiers** (small, medium, high) guide how much a change needs; they do not gate it. Propose a tier with the reasons from the sources (what changes, and which trigger in the working agreement it matches) and let a person confirm it. High calls for a design note.
+- **Outcomes** (`outcome`) may cite only reports that have been ingested. With none, the result is an open question, never an estimate.
+- **An approved artifact is not yours to edit.** `approval` is written only by `scripts/work.mjs approve`, run by the owner at a terminal. Never write or copy it, and never tell anyone an artifact is approved on their behalf.
+  If an approved artifact needs to change, say what should change and why, and let the owner edit it and approve it again.
+- **Raise a finding rather than fix quietly** whenever a skill meets a mismatch (see "Authority" above). `scripts/scope-check.mjs` and `scripts/lint-work.mjs` report some mismatches mechanically; the rest you notice by reading.
+- A generated view (`left-out-<artifact>.md`, `findings/index.md`, `kb/doc-vs-code.md`) is never edited by hand: rerun its script.
+
 ## Evidence labels
 
 The page's `evidence:` frontmatter field is `verified` or `documented-only` (and `inferred` only where the team allows it, see rule 4). It is checked against the citations (rule 5).
@@ -145,16 +194,16 @@ Readability is the main requirement. A reader should get what they need in about
   `sequenceDiagram` for flows, `stateDiagram-v2` for status lifecycles, `erDiagram` for data. About a dozen nodes at most;
   split the page beyond that.
 - Never copy secrets, credentials or personal data into the knowledge base. Say where they are configured
-  (for example "the `PAYMENT_API_KEY` environment variable, set in the deploy pipeline").
+  (for example "the `API_KEY` environment variable, set in the deploy pipeline").
 
 ## Working rules
 
 - **Never fabricate.** If you have not seen it, you cannot cite it, and if you cannot cite it, it does not go in a page.
 - **Keep it fresh.** When you verify a page against a repo, set `verified_at` to today's date and the repo's current
   commit (`git rev-parse HEAD`), cite code at that commit, and list the `sources[].paths` the claims rest on: `scripts/check-stale.mjs` uses exactly those.
-- **After editing `kb/`**, run `node scripts/sync-status.mjs`, `node scripts/build-index.mjs` and `node scripts/lint-kb.mjs` and fix what they report.
+- **After editing `kb/` or `work/`**, run `node scripts/sync-status.mjs`, `node scripts/build-index.mjs` and `node scripts/lint-kb.mjs` and fix what they report.
   The linter checks citations and structure; it cannot tell you a citation supports its claim, that a source is right, or that a diagram renders.
-- **Record changes.** Add a line under `## Unreleased` in `CHANGELOG.md` for every page you add, change or retire.
+- **Record changes.** Add a line under `## Unreleased` in `CHANGELOG.md` for every `kb/` page you add, change or retire. Work artifacts and findings do not go in it: they have their own records (`work/`, `findings/`).
 - **Do not run anything that deploys, migrates a shared database or touches shared environments** while investigating.
   Running local build and test commands is fine and is how commands get verified.
 - **Do not push or open pull requests** unless the user asks. Prepare the branch and tell them.

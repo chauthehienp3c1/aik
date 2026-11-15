@@ -28,6 +28,7 @@ export function managedFileMap(root = ENGINE_ROOT) {
   const map = new Map();
   const engine = path.join(root, 'engine');
   map.set('AGENTS.md', path.join(engine, 'AGENTS.md'));
+  map.set('WORKING-AGREEMENT.md', path.join(engine, 'WORKING-AGREEMENT.md'));
   for (const [src, dest] of MAPPING) {
     for (const rel of walk(path.join(engine, src))) {
       if (src === 'schema' && rel.startsWith('migrations/')) continue; // migrations run from the engine, not the workspace

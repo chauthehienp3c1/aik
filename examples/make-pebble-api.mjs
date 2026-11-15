@@ -9,6 +9,7 @@
 //   node scripts/check-stale.mjs
 //
 // Dates, authors and contents are fixed, so the commit hashes are the same on every run.
+// Commits 1-3 are on main; commit 4 is on the branch feature/quiet-hours (see the comment further down).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -99,4 +100,40 @@ put('src/payments/charge.ts', [
 ].join('\n'));
 const c3 = commit('Retry the card charge once on transient provider errors', 'ada', '2026-11-03');
 
-console.log(JSON.stringify({ path: root, commits: { c1, c2, c3 }, short: { c1: c1.slice(0, 7), c2: c2.slice(0, 7), c3: c3.slice(0, 7) } }, null, 2));
+// --- commit 4, on a branch (main stays at commit 3): the quiet-hours change that work item PEB-42 in the demo workspace is about.
+// It touches one file the brief did not declare (src/payments/charge.ts) and has no test for the "sent exactly once" criterion:
+// both are what the demo's check and findings point out.
+git(['checkout', '-q', '-b', 'feature/quiet-hours']);
+put('src/notifications/quiet-hours.ts', [
+  '// No customer text between 22:00 and 07:00 in the customer\'s local time; a held text goes out at 07:00.',
+  'export function sendAt(now: Date, tzOffsetMinutes: number): Date {',
+  '  const local = new Date(now.getTime() + tzOffsetMinutes * 60000);',
+  '  const hour = local.getUTCHours();',
+  '  if (hour >= 7 && hour < 22) return now;',
+  '  const next = new Date(local);',
+  '  if (hour >= 22) next.setUTCDate(next.getUTCDate() + 1);',
+  '  next.setUTCHours(7, 0, 0, 0);',
+  '  return new Date(next.getTime() - tzOffsetMinutes * 60000);',
+  '}',
+  '',
+].join('\n'));
+put('src/notifications/sms.ts', [
+  "import { sendAt } from './quiet-hours';",
+  "export async function notifyReady(orderId: string) { await sendOrHold(orderId, 'ready'); }",
+  "export async function notifyOutForDelivery(orderId: string) { await sendOrHold(orderId, 'out_for_delivery'); }",
+  'async function sendOrHold(orderId: string, kind: string) {',
+  '  const when = sendAt(new Date(), await customerOffsetMinutes(orderId));',
+  '  await schedule(orderId, kind, when); // the order status is already recorded; only the text waits',
+  '}',
+  '',
+].join('\n'));
+put('src/payments/charge.ts', fs.readFileSync(path.join(root, 'src/payments/charge.ts'), 'utf8').replace("// One retry after", "// Log the provider reference on each attempt. One retry after"));
+put('tests/quiet-hours.test.ts', [
+  "import { sendAt } from '../src/notifications/quiet-hours';",
+  '// covers: a text due at 23:15 local is held until 07:00; a text due at 12:00 local is sent immediately',
+  '',
+].join('\n'));
+const c4 = commit('Hold customer texts during quiet hours (22:00-07:00 local)', 'ben', '2026-11-12');
+git(['checkout', '-q', 'main']);
+
+console.log(JSON.stringify({ path: root, commits: { c1, c2, c3, c4 }, short: { c1: c1.slice(0, 7), c2: c2.slice(0, 7), c3: c3.slice(0, 7), c4: c4.slice(0, 7) }, note: 'c4 is on branch feature/quiet-hours; main is at c3' }, null, 2));

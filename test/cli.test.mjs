@@ -17,7 +17,7 @@ test('init creates a workspace that passes doctor, build-index --check and lint'
   for (const f of ['atlas.config.yaml', 'AGENTS.md', '.cursor/skills/atlas-onboard/SKILL.md', 'kb/index.md', 'sources/manifest.yaml', '.atlas/engine.lock.json', '.gitignore', 'roles/developer.md']) {
     assert.ok(fs.existsSync(path.join(dir, f)), f);
   }
-  assert.match(fs.readFileSync(path.join(dir, 'atlas.config.yaml'), 'utf8'), /engine_version: "0\.2\.0"/);
+  assert.match(fs.readFileSync(path.join(dir, 'atlas.config.yaml'), 'utf8'), new RegExp(`engine_version: "${JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version.replace(/\./g, '\\.')}"`));
   assert.equal(atlas(['doctor', dir]).status, 0);
   assert.equal(node([path.join(dir, 'scripts', 'lint-kb.mjs'), '--workspace', dir]).status, 0);
   assert.equal(node([path.join(dir, 'scripts', 'build-index.mjs'), '--workspace', dir, '--check']).status, 0);
@@ -90,17 +90,17 @@ test('upgrade ignores lock entries that point at team content or outside the wor
 });
 
 test('upgrade removes engine files the new engine no longer ships, and runs schema migrations', async () => {
-  // a fake "next" engine: a copy of this one at 0.3.0 with schema 3, a removed skill file and a migration
+  // a fake "next" engine: a copy of this one at 0.4.0 with schema 4, a removed skill file and a migration
   const engineRoot = tmp('fake-engine-');
   for (const d of ['engine', 'workspace-template']) fs.cpSync(path.join(ROOT, d), path.join(engineRoot, d), { recursive: true });
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  pkg.version = '0.3.0';
+  pkg.version = '0.4.0';
   write(path.join(engineRoot, 'package.json'), JSON.stringify(pkg));
-  write(path.join(engineRoot, 'engine', 'schema', 'version.json'), JSON.stringify({ schema_version: 3 }));
-  write(path.join(engineRoot, 'engine', 'schema', 'migrations', '0002-from-2-to-3.mjs'), `
+  write(path.join(engineRoot, 'engine', 'schema', 'version.json'), JSON.stringify({ schema_version: 4 }));
+  write(path.join(engineRoot, 'engine', 'schema', 'migrations', '0003-from-3-to-4.mjs'), `
     import fs from 'node:fs'; import path from 'node:path';
     export async function migrate({ workspace }) {
-      fs.appendFileSync(path.join(workspace, 'CHANGELOG.md'), '\\n- migrated to schema 3\\n');
+      fs.appendFileSync(path.join(workspace, 'CHANGELOG.md'), '\\n- migrated to schema 4\\n');
       return ['appended a note to CHANGELOG.md'];
     }`);
   fs.rmSync(path.join(engineRoot, 'engine', 'templates', 'decision.md'));
@@ -111,11 +111,11 @@ test('upgrade removes engine files the new engine no longer ships, and runs sche
   const r = await upgradeWorkspace(dir, { engineRoot, log: (m) => logs.push(m) });
   assert.equal(r.applied, true);
   assert.ok(!fs.existsSync(path.join(dir, 'templates', 'decision.md')));
-  assert.match(fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'), /migrated to schema 3/);
+  assert.match(fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'), /migrated to schema 4/);
   const cfg = fs.readFileSync(path.join(dir, 'atlas.config.yaml'), 'utf8');
-  assert.match(cfg, /engine_version: "0\.3\.0"/);
-  assert.match(cfg, /schema_version: 3/);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, '.atlas', 'engine.lock.json'), 'utf8')).engine_version, '0.3.0');
+  assert.match(cfg, /engine_version: "0\.4\.0"/);
+  assert.match(cfg, /schema_version: 4/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, '.atlas', 'engine.lock.json'), 'utf8')).engine_version, '0.4.0');
   // and an older engine refuses to downgrade
   await assert.rejects(() => upgradeWorkspace(dir, { log() {} }), /downgrades are not supported/);
 });
@@ -129,7 +129,7 @@ test('doctor flags a missing engine file, a version mismatch and an unignored ex
   assert.match(r.stdout, /engine file missing: scripts\/check-stale\.mjs/);
   assert.match(r.stdout, /does not exclude sources\/exports/);
   const dir2 = initWs('team-w').dir;
-  fs.writeFileSync(path.join(dir2, 'atlas.config.yaml'), fs.readFileSync(path.join(dir2, 'atlas.config.yaml'), 'utf8').replace('engine_version: "0.2.0"', 'engine_version: "0.0.9"'));
+  fs.writeFileSync(path.join(dir2, 'atlas.config.yaml'), fs.readFileSync(path.join(dir2, 'atlas.config.yaml'), 'utf8').replace(/engine_version: "[^"]+"/, 'engine_version: "0.0.9"'));
   const r2 = atlas(['doctor', dir2]);
   assert.equal(r2.status, 1);
   assert.match(r2.stdout, /pins engine 0\.0\.9/);

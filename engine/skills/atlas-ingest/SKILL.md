@@ -34,14 +34,14 @@ Check the tools with `node scripts/doctor.mjs` if you are unsure.
 
 ## Steps
 
-1. **Pick an id**: lowercase letters, digits and hyphens (`shop-api`, `kitchen-sync-2026-09-03`). Pages cite sources by this id, so keep it stable.
+1. **Pick an id**: lowercase letters, digits and hyphens (`app-repo`, `kitchen-sync-2026-09-03`). Pages cite sources by this id, so keep it stable.
 2. **Run the adapter**, from the workspace root:
    ```bash
-   node scripts/ingest.mjs repo ../shop-api --id shop-api            # local clone: referenced by URL/commit, never copied
-   node scripts/ingest.mjs markdown sources/exports/design.md --id checkout-design
-   node scripts/ingest.mjs pdf sources/exports/spec.pdf --id payments-spec
+   node scripts/ingest.mjs repo ../app-repo --id app-repo            # local clone: referenced by URL/commit, never copied
+   node scripts/ingest.mjs markdown sources/exports/design.md --id design-doc
+   node scripts/ingest.mjs pdf sources/exports/spec.pdf --id requirements-spec
    node scripts/ingest.mjs transcript sources/exports/sync.vtt --id kitchen-sync --date 2026-09-03
-   node scripts/ingest.mjs github-pr owner/name --id shop-api-prs --limit 50 --since 2026-06-01
+   node scripts/ingest.mjs github-pr owner/name --id app-repo-prs --limit 50 --since 2026-06-01
    ```
    Add `--ai-generated` if the document is machine-written or you cannot tell (it sets the trust tier to `ai-or-undated`), `--trust <tier>` to override the default,
    `--note "<text>"` for context. Re-running with the same id refreshes that source.
@@ -57,7 +57,7 @@ Check the tools with `node scripts/doctor.mjs` if you are unsure.
    - Compare the source's date with how much the code it describes has changed since (`git log --since=<date> -- <path>`).
    - Verdict: **reliable** (claims check out), **mixed** (some right, some wrong), **stale** (describes an older system), **unverified** (not checked yet, or nothing checkable).
    - Record it: `node scripts/ingest.mjs mark <id> --reliability <verdict> --note "<what you checked and found>"`.
-   - Log each contradiction between this source and the code in `kb/doc-vs-code.md`.
+   - File a finding for each contradiction between this source and the code, each side cited: `node scripts/findings.mjs new ...` (`node scripts/findings.mjs list` first). Do not edit either side and do not decide which is right; a person closes the finding.
 6. **Report** to the user: what was registered, the tier, the verdict with the evidence behind it, and anything that could not be read.
 7. Add a line under `## Unreleased` in `CHANGELOG.md` (`Added source <id> (<type>)`) and run `node scripts/lint-kb.mjs` so any page citing the source still resolves.
 

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMain } from './lib/fs-safe.mjs';
 import { loadConfig, resolveWorkspace } from './lib/workspace.mjs';
-import { listPages, topicOf, TOPICS, isPlaceholder, INDEX_FILE } from './lib/kb.mjs';
+import { listPages, topicOf, TOPICS, isPlaceholder, isGenerated, INDEX_FILE } from './lib/kb.mjs';
 import { reviewState } from './lib/status.mjs';
 
 const USAGE = `Usage: node scripts/build-index.mjs [--workspace <dir>] [--check]
@@ -22,6 +22,7 @@ export function buildIndex(ws) {
 
   const label = (p) => {
     if (isPlaceholder(p)) return 'not filled in yet';
+    if (isGenerated(p)) return 'generated from findings/, not reviewed as prose';
     const ev = { verified: 'Verified', 'documented-only': 'Documented only', inferred: 'Inferred' }[p.data.evidence] ?? 'evidence not set';
     const d = p.data.verified_at?.date;
     const st = reviewState(p.data, p.body);
@@ -32,7 +33,7 @@ export function buildIndex(ws) {
   const line = (p) => `- [${p.data.title}](${p.kbRel}) - ${isPlaceholder(p) ? String(p.data.summary).replace(/^Not filled in yet\.\s*/, '') : p.data.summary} _(${label(p)})_`;
 
   const count = (pred) => ok.filter(pred).length;
-  const filled = ok.filter((p) => !isPlaceholder(p));
+  const filled = ok.filter((p) => !isPlaceholder(p) && !isGenerated(p));
   const humanN = filled.filter((p) => reviewState(p.data, p.body).human === 'current').length;
   const agentN = filled.filter((p) => reviewState(p.data, p.body).human !== 'current' && reviewState(p.data, p.body).agent === 'current').length;
   const out = [];
@@ -44,9 +45,9 @@ export function buildIndex(ws) {
   out.push('');
   out.push(
     `${ok.length} page(s): ` +
-      `${count((p) => !isPlaceholder(p) && p.data.evidence === 'verified')} verified, ` +
-      `${count((p) => !isPlaceholder(p) && p.data.evidence === 'documented-only')} documented only, ` +
-      `${count((p) => !isPlaceholder(p) && p.data.evidence === 'inferred')} inferred, ` +
+      `${count((p) => !isPlaceholder(p) && !isGenerated(p) && p.data.evidence === 'verified')} verified, ` +
+      `${count((p) => !isPlaceholder(p) && !isGenerated(p) && p.data.evidence === 'documented-only')} documented only, ` +
+      `${count((p) => !isPlaceholder(p) && !isGenerated(p) && p.data.evidence === 'inferred')} inferred, ` +
       `${count(isPlaceholder)} not filled in yet.`,
   );
   out.push('');

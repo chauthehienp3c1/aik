@@ -70,3 +70,8 @@ export function topicOf(page) {
 export function isPlaceholder(page) {
   return page.data?.status === 'placeholder';
 }
+
+/** A page the engine writes from other files (kb/doc-vs-code.md from findings/). It has no citations or review records of its own. */
+export function isGenerated(page) {
+  return Boolean(page.data?.generated);
+}
