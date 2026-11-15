@@ -15,7 +15,7 @@ Look at the open folder. It is an **atlas workspace** if it contains `atlas.conf
 
 ### Inside a workspace
 
-Read `atlas.config.yaml` (`team`, `engine_version`) and say, in a few lines: which team this is, and that the workspace has its own skills. Then hand over, without doing their work:
+Read `atlas.config.yaml` (`team`, `engine_version`) and say, in a few lines: which team this is, and that the workspace has its own skills. If `atlas` is on the PATH, `atlas status` (read-only) tells them where the workspace stands and the one next thing to do. Then hand over, without doing their work:
 
 - nothing ingested yet (`sources/manifest.yaml` lists no sources, `kb/` pages say "placeholder") -> `/atlas-ingest` with the team's code repository first, then `/atlas-onboard`
 - a new member -> `/atlas-onboard`
@@ -45,6 +45,6 @@ Then find out which of these applies, by asking, and act on only that one:
 
 - Never write into `kb/`, ingest anything, or run another workspace's scripts from here.
 - Never edit a workspace's engine files (`AGENTS.md`, `.cursor/skills/atlas-*`, `scripts/`, `templates/`, `.atlas/`).
-- Only run `atlas init`, `atlas add`, `atlas list` and `atlas --version`. Never run `atlas upgrade` or `atlas self-update` for the person; tell them the command.
+- Only run `atlas init`, `atlas add`, `atlas list`, `atlas status` and `atlas --version`. Never run `atlas upgrade` or `atlas self-update` for the person; tell them the command.
 - Never create a workspace inside another workspace or inside an unrelated git repository.
 - One workspace per team. A second team gets a second workspace, never a copy of the engine.

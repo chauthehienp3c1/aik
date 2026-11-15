@@ -7,12 +7,13 @@ import { isMain } from './lib/fs-safe.mjs';
 import { loadConfig, resolveWorkspace } from './lib/workspace.mjs';
 import { listPages, topicOf, TOPICS, isPlaceholder, isGenerated, INDEX_FILE } from './lib/kb.mjs';
 import { reviewState } from './lib/status.mjs';
+import { hint, cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage: node scripts/build-index.mjs [--workspace <dir>] [--check]
+const USAGE = cliUsage(`Usage: node scripts/build-index.mjs [--workspace <dir>] [--check]
 
 Regenerates kb/index.md from the frontmatter of every page under kb/.
   --check   do not write; exit 1 if kb/index.md is out of date (used by CI)
-The output is deterministic (no timestamps) so refresh pull requests show real changes only.`;
+The output is deterministic (no timestamps) so refresh pull requests show real changes only.`);
 
 export function buildIndex(ws) {
   const config = loadConfig(ws, { check: false });
@@ -104,7 +105,7 @@ function main() {
   const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   if (args.values.check) {
     if (current !== next) {
-      console.error('kb/index.md is out of date. Run: node scripts/build-index.mjs');
+      console.error(`kb/index.md is out of date. Run: ${hint('build-index')}`);
       process.exit(1);
     }
     console.log('kb/index.md is up to date.');

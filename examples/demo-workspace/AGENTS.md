@@ -40,6 +40,8 @@ Skills: `/atlas-onboard` (new member), `/atlas-ask` (answer a question and write
 `/atlas-check` (compare a story with its parent, a change with its story and brief, a release note with what merged),
 `/atlas-reconcile` (compare any two layers and file findings).
 
+People in a terminal type `atlas <verb>` (`atlas status` says where the workspace stands and the one next thing to do); each verb runs one of the scripts below, which you can call directly as `node scripts/<name>.mjs`. A verb is its script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `atlas run <script>` reaches the rest. The skills above run only in Cursor chat, so when a step needs one, tell the person to type it there.
+
 Read the index first and open only the pages you need. Read `sources/normalized/` and the team's code
 repositories (the paths in `.atlas/local.yaml`, or the remote in the manifest). Everything you read and write
 stays inside this workspace: never copy workspace content into another repository, and never write outside it.

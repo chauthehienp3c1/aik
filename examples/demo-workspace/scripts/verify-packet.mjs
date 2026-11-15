@@ -8,14 +8,15 @@ import { parseArgs } from 'node:util';
 import { isMain, safeJoin, writeFileEnsured } from './lib/fs-safe.mjs';
 import { resolveWorkspace } from './lib/workspace.mjs';
 import { buildPacket, buildCompletenessPacket } from './lib/packet.mjs';
+import { cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage: node scripts/verify-packet.mjs <kb/page.md | work/ID/kind.md> [--completeness] [--workspace <dir>] [--out <file>]
+const USAGE = cliUsage(`Usage: node scripts/verify-packet.mjs <kb/page.md | work/ID/kind.md> [--completeness] [--workspace <dir>] [--out <file>]
 
 Writes .atlas/verify/<page>.packet.md (git-ignored) and prints its path. Fails, listing why, if the page has
 uncited statements, malformed or unresolved citations (including code citations with no local clone registered
 in .atlas/local.yaml): a packet is only useful if the cited text can be shown.
   --completeness   for a slim work artifact (derived_from): build the packet that asks a second agent whether anything that
-                   changes behaviour, scope or acceptance was dropped from the original (the blocks the artifact does not cite).`;
+                   changes behaviour, scope or acceptance was dropped from the original (the blocks the artifact does not cite).`);
 
 export function packetPath(ws, pageRel, { completeness = false } = {}) {
   return safeJoin(ws, '.atlas', 'verify', `${pageRel.replace(/^kb\//, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/-md$/, '')}${completeness ? '.completeness' : ''}.packet.md`);

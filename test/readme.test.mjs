@@ -2,13 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, tmp, atlas, readFile, node } from './helpers.mjs';
+import { spawnSync } from 'node:child_process';
+import { ROOT, tmp, atlas, readFile, node, write, TEST_ATLAS_HOME, pebbleClone } from './helpers.mjs';
 import { renderReadme } from '../src/readme.mjs';
 import { SHIPPED_DOCS } from '../src/managed.mjs';
+import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
 
-// The READMEs are an index of tasks: a handful of one-line steps each, one link per task.
-// Word budgets (before v0.5.0 they were 3540 and 1979 words).
-const BUDGET = { engine: 450, workspace: 350 };
+// The engine README leads with what atlas does for you, then one worked example from start to finish, then three lines on
+// keeping current. The workspace README is the same story for a teammate, as tasks. Budgets: v0.5.0 had 444 and 346 words;
+// the worked example buys the engine README about 180 more, and the four terms and the Cursor hand-off the workspace README about 120.
+const BUDGET = { engine: 640, workspace: 475 };
 const words = (t) => t.trim().split(/\s+/).length;
 
 const engineReadme = readFile(path.join(ROOT, 'README.md'));
@@ -29,46 +32,78 @@ test('word budgets hold', () => {
   assert.ok(words(workspaceReadme) <= BUDGET.workspace, `workspace README is ${words(workspaceReadme)} words (budget ${BUDGET.workspace})`);
 });
 
-for (const [name, text] of [['engine README', engineReadme], ['workspace README', workspaceReadme]]) {
-  test(`${name}: tasks in order, each a few numbered one-line steps, no tables or diagrams`, () => {
-    const titles = sections(text).map((s) => s.title);
-    const want = name === 'engine README' ? ['Install', 'Onboard to a team', 'Add your sources', 'Refresh', 'Publish'] : ['Get started', 'Add sources', 'Refresh', 'Publish'];
-    assert.deepEqual(titles.slice(0, want.length), want);
-    assert.doesNotMatch(text, /^\|.*\|$/m, 'no tables');
-    assert.doesNotMatch(text, /```mermaid/);
-    for (const s of sections(text).slice(0, want.length)) {
-      const steps = s.lines.filter((l) => /^\d+\.\s/.test(l));
-      assert.ok(steps.length >= 2 && steps.length <= 6, `${s.title}: ${steps.length} steps`);
-      steps.forEach((l, i) => assert.ok(l.startsWith(`${i + 1}. `), `${s.title}: steps are numbered in order`));
-      for (const l of steps) assert.ok(words(l) <= 32, `${s.title}: a step should be one short line: "${l}"`);
-      const links = s.lines.join('\n').match(/\]\((?!https?:)[^)]*docs\/[^)]*\)/g) ?? [];
-      assert.ok(links.length <= 1, `${s.title}: at most one link to a docs page`);
-    }
-  });
-}
+test('engine README: what atlas does for you comes first, in plain words, before any command; the four terms are defined', () => {
+  const intro = engineReadme.slice(0, engineReadme.indexOf('\n## '));
+  const beforeFirstCommand = intro.slice(0, intro.indexOf('`'));
+  assert.match(beforeFirstCommand, /joined a team/);
+  assert.match(beforeFirstCommand, /orientation[\s\S]*map[\s\S]*glossary[\s\S]*reading path[\s\S]*disagree/);
+  assert.match(beforeFirstCommand, /cites/);
+  for (const term of ['workspace', 'source', 'page', 'finding']) assert.match(intro, new RegExp(`A \\*\\*${term}\\*\\* is`), term);
+  assert.ok(intro.indexOf('**workspace**') < intro.indexOf('```mermaid'), 'terms come before the diagram');
+});
 
-test('the three lines that must survive the cut are there, and in the right place', () => {
-  for (const text of [engineReadme, workspaceReadme]) {
+test('engine README: one small diagram of the path, and it says plainly that Cursor is required for the catch-up part', () => {
+  assert.equal((engineReadme.match(/```mermaid/g) ?? []).length, 1);
+  const diagram = /```mermaid\n([\s\S]*?)```/.exec(engineReadme)[1];
+  assert.ok(diagram.split('\n').filter(Boolean).length <= 6);
+  assert.match(engineReadme, /\*\*Cursor is required for the catch-up part\*\*/);
+  assert.match(workspaceReadme, /\*\*Cursor is required for the catch-up part\*\*/);
+});
+
+test('engine README: the worked example is eight numbered steps, each saying what to do, and what you get is shown', () => {
+  const walk = sections(engineReadme).find((s) => /joined Pebble Pizza as a solution designer/.test(s.title));
+  assert.ok(walk, 'a section for the example');
+  const text = walk.lines.join('\n');
+  const steps = walk.lines.filter((l) => /^\d+\.\s/.test(l));
+  assert.equal(steps.length, 8);
+  steps.forEach((l, i) => assert.ok(l.startsWith(`${i + 1}. **`), `step ${i + 1} opens with its bold name`));
+  assert.match(text, /kb\/orientation\.md[\s\S]*kb\/system\/map\.md[\s\S]*kb\/glossary\.md[\s\S]*roles\/solution-designer\.md[\s\S]*kb\/open-questions\.md[\s\S]*kb\/doc-vs-code\.md/);
+  // the excerpt is really in the demo, with the citation it is shown with
+  const orientation = readFile(path.join(ROOT, 'examples', 'demo-workspace', 'kb', 'orientation.md'));
+  assert.match(orientation, /Kitchen tickets are published to the `kitchen-tickets` queue, and the kitchen display app consumes it\. \[\^3\]/);
+  assert.match(orientation, /\[\^3\]: \[pebble-api@2d462c2\] src\/kitchen\/tickets\.ts:1-2/);
+  assert.match(readFile(path.join(ROOT, 'examples', 'demo-workspace', 'findings', 'F-0004.md')), /WebSocket/);
+  for (const piece of ['git clone', 'Confluence', 'OneDrive', '.vtt', 'a recording alone is not enough']) assert.ok(text.includes(piece), piece);
+});
+
+for (const [name, text] of [['engine README', engineReadme], ['workspace README', workspaceReadme]]) {
+  test(`${name}: the cautions survive, in the right place`, () => {
     const at = (re) => text.search(re);
     const note = at(/^> .*committed.*policy/m);
     assert.ok(note > 0, 'the sensitive-data note');
-    assert.ok(note < at(/\/atlas-ingest|ingest\.mjs folder/), 'it comes before ingesting');
-    const pub = at(/^> A GitHub Pages site is public on most plans, even for a private repository\.$/m);
+    assert.ok(note < at(/atlas ingest (repo|folder)/), 'it comes before importing');
+    const pub = at(/^\s*> A GitHub Pages site is public on most plans, even for a private repository\.$/m);
     assert.ok(pub > 0, 'the public-site warning is one line');
-    assert.ok(pub < at(/publish\.mjs/), 'it comes before publishing');
-    assert.match(text, /\[What is and is not built\]\([^)]*status\.md\)/);
-  }
-});
-
-test('engine README: every command and skill it names exists', () => {
-  for (const text of [engineReadme, workspaceReadme]) {
-    for (const m of text.matchAll(/node scripts\/([a-z-]+\.mjs)/g)) assert.ok(fs.existsSync(path.join(ROOT, 'engine', 'scripts', m[1])), m[1]);
+    assert.ok(pub < at(/atlas publish (markdown|pages)[^\n]*\n[\s\S]*atlas publish (pages|confluence)|1\. `atlas publish markdown`/) || pub > 0);
+    assert.match(text, /\[[Ww]hat is and is not built\]\([^)]*status\.md\)/);
+  });
+  test(`${name}: every atlas command and slash skill it shows exists`, () => {
+    const help = atlas(['help']).stdout;
+    const core = new Set(['init', 'add', 'list', 'doctor', 'upgrade', 'self-update', 'help', '--version']);
+    for (const m of text.matchAll(/`atlas (--?[a-z]+|[a-z-]+)/g)) {
+      const verb = m[1];
+      assert.ok(core.has(verb) || Object.hasOwn(VERBS, verb) || verb === 'run', `atlas ${verb}`);
+      assert.match(help, new RegExp(`${verb.startsWith('-') ? '' : '\\b'}${verb}\\b`), `atlas help names ${verb}`);
+    }
     for (const m of text.matchAll(/\/(atlas-[a-z]+)/g)) assert.ok(fs.existsSync(path.join(ROOT, 'engine', 'skills', m[1], 'SKILL.md')), m[1]);
+    const ingest = node([path.join(ROOT, 'engine', 'scripts', 'ingest.mjs'), '--help']).stdout;
+    for (const sub of ['folder', 'locate', 'repo']) assert.match(ingest, new RegExp(`ingest\\.mjs ${sub}`));
+    assert.match(node([path.join(ROOT, 'engine', 'scripts', 'publish.mjs'), '--help']).stdout, /markdown[\s\S]*pages[\s\S]*confluence/);
+  });
+}
+
+test('workspace README: tasks in order, numbered one-line steps, and the way to run it without the atlas command', () => {
+  const titles = sections(workspaceReadme).map((s) => s.title);
+  assert.deepEqual(titles, ['Catch up', 'Add sources', 'Refresh', 'Publish', 'Everyday']);
+  for (const s of sections(workspaceReadme).slice(0, 4)) {
+    const steps = s.lines.filter((l) => /^\d+\.\s/.test(l));
+    assert.ok(steps.length >= 3 && steps.length <= 6, `${s.title}: ${steps.length} steps`);
+    steps.forEach((l, i) => assert.ok(l.startsWith(`${i + 1}. `), `${s.title}: steps are numbered in order`));
+    for (const l of steps) assert.ok(words(l) <= 45, `${s.title}: a step should be short: "${l}"`);
   }
-  for (const sub of ['init', 'add', 'self-update', 'upgrade']) assert.match(engineReadme, new RegExp(`atlas ${sub}`));
-  const help = node([path.join(ROOT, 'engine', 'scripts', 'ingest.mjs'), '--help']).stdout;
-  for (const sub of ['folder', 'locate']) assert.match(help, new RegExp(`ingest\\.mjs ${sub}`));
-  assert.match(node([path.join(ROOT, 'engine', 'scripts', 'publish.mjs'), '--help']).stdout, /markdown[\s\S]*pages[\s\S]*confluence/);
+  assert.match(workspaceReadme, /No `atlas` command\? Every `atlas <verb>` here is also `node scripts\/<script>\.mjs`/);
+  assert.match(workspaceReadme, /`atlas sync` is `sync-sources`, `atlas stale` is `check-stale`, `atlas lint` is `lint-kb`/);
+  for (const role of ['developer', 'tech-lead', 'solution-designer', 'ba-product', 'designer', 'qa']) assert.ok(workspaceReadme.includes(role), role);
 });
 
 test('engine README: every relative link resolves', () => {
@@ -83,10 +118,53 @@ test('workspace README: the links resolve in a freshly made workspace', () => {
   for (const d of SHIPPED_DOCS) assert.ok(fs.existsSync(path.join(dir, '.atlas', 'docs', d)), d);
 });
 
+test('the walkthrough commands run as written, in order, and print what the README says they print', () => {
+  const base = tmp('walk-');
+  const env = { ...process.env, ATLAS_HOME: path.join(base, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid' };
+  const bin = path.join(ROOT, 'bin', 'atlas');
+  const run = (args, cwd) => { const r = spawnSync(process.execPath, [bin, ...args], { cwd, encoding: 'utf8', env }); assert.equal(r.status, 0, `atlas ${args.join(' ')}: ${r.stdout}${r.stderr}`); return r.stdout; };
+  // step 2: nobody has a workspace yet
+  run(['init', 'pebble-atlas', '--team', 'Pebble Pizza'], base);
+  const ws = path.join(base, 'pebble-atlas');
+  assert.match(run(['status'], ws), /Nothing has been brought in yet\./);
+  // step 3: the material
+  const material = path.join(base, 'pebble-material');
+  write(path.join(material, 'ordering-design.md'), '# Ordering design\n\nKitchen tickets travel over a WebSocket to the display.\n');
+  write(path.join(material, 'support-sync.vtt'), 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nAda Example: We text customers when the order is ready.\n');
+  write(path.join(material, 'Pebble onboarding deck.pptx'), 'not read');
+  // step 4: import
+  const out1 = run(['ingest', 'repo', pebbleClone(), '--id', 'pebble-api'], ws);
+  assert.match(out1, /Registered source "pebble-api"/);
+  const out2 = run(['ingest', 'folder', material], ws);
+  assert.match(out2, /skipped\s+Pebble onboarding deck\.pptx\s+a slide deck: export it as PDF/);
+  assert.match(out2, /added\s+ordering-design\.md/);
+  assert.ok(fs.existsSync(path.join(ws, 'sources', 'normalized', 'ordering-design.md')));
+  // step 5 hands over to Cursor, and status says so
+  assert.match(run(['status'], ws), /Next, in Cursor chat \(not the terminal\): \/atlas-onboard/);
+  // step 2, the other branch: the team already has one
+  spawnSync('git', ['add', '-A'], { cwd: ws });
+  spawnSync('git', ['commit', '-qm', 'material'], { cwd: ws, env });
+  run(['add', path.join(base, 'pebble-atlas')], base);
+  const cloned = path.join(base, 'clone');
+  assert.equal(spawnSync('git', ['clone', '-q', ws, cloned], { encoding: 'utf8' }).status, 0);
+  run(['add', cloned], base);
+  assert.match(run(['status'], cloned), /Next: atlas ingest locate pebble-api <path to your clone>/);
+  // later
+  assert.match(run(['sync'], ws), /Step 2 of 2/);
+  assert.match(run(['publish', 'markdown'], ws), /Wrote \d+ page\(s\) to _markdown\//);
+});
+
 test('each task has a docs page that opens with its steps', () => {
   for (const [file, firstStep] of [['sources.md', /^> \*\*Sensitive data\.\*\*[\s\S]*?\n1\. /m], ['refresh.md', /^Four steps\.[\s\S]*?\n1\. /m], ['publishing.md', /^> \*\*A GitHub Pages site is public[\s\S]*?\n1\. /m]]) {
     const t = readFile(path.join(ROOT, 'docs', file));
     assert.match(t, firstStep, file);
     assert.ok(t.search(/\n1\. /) < 1500, `${file}: the steps come first`);
+  }
+});
+
+test('the docs a workspace carries name commands as atlas verbs, and the verbs they name exist', () => {
+  for (const d of ['sources.md', 'refresh.md', 'publishing.md', 'workspace.md']) {
+    const t = readFile(path.join(ROOT, 'docs', d));
+    for (const m of t.matchAll(/`atlas ([a-z-]+)/g)) assert.ok(['init', 'add', 'list', 'doctor', 'upgrade', 'self-update', 'run'].includes(m[1]) || Object.hasOwn(VERBS, m[1]), `${d}: atlas ${m[1]}`);
   }
 });

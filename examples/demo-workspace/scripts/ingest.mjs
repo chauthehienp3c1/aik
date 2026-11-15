@@ -12,8 +12,9 @@ import { assertName, safeJoin, writeFileEnsured, today, isMain } from './lib/fs-
 import { normalizedHash } from './lib/citations.mjs';
 import { ingestFolder, renderFolderReport } from './lib/folder-ingest.mjs';
 import { SOURCE_TYPES, IMPLEMENTED_TYPES, TRUST_TIERS, DEFAULT_TRUST } from './lib/constants.mjs';
+import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage:
+const USAGE = cliUsage(`Usage:
   node scripts/ingest.mjs repo <local-clone-path> [--id ID] [--url REMOTE]      code repo (referenced, never copied)
   node scripts/ingest.mjs repo --url REMOTE [--commit HASH] [--id ID]           reference-only repo entry
   node scripts/ingest.mjs markdown <file.md> [--id ID]
@@ -26,7 +27,7 @@ const USAGE = `Usage:
 
 Common options: --workspace DIR, --trust ${TRUST_TIERS.join('|')}, --ai-generated, --note TEXT
 Re-running with an existing id refreshes that source. Not implemented: confluence, onedrive, rally
-(export to sources/exports/ and ingest as markdown or pdf; see .atlas/adapters/).`;
+(export to sources/exports/ and ingest as markdown or pdf; see .atlas/adapters/).`);
 
 const OPTIONS = {
   workspace: { type: 'string' }, id: { type: 'string' }, trust: { type: 'string' }, 'ai-generated': { type: 'boolean' },
@@ -122,7 +123,7 @@ function locate(ws, id, dir) {
   const entry = loadManifest(ws).sources.find((s) => s.id === id);
   if (!entry) throw new Error(`No source "${id}" in sources/manifest.yaml`);
   if (entry.type !== 'repo') throw new Error(`"${id}" is a ${entry.type} source, not a code repository`);
-  if (!dir) throw new Error('Give the path of your clone: node scripts/ingest.mjs locate <id> <path-to-clone>');
+  if (!dir) throw new Error(`Give the path of your clone: ${hint('ingest', 'locate <id> <path-to-clone>')}`);
   const abs = path.resolve(dir);
   if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) throw new Error(`${abs} is not a folder`);
   let root;
@@ -162,7 +163,7 @@ async function main() {
     console.log(`Ingesting ${input ?? 'sources/exports'} ...`);
     const { rows, counts } = await ingestFolder(ws, dir, { ingestSource, trust: values.trust, date: values.date, note: values.note });
     console.log(renderFolderReport(rows, counts));
-    if (counts.added + counts.updated) console.log('\nThe new sources are "unverified". Next: ask the agent to run /atlas-ingest to spot-check them against the code, and read each normalized file for private content before committing.');
+    if (counts.added + counts.updated) console.log(`\nThe new sources are "unverified". Next: ${inCursor('/atlas-ingest')} to spot-check them against the code (/atlas-onboard does that as its first stage if you are new). Read each normalized file for private content before committing.`);
     return;
   }
   if (type === 'locate') {
@@ -180,7 +181,7 @@ async function main() {
   console.log(`${r.created ? 'Registered' : 'Refreshed'} source "${r.id}" (${r.entry.type}, trust: ${r.entry.trust}).`);
   console.log(`  normalized: ${r.normalized}`);
   const rel = r.entry.reliability;
-  console.log(`  manifest:   sources/manifest.yaml${rel ? ` (reliability: ${rel}${rel === 'unverified' ? ' - spot-check it, then run: node scripts/ingest.mjs mark ' + r.id + ' --reliability <verdict> --note "<why>"' : ''})` : ''}`);
+  console.log(`  manifest:   sources/manifest.yaml${rel ? ` (reliability: ${rel}${rel === 'unverified' ? ` - spot-check it, then run: ${hint('ingest', `mark ${r.id} --reliability <verdict> --note "<why>"`)}` : ''})` : ''}`);
   for (const n of r.notes) console.log(`  note: ${n}`);
 }
 

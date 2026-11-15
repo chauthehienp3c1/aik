@@ -123,7 +123,7 @@ export async function ingestFolder(ws, dir, { ingestSource, trust, date, note, m
       }
       opts.guard = (md) => {
         const hit = secretIn(md);
-        if (hit) throw new Error(`looks like it contains a credential (${hit}); remove it from the original file and run this again. Nothing was written for this file`);
+        if (hit) throw new Error(`looks like it contains a credential (${hit}); delete it from this file (and change it, if it is real) and run this again. Nothing was written for this file`);
       };
 
       const wantTrust = type === 'transcript' ? 'transcript' : opts['ai-generated'] ? 'ai-or-undated' : opts.trust;

@@ -95,8 +95,21 @@ Same spirit: what a tester needs in the first weeks, verified rather than assume
 5. **How defects flow**: where they are reported, triaged, fixed, verified, released; who decides severity. -> `kb/delivery/defect-flow.md`.
 6. **Acceptance and business rules to test against**, linking to the domain pages. -> link to `kb/domain/`.
 
+## Solution designer (or architect)
+
+Someone who designs how a change fits the existing system and has to get boundaries, contracts and dependencies right before anything is built. Start from the system map and the integrations, then the decisions already made.
+
+1. **Boundaries and integrations**: what is inside the system and what is outside it. For each external system or neighbouring service: the direction of the call, the protocol or queue, and the file in the code that shows it (client, config, deployment definition). Who owns each side only if a source says (CODEOWNERS, a doc, a PR). -> `kb/system/map.md`, `kb/system/integrations.md`.
+2. **Data and contracts**: the main entities and where each is defined; the API specs, schemas and message shapes that other systems consume (an OpenAPI file, a schema folder, the payload a queue carries), each cited to the file. A contract that exists only in a document, with no schema in the code, is stated as documented-only. -> `kb/system/data-and-contracts.md` (`erDiagram` for data).
+3. **Key decisions and where they are recorded**: for each significant decision the code shows (a queue instead of a direct call, an auth scheme, a storage choice), the decision record, ADR, PR description or transcript that records why (attributed, quoted). No record found: say so and put the confirming question on `kb/open-questions.md` with a person to ask; never reconstruct a rationale. One page per decision. -> `kb/decisions/NNNN-<slug>.md` (`templates/decision.md`).
+4. **Dependencies on other teams and systems**: which other teams or services this system calls or is called by, as imports, deployment config, CODEOWNERS or PR reviewers from other teams show, and who to ask about each (from history, never guessed). -> `kb/system/dependencies.md`.
+5. **Where design documents and the code disagree**: take each design or architecture document, pick the checkable claims (components, flows, protocols, limits, retries, statuses) and check them in the code. File each difference as a finding with both sides cited (`node scripts/findings.mjs new`); a person decides which side is wrong. -> `kb/doc-vs-code.md` (generated).
+6. **Constraints as stated, and design work in flight**: limits, timeouts, retries, auth and deployment targets as config and code state them (cited); what the sources do not state becomes a question. Open pull requests and design notes (`work/`) that touch the boundaries above. -> `kb/system/constraints.md`, `kb/current/in-flight.md`.
+
 ## Other roles
 
 Ask: *what decisions will you need to make in your first month?* Then work back: for each decision, what do they need to know, which
 sources would tell them, and how reliable are those. Build the pages from that list, choosing the closest guide above for method.
 Add the role to `atlas.config.yaml` under `roles` (a lowercase id such as `data-analyst`) and create `roles/<role>.md`.
+
+A role whose guide is above but is not in this workspace's `roles` list (a workspace made before the guide existed, for example `solution-designer`): add it to `roles` and create `roles/<role>.md` the same way, as a reading path of links into `kb/` in the order of the guide's chunks. Never overwrite an existing `roles/<role>.md`: it is the team's.

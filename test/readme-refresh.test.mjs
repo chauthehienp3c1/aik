@@ -31,7 +31,7 @@ test('init writes a README with no version or date in it, and records what it wr
   const text = readmeOf(dir);
   assert.ok(!/\{\{/.test(text));
   assert.ok(!/created with team-atlas|Engine version here/.test(text), 'nothing in it goes stale at a release');
-  assert.match(text, /^## Get started/m);
+  assert.match(text, /^## Catch up/m);
   assert.equal(lockOf(dir).rendered['README.md'], readmeHash(text));
 });
 
@@ -135,6 +135,6 @@ test('a missing README is not created, and the demo (whose README is its own) is
 test('the current README names the steps a newcomer follows, in order', () => {
   const t = renderReadme(ROOT, { name: 'x-atlas', team: 'X' });
   const i = (s) => t.indexOf(s);
-  assert.ok(i('Open Folder') > 0 && i('Open Folder') < i('doctor.mjs') && i('doctor.mjs') < i('/atlas-onboard') && i('/atlas-onboard') < i('## Add sources'));
+  assert.ok(i('Open Folder') > 0 && i('Open Folder') < i('atlas status') && i('atlas status') < i('atlas ingest locate') && i('atlas ingest locate') < i('/atlas-onboard') && i('/atlas-onboard') < i('## Add sources'));
   assert.ok(PKG.version);
 });

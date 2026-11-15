@@ -11,14 +11,15 @@ import { listPages, isPlaceholder, isGenerated } from './lib/kb.mjs';
 import { resolveLifecycle } from './lib/lifecycle.mjs';
 import { listWork, isArtifact, workBanner } from './lib/work.mjs';
 import { bannerText, withBanner } from './lib/status.mjs';
+import { hint, cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage: node scripts/sync-status.mjs [--workspace <dir>] [--check]
+const USAGE = cliUsage(`Usage: node scripts/sync-status.mjs [--workspace <dir>] [--check]
 
 Writes (or refreshes) the generated review-status banner right under each filled-in page's title
 and under the title of each work/ artifact.
   --check   do not write; exit 1 if any banner is missing or out of date
 Never edit a banner by hand: it is derived from the verification and human_review records in frontmatter,
-which are written only by scripts/verify-stamp.mjs and scripts/review.mjs.`;
+which are written only by scripts/verify-stamp.mjs and scripts/review.mjs.`);
 
 export function syncStatus(ws, { check = false } = {}) {
   const config = loadConfig(ws, { check: false });
@@ -57,7 +58,7 @@ function main() {
   const ws = resolveWorkspace(args.values.workspace);
   const changed = syncStatus(ws, { check: args.values.check });
   if (args.values.check) {
-    if (changed.length) { console.error(`Review-status banners are out of date on ${changed.length} page(s):\n  ${changed.join('\n  ')}\nRun: node scripts/sync-status.mjs`); process.exit(1); }
+    if (changed.length) { console.error(`Review-status banners are out of date on ${changed.length} page(s):\n  ${changed.join('\n  ')}\nRun: ${hint('sync-status')}`); process.exit(1); }
     console.log('Review-status banners are up to date.');
     return;
   }

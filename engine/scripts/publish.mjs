@@ -14,8 +14,9 @@ import {
   buildMarkdownBundle, buildSite, loadTemplate, startTemplate,
 } from './lib/publish.mjs';
 import { STATE_FILE, loadState, checkBaseUrl, planPages, diffPlan, applyPlan } from './lib/confluence.mjs';
+import { cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage: node scripts/publish.mjs <target> [options]
+const USAGE = cliUsage(`Usage: node scripts/publish.mjs <target> [options]
 
 Targets
   markdown      a plain Markdown copy of the pages           -> _markdown/
@@ -32,7 +33,7 @@ Options
 
 Settings live in the "publish:" list of atlas.config.yaml (include, exclude, template, out, and for
 Confluence base_url, space, parent, title_prefix). With none, the cautious defaults below apply.
-By default ${DEFAULT_EXCLUDE.join(' and ')} are left out.`;
+By default ${DEFAULT_EXCLUDE.join(' and ')} are left out.`);
 
 const PUBLIC_NOTE = 'NOTE: on most GitHub plans a GitHub Pages site is public even when the repository is private. Check who can see it before you turn Pages on.';
 

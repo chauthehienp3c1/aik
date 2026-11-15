@@ -2,9 +2,9 @@
 
 Four steps. Run them on a machine that has the team's code clones.
 
-1. `node scripts/sync-sources.mjs`
+1. `atlas sync`
    Brings each source up to date where it can, then lists the pages that leaves out of date.
-2. For each source it says it could not refresh (Confluence, OneDrive, a recording), export it again, save it in `sources/exports/` under the same name, and run `node scripts/ingest.mjs folder`. Then run step 1 again.
+2. For each source it says it could not refresh (Confluence, OneDrive, a recording), export it again, save it in `sources/exports/` under the same name, and run `atlas ingest folder`. Then run step 1 again.
 3. In chat: `/atlas-refresh`. It re-checks the pages listed, and only those.
 4. Open a pull request for a teammate to review.
 
@@ -31,5 +31,5 @@ A GitHub workflow runs the same report each week and opens an issue when pages n
 
 - **A source changed and its reliability went back to `unverified`.** Intended: `/atlas-ingest` spot-checks it again.
 - **`lint-kb` now fails on a page.** The page quotes text from the old version of a source. `/atlas-refresh` re-cites it; if the statement is no longer supported, it is removed or becomes a question.
-- **"no clone of this repo on this machine".** `node scripts/ingest.mjs locate <id> <path-to-clone>`.
+- **"no clone of this repo on this machine".** `atlas ingest locate <id> <path-to-clone>`.
 - **A page you edited by hand.** Refresh re-checks it like any other page: citations decide, not who wrote it.

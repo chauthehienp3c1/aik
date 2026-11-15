@@ -6,12 +6,12 @@ Publishing makes a one-way copy of the pages. The workspace in git stays the onl
 
 ## Markdown files
 
-1. `node scripts/publish.mjs markdown`
+1. `atlas publish markdown`
 2. Open `_markdown/`: the pages, each with its review banner, and a README saying it is a copy.
 
 ## A website (GitHub Pages or any web host)
 
-1. `node scripts/publish.mjs pages`
+1. `atlas publish pages`
 2. Open `_site/index.html` in a browser to look at it.
 3. Decide who may see it (see the warning above). The command builds the site and stops: it never pushes, never switches on GitHub Pages and never changes a repository setting.
 4. To put it online, a person with admin rights copies `.atlas/publishers/pages-workflow.yml` to `.github/workflows/`, switches on Pages (Settings > Pages > Source: GitHub Actions) and runs the workflow by hand. Or upload `_site/` to any web host.
@@ -22,7 +22,7 @@ Add `_site/` and `_markdown/` to `.gitignore` unless you mean to commit them.
 
 A team that has its own site template keeps it in its workspace, and `atlas upgrade` never touches it.
 
-1. `node scripts/publish.mjs template acme` copies the default into `publish/acme/`. Or put your own files there.
+1. `atlas publish template acme` copies the default into `publish/acme/`. Or put your own files there.
 2. Edit them.
 3. In `atlas.config.yaml`, under `publish:` add
 
@@ -31,7 +31,7 @@ A team that has its own site template keeps it in its workspace, and `atlas upgr
      - target: pages
        template: acme
    ```
-4. `node scripts/publish.mjs pages`, then commit `publish/acme/`.
+4. `atlas publish pages`, then commit `publish/acme/`.
 
 A template is a folder of data, never code to run:
 
@@ -54,14 +54,14 @@ Pages are created in a space you name. Nothing is sent until you add `--apply`.
        base_url: https://yourteam.atlassian.net/wiki
        space: PAY
    ```
-2. `node scripts/publish.mjs confluence` shows the plan (what it would create or update) and sends nothing.
+2. `atlas publish confluence` shows the plan (what it would create or update) and sends nothing.
 3. Create an API token (Atlassian account > Security > API tokens), then in your shell:
 
    ```bash
    export CONFLUENCE_EMAIL=you@yourteam.example
    export CONFLUENCE_API_TOKEN=...
    ```
-4. `node scripts/publish.mjs confluence --apply`
+4. `atlas publish confluence --apply`
 
 Good to know:
 
@@ -88,7 +88,7 @@ publish:
 
 ## Safety checks
 
-- It refuses to run unless `node scripts/lint-kb.mjs` is clean, which includes the secrets check, and it scans what it is about to send again.
+- It refuses to run unless `atlas lint` is clean, which includes the secrets check, and it scans what it is about to send again.
 - Output goes into a folder inside the workspace that is not part of the workspace itself (`--out` to choose), and an existing folder is only emptied if an earlier publish made it.
 - Raw HTML, HTML comments and links such as `javascript:` in a page are dropped or shown as plain text.
 - A link to a page that is not published shows as plain text, and the command says how many.

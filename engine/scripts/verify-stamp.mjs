@@ -13,8 +13,9 @@ import { contentHash, setFrontmatterBlock } from './lib/status.mjs';
 import { workHash } from './lib/work.mjs';
 import { syncStatus } from './sync-status.mjs';
 import { writeIndex } from './build-index.mjs';
+import { cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage: node scripts/verify-stamp.mjs <kb/page.md | work/ID/kind.md> --report <report.json> [--completeness] [--workspace <dir>]
+const USAGE = cliUsage(`Usage: node scripts/verify-stamp.mjs <kb/page.md | work/ID/kind.md> --report <report.json> [--completeness] [--workspace <dir>]
 
 The report is the JSON the verifying agent wrote (format at the bottom of the packet from verify-packet.mjs).
 Stamps the page only when: the report is for this exact page text and these sources (packet hash matches),
@@ -22,7 +23,7 @@ it has exactly one result for every item, and every verdict is "supported".
 With --completeness (slim work artifacts): the report must judge every uncited block of the original, with a note on
 each, and none may be "missing" (resolve a missing block by adding it to the artifact, cited, or by the owner deciding it is
 out of scope; then rebuild the packet and check again). Records completeness_check.
-The writer of a page must not verify it: run the verifier as a separate agent (see the atlas-verify skill).`;
+The writer of a page must not verify it: run the verifier as a separate agent (see the atlas-verify skill).`);
 
 const VERDICTS = ['supported', 'partly supported', 'not supported'];
 

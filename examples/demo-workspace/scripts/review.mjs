@@ -14,13 +14,14 @@ import { contentHash, setFrontmatterBlock, reviewState } from './lib/status.mjs'
 import { syncStatus } from './sync-status.mjs';
 import { writeIndex } from './build-index.mjs';
 import { lintWorkspace } from './lint-kb.mjs';
+import { cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage: node scripts/review.mjs <kb/page.md> [--by "Your Name"] [--workspace <dir>]
+const USAGE = cliUsage(`Usage: node scripts/review.mjs <kb/page.md> [--by "Your Name"] [--workspace <dir>]
 
 Run by a team member, in a terminal, after reading the page and spot-checking it against its sources.
 Records human_review (who, when, and a hash of the page text) and refreshes the page's status banner.
 The record shows as out of date if the page is edited afterwards. It is a speed bump against an agent
-doing this by accident, not authentication: reviews are visible in the pull request diff.`;
+doing this by accident, not authentication: reviews are visible in the pull request diff.`);
 
 /** The part that is not interactive: writes the record. Exported for tests; the CLI wraps it in the person check. */
 export function recordReview(ws, pageRel, name, date = today()) {

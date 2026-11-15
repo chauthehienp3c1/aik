@@ -9,8 +9,9 @@ import { loadConfig, resolveWorkspace } from './lib/workspace.mjs';
 import { resolveLifecycle } from './lib/lifecycle.mjs';
 import { listWork, isArtifact, leftOutFile } from './lib/work.mjs';
 import { computeLeftOut, renderLeftOut } from './lib/left-out.mjs';
+import { cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage: node scripts/left-out.mjs <work/ID/kind.md> [--workspace <dir>] [--check]
+const USAGE = cliUsage(`Usage: node scripts/left-out.mjs <work/ID/kind.md> [--workspace <dir>] [--check]
 
 For a slim artifact (frontmatter derived_from: <source id>): splits the original into blocks (paragraphs, list
 items, table rows, code blocks), marks the blocks the artifact's citations point at, and writes the rest to
@@ -20,7 +21,7 @@ work/<ID>/left-out-<artifact>.md in three piles:
   - other
 The piles come from word patterns and overlap counts, not from understanding: a rule can sit in the "other"
 pile if it is phrased without a cue word, so the completeness check (atlas-verify, second agent) reads every block.
-  --check   do not write; exit 1 if the list is missing or out of date`;
+  --check   do not write; exit 1 if the list is missing or out of date`);
 
 function main() {
   let args;

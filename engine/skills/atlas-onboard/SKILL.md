@@ -1,6 +1,6 @@
 ---
 name: atlas-onboard
-description: Walks a new team member through catching up on the team's system, tailored to their role (developer, tech lead, BA/product, designer, QA or other), and builds that knowledge into the workspace knowledge base. Use when someone joins the team, asks to be onboarded, wants a role-specific reading path, or runs /atlas-onboard.
+description: Walks a new team member through catching up on the team's system, tailored to their role (developer, tech lead, solution designer or architect, BA/product, designer, QA or other), and builds that knowledge into the workspace knowledge base. Use when someone joins the team, asks to be onboarded, wants a role-specific reading path, or runs /atlas-onboard.
 disable-model-invocation: true
 ---
 
@@ -39,7 +39,7 @@ everything below. The reasoning behind the main rules, so you can handle cases t
 
 Ask these before starting, in one message, skipping anything the person has already said, and skipping sources that are already in `sources/manifest.yaml` (check it first, and ask only about what is missing):
 
-1. **Role**: developer, tech lead, BA or product, designer, QA, or something else.
+1. **Role**: developer, tech lead, solution designer (or architect), BA or product, designer, QA, or something else.
 2. **Background**: what they already know (the domain, the tech stack, similar systems). This sets how much to explain.
 3. **First task or area** they will own, if known.
 4. **Time available** to catch up (a day? two weeks?). This decides how deep stage 3 goes.

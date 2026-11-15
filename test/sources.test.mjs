@@ -86,7 +86,7 @@ test('ingest folder: the file type picks the adapter; what it cannot tell, it sa
   assert.match(manifest.split('- id: ai-summary')[1].split('- id:')[0], /ai_generated: true/);
   assert.match(manifest, /id: 2026-11-10-planning[\s\S]*?modified: "?2026-11-10/);
   assert.match(out, /6 added, 0 updated, 0 unchanged, 6 skipped/);
-  assert.match(out, /Next: ask the agent to run \/atlas-ingest/);
+  assert.match(out, /Next: in Cursor chat \(not the terminal\), type \/atlas-ingest to spot-check.*\/atlas-onboard does that/);
   // the raw folder was only read
   assert.ok(fs.existsSync(path.join(dir, 'design-notes.md')));
   // and the workspace is still clean
@@ -179,7 +179,7 @@ test('sync: records the clone\'s new commit without pulling, says so, and lists 
   assert.match(r.stdout, /Step 1 of 2: bring the sources up to date\. Your code repositories are only read: nothing is pulled or changed\./);
   assert.match(r.stdout, /Step 2 of 2: which pages does that leave out of date\?/);
   assert.match(r.stdout, /\d+ of \d+ filled-in page\(s\) need re-checking\. Only those are re-checked; the other \d+ cite nothing that changed and are left alone\./);
-  assert.match(r.stdout, /Next: 1\. ask the agent to run \/atlas-refresh/);
+  assert.match(r.stdout, /Next: 1\. in Cursor chat \(not the terminal\), type \/atlas-refresh/);
   assert.match(manifestOf(ws), new RegExp(`commit: ${gitIn(mine, ['rev-parse', 'HEAD']).trim()}`));
   // a second sync has nothing more to record
   const after = manifestOf(ws);

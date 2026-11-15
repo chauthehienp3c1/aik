@@ -8,41 +8,68 @@ import { runDoctor, printDoctor } from '../engine/scripts/doctor.mjs';
 import { resolveWorkspace } from '../engine/scripts/lib/workspace.mjs';
 import { registerWorkspace, describeWorkspaces, atlasHome } from '../src/home.mjs';
 import { selfUpdate } from '../src/selfupdate.mjs';
+import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript } from '../src/run.mjs';
 
-const USAGE = `atlas - create and maintain team knowledge-base workspaces
+const USAGE = `atlas - catch up on a team's code, docs and meetings; every claim cites its source
 
-  atlas init <name> [path] [--team "Display Name"] [--no-git]
-      Create a new workspace (default path: ./<name>) from the template plus the engine
-      files, pinned to this engine version. <name>: lowercase letters, digits, hyphens.
-  atlas upgrade [path] [--check]
-      Update the workspace's engine-managed files to this engine checkout's version and run
-      schema migrations. Team content is never touched. --check only reports.
-  atlas doctor [path]
-      Check config, engine files, manifest, .gitignore and the tools the adapters need.
-  atlas list
-      The workspaces \`atlas init\` or \`atlas add\` recorded on this machine, and the engine each is on.
-  atlas add [path]
-      Record an existing workspace (for example one you cloned) so \`atlas list\` shows it.
-  atlas self-update [--to vX.Y.Z] [--check]
-      Move the installed engine (in ~/.atlas/engine) to the latest release. Then run \`atlas upgrade\` per workspace.
-  atlas --version
+Verbs run inside a workspace (a team's knowledge-base folder; any subfolder works).
+"Cursor:" lines are typed in Cursor chat, not in this terminal.
 
-The engine is the checkout this script lives in. Installed with install.sh it is ~/.atlas/engine and \`atlas self-update\`
-moves it; for a clone you manage yourself: git fetch --tags; git checkout vX.Y.Z. Then \`atlas upgrade <workspace>\`.`;
+SET UP
+  init <name> [--team "Team"]  new workspace (else: git clone the team's, then add <dir>)
+  status                       where you are, and the one next thing to do
+  doctor [--require-sources]   check the workspace and the tools it needs
+BRING MATERIAL IN
+  ingest folder [dir]          import every .md .pdf .vtt .txt (default: sources/exports)
+  ingest repo <clone> --id <x> register the team's code        (more kinds: ingest --help)
+  Cursor: /atlas-ingest        the same, plus a spot-check of what came in
+CATCH UP
+  Cursor: /atlas-onboard       guided catch-up for your role; writes your reading path
+  Cursor: /atlas-ask           ask a question; the answer cites its sources
+  findings list                where documents and code disagree        cite  find a line to cite
+KEEP CURRENT
+  sync [--pull]                re-read the sources, then list pages that went stale
+  stale                        list out-of-date pages                   lint  check citations, links
+  Cursor: /atlas-refresh       re-check stale pages     /atlas-verify  a second agent checks a page
+SHARE
+  publish markdown|pages|confluence   one-way copies of the pages; nothing is pushed
+  review <page>  findings decide  work approve   a person confirms; needs a real terminal
+MORE
+  work  index  banners  run <script>   the workspace's other tools     <verb> --help for details
+  list  add  upgrade  self-update  --version   workspaces on this machine, and the engine itself
+Each workspace runs its own pinned copy of these tools. Reference: docs/ in team-atlas.`;
+
+/** The folder named on the command line, else the workspace the current folder is in (it may be a subfolder). */
+function workspaceArg(cmd, given) {
+  if (given) return path.resolve(given);
+  const ws = findWorkspace();
+  if (!ws) { console.error(notInWorkspace(cmd)); process.exit(1); }
+  return ws;
+}
 
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') { console.log(USAGE); return; }
   if (cmd === '--version' || cmd === '-v') { console.log(engineInfo().version); return; }
+  // Workspace verbs run the workspace's own script; arguments go through untouched (including --help).
+  if (cmd === 'run' || Object.hasOwn(VERBS, cmd)) {
+    let script = VERBS[cmd];
+    let args = rest;
+    if (cmd === 'run') {
+      if (!rest.length || rest[0].startsWith('-')) { console.error('atlas run <script> [arguments]: runs scripts/<script>.mjs of this workspace (see its scripts/ folder).'); process.exit(1); }
+      [script, ...args] = rest;
+    }
+    try { process.exit(runWorkspaceScript(script, args, { verb: cmd })); } catch (e) { console.error(e.message.startsWith('atlas:') ? e.message : `atlas ${cmd}: ${e.message}`); process.exit(1); }
+  }
   const spec = {
     init: { team: { type: 'string' }, 'no-git': { type: 'boolean' } },
     upgrade: { check: { type: 'boolean' } },
-    doctor: {},
+    doctor: { 'skip-tools': { type: 'boolean' }, 'require-sources': { type: 'boolean' } },
     list: {},
     add: {},
     'self-update': { to: { type: 'string' }, check: { type: 'boolean' } },
   }[cmd];
-  if (!spec) { console.error(`Unknown command "${cmd}".\n\n${USAGE}`); process.exit(1); }
+  if (!spec) { console.error(`atlas: unknown command "${cmd}". \`atlas help\` lists them.`); process.exit(1); }
   let parsed;
   try { parsed = parseArgs({ args: rest, options: spec, allowPositionals: true, strict: true }); } catch (e) { console.error(`${e.message}\n\n${USAGE}`); process.exit(1); }
   const { values, positionals } = parsed;
@@ -54,13 +81,13 @@ async function main() {
     console.log(`  engine ${r.version}, ${r.files} engine-managed files installed`);
     printDoctor(r.doctor);
     try { registerWorkspace(r.target); } catch (e) { console.error(`note: could not record this workspace in ${atlasHome()}: ${e.message}`); }
-    console.log(`\nNext:\n  1. open ${r.target} in Cursor (File > Open Folder)\n  2. add the team's code and documents with /atlas-ingest, then run /atlas-onboard (its README.md has the steps)\n  3. when it is ready: git add -A && git commit, push it to a repository on your team's git host.`);
+    console.log(`\nNext:\n  1. cd ${r.target} and run: atlas status    (it says what to do next, each time)\n  2. bring material in: atlas ingest repo <your clone of the code> --id <name>, then atlas ingest folder <folder of documents>; then open the folder in Cursor and type /atlas-onboard in chat\n  3. when it is ready: git add -A && git commit, and push it to a repository your team can reach.`);
     if (r.doctor.failed) process.exit(1);
     return;
   }
   if (cmd === 'upgrade') {
     if (positionals.length > 1) { console.error(USAGE); process.exit(1); }
-    const r = await upgradeWorkspace(positionals[0], { check: values.check });
+    const r = await upgradeWorkspace(workspaceArg('upgrade', positionals[0]), { check: values.check });
     if (values.check && r.changes > 0) process.exit(1);
     return;
   }
@@ -78,7 +105,7 @@ async function main() {
   }
   if (cmd === 'add') {
     if (positionals.length > 1) { console.error(USAGE); process.exit(1); }
-    const ws = resolveWorkspace(positionals[0] ? path.resolve(positionals[0]) : undefined);
+    const ws = resolveWorkspace(workspaceArg(cmd, positionals[0]));
     const e = registerWorkspace(ws);
     console.log(`Recorded ${e.name} (${e.team}) at ${e.path}`);
     return;
@@ -90,9 +117,9 @@ async function main() {
   }
   if (cmd === 'doctor') {
     if (positionals.length > 1) { console.error(USAGE); process.exit(1); }
-    const ws = resolveWorkspace(positionals[0] ? path.resolve(positionals[0]) : undefined);
+    const ws = resolveWorkspace(workspaceArg(cmd, positionals[0]));
     const info = engineInfo();
-    const r = runDoctor(ws, { version: info.version, hashes: managedHashes() });
+    const r = runDoctor(ws, { version: info.version, hashes: managedHashes() }, { skipTools: values['skip-tools'], requireSources: values['require-sources'] });
     printDoctor(r);
     process.exit(r.failed ? 1 : 0);
   }

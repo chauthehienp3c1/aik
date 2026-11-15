@@ -20,13 +20,14 @@ import { splitFrontmatter } from './lib/frontmatter.mjs';
 import { checkStale, render } from './check-stale.mjs';
 import { ingestSource } from './ingest.mjs';
 import { SKIP_ADVICE } from './lib/folder-ingest.mjs';
+import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage: node scripts/sync-sources.mjs [--workspace <dir>] [--pull]
+const USAGE = cliUsage(`Usage: node scripts/sync-sources.mjs [--workspace <dir>] [--pull]
 
 Brings each source in sources/manifest.yaml up to date where it can, then prints the freshness report.
   --pull   also run "git pull --ff-only" in each registered clone first (otherwise code repos are only read)
 
-Exit status: 0 nothing needs attention, 2 pages (or findings) need attention, 1 error.`;
+Exit status: 0 nothing needs attention, 2 pages (or findings) need attention, 1 error.`);
 
 const short = (c) => (c ? c.slice(0, 7) : '?');
 
@@ -43,7 +44,7 @@ async function syncOne(ws, local, src, { pull }) {
   if (src.type === 'repo') {
     const clone = local.repo_paths[src.id];
     if (!clone || !fs.existsSync(clone)) {
-      return { ...base, result: 'cannot', msg: `no clone of this repo on this machine. Register one: node scripts/ingest.mjs repo <path-to-clone> --id ${src.id}` };
+      return { ...base, result: 'cannot', msg: `no clone of this repo on this machine. Register one: ${hint('ingest', `repo <path-to-clone> --id ${src.id}`)}` };
     }
     const notes = [];
     if (pull) {
@@ -81,7 +82,7 @@ async function syncOne(ws, local, src, { pull }) {
     const file = findExport(ws, local, src);
     const where = src.note ? `: ${src.note}` : '';
     if (!file) {
-      return { ...base, result: 'cannot', msg: `the original file is not on this machine. Export it again${where}, save it in sources/exports/ under the same name (${src.location}), then run: node scripts/ingest.mjs folder` };
+      return { ...base, result: 'cannot', msg: `the original file is not on this machine. Export it again${where}, save it in sources/exports/ under the same name (${src.location}), then run: ${hint('ingest', 'folder')}` };
     }
     if (sha256File(file) === src.content_hash) {
       return { ...base, result: 'unchanged', msg: `${path.basename(file)} is the same file as before`, notes: src.note ? ['if the original changed since, export it again first: this command only sees the saved file'] : [] };
@@ -96,7 +97,7 @@ async function syncOne(ws, local, src, { pull }) {
     return { ...base, result: 'updated', msg: `${path.basename(file)} changed; re-ingested`, notes: r.notes };
   }
 
-  return { ...base, result: 'cannot', msg: `${src.type} sources cannot be fetched from here. Export the content again into sources/exports/ and run: node scripts/ingest.mjs folder` };
+  return { ...base, result: 'cannot', msg: `${src.type} sources cannot be fetched from here. Export the content again into sources/exports/ and run: ${hint('ingest', 'folder')}` };
 }
 
 export async function syncSources(ws, { pull = false } = {}) {
@@ -122,8 +123,8 @@ export function renderSync(rows, fresh, { pull }) {
   const list = (a) => `${a.slice(0, 3).join(', ')}${a.length > 3 ? ', ...' : ''}`;
   const unreadable = fresh.filter((r) => SKIP_ADVICE[path.extname(r).toLowerCase()]);
   const ingestable = fresh.filter((r) => !unreadable.includes(r));
-  if (ingestable.length) out.push('', `  ${ingestable.length} new file(s) in sources/exports/ are not ingested yet (${list(ingestable)}): run  node scripts/ingest.mjs folder`);
-  if (unreadable.length) out.push('', `  ${unreadable.length} file(s) in sources/exports/ cannot be read as they are (${list(unreadable)}). Nothing to do here unless you convert them first; "node scripts/ingest.mjs folder" says how.`);
+  if (ingestable.length) out.push('', `  ${ingestable.length} new file(s) in sources/exports/ are not ingested yet (${list(ingestable)}): run  ${hint('ingest', 'folder')}`);
+  if (unreadable.length) out.push('', `  ${unreadable.length} file(s) in sources/exports/ cannot be read as they are (${list(unreadable)}). Nothing to do here unless you convert them first; "${hint('ingest', 'folder')}" says how.`);
   return out.join('\n');
 }
 
@@ -149,7 +150,7 @@ async function main() {
   const flagged = report.results.filter((r) => ['stale', 'possibly', 'unknown', 'aging', 'unchecked'].includes(r.status)).length;
   console.log(`${flagged} of ${filled} filled-in page(s) need re-checking. Only those are re-checked; the other ${filled - flagged} cite nothing that changed and are left alone.`);
   if (report.actionable > 0) {
-    console.log('\nNext: 1. ask the agent to run /atlas-refresh (it re-checks just the pages above)   2. a teammate reviews the pull request.');
+    console.log(`\nNext: 1. ${inCursor('/atlas-refresh')} (it re-checks just the pages above)   2. a teammate reviews the pull request.`);
     console.log('(Exit status 2 here means there is something to do. It is not an error.)');
   } else {
     console.log('\nNothing to refresh.');

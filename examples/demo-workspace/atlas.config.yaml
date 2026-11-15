@@ -7,11 +7,11 @@ workspace: demo-workspace
 team: "Pebble Pizza"
 
 # The engine release this workspace was initialised or last upgraded from (pinned; see README).
-engine_version: "0.5.0"
+engine_version: "0.6.0"
 engine_source: "https://github.com/chauthehienp3c1/team-atlas"
 
 # Reading paths live in roles/<role>.md. To add a role, list it here and create roles/<role>.md.
-roles: [developer, tech-lead, ba-product, designer, qa]
+roles: [developer, tech-lead, ba-product, designer, qa, solution-designer]
 
 # Sources the team keeps in this knowledge base. Filled by scripts/ingest.mjs (details live in sources/manifest.yaml).
 sources:

@@ -12,8 +12,9 @@ import { git } from './lib/git.mjs';
 import { createFinding, recordDecision, listFindings, stateOf, sideOf, writeGeneratedViews, RESOLUTIONS } from './lib/findings.mjs';
 import { writeIndex } from './build-index.mjs';
 import { lintWork } from './lint-work.mjs';
+import { hint, cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage:
+const USAGE = cliUsage(`Usage:
   node scripts/findings.mjs new --title "..." --expected "..." --expected-cite "<citation>" [--expected-cite ...]
                                 --observed "..." --observed-cite "<citation>" [--observed-cite ...]
                                 [--affects <path>]... [--raised-by "name"]
@@ -27,7 +28,7 @@ change and its scope, two documents. Say each side in one short sentence and cit
 "[source@commit] path:10-20", or "[work/PEB-42/story.md] L12-14 "quote""). A gap with one side missing is a
 question for kb/open-questions.md instead.
 decide   a person records the decision (document-is-wrong, code-is-wrong, intentional, not-a-mismatch). It only runs in
-         an interactive terminal; an agent must never run it, edit decision in frontmatter, or close a finding.`;
+         an interactive terminal; an agent must never run it, edit decision in frontmatter, or close a finding.`);
 
 const multi = { type: 'string', multiple: true };
 
@@ -44,7 +45,7 @@ function main() {
     const f = createFinding(ws, { title: v.title, expected: v.expected, expectedCites: v['expected-cite'], observed: v.observed, observedCites: v['observed-cite'], affects: v.affects ?? [], raisedBy: v['raised-by'] ?? 'agent' });
     const r = refresh();
     const lint = lintWork(ws).findings.filter((x) => x.file === f.rel && x.level === 'error');
-    console.log(`Raised ${f.rel}. It stays open until a person decides it (node scripts/findings.mjs decide ${f.id}).${r.skipped.length ? ` Note: ${r.skipped.join(', ')} is hand-written and was not updated; findings/index.md lists the register.` : ''}`);
+    console.log(`Raised ${f.rel}. It stays open until a person decides it (${hint('findings', `decide ${f.id}`)}).${r.skipped.length ? ` Note: ${r.skipped.join(', ')} is hand-written and was not updated; findings/index.md lists the register.` : ''}`);
     if (lint.length) { console.error(`But it does not lint yet:\n${lint.map((x) => `  line ${x.line} [${x.code}] ${x.msg}`).join('\n')}`); process.exit(1); }
     return;
   }

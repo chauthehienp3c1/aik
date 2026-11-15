@@ -18,8 +18,9 @@ import { listWork, isArtifact, workHash, workState, leftOutFile, bodyWords } fro
 import { leftOutState } from './lib/left-out.mjs';
 import { lintWork } from './lint-work.mjs';
 import { syncStatus } from './sync-status.mjs';
+import { hint, cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage:
+const USAGE = cliUsage(`Usage:
   node scripts/work.mjs new <kind> <ID> [--role <role>] [--title "..."] [--owner "Name"] [--origin "..."]
                             [--parent work/<ID>/<kind>.md] [--derived-from <source-id>] [--tier small|medium|high]
   node scripts/work.mjs list
@@ -31,7 +32,7 @@ new      writes work/<ID>/<kind>.md from templates/work/<kind>.md, with the fron
          <ID> names a folder under work/, so it is letters, digits, dots, hyphens and underscores only.
 approve  records that the owner has read the artifact and stands behind it, with a hash of its text, so editing it
          afterwards shows the approval as out of date. For a slim artifact it also requires an up-to-date left-out list.
-         An agent must never run it, edit approval in frontmatter, or tell a user an artifact is approved for them.`;
+         An agent must never run it, edit approval in frontmatter, or tell a user an artifact is approved for them.`);
 
 function whoAmI(ws, given) {
   if (given) return given.trim();
@@ -86,7 +87,7 @@ export function recordApproval(ws, rel, name, date = today()) {
 function list(ws) {
   const lc = resolveLifecycle(loadConfig(ws));
   const arts = listWork(ws, lc).filter(isArtifact).filter((a) => a.data);
-  if (!arts.length) { console.log('No work artifacts yet. Create one with: node scripts/work.mjs new <kind> <ID> --owner "Name"'); return; }
+  if (!arts.length) { console.log(`No work artifacts yet. Create one with: ${hint('work', 'new <kind> <ID> --owner "Name"')}`); return; }
   for (const a of arts) {
     const st = workState(a.data, a.body);
     const appr = st.approval === 'current' ? `approved by ${a.data.approval.approved_by}` : st.approval === 'outdated' ? 'edited since approval' : 'not approved';
@@ -107,7 +108,7 @@ async function main() {
   if (cmd === 'new') {
     if (rest.length !== 2) { console.error(USAGE); process.exit(1); }
     const rel = newArtifact(ws, { kind: rest[0], id: rest[1], role: v.role, title: v.title, owner: v.owner ?? whoAmI(ws), origin: v.origin, parent: v.parent, derivedFrom: v['derived-from'], tier: v.tier });
-    console.log(`Created ${rel}. Fill in each section (short: a reader should finish it in a minute or two), then run node scripts/lint-work.mjs.`);
+    console.log(`Created ${rel}. Fill in each section (short: a reader should finish it in a minute or two), then run ${hint('lint-work')}.`);
     return;
   }
   if (cmd === 'approve') {
@@ -129,7 +130,7 @@ async function main() {
     let seen = '';
     if (art.data.derived_from) {
       const lo = leftOutState(ws, art);
-      if (lo.state !== 'current') { console.error(`${rel} is a slim artifact: approve it only after reading what it left out. ${lo.state === 'missing' ? 'There is no left-out list.' : `The left-out list is out of date (${lo.why}).`} Run: node scripts/left-out.mjs ${rel}`); process.exit(1); }
+      if (lo.state !== 'current') { console.error(`${rel} is a slim artifact: approve it only after reading what it left out. ${lo.state === 'missing' ? 'There is no left-out list.' : `The left-out list is out of date (${lo.why}).`} Run: ${hint('left-out', rel)}`); process.exit(1); }
       seen = `It leaves out ${lo.result.uncited.length} block(s) of the original (${lo.result.piles.cues.length} look like a rule, limit or number): see work/${art.id}/${leftOutFile(art.file)}.\n`;
     }
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });

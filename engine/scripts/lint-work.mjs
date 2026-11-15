@@ -15,8 +15,9 @@ import { segmentBody, needsCitation, plainText } from './lib/claims.mjs';
 import { SECRET_PATTERNS } from './lib/secrets.mjs';
 import { leftOutState } from './lib/left-out.mjs';
 import { listFindings, findingHash, stateOf, renderIndex, renderDocVsCode, FINDINGS_INDEX, DOC_VS_CODE } from './lib/findings.mjs';
+import { cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage: node scripts/lint-work.mjs [--workspace <dir>] [--strict] [--require-checked] [--json]
+const USAGE = cliUsage(`Usage: node scripts/lint-work.mjs [--workspace <dir>] [--strict] [--require-checked] [--json]
 
 Checks every artifact in work/<ID>/ and every finding in findings/ against the lifecycle in atlas.config.yaml
 (the engine's defaults when the config has no lifecycle block).
@@ -37,7 +38,7 @@ Checks every artifact in work/<ID>/ and every finding in findings/ against the l
 NOT verified: that a clear objective is clear, that criteria are testable, that a slim artifact kept every
 requirement of its original (left-out.mjs lists what it does not cite; a second agent judges it), that a cited
 passage supports the line it is attached to (atlas-verify), or that anything is true.
-Exit status: 0 clean, 1 errors (or warnings with --strict).`;
+Exit status: 0 clean, 1 errors (or warnings with --strict).`);
 
 const VERDICT = /^\s*\d+[.)]\s+\*{0,2}(met|not met|partly met|no evidence)\*{0,2}(?![A-Za-z])/i;
 const NUMBERED = /^\s*(\d+)[.)]\s+/;

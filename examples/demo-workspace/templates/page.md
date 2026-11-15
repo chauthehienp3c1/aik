@@ -1,7 +1,7 @@
 ---
 title: <Specific title, e.g. "Refund rules">
 summary: <One line: what this page tells the reader, and when to use it.>
-roles: [developer]            # who needs this: developer, tech-lead, ba-product, designer, qa, or all
+roles: [developer]            # who needs this: developer, tech-lead, solution-designer, ba-product, designer, qa, or all
 sources:                      # every source a footnote below cites, by id from sources/manifest.yaml
   - repo: <source-id>
     paths: [<path/in/repo/>]  # every file a code citation points at must be under one of these; check-stale watches them
@@ -16,7 +16,7 @@ evidence: verified            # verified: EVERY statement cites code or git hist
 > <The same one-line summary.>
 
 <!-- Do not write the review banner that appears under the title: `node scripts/sync-status.mjs` generates it.
-     Readable in about five minutes. Plain language; link terms to the glossary ([order](../glossary.md#order)).
+     Readable in about five minutes. Plain language; link terms to the glossary (from kb/system/: [order](../glossary.md#order); from kb/: [order](glossary.md#order)).
      EVERY paragraph, list item and table row ends with a footnote marker like [^1]; the definitions are in "Evidence" below.
      One claim per unit, stated as the source states it. No guesses, no general knowledge about "systems like this": if the
      sources do not say it, it is a question for open-questions.md, not a sentence here.

@@ -11,11 +11,12 @@ import { parseArgs } from 'node:util';
 import { isMain } from './lib/fs-safe.mjs';
 import { loadManifest, loadLocal, resolveWorkspace } from './lib/workspace.mjs';
 import { git } from './lib/git.mjs';
+import { cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage:
+const USAGE = cliUsage(`Usage:
   node scripts/cite.mjs show <source-id> [--lines 10-20] [--workspace DIR]
   node scripts/cite.mjs find <source-id> "text" [--workspace DIR]
-  node scripts/cite.mjs code <source-id> <path> [--commit HASH] [--lines 4-9] [--find "text"] [--workspace DIR]`;
+  node scripts/cite.mjs code <source-id> <path> [--commit HASH] [--lines 4-9] [--find "text"] [--workspace DIR]`);
 
 const lineRange = (s, max) => {
   const m = /^(\d+)(?:-(\d+))?$/.exec(s ?? '');

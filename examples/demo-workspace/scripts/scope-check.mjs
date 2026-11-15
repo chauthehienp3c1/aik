@@ -11,8 +11,9 @@ import { run, git } from './lib/git.mjs';
 import { splitFrontmatter } from './lib/frontmatter.mjs';
 import { listPages, isPlaceholder, isGenerated } from './lib/kb.mjs';
 import { pathsOverlap } from './check-stale.mjs';
+import { cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage: node scripts/scope-check.mjs <work/ID/brief-role.md> (--pr <number> --repo <owner/name> | --range <base..head> --source <repo-source-id> | --files a,b,c)
+const USAGE = cliUsage(`Usage: node scripts/scope-check.mjs <work/ID/brief-role.md> (--pr <number> --repo <owner/name> | --range <base..head> --source <repo-source-id> | --files a,b,c)
                                     [--workspace <dir>] [--json]
 
 Reads the paths: a brief declares in its frontmatter, takes the files the change touched, and reports:
@@ -23,7 +24,7 @@ Reads the paths: a brief declares in its frontmatter, takes the files the change
 --range  reads them with "git diff --name-only" in the local clone registered for --source in .atlas/local.yaml
 --files  a comma-separated list (for tests, or a change you describe by hand)
 Exit status: 0 nothing outside scope and no kb page touched, 2 something to look at, 1 error.
-Does NOT judge whether a change is correct, or whether an out-of-scope file matters: it only compares paths.`;
+Does NOT judge whether a change is correct, or whether an out-of-scope file matters: it only compares paths.`);
 
 const REF = /^[A-Za-z0-9._/~^@{}-]+(?:\.\.\.?[A-Za-z0-9._/~^@{}-]+)?$/;
 

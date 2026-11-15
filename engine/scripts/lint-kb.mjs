@@ -19,8 +19,9 @@ import { reviewState, bannerText } from './lib/status.mjs';
 import { SECRET_PATTERNS } from './lib/secrets.mjs';
 import { lintWork } from './lint-work.mjs';
 import { resolveLifecycle, parseArtifactFileName } from './lib/lifecycle.mjs';
+import { hint, cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage: node scripts/lint-kb.mjs [--workspace <dir>] [--strict] [--require-checked] [--mermaid-cli] [--json]
+const USAGE = cliUsage(`Usage: node scripts/lint-kb.mjs [--workspace <dir>] [--strict] [--require-checked] [--mermaid-cli] [--json]
 
 Checks every page under kb/ (and links/diagrams in roles/*.md).
   errors    frontmatter that does not match the schema; evidence rules (a "verified" page needs a code or
@@ -49,7 +50,7 @@ are reported as UNCHECKED in the summary, never counted as passed.
 NOT verified: that a citation SUPPORTS the statement it is attached to (that is atlas-verify, a second agent),
 that a diagram renders (only the Mermaid CLI check does that), that a source is itself correct, that nothing
 relevant was omitted, or that nothing sensitive is in the text (secret detection knows common token shapes).
-Exit status: 0 clean, 1 errors (or warnings with --strict, or unchecked citations with --require-checked).`;
+Exit status: 0 clean, 1 errors (or warnings with --strict, or unchecked citations with --require-checked).`);
 
 /** Words that show a statement reports what a person said (the check is a heuristic; atlas-verify judges whether it is faithful). */
 const ATTRIBUTED = /\b(said|says|asked|answered|stated|mentioned|described|explained|according to|heard)\b/i;
@@ -249,8 +250,8 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
     const st = reviewState(d, page.body);
     const expected = bannerText(d, page.body, { inference }).join('\n');
     const m = new RegExp(`${BANNER_START_RE}[\\s\\S]*?${BANNER_END_RE}`).exec(page.body);
-    if (!m) add(file, page.bodyStartLine, 'error', 'status-banner-missing', 'the review-status banner is missing; run node scripts/sync-status.mjs');
-    else if (m[0] !== expected) add(file, page.bodyStartLine, 'error', 'status-banner-stale', 'the review-status banner does not match the page review records; run node scripts/sync-status.mjs (never edit the banner by hand)');
+    if (!m) add(file, page.bodyStartLine, 'error', 'status-banner-missing', `the review-status banner is missing; run ${hint('sync-status')}`);
+    else if (m[0] !== expected) add(file, page.bodyStartLine, 'error', 'status-banner-stale', `the review-status banner does not match the page review records; run ${hint('sync-status')} (never edit the banner by hand)`);
     if (st.agent === 'outdated') add(file, 1, 'warning', 'verification-outdated', 'the page changed after the second-agent check passed, so that check no longer counts; run atlas-verify again');
     if (st.human === 'outdated') add(file, 1, 'warning', 'review-outdated', 'the page changed after a human reviewed it; ask a teammate to review it again');
     for (const f of ['verification', 'human_review']) {
@@ -323,9 +324,9 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
   }
 
   const indexFile = path.join(ws, INDEX_FILE);
-  if (!fs.existsSync(indexFile)) add(INDEX_FILE, 1, 'error', 'index-missing', 'kb/index.md does not exist; run node scripts/build-index.mjs');
+  if (!fs.existsSync(indexFile)) add(INDEX_FILE, 1, 'error', 'index-missing', `kb/index.md does not exist; run ${hint('build-index')}`);
   else {
-    if (fs.readFileSync(indexFile, 'utf8') !== buildIndex(ws)) add(INDEX_FILE, 1, 'error', 'index-stale', 'kb/index.md is out of date; run node scripts/build-index.mjs');
+    if (fs.readFileSync(indexFile, 'utf8') !== buildIndex(ws)) add(INDEX_FILE, 1, 'error', 'index-stale', `kb/index.md is out of date; run ${hint('build-index')}`);
     checkLinks(INDEX_FILE, fs.readFileSync(indexFile, 'utf8'));
   }
 

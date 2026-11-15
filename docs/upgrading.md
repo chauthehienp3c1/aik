@@ -80,3 +80,11 @@ No file format changes and no migration. Run `atlas upgrade` and then `atlas doc
 - **The README is not refreshed** if the team edited it. The 0.5.0 README is much shorter; the template is `workspace-template/README.md` in the engine, to copy by hand. An unedited one is replaced as in 0.4.0.
 - **`.gitignore`** is the team's and is not changed. New workspaces ignore `_site/` and `_markdown/` (publish output); add them by hand if you do not want to commit a generated copy.
 - Nothing publishes by itself, and nothing in the weekly workflow changes: its issue now points at `node scripts/sync-sources.mjs` because the issue text comes from `check-stale.mjs`.
+
+## Upgrading from 0.5.x to 0.6.0 (schema 3, no migration)
+
+No file format changes and no migration. Run `atlas upgrade` and then `atlas doctor`.
+
+- **New engine files.** `scripts/status.mjs` and `scripts/lib/cli-hint.mjs` (what `atlas status` and the `atlas <verb>` hints use). The other scripts change only in the follow-up hints they print and in `--help`; `atlas <verb>` runs the workspace's own copy, so a workspace that has not been upgraded has no `status` yet (`atlas status` says so and names `atlas upgrade`).
+- **Team-owned, never touched:** `roles/`, and the `roles:` list in `atlas.config.yaml`. New workspaces list `solution-designer` and get `roles/solution-designer.md`; an existing one does not. To add it, put `solution-designer` in `roles:` and copy `workspace-template/roles/solution-designer.md` from the engine to `roles/`. The onboarding role guide for it arrives with the upgrade.
+- **The README** is replaced only if it is an unedited release README (as above); the 0.5.0 one counts. The new one is built around a worked example and uses `atlas <verb>`; `node scripts/<script>.mjs` still works.

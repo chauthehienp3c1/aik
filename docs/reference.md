@@ -55,8 +55,8 @@ If you manage an engine clone yourself instead of installing with `install.sh`: 
 ```text
 README.md  CHANGELOG.md  package.json   no dependencies; "type": "module"
 install.sh                 the one-time installer (fetched at a release tag and piped to bash); docs/install.md says what it does
-bin/atlas                  CLI: init | upgrade | doctor | list | add | self-update
-src/                       the CLI's implementation (init, upgrade, self-update, the per-machine home, README refresh, managed-file mapping)
+bin/atlas                  CLI: init | upgrade | doctor | list | add | self-update, plus workspace verbs (status, ingest, sync, stale, lint, index, banners, cite, findings, work, review, publish, run)
+src/                       the CLI's implementation (init, upgrade, self-update, running a workspace's scripts, the per-machine home, README refresh, managed-file mapping)
 global/skills/atlas/       the one global Cursor skill (/atlas), installed into ~/.cursor/skills by install.sh; not copied into workspaces
 engine/                    copied into every workspace by init/upgrade
   AGENTS.md                always-on agent rules: trust order, grounding rules, page style
@@ -92,8 +92,11 @@ The schemas live under `engine/schema/` (not at the repository top) because a wo
 
 ### The scripts
 
+`atlas <verb>` runs the matching script of the workspace you are in (its own pinned copy, never the installed engine's), from any folder inside it: arguments, standard input and exit status pass through unchanged, and the scripts that need a person at a terminal still check for one. `node scripts/<script>.mjs` does the same without the `atlas` command. The verb is the script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `atlas run <script>` reaches the rest.
+
 | Script | What it does |
 |---|---|
+| `scripts/status.mjs` | `atlas status`: counts sources, pages, out-of-date pages and open findings from the files, and prints the one next thing to do (a terminal command, or the `/atlas-...` to type in Cursor chat). Read-only; no model. |
 | `scripts/build-index.mjs` | Regenerates `kb/index.md` from page frontmatter, by topic and by role. `--check` for CI. |
 | `scripts/check-stale.mjs` | Reports pages out of date relative to their sources (see "Refresh" below). |
 | `scripts/lint-kb.mjs` | Checks that every statement has a citation that resolves (file, lines, quote word for word, commit), that diagrams are backed, plus frontmatter, evidence rules, links, Mermaid structure, secrets, index freshness. [What it does and does not check](docs/lint-kb.md). |

@@ -313,7 +313,7 @@ test('the global /atlas skill is valid, owned by a marker, and only uses command
   assert.match(text, /atlas-global-skill/);
   assert.ok(!/\bsudo\b/.test(text));
   const cmds = new Set([...text.matchAll(/`atlas ([a-z][a-z-]*)/g)].map((m) => m[1]));
-  const known = new Set(['init', 'add', 'list', 'upgrade', 'self-update', 'doctor']);
+  const known = new Set(['init', 'add', 'list', 'upgrade', 'self-update', 'doctor', 'status']);
   for (const c of cmds) assert.ok(known.has(c), `the skill mentions \`atlas ${c}\`, which is not a command`);
   // it must not shadow or duplicate a workspace skill
   assert.ok(!fs.existsSync(path.join(ROOT, 'engine/skills/atlas')));

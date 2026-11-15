@@ -20,11 +20,12 @@ import { listFindings, stateOf } from './lib/findings.mjs';
 import { git } from './lib/git.mjs';
 import { DEFAULT_MAX_AGE_DAYS } from './lib/constants.mjs';
 import { today, isMain } from './lib/fs-safe.mjs';
+import { hint, viaAtlas, cliUsage } from './lib/cli-hint.mjs';
 
-const USAGE = `Usage: node scripts/check-stale.mjs [--workspace <dir>] [--format text|markdown|json] [--today YYYY-MM-DD]
+const USAGE = cliUsage(`Usage: node scripts/check-stale.mjs [--workspace <dir>] [--format text|markdown|json] [--today YYYY-MM-DD]
 
 Exit status: 0 nothing needs attention, 2 findings (stale, possibly stale, unknown source or
-aging pages, or open findings in findings/), 1 error. Pass the findings to the atlas-refresh skill.`;
+aging pages, or open findings in findings/), 1 error. Pass the findings to the atlas-refresh skill.`);
 
 const norm = (p) => p.replace(/\\/g, '/').replace(/^\.\//, '');
 
@@ -180,8 +181,8 @@ export function render(report, format) {
   if (md) {
     out.push('**To refresh** (details: `.atlas/docs/refresh.md`):');
     out.push('');
-    out.push('1. On a machine with the code clones, run `node scripts/sync-sources.mjs` (brings the sources up to date and lists the pages again).');
-    out.push('2. Ask the agent to run `/atlas-refresh` on the pages listed above. It re-checks only those.');
+    out.push(`1. On a machine with the code clones, run \`${hint('sync-sources')}\` (brings the sources up to date and lists the pages again).`);
+    out.push(viaAtlas() ? '2. In Cursor chat (not the terminal), type `/atlas-refresh`. It re-checks only the pages listed above.' : '2. Ask the agent to run `/atlas-refresh` on the pages listed above. It re-checks only those.');
     out.push('3. A teammate reviews the resulting pull request.');
     out.push('');
     out.push('_This weekly check cannot see new code commits or re-exported documents by itself: it only compares what the manifest already records._');
