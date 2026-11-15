@@ -55,3 +55,16 @@ refresh:
 #       sections: [Question, Findings, Open questions]
 #     release-note:
 #       enabled: false               # switch a default kind off
+
+# Connecting sources automatically (optional, engine 0.8.0). Every source type is brought in by hand unless you choose
+# otherwise: export it, then `atlas ingest folder`. Nothing here installs anything. `atlas adapters` shows what is chosen;
+# `atlas adapters set <type> <value>` edits this block (comments elsewhere stay). To use it, uncomment and edit:
+#
+# adapters:
+#   confluence: { kind: skill, name: confluence-export, path: adapters/confluence-export }   # your own skill; its SKILL.md says "provides: docs.fetch"
+#   rally: { use: own, todo: true }       # you will supply your own later; `atlas adapters` keeps reminding you
+#   transcript:
+#     zoom: { use: own, todo: true }
+#
+# A skill lives in adapters/<name>/ (never under .atlas/, which upgrades overwrite). Personal choices go in .atlas/local.yaml.
+# Never put a token or a password here: credentials stay in your own environment. Details: .atlas/adapters/README.md

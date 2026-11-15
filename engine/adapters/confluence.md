@@ -14,3 +14,7 @@ Confluence content usually sits at trust tier 5 or 6 (human-written or AI-genera
 ## What a real adapter would do (not built)
 
 Fetch pages by space/page id through the Confluence API with a token held outside the workspace, convert storage format to Markdown, record page id and version in the manifest, and use the page's "last modified" date for `modified`. Until then, re-export manually when the source changes, save it under the same name, and run `node scripts/sync-sources.mjs`.
+
+## Optional: fetch it for you
+
+Export-then-ingest stays the default. A team can choose a provider that provides `docs.fetch` (and `docs.search`), or set up a built-in one after confirming it: see [Connecting sources automatically](README.md#connecting-sources-automatically-optional). A provider saves the page into `sources/exports/`; the route above (`atlas ingest folder`) does the rest.

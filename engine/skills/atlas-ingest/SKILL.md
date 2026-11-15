@@ -32,6 +32,10 @@ way for a changed source to reach the pages built on it.
 Details, limits and the interim routes: `.atlas/adapters/` (one short doc per adapter, including the three not yet implemented).
 Check the tools with `node scripts/doctor.mjs` if you are unsure.
 
+## If the team chose a provider
+
+Manual is the default. Run `atlas adapters` (or `node scripts/adapters.mjs`) before asking the person to export anything: if a source type shows a provider whose status is ok (a team skill, an MCP server or a command), use **that** to fetch, read-only, and save the raw result in `sources/exports/`; then continue with `folder` below as if the person had exported it. Never write to `kb/`, `sources/normalized/` or the manifest from a provider, never put a credential in a file, and never set up, switch or remove a provider yourself: if the status says TODO or needs attention, or a detected provider is not chosen, tell the person and let them run `atlas adapters set`. `.atlas/adapters/README.md` has the contract.
+
 ## A folder of mixed files
 
 If the person has a pile of exports, put them in `sources/exports/` and run `node scripts/ingest.mjs folder` (or `... folder <path>`) instead of one command per file. It picks the adapter by file type and prints one line per file. **Read that report to the user**: it names every file it skipped and why (Word, slides, web pages, video and audio need converting first; a file that looks like it holds a credential is refused), and for each file what it could not tell. It never claims what it cannot know: a document is stored at trust `ai-or-undated` unless the person says people wrote them (`--trust human-docs`), and a transcript without a date in its file name gets the file's own date, which may only be the download date (`--date`, or rename the file). Ask the person about those two things for the files that matter, then continue with steps 4 to 7 below for the new sources. The per-kind "how do I get it out of Confluence, OneDrive, Teams, Zoom" steps are in `.atlas/docs/sources.md`; point the person there instead of improvising them.

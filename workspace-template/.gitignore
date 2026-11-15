@@ -3,9 +3,12 @@
 sources/exports/*
 !sources/exports/.gitkeep
 
-# Machine-local: where this checkout keeps the team's code repos, and backups of hand-edited engine files.
+# Machine-local: where this checkout keeps the team's code repos, this person's own adapter choices, and backups of hand-edited engine files.
 .atlas/local.yaml
 .atlas/backup/
+
+# One person's MCP servers (atlas adapters can add one, after a yes). Never committed: it can name credentials, and a teammate must say yes to their own.
+.cursor/mcp.json
 
 # Where one person is in /atlas-explore (their role, agenda, progress): per person, so not shared.
 .atlas/explore/

@@ -20,6 +20,7 @@ import { SECRET_PATTERNS } from './lib/secrets.mjs';
 import { lintWork } from './lint-work.mjs';
 import { resolveLifecycle, parseArtifactFileName } from './lib/lifecycle.mjs';
 import { hint, cliUsage } from './lib/cli-hint.mjs';
+import { adapterFindings } from './lib/adapters.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/lint-kb.mjs [--workspace <dir>] [--strict] [--require-checked] [--mermaid-cli] [--json]
 
@@ -28,7 +29,7 @@ Checks every page under kb/ (and links/diagrams in roles/*.md).
             history citation on every statement; a repo source needs verified_at.commit); roles not in
             atlas.config.yaml; sources not in sources/manifest.yaml; broken internal links;
             Mermaid blocks that are unclosed, of the wrong type for the page kind, unbalanced, or over
-            ${DIAGRAM_NODES_ERROR} nodes; secret-shaped strings; a stale kb/index.md; a stale review-status banner.
+            ${DIAGRAM_NODES_ERROR} nodes; secret-shaped strings (also in the adapters block of atlas.config.yaml and in .cursor/mcp.json); a stale kb/index.md; a stale review-status banner.
             GROUNDING: a paragraph, list item, table row or code block with no footnote citation; a footnote
             that is malformed or cites a source the page does not list; a citation whose source file is
             missing or was edited after ingest, whose line range is out of bounds, whose pull request or
@@ -332,6 +333,7 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
 
   const work = lintWork(ws, { requireChecked });
   findings.push(...work.findings);
+  findings.push(...adapterFindings(ws, config));
   citations.total += work.stats.citations;
   citations.unchecked += work.stats.unchecked;
   for (const [id, n] of Object.entries(work.stats.uncheckedBy ?? {})) citations.uncheckedBy[id] = (citations.uncheckedBy[id] ?? 0) + n;

@@ -14,7 +14,8 @@ import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
 // lists and tables, and cuts prose: the count rises (about 725 and 535) because the fences, table rules and one-command-per-line
 // blocks count as words, while the prose alone falls (about 560 to 460 in the engine README, 450 to 435 in the workspace one).
 // v0.7.0 adds one "not sure what to ask" block to each (about 760 and 570 words).
-const BUDGET = { engine: 770, workspace: 576 };
+// v0.8.0 adds one section to each, "Connect sources automatically (optional)" (about 965 and 750 words with its fences).
+const BUDGET = { engine: 970, workspace: 755 };
 const words = (t) => t.trim().split(/\s+/).length;
 
 const engineReadme = readFile(path.join(ROOT, 'README.md'));
@@ -121,8 +122,8 @@ for (const [name, text] of [['engine README', engineReadme], ['workspace README'
 
 test('workspace README: tasks in order, numbered one-line steps, and the way to run it without the atlas command', () => {
   const titles = sections(workspaceReadme).map((s) => s.title);
-  assert.deepEqual(titles, ['Catch up', 'Add sources', 'Refresh', 'Publish', 'Everyday']);
-  for (const s of sections(workspaceReadme).slice(0, 4)) {
+  assert.deepEqual(titles, ['Catch up', 'Add sources', 'Connect sources automatically (optional)', 'Refresh', 'Publish', 'Everyday']);
+  for (const s of sections(workspaceReadme).slice(0, 5)) {
     const steps = s.lines.filter((l) => /^\d+\.\s/.test(l));
     assert.ok(steps.length >= 3 && steps.length <= 6, `${s.title}: ${steps.length} steps`);
     steps.forEach((l, i) => assert.ok(l.startsWith(`${i + 1}. `), `${s.title}: steps are numbered in order`));
