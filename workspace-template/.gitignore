@@ -1,0 +1,11 @@
+# Raw exports (Confluence, OneDrive, Rally, transcripts, PDFs...) can contain credentials, customer data or HR content.
+# Only sources/manifest.yaml and sources/normalized/ are committed.
+sources/exports/*
+!sources/exports/.gitkeep
+
+# Machine-local: where this checkout keeps the team's code repos, and backups of hand-edited engine files.
+.atlas/local.yaml
+.atlas/backup/
+
+.DS_Store
+node_modules/

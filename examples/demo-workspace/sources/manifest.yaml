@@ -1,0 +1,36 @@
+# Source manifest - one entry per ingested source. Written by scripts/ingest.mjs; committed.
+# Raw exports live in sources/exports/ and are NOT committed (see .gitignore).
+# trust tiers (highest first): code, history, tickets, transcript, human-docs, ai-or-undated
+schema_version: 1
+sources:
+  - id: kitchen-sync-2026-09-03
+    type: transcript
+    location: kitchen-sync.vtt
+    trust: transcript
+    fetched: 2026-11-15
+    modified: 2026-09-03
+    content_hash: b547c902cbea337f4eeb1e51d4cc986300de18d32cb426048c3d523709c469df
+    normalized: sources/normalized/kitchen-sync-2026-09-03.md
+    reliability: reliable
+    reliability_note: "The queue between checkout and kitchen display exists in code (src/kitchen/tickets.ts). The stated reason (display crashes on Fridays) cannot be verified from code; see the decision page."
+  - id: ordering-design
+    type: markdown
+    location: ordering-design.md
+    trust: ai-or-undated
+    fetched: 2026-11-15
+    modified: 2026-11-15
+    content_hash: bac9df26d08deb039bb7701338b2a29a6f240c6c5343c913011e5eb21c6ef730
+    normalized: sources/normalized/ordering-design.md
+    ai_generated: true
+    reliability: mixed
+    note: Fictional AI-generated design draft
+    reliability_note: "Spot-checked 5 claims: notifications correct; status name (confirmed vs accepted), 15-minute auto-cancel, 3 payment retries and WebSocket kitchen delivery do not match the code. See kb/doc-vs-code.md."
+  - id: pebble-api
+    type: repo
+    location: "https://example.invalid/pebble/pebble-api.git"
+    trust: code
+    commit: 2d462c20c330caf79820d27bf6216a232fc830ab
+    fetched: 2026-11-15
+    modified: 2026-11-15
+    content_hash: 0c73b504f43c148e3e97d322502597e170831231de79a0d34e6ca38f696a4d62
+    normalized: sources/normalized/pebble-api.md

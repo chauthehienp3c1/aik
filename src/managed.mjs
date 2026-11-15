@@ -1,0 +1,61 @@
+// Which files the engine owns inside a workspace, and where they come from.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { walk, sha256File } from '../engine/scripts/lib/fs-safe.mjs';
+import { isManagedPath } from '../engine/scripts/lib/lock.mjs';
+
+export const ENGINE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export function engineInfo(root = ENGINE_ROOT) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const schema = JSON.parse(fs.readFileSync(path.join(root, 'engine', 'schema', 'version.json'), 'utf8'));
+  return { root, version: pkg.version, source: pkg.homepage, schemaVersion: schema.schema_version };
+}
+
+// engine/<dir> -> workspace-relative destination
+const MAPPING = [
+  ['skills', '.cursor/skills'],
+  ['templates', 'templates'],
+  ['scripts', 'scripts'],
+  ['adapters', '.atlas/adapters'],
+  ['publishers', '.atlas/publishers'],
+  ['schema', '.atlas/schema'],
+];
+
+/** Map of workspace-relative path -> absolute source file in the engine checkout. */
+export function managedFileMap(root = ENGINE_ROOT) {
+  const map = new Map();
+  const engine = path.join(root, 'engine');
+  map.set('AGENTS.md', path.join(engine, 'AGENTS.md'));
+  for (const [src, dest] of MAPPING) {
+    for (const rel of walk(path.join(engine, src))) {
+      if (src === 'schema' && rel.startsWith('migrations/')) continue; // migrations run from the engine, not the workspace
+      map.set(`${dest}/${rel}`, path.join(engine, src, rel));
+    }
+  }
+  for (const rel of map.keys()) {
+    if (!isManagedPath(rel)) throw new Error(`Engine bug: ${rel} is outside the managed prefixes in lock.mjs`);
+  }
+  return map;
+}
+
+export function managedHashes(root = ENGINE_ROOT) {
+  const out = new Map();
+  for (const [rel, abs] of managedFileMap(root)) out.set(rel, sha256File(abs));
+  return out;
+}
+
+export function compareVersions(a, b) {
+  const parse = (v) => {
+    const [core, pre] = v.split('-');
+    return { n: core.split('.').map(Number), pre: pre ?? null };
+  };
+  const x = parse(a);
+  const y = parse(b);
+  for (let i = 0; i < 3; i++) if (x.n[i] !== y.n[i]) return x.n[i] < y.n[i] ? -1 : 1;
+  if (x.pre === y.pre) return 0;
+  if (x.pre === null) return 1;
+  if (y.pre === null) return -1;
+  return x.pre < y.pre ? -1 : 1;
+}

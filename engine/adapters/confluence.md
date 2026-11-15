@@ -1,0 +1,16 @@
+# Adapter: confluence
+
+**Status: NOT IMPLEMENTED in this engine version.** There is no script and `scripts/ingest.mjs confluence ...` exits with an error saying so.
+
+## Interim route
+
+1. Export the pages from Confluence: for a space, *Space settings -> Content tools -> Export* (HTML or PDF); for a single page, *... -> Export to PDF* (or copy it out as Markdown with an export tool you trust).
+2. Save the files in `sources/exports/`. That folder is git-ignored on purpose: exports often contain credentials, customer data or HR content, and only the manifest is committed.
+3. Ingest each file as **Markdown** (`node scripts/ingest.mjs markdown ...`) or **PDF** (`node scripts/ingest.mjs pdf ...`). Add `--note "exported from Confluence space <KEY>, page '<title>', <date>"` so it can be re-exported later, and `--ai-generated` if the page is machine-written or you cannot tell.
+4. Read the normalized file for secrets and personal data before committing.
+
+Confluence content usually sits at trust tier 5 or 6 (human-written or AI-generated docs): treat it as claims to check against code. The `atlas-ingest` skill's spot-check step applies as usual.
+
+## What a real adapter would do (not built)
+
+Fetch pages by space/page id through the Confluence API with a token held outside the workspace, convert storage format to Markdown, record page id and version in the manifest, and use the page's "last modified" date for `modified`. Until then, re-export manually when the source changes.

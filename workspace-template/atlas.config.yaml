@@ -1,0 +1,24 @@
+# {{team}} knowledge base - configuration. Owned by the team.
+# The engine rewrites only engine_version and schema_version (during `atlas upgrade`) and the
+# `sources` block (when a source is ingested). Everything else is yours; comments are preserved.
+
+schema_version: {{schema_version}}
+workspace: {{name}}
+team: {{team_json}}
+
+# The engine release this workspace was initialised or last upgraded from (pinned; see README).
+engine_version: "{{engine_version}}"
+engine_source: "{{engine_source}}"
+
+# Reading paths live in roles/<role>.md. To add a role, list it here and create roles/<role>.md.
+roles: [developer, tech-lead, ba-product, designer, qa]
+
+# Sources the team keeps in this knowledge base. Filled by scripts/ingest.mjs (details live in sources/manifest.yaml).
+sources: []
+
+# Publish targets (one-way copies). None are implemented yet; see .atlas/publishers/.
+publish: []
+
+refresh:
+  # Pages not re-verified for this many days are listed as "aging" by check-stale.
+  max_age_days: 90

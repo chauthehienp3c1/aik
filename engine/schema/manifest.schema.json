@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "sources/manifest.yaml",
+  "description": "Record of every source the workspace has ingested. Committed to git; the raw exports it refers to are not.",
+  "type": "object",
+  "required": ["schema_version", "sources"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "minimum": 1 },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "trust", "fetched"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$" },
+          "type": { "enum": ["repo", "markdown", "pdf", "transcript", "github-pr", "confluence", "onedrive", "rally"] },
+          "location": { "type": "string" },
+          "trust": { "enum": ["code", "history", "tickets", "transcript", "human-docs", "ai-or-undated"] },
+          "commit": { "type": "string", "pattern": "^[0-9a-f]{7,64}$", "patternHint": "a hex commit hash" },
+          "version": { "type": "string" },
+          "fetched": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "patternHint": "YYYY-MM-DD" },
+          "modified": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "patternHint": "YYYY-MM-DD" },
+          "content_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "normalized": { "type": "string" },
+          "ai_generated": { "type": "boolean" },
+          "reliability": { "enum": ["reliable", "mixed", "stale", "unverified"] },
+          "reliability_note": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,123 @@
+// atlas upgrade: bring a workspace's engine-managed files up to the engine checkout being run.
+// Replaces only files listed in .atlas/engine.lock.json (and only under the managed prefixes),
+// runs schema migrations, restamps the version pin. Never touches kb/, sources/, roles/ or
+// the team's own values in atlas.config.yaml.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { safeJoin, sha256File, writeFileEnsured } from '../engine/scripts/lib/fs-safe.mjs';
+import { LOCK_PATH, readLock, isManagedPath } from '../engine/scripts/lib/lock.mjs';
+import { loadConfig, setTopLevelScalar } from '../engine/scripts/lib/workspace.mjs';
+import { ENGINE_ROOT, engineInfo, managedFileMap, managedHashes, compareVersions } from './managed.mjs';
+
+function stamp() {
+  return new Date().toISOString().replace(/[:.]/g, '-');
+}
+
+export async function upgradeWorkspace(wsArg, { check = false, log = console.log, engineRoot = ENGINE_ROOT } = {}) {
+  const ws = path.resolve(wsArg ?? '.');
+  const cfgFile = path.join(ws, 'atlas.config.yaml');
+  if (!fs.existsSync(cfgFile)) throw new Error(`${ws} is not an atlas workspace (no atlas.config.yaml)`);
+  const lock = readLock(ws);
+  if (!lock) throw new Error(`${LOCK_PATH} is missing: this workspace was not created by \`atlas init\`, so the engine files cannot be told apart from team files`);
+  const info = engineInfo(engineRoot);
+  const cfg = loadConfig(ws, { check: false });
+  const pinned = lock.engine_version;
+
+  if (compareVersions(info.version, pinned) < 0) {
+    throw new Error(`The engine you are running is ${info.version} but the workspace is already on ${pinned}. Check out the newer engine tag (git -C ${engineRoot} checkout v${pinned} or later) and run again; downgrades are not supported.`);
+  }
+  const wsSchema = Number(cfg.schema_version ?? 1);
+  if (wsSchema > info.schemaVersion) throw new Error(`Workspace schema_version ${wsSchema} is newer than this engine's ${info.schemaVersion}.`);
+
+  const next = managedFileMap(engineRoot);
+  const nextHashes = managedHashes(engineRoot);
+  const plan = { add: [], update: [], same: [], remove: [], edited: [] };
+  for (const [rel] of next) {
+    const abs = safeJoin(ws, rel);
+    if (!fs.existsSync(abs)) { plan.add.push(rel); continue; }
+    const disk = sha256File(abs);
+    if (disk === nextHashes.get(rel)) { plan.same.push(rel); continue; }
+    plan.update.push(rel);
+    if (rel in lock.files && disk !== lock.files[rel]) plan.edited.push(rel);
+    if (!(rel in lock.files)) plan.edited.push(rel); // exists but was never engine-written
+  }
+  const skipped = [];
+  for (const rel of Object.keys(lock.files)) {
+    if (next.has(rel)) continue;
+    if (!isManagedPath(rel)) { skipped.push(rel); continue; }
+    if (fs.existsSync(safeJoin(ws, rel))) plan.remove.push(rel);
+  }
+  for (const rel of plan.remove) if (sha256File(safeJoin(ws, rel)) !== lock.files[rel]) plan.edited.push(rel);
+
+  const migrations = [];
+  for (let v = wsSchema; v < info.schemaVersion; v++) {
+    const dir = path.join(engineRoot, 'engine', 'schema', 'migrations');
+    const hit = fs.existsSync(dir) ? fs.readdirSync(dir).find((f) => new RegExp(`^\\d{4}-from-${v}-to-${v + 1}\\.mjs$`).test(f)) : null;
+    if (!hit) throw new Error(`No migration from schema ${v} to ${v + 1} in this engine checkout`);
+    migrations.push(path.join(dir, hit));
+  }
+
+  const versionChange = pinned !== info.version || cfg.engine_version !== info.version;
+  const changes = plan.add.length + plan.update.length + plan.remove.length + migrations.length + skipped.length + (versionChange ? 1 : 0);
+  log(`Engine ${info.version} (workspace pinned to ${pinned}, schema ${wsSchema} -> ${info.schemaVersion})`);
+  log(`  engine files: ${plan.add.length} to add, ${plan.update.length} to update, ${plan.remove.length} to remove, ${plan.same.length} unchanged`);
+  for (const rel of plan.edited) log(`  edited by hand (will be backed up to .atlas/backup/ first): ${rel}`);
+  for (const rel of skipped) log(`  ignoring lock entry outside the managed area: ${rel}`);
+  if (migrations.length) log(`  schema migrations to run: ${migrations.map((m) => path.basename(m)).join(', ')}`);
+  if (fs.existsSync(path.join(ws, '.git'))) {
+    try {
+      const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: ws, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      if (dirty) log('  warning: the workspace has uncommitted changes; commit or stash first so the upgrade diff is easy to review');
+    } catch { /* not a usable repo */ }
+  }
+  try {
+    const dirtyEngine = execFileSync('git', ['status', '--porcelain', '--', 'engine', 'workspace-template', 'package.json'], { cwd: engineRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const tag = execFileSync('git', ['describe', '--tags', '--exact-match'], { cwd: engineRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (dirtyEngine) log('  warning: the engine checkout has uncommitted changes, so this is not exactly a released version');
+    log(`  engine checkout is at tag ${tag}`);
+  } catch {
+    log('  note: the engine checkout is not at a release tag; the pin will say ' + info.version + ' but may not match the published release');
+  }
+
+  if (check) {
+    log(changes === 0 ? 'Workspace is up to date.' : 'Workspace is NOT up to date. Run `atlas upgrade` to apply.');
+    return { changes, plan, applied: false };
+  }
+  if (changes === 0) { log('Nothing to do.'); return { changes, plan, applied: false }; }
+
+  const backupDir = path.join(ws, '.atlas', 'backup', stamp());
+  for (const rel of new Set(plan.edited)) {
+    const dest = safeJoin(backupDir, rel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(safeJoin(ws, rel), dest);
+  }
+  for (const rel of [...plan.add, ...plan.update]) {
+    const dest = safeJoin(ws, rel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(next.get(rel), dest);
+  }
+  for (const rel of plan.remove) {
+    const abs = safeJoin(ws, rel);
+    fs.rmSync(abs);
+    let dir = path.dirname(abs);
+    while (dir !== ws && fs.readdirSync(dir).length === 0 && isManagedPath(path.relative(ws, dir) + '/')) { fs.rmdirSync(dir); dir = path.dirname(dir); }
+  }
+  const actions = [];
+  for (const m of migrations) {
+    const mod = await import(pathToFileURL(m).href);
+    actions.push(...(await mod.migrate({ workspace: ws })));
+  }
+  let cfgText = fs.readFileSync(cfgFile, 'utf8');
+  cfgText = setTopLevelScalar(cfgText, 'engine_version', info.version);
+  cfgText = setTopLevelScalar(cfgText, 'schema_version', info.schemaVersion);
+  fs.writeFileSync(cfgFile, cfgText);
+  const files = Object.fromEntries([...nextHashes.entries()].sort(([a], [b]) => a.localeCompare(b)));
+  writeFileEnsured(safeJoin(ws, LOCK_PATH), JSON.stringify({ engine_version: info.version, schema_version: info.schemaVersion, files }, null, 2) + '\n');
+  execFileSync(process.execPath, [path.join(ws, 'scripts', 'build-index.mjs'), '--workspace', ws], { stdio: 'pipe' });
+  for (const a of actions) log(`  migration: ${a}`);
+  log(`Upgraded to ${info.version}. Review with \`git diff\`, then commit it as a pull request.`);
+  if (plan.edited.length) log(`Hand-edited engine files were saved under ${path.relative(ws, backupDir)}/ (git-ignored).`);
+  return { changes, plan, applied: true };
+}

@@ -1,0 +1,5 @@
+# Source manifest - one entry per ingested source. Written by scripts/ingest.mjs; committed.
+# Raw exports live in sources/exports/ and are NOT committed (see .gitignore).
+# trust tiers (highest first): code, history, tickets, transcript, human-docs, ai-or-undated
+schema_version: {{schema_version}}
+sources: []

@@ -1,0 +1,74 @@
+---
+name: atlas-ingest
+description: Registers a new source (code repo, Markdown, PDF, meeting transcript, GitHub pull requests) in the team knowledge-base workspace, normalizes it through the matching adapter, updates the manifest, and judges how reliable the source is by spot-checking it. Use when someone wants to add a source, import a document or transcript, connect a repo, or has an export from Confluence, OneDrive, SharePoint or Rally.
+disable-model-invocation: true
+---
+
+# Atlas ingest
+
+A source is anything the knowledge base's claims can rest on. Ingesting does three things: converts it to Markdown the other skills can read
+(`sources/normalized/<id>.md`), records it in `sources/manifest.yaml` (type, location, trust tier, commit or fetch date), and tells the team how far to
+trust it. The other skills read **only** `sources/normalized/` and the code repositories themselves, so a source that is not ingested does not exist
+as far as they are concerned.
+
+`AGENTS.md` has the trust order. Remember why it matters here: a source's tier decides how its claims are treated, and an AI-generated or undated
+document is a set of claims to check, however fluent.
+
+## Choose the adapter
+
+| The thing you have | Adapter | How | Needs |
+|---|---|---|---|
+| A code repository (local clone, or just a remote URL) | `repo` | script | `git` |
+| A Markdown file | `markdown` | script | nothing |
+| A PDF | `pdf` | script | `pdftotext` (poppler) |
+| A meeting transcript (`.vtt` or `.txt`) | `transcript` | script | nothing |
+| Pull requests of a GitHub repo | `github-pr` | script | `gh`, logged in with access |
+| Confluence, OneDrive/SharePoint, Rally | not implemented yet | - | export first, then use `markdown` or `pdf` (or CSV as Markdown) |
+
+Details, limits and the interim routes: `.atlas/adapters/` (one short doc per adapter, including the three not yet implemented).
+Check the tools with `node scripts/doctor.mjs` if you are unsure.
+
+## Steps
+
+1. **Pick an id**: lowercase letters, digits and hyphens (`shop-api`, `kitchen-sync-2026-09-03`). Pages cite sources by this id, so keep it stable.
+2. **Run the adapter**, from the workspace root:
+   ```bash
+   node scripts/ingest.mjs repo ../shop-api --id shop-api            # local clone: referenced by URL/commit, never copied
+   node scripts/ingest.mjs markdown sources/exports/design.md --id checkout-design
+   node scripts/ingest.mjs pdf sources/exports/spec.pdf --id payments-spec
+   node scripts/ingest.mjs transcript sources/exports/sync.vtt --id kitchen-sync --date 2026-09-03
+   node scripts/ingest.mjs github-pr owner/name --id shop-api-prs --limit 50 --since 2026-06-01
+   ```
+   Add `--ai-generated` if the document is machine-written or you cannot tell (it sets the trust tier to `ai-or-undated`), `--trust <tier>` to override the default,
+   `--note "<text>"` for context. Re-running with the same id refreshes that source.
+3. **Put raw files in `sources/exports/`** first when you can. That folder is git-ignored on purpose: Confluence, OneDrive and Rally exports often contain
+   credentials, customer data or HR content, and only the manifest should be committed. If a file is outside `sources/exports/`, tell the user the manifest
+   will record only its file name.
+4. **Read what was produced.** Open `sources/normalized/<id>.md` and the new manifest entry. Check the adapter's notes it printed (truncated PRs, no text
+   extracted from a scanned PDF, uncommitted changes in a repo). If the extraction is poor (garbled tables, empty text), say so and consider an alternative route
+   (export to Markdown from the source tool). **Check the file for secrets or personal data** before it is committed; if there are any, remove them from the
+   normalized file or do not commit it, and tell the user.
+5. **Judge reliability by spot-checking** (skip for `repo`, which is the reference for the others):
+   - Pick five to ten specific claims (file paths, service names, endpoints, config keys, command lines, dates) and look for them in the code.
+   - Compare the source's date with how much the code it describes has changed since (`git log --since=<date> -- <path>`).
+   - Verdict: **reliable** (claims check out), **mixed** (some right, some wrong), **stale** (describes an older system), **unverified** (not checked yet, or nothing checkable).
+   - Record it: `node scripts/ingest.mjs mark <id> --reliability <verdict> --note "<what you checked and found>"`.
+   - Log each contradiction between this source and the code in `kb/doc-vs-code.md`.
+6. **Report** to the user: what was registered, the tier, the verdict with the evidence behind it, and anything that could not be read.
+7. Add a line under `## Unreleased` in `CHANGELOG.md` (`Added source <id> (<type>)`) and run `node scripts/lint-kb.mjs` so any page citing the source still resolves.
+
+## Notes on specific adapters
+
+- **repo**: the normalized file is an orientation snapshot (layout, file types, recent commits, high-churn files), not a copy of the code. The manifest stores the remote URL and
+  the commit; the path of your local clone goes in `.atlas/local.yaml` (git-ignored) because it differs per machine. `check-stale` needs that clone to say which files changed.
+  With `--url <remote>` and no path you get a reference-only entry.
+- **transcript**: a record of one discussion. Its facts about *why* and *who* are valuable; its claims about *what was built* need confirming against code, PRs or tickets.
+  Pass `--date` so the meeting date is recorded.
+- **github-pr**: bodies and comments are clipped; this gives you what changed, why, and who reviewed. It does not replace reading the diff of a PR that matters.
+- **pdf**: text layer only, no OCR. Tables and columns can come out jumbled.
+
+## Not implemented yet
+
+For Confluence, OneDrive/SharePoint and Rally, do not pretend: tell the user the adapter does not exist yet, and walk them through the interim route in
+`.atlas/adapters/<name>.md` (export to `sources/exports/`, then ingest as Markdown, PDF or CSV). Record in the `--note` where the content originally lived (for example
+"exported from Confluence space PAY, page 'Checkout design', 2026-11-15") so it can be re-exported later.
