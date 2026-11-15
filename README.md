@@ -16,7 +16,7 @@ flowchart LR
   P --> R[Read, ask, publish]
 ```
 
-The terminal sets up and imports. **Cursor is required for the catch-up part**: writing pages and answering questions are `/aik-...` commands you type in Cursor chat.
+The terminal sets up and imports. **Cursor is required for the catch-up part**: catch-up is `/aik-...` in Cursor chat, not the terminal.
 
 You need:
 
@@ -26,9 +26,27 @@ You need:
 
 Status: working draft, v0.9.2. [What is and is not built](docs/status.md)
 
-## You have just joined Pebble Pizza as a solution designer
+## Get started
 
-They have a code repo, a Confluence space, a shared drive and recorded meetings.
+| | Command |
+|---|---|
+| **A** Team `<team>-aik` on GitHub | `git clone <url> <dir>` then `aik add <dir>` |
+| **B** No workspace yet | `aik init <team>-aik --team "Team"` |
+| **C** | [Empty GitHub repo](#empty-github-repo) — init beside it, move `.git` in |
+
+`aik add` + `no aik.config.yaml` → **B**, not `add`.
+
+### Empty GitHub repo
+
+Parent of the clone:
+
+```bash
+aik init pebble-aik-ws --team "Pebble Pizza"
+mv pebble-aik/.git pebble-aik-ws/ && rm -rf pebble-aik && mv pebble-aik-ws pebble-aik
+cd pebble-aik && aik status
+```
+
+## You have just joined Pebble Pizza as a solution designer
 
 > Everything you import is committed to the team's workspace repository: check your company's policy first.
 
@@ -41,31 +59,16 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
 
 2. **Get the workspace**
 
-   The team has one:
-
    ```bash
-   git clone <its URL> pebble-aik
+   git clone <pebble-aik URL> pebble-aik
    aik add pebble-aik
-   ```
-
-   Nobody does:
-
-   ```bash
-   aik init pebble-aik --team "Pebble Pizza"
-   ```
-
-   Then, either way:
-
-   ```bash
    cd pebble-aik
    aik status
    ```
 
-   `aik status` says what to type next. If the team has already imported its sources, skip steps 3 and 4.
+   Skip steps 3 and 4 if sources are already imported.
 
 3. **Gather the material**
-
-   Clone the code:
 
    ```bash
    git clone <code repo URL> ~/code/pebble-api
@@ -88,7 +91,7 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
    aik ingest folder ~/pebble-material
    ```
 
-   You get one line per file: `added`, or `skipped` with the reason. Each source is now text under `sources/normalized/`. Nothing is summarised yet.
+   One line per file: `added` or `skipped`. Text under `sources/normalized/`; not summarised yet.
 
    | File | Result | What to do |
    |---|---|---|
@@ -117,9 +120,7 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
    kb/doc-vs-code.md            where documents and code disagree
    ```
 
-   These start as an agent's draft. The banner under each title says what has been checked.
-
-   From the [demo](examples/demo-workspace/kb/orientation.md), a statement and its citation:
+   Draft pages; each banner says what was checked. From the [demo](examples/demo-workspace/kb/orientation.md):
 
    > Kitchen tickets are published to the `kitchen-tickets` queue, and the kitchen display app consumes it. [^3]
 
@@ -136,15 +137,13 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
    how does a kitchen ticket reach the display?
    ```
 
-   It cites its sources, or says they do not say.
-
    Not sure what to ask? In Cursor chat (not the terminal):
 
    ```text
    /aik-explore
    ```
 
-   It plays a new joiner in your role, asks about this system, and answers from the sources. [Details](docs/explore.md)
+   [Details](docs/explore.md)
 
 8. **Lost?**
 
@@ -153,7 +152,7 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
    aik help
    ```
 
-   `aik status` says what to do next. `aik help` lists every command.
+   `aik help` lists every command.
 
 ## Later
 
@@ -206,10 +205,10 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
 
 > Make the `<team>-aik` repository private before fetching automatically: what is fetched becomes text in git.
 
-Everything above brings sources in by hand. That is the default and it always works. A team can instead let aik fetch some: Confluence, OneDrive, GitHub pull requests, or its own skill for Rally and recorded meetings.
+Manual import is the default. Optionally aik fetches Confluence, OneDrive, GitHub pull requests, or a team skill for Rally and recorded meetings.
 
 1. **Nothing switches on for you.** `aik init` asks; the default is no. To skip, press Enter or pass `--adapters manual`. `AIK_INSTALL_POLICY=never` removes the questions.
-2. **Every connector is its own yes.** Aik shows its package, version, source, licence, what it reads and where it connects, then asks `[y/N]`. A yes adds one entry to `.cursor/mcp.json`, which is not committed. Nothing installs globally. There is no "all".
+2. **Every connector is its own yes.** Aik shows what it is, then `[y/N]`. A yes adds `.cursor/mcp.json` (not committed). No "all".
 3. **Look, or change your mind**
 
    ```bash
