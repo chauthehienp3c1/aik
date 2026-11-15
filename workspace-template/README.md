@@ -111,7 +111,8 @@ Manual is the default: you export, then `atlas ingest folder`. Nothing is switch
    atlas adapters set confluence skill:<name>
    ```
 
-4. **Keep a choice to yourself.** Add `--personal`: it goes in `.atlas/local.yaml`, which is git-ignored. To go back to manual:
+4. **Protect the team's choice.** Put your team in `.github/CODEOWNERS`, then turn on "Require review from Code Owners" for the default branch.
+5. **Keep a choice to yourself.** Add `--personal`: it goes in `.atlas/local.yaml`, which is git-ignored. To go back to manual:
 
    ```bash
    atlas adapters remove confluence

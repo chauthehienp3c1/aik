@@ -104,4 +104,5 @@ The hosted Atlassian server cannot be switched to read-only by atlas: it also of
 - Raw content goes to `sources/exports/` and nowhere else. Never write to `kb/`, `sources/normalized/` or the manifest by hand.
 - No credential in the repository: not in `atlas.config.yaml`, not in `.cursor/mcp.json`, not in a skill. `atlas lint` rejects secret-looking values in both files.
 - Make the `<team>-atlas` repository **private** before fetching automatically: what is fetched becomes normalized text in git.
+- Changes to `adapters/` and `atlas.config.yaml` need a code owner's review: a new workspace has `.github/CODEOWNERS` with a placeholder owner (`atlas status` warns until you replace it), and the repository needs branch protection with "Require review from Code Owners". A team skill is agent instructions that run with a person's own credentials.
 - An engine upgrade never changes `adapters:`, never touches `adapters/` and never enables or sets up a connector. It may say that a new one exists.

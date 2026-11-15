@@ -15,7 +15,8 @@ import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
 // blocks count as words, while the prose alone falls (about 560 to 460 in the engine README, 450 to 435 in the workspace one).
 // v0.7.0 adds one "not sure what to ask" block to each (about 760 and 570 words).
 // v0.8.0 adds one section to each, "Connect sources automatically (optional)" (about 965 and 750 words with its fences).
-const BUDGET = { engine: 970, workspace: 755 };
+// A "protect the choice" step (CODEOWNERS) adds one line to each (about 986 and 771).
+const BUDGET = { engine: 990, workspace: 775 };
 const words = (t) => t.trim().split(/\s+/).length;
 
 const engineReadme = readFile(path.join(ROOT, 'README.md'));

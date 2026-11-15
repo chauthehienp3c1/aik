@@ -414,3 +414,28 @@ test('atlas will not edit an MCP file git tracks, will not write through invalid
   assert.equal(git(ws3, 'check-ignore', '-q', '.cursor/mcp.json').status, 0);
   assert.doesNotMatch(readFile(path.join(ws3, '.gitignore')), /mcp\.json/, '.gitignore stays the team\'s');
 });
+
+// ---- CODEOWNERS ------------------------------------------------------------------------------------------------------------------
+
+test('a new workspace has a CODEOWNERS that covers the adapter files with a placeholder owner, and status warns until it is replaced', () => {
+  const { dir } = initWs();
+  const file = path.join(dir, '.github', 'CODEOWNERS');
+  const rules = readFile(file).split('\n').filter((l) => l.trim() && !l.startsWith('#'));
+  assert.deepEqual(rules.map((l) => l.split(/\s+/)[0]), ['/adapters/', '/atlas.config.yaml', '/.cursor/mcp.json']);
+  for (const l of rules) assert.match(l, / @<team>\/atlas-owners$/);
+  assert.match(readFile(file), /Require review from Code Owners/);
+  assert.match(atlas(['status'], { cwd: dir }).stdout, /Warning: \.github\/CODEOWNERS still has the placeholder owner @<team>\/atlas-owners/);
+  fs.writeFileSync(file, readFile(file).replace(/@<team>\/atlas-owners/g, '@acme/atlas-owners'));
+  assert.doesNotMatch(atlas(['status'], { cwd: dir }).stdout, /CODEOWNERS/);
+  // an older workspace with no CODEOWNERS is the team's business: no warning
+  fs.rmSync(file);
+  assert.doesNotMatch(atlas(['status'], { cwd: dir }).stdout, /CODEOWNERS/);
+});
+
+test('upgrade leaves a team\'s CODEOWNERS alone', async () => {
+  const { dir } = initWs();
+  const file = path.join(dir, '.github', 'CODEOWNERS');
+  fs.writeFileSync(file, '/adapters/ @acme/leads\n');
+  await upgradeWorkspace(dir, { log() {} });
+  assert.equal(readFile(file), '/adapters/ @acme/leads\n');
+});

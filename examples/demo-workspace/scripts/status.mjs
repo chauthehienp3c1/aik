@@ -62,6 +62,10 @@ export function workspaceStatus(ws) {
     nudges: found.nudges,
   };
 
+  // CODEOWNERS ships with a placeholder owner; until a team fills it in, nobody is actually required to review adapters/ or the config.
+  let ownersPlaceholder = false;
+  try { ownersPlaceholder = /^[^#\n]*@<[^>\n]*>/m.test(fs.readFileSync(path.join(ws, '.github', 'CODEOWNERS'), 'utf8')); } catch { /* no CODEOWNERS: the team's choice */ }
+
   const stateOfExplore = loadExploreQuietly(ws);
   const explore = stateOfExplore ? summarize(stateOfExplore) : null;
   const stale = checkStale(ws);
@@ -94,7 +98,7 @@ export function workspaceStatus(ws) {
     workspace: config.workspace, team: config.team, engine: config.engine_version,
     sources: { total: manifest.sources.length, byType, noClone, pendingExports: pending.length },
     pages: { written, placeholders, reviewed },
-    outOfDate, openFindings: open, explore, adapters, next,
+    outOfDate, openFindings: open, explore, adapters, ownersPlaceholder, next,
   };
 }
 
@@ -114,6 +118,7 @@ export function renderStatus(s) {
   L.push(s.next.cursor ? `Next, in Cursor chat (not the terminal): ${s.next.cursor}` : `Next: ${s.next.do}`);
   if (s.next.then) L.push(`  ${s.next.then}`);
   if (s.next.also) L.push(`Also: ${s.next.also}`);
+  if (s.ownersPlaceholder) L.push('Warning: .github/CODEOWNERS still has the placeholder owner @<team>/atlas-owners, so nobody is required to review changes to adapters/ or atlas.config.yaml. Put your team there, then turn on "Require review from Code Owners" for the default branch.');
   for (const n of s.adapters.nudges.slice(0, 2)) L.push(`Tip: ${n.kind === 'mcp' ? 'an MCP server' : 'a skill'} "${n.name}" (${n.where}) could bring ${n.key} in automatically. To use it: ${n.command} (nothing changes unless you run that)`);
   return L.join('\n');
 }

@@ -219,6 +219,7 @@ Everything above brings sources in by hand. That is the default and it always wo
 
 4. **Add your team's own.** Put a skill in `adapters/<name>/` whose `SKILL.md` says `provides: docs.fetch` (never inside `.atlas/`). Then run `atlas adapters set confluence skill:<name>` and open a pull request: the choice is committed.
 5. **Keep a choice to yourself.** Add `--personal`, or set `ATLAS_ADAPTER_CONFLUENCE`. It stays on your machine in `.atlas/local.yaml`, which is git-ignored.
+6. **Protect the choice.** Put your team in `.github/CODEOWNERS` and turn on "Require review from Code Owners" for the default branch.
 
 [What each provider must offer, the pinned connectors, the safety rules](engine/adapters/README.md)
 
