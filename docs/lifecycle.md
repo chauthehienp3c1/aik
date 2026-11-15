@@ -93,6 +93,8 @@ Open findings appear in the weekly freshness job and in `check-stale` output. Th
 
 ## Ownership notes: the owner can explain what they hand over
 
+The principle behind it: AI generated it; the human owner is accountable for understanding it, validating it, and being able to explain it.
+
 AI drafts most of an epic, feature, story, PRP, design note or pull request, so "approved" can mean "I read it" or "I pressed the button". An ownership note is the owner's answers to two or three questions about the material, each answer tied to a line of it. The owner types `/aik-own` in Cursor chat; the skill asks one card of multiple-choice questions (wrong options come from the material itself, and every question has "Not sure") and one question in the owner's own words, compares the answers with the quoted lines, and records the note. The owner then signs it at a terminal.
 
 | Target | What you type after `/aik-own` | Where the note is |

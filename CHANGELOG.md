@@ -14,6 +14,7 @@ Ownership notes: the owner of something handed over (a work artifact, an ingeste
 - **`ownership/index.md`** is generated: notes by repo and folder, and the topics people answered "not sure" or disputed, by kind of artifact. The section about notes kept in other repos is read from the clones on the generating machine (a repo without a clone is "not scanned on this machine") and is not linted.
 - **New files.** `engine/schema/ownership.schema.json`, an optional `ownership` block in `config.schema.json`, `ownership/.gitkeep` in the workspace template, and the commented `ownership:` block in `aik.config.yaml`. `loadLocal`/`saveLocal` keep an `ownership:` key in `.aik/local.yaml`.
 - **Not checked, on purpose.** That the owner understood the material or answered without help (an owner can ask a model for the answers; the deterrent is the signature, the quoted line next to each answer and a reviewer's follow-up question in person).
+- **The principle is stated.** "AI generated it; the human owner is accountable for understanding it, validating it, and being able to explain it." is now word for word in the working agreement (principle 7, which replaces the older wording), the agent rules, the `/aik-own` skill, the README and `docs/lifecycle.md`. Wording only: no behaviour change.
 
 ## 0.9.2 - 2026-11-15
 

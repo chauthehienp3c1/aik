@@ -18,6 +18,8 @@ flowchart LR
 
 The terminal sets up and imports. **Cursor is required for the catch-up part**: catch-up is `/aik-...` in Cursor chat, not the terminal.
 
+When you hand over something AI helped write, `/aik-own` in Cursor chat asks a few questions and records your answers. AI generated it; the human owner is accountable for understanding it, validating it, and being able to explain it.
+
 You need:
 
 - Node 18.17+ and git
