@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ENGINE_ROOT, engineInfo, compareVersions } from './managed.mjs';
 import { aikHome, installGlobalSkill, describeWorkspaces } from './home.mjs';
+import { diagnosePath, describeProblem, repairPath } from './pathsetup.mjs';
 
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 const ANY_TAG = /^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/;
@@ -33,7 +34,19 @@ function fetchTags(root) {
   throw new Error(`Could not fetch releases from the engine's remote:\n  ${scrub(r.stderr).trim().split('\n').join('\n  ')}\nIf the engine repository is private, log in with \`gh auth login\` and try again.`);
 }
 
-export function selfUpdate({ to, check = false, log = console.log, engineRoot = ENGINE_ROOT, home = aikHome() } = {}) {
+/** Move the engine, then make sure the command can be found: report with --check, repair otherwise. */
+export function selfUpdate(opts = {}) {
+  const { check = false, log = console.log, engineRoot = ENGINE_ROOT, home = aikHome(), env = process.env } = opts;
+  const result = updateEngine(opts);
+  const diag = diagnosePath({ engineRoot, aikHomeDir: home, env });
+  if (diag?.state === 'not-on-path') {
+    if (check) log(`warning: ${describeProblem(diag, env)}`);
+    else repairPath({ diag, env, log });
+  }
+  return result;
+}
+
+function updateEngine({ to, check = false, log = console.log, engineRoot = ENGINE_ROOT, home = aikHome() } = {}) {
   const root = fs.realpathSync(engineRoot);
   const installed = path.join(fs.existsSync(home) ? fs.realpathSync(home) : home, 'engine');
   if (root !== installed) {

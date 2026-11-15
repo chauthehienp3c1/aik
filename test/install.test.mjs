@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, tmp, write, aik } from './helpers.mjs';
@@ -12,6 +13,7 @@ import { splitFrontmatter } from '../engine/scripts/lib/frontmatter.mjs';
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const TAG = `v${PKG.version}`;
 const INSTALL = path.join(ROOT, 'install.sh');
+const MARK = '# added by aik installer';
 const gitc = (cwd, ...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd, encoding: 'utf8' });
 
 /** A local git repository standing in for the GitHub one: the current engine tagged TAG, plus optional later releases. */
@@ -37,11 +39,18 @@ function makeRemote(extraVersions = []) {
 
 function home() {
   const h = tmp('aik-inst-home-');
-  return { h, env: { HOME: h, PATH: `${h}/.local/bin:${process.env.PATH}`, AIK_HOME: '', AIK_BIN_DIR: '', AIK_VERSION: '' } };
+  return { h, env: { HOME: h, SHELL: '/bin/bash', PATH: `${h}/.local/bin:${process.env.PATH}`, AIK_HOME: '', AIK_BIN_DIR: '', AIK_VERSION: '' } };
 }
 
+// A test must never link into, or edit, anything real: the candidate folders are pinned to a path that does not exist
+// unless the test names its own, and the opt-out and shell of the developer's environment never leak in.
+const NO_CANDIDATES = '/nonexistent/aik-test-candidates';
+
 function install(env, args = [], shell = '/bin/bash') {
-  const e = { ...process.env, ...env };
+  const e = { ...process.env, AIK_BIN_CANDIDATES: NO_CANDIDATES, ...env };
+  delete e.AIK_NO_MODIFY_PATH;
+  if (env.AIK_NO_MODIFY_PATH !== undefined) e.AIK_NO_MODIFY_PATH = env.AIK_NO_MODIFY_PATH;
+  assert.ok(e.HOME.startsWith(os.tmpdir()) || e.HOME.startsWith('/tmp') || e.HOME.startsWith('/private'), `test HOME must be temporary: ${e.HOME}`);
   for (const k of ['AIK_HOME', 'AIK_BIN_DIR', 'AIK_VERSION']) if (e[k] === '') delete e[k];
   const r = spawnSync(shell, [INSTALL, ...args], { encoding: 'utf8', env: e });
   return { status: r.status, out: r.stdout + r.stderr };
@@ -49,7 +58,10 @@ function install(env, args = [], shell = '/bin/bash') {
 
 /** The aik command inside a throwaway install. */
 function run(h, args, extraEnv = {}) {
-  return spawnSync(path.join(h, '.local', 'bin', 'aik'), args, { encoding: 'utf8', cwd: h, env: { ...process.env, HOME: h, AIK_HOME: path.join(h, '.aik'), ...extraEnv } });
+  const env = { ...process.env, HOME: h, SHELL: '/bin/bash', AIK_HOME: path.join(h, '.aik'), ...extraEnv };
+  delete env.AIK_NO_MODIFY_PATH;
+  if (extraEnv.AIK_NO_MODIFY_PATH !== undefined) env.AIK_NO_MODIFY_PATH = extraEnv.AIK_NO_MODIFY_PATH;
+  return spawnSync(path.join(h, '.local', 'bin', 'aik'), args, { encoding: 'utf8', cwd: h, env });
 }
 
 const snapshot = (dir) => fs.readdirSync(dir, { recursive: true }).filter((f) => !f.includes('.git/') && !f.endsWith('.git')).sort().join('\n');
@@ -64,27 +76,131 @@ test('--dry-run says what it would do and changes nothing', () => {
   const r = install({ ...env, AIK_REPO_URL: makeRemote().url }, ['--dry-run']);
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, /This will, and nothing else/);
-  assert.match(r.out, /does not edit your shell startup files and does not use sudo/);
+  assert.match(r.out, /already on your PATH, so no shell startup file is edited\. Nothing uses sudo/);
   assert.equal(fs.readdirSync(h).length, 0, 'the home directory is untouched');
 });
 
-test('install: engine, command link and Cursor skill; the command works; PATH hint printed; a second run is safe', () => {
+test('install: engine, command link and Cursor skill; the command works; with no folder on PATH it adds a marked PATH line once, says one command, and a second run is safe', () => {
   const { h, env } = home();
   const remote = makeRemote();
   const r = install({ ...env, AIK_REPO_URL: remote.url, PATH: '/usr/bin:/bin:' + path.dirname(process.execPath) });
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, new RegExp(`Installed aik ${PKG.version.replace(/\./g, '\\.')}`));
-  assert.match(r.out, /export PATH="[^"]*\.local\/bin:\$PATH"/, 'the one line to add to the PATH');
   assert.ok(fs.lstatSync(path.join(h, '.local/bin/aik')).isSymbolicLink());
   assert.equal(fs.readlinkSync(path.join(h, '.local/bin/aik')), path.join(h, '.aik/engine/bin/aik'));
   assert.match(fs.readFileSync(path.join(h, '.cursor/skills/aik/SKILL.md'), 'utf8'), /aik-global-skill/);
   assert.equal(run(h, ['--version']).stdout.trim(), PKG.version);
-  for (const rc of ['.zshrc', '.bashrc', '.profile', '.bash_profile', '.zprofile']) assert.ok(!fs.existsSync(path.join(h, rc)), `${rc} must not be created`);
+  const rc = path.join(h, process.platform === 'darwin' ? '.bash_profile' : '.bashrc');
+  const text = fs.readFileSync(rc, 'utf8');
+  assert.equal(text, `${MARK}\nexport PATH="$HOME/.local/bin:$PATH"\n`);
+  assert.match(r.out, new RegExp(`run this one command:\\n\\n  source ~/${path.basename(rc)}\\n`));
+  assert.match(r.out, /A new terminal finds aik by itself/);
+  assert.ok(!/aik is ready/.test(r.out), 'not "ready" while this terminal cannot find it');
+  assert.ok(!fs.existsSync(path.join(h, '.zshrc')), 'only the files of the user\'s shell');
   const before = snapshot(h);
-  const again = install({ ...env, AIK_REPO_URL: remote.url });
+  const again = install({ ...env, AIK_REPO_URL: remote.url, PATH: '/usr/bin:/bin:' + path.dirname(process.execPath) });
   assert.equal(again.status, 0, again.out);
   assert.match(again.out, /update the engine already at/);
+  assert.match(again.out, /already puts .* on your PATH/);
   assert.equal(snapshot(h), before, 'a second run changes nothing');
+  assert.equal(fs.readFileSync(rc, 'utf8'), text, 'the line is not duplicated');
+});
+
+test('install links into the first folder that is already on PATH and writable: ready at once, no startup file touched', () => {
+  const { h, env } = home();
+  const [skipped, readonly, good, later] = ['skipped', 'readonly', 'good', 'later'].map((n) => { const d = path.join(tmp('aik-cand-'), n); fs.mkdirSync(d, { recursive: true }); return d; });
+  fs.chmodSync(readonly, 0o555);
+  const base = '/usr/bin:/bin:' + path.dirname(process.execPath);
+  // skipped: not on PATH; readonly: on PATH but not writable (no sudo); good: the one; later: also qualifies but comes after
+  const r = install({ ...env, AIK_REPO_URL: makeRemote().url, PATH: `${readonly}:${good}:${later}:${base}`, AIK_BIN_CANDIDATES: `relative/dir:${skipped}:${readonly}:${good}:${later}` });
+  fs.chmodSync(readonly, 0o755);
+  assert.equal(r.status, 0, r.out);
+  if (process.getuid && process.getuid() !== 0) assert.ok(!fs.existsSync(path.join(readonly, 'aik')), 'a folder you cannot write to is skipped');
+  assert.ok(!fs.existsSync(path.join(skipped, 'aik')), 'a folder that is not on PATH is skipped');
+  assert.ok(!fs.existsSync(path.join(later, 'aik')));
+  assert.equal(fs.readlinkSync(path.join(good, 'aik')), path.join(h, '.aik/engine/bin/aik'));
+  assert.match(r.out, /aik is ready\. Try: aik --version/);
+  assert.ok(!fs.existsSync(path.join(h, '.local')), '~/.local/bin is not created');
+  for (const f of ['.bashrc', '.bash_profile', '.profile', '.zshrc']) assert.ok(!fs.existsSync(path.join(h, f)), `${f} must not be created`);
+  const shim = spawnSync(path.join(good, 'aik'), ['--version'], { encoding: 'utf8', env: { ...process.env, HOME: h } });
+  assert.equal(shim.stdout.trim(), PKG.version);
+});
+
+test('install under zsh edits ~/.zshrc only, once, keeps an existing line the user wrote, and a new zsh finds aik', (t) => {
+  if (!fs.existsSync('/bin/zsh')) return t.skip('no zsh on this machine');
+  const base = '/usr/bin:/bin:' + path.dirname(process.execPath);
+  let { h, env } = home();
+  write(path.join(h, '.zshrc'), '# mine\nalias ll="ls -l"');
+  const remote = makeRemote();
+  let r = install({ ...env, SHELL: '/bin/zsh', AIK_REPO_URL: remote.url, PATH: base });
+  assert.equal(r.status, 0, r.out);
+  assert.equal(fs.readFileSync(path.join(h, '.zshrc'), 'utf8'), `# mine\nalias ll="ls -l"\n\n${MARK}\nexport PATH="$HOME/.local/bin:$PATH"\n`);
+  assert.match(r.out, /run this one command:\n\n  source ~\/\.zshrc\n/);
+  assert.ok(!fs.existsSync(path.join(h, '.zprofile')) && !fs.existsSync(path.join(h, '.bash_profile')));
+  const fresh = spawnSync('/bin/zsh', ['-ilc', 'command -v aik'], { encoding: 'utf8', env: { HOME: h, PATH: base, TERM: 'dumb' }, stdio: ['ignore', 'pipe', 'ignore'] });
+  assert.equal(fs.realpathSync(fresh.stdout.trim().split('\n').pop()), fs.realpathSync(path.join(h, '.aik/engine/bin/aik')), 'a new zsh finds the command');
+
+  // a line the user already wrote is respected: nothing added, and the person is told to reload it
+  ({ h, env } = home());
+  write(path.join(h, '.zshrc'), 'export PATH="$HOME/.local/bin:$PATH"\n');
+  r = install({ ...env, SHELL: '/bin/zsh', AIK_REPO_URL: remote.url, PATH: base });
+  assert.equal(r.status, 0, r.out);
+  assert.equal(fs.readFileSync(path.join(h, '.zshrc'), 'utf8'), 'export PATH="$HOME/.local/bin:$PATH"\n');
+  assert.match(r.out, /already puts .*\.local\/bin on your PATH/);
+  assert.match(r.out, /source ~\/\.zshrc/);
+});
+
+test('AIK_NO_MODIFY_PATH=1: no startup file is touched, the line to add is printed', () => {
+  const { h, env } = home();
+  const r = install({ ...env, SHELL: '/bin/zsh', AIK_NO_MODIFY_PATH: '1', AIK_REPO_URL: makeRemote().url, PATH: '/usr/bin:/bin:' + path.dirname(process.execPath) });
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /AIK_NO_MODIFY_PATH is set, so no startup file was edited/);
+  assert.match(r.out, /\n  export PATH="[^"]*\.local\/bin:\$PATH"\n/);
+  for (const f of ['.zshrc', '.zprofile', '.bashrc', '.bash_profile', '.profile']) assert.ok(!fs.existsSync(path.join(h, f)), `${f} must not be created`);
+  assert.equal(run(h, ['--version']).stdout.trim(), PKG.version, 'the command itself still works');
+  // 0 and empty mean "edit"
+  const other = home();
+  const r0 = install({ ...other.env, AIK_NO_MODIFY_PATH: '0', AIK_REPO_URL: makeRemote().url, PATH: '/usr/bin:/bin:' + path.dirname(process.execPath) });
+  assert.equal(r0.status, 0, r0.out);
+  assert.ok(fs.existsSync(path.join(other.h, process.platform === 'darwin' ? '.bash_profile' : '.bashrc')));
+});
+
+test('an unrecognised shell is not edited for: the line to add is printed', () => {
+  const { h, env } = home();
+  const r = install({ ...env, SHELL: '/usr/bin/tcsh', AIK_REPO_URL: makeRemote().url, PATH: '/usr/bin:/bin:' + path.dirname(process.execPath) });
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /do not know how to edit the startup file of your shell \(tcsh\)/);
+  assert.match(r.out, /\n  export PATH="/);
+  assert.deepEqual(fs.readdirSync(h).sort(), ['.aik', '.cursor', '.local']);
+});
+
+test('re-running moves the command from an old ~/.local/bin link to a folder on PATH and removes the stale link', () => {
+  const { h, env } = home();
+  const remote = makeRemote();
+  const base = '/usr/bin:/bin:' + path.dirname(process.execPath);
+  assert.equal(install({ ...env, AIK_REPO_URL: remote.url, PATH: base }).status, 0);
+  const rc = path.join(h, process.platform === 'darwin' ? '.bash_profile' : '.bashrc');
+  const rcBefore = fs.readFileSync(rc, 'utf8');
+  const good = path.join(tmp('aik-cand-'), 'bin');
+  fs.mkdirSync(good);
+  const r = install({ ...env, AIK_REPO_URL: remote.url, PATH: `${good}:${base}`, AIK_BIN_CANDIDATES: good });
+  assert.equal(r.status, 0, r.out);
+  assert.ok(fs.lstatSync(path.join(good, 'aik')).isSymbolicLink());
+  assert.throws(() => fs.lstatSync(path.join(h, '.local/bin/aik')), { code: 'ENOENT' }, 'the stale link is gone');
+  assert.match(r.out, /removed the older link/);
+  assert.match(r.out, /aik is ready/);
+  assert.equal(fs.readFileSync(rc, 'utf8'), rcBefore, 'the startup file is left as it was');
+});
+
+test('AIK_BIN_DIR is used as given, even when another folder on PATH would qualify', () => {
+  const { h, env } = home();
+  const good = path.join(tmp('aik-cand-'), 'bin');
+  fs.mkdirSync(good);
+  const mine = path.join(h, 'mybin');
+  const r = install({ ...env, AIK_REPO_URL: makeRemote().url, AIK_BIN_DIR: mine, PATH: `${mine}:${good}:/usr/bin:/bin:${path.dirname(process.execPath)}`, AIK_BIN_CANDIDATES: good });
+  assert.equal(r.status, 0, r.out);
+  assert.ok(fs.lstatSync(path.join(mine, 'aik')).isSymbolicLink());
+  assert.ok(!fs.existsSync(path.join(good, 'aik')));
 });
 
 test('install also runs under a plain POSIX sh (dash)', (t) => {
@@ -110,7 +226,7 @@ test('install refuses when the command location, the engine folder or the skill 
   const remote = makeRemote();
   let { h, env } = home();
   write(path.join(h, '.local/bin/aik'), 'not a link');
-  let r = install({ ...env, AIK_REPO_URL: remote.url });
+  let r = install({ ...env, AIK_REPO_URL: remote.url, PATH: '/usr/bin:/bin:' + path.dirname(process.execPath) });
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /not the aik command/);
   assert.equal(fs.readFileSync(path.join(h, '.local/bin/aik'), 'utf8'), 'not a link');
@@ -317,4 +433,44 @@ test('the global /aik skill is valid, owned by a marker, and only uses commands 
   for (const c of cmds) assert.ok(known.has(c), `the skill mentions \`aik ${c}\`, which is not a command`);
   // it must not shadow or duplicate a workspace skill
   assert.ok(!fs.existsSync(path.join(ROOT, 'engine/skills/aik')));
+});
+
+test('self-update --check reports, and self-update repairs, an installed command that is not on PATH; opt-out only reports', () => {
+  const { h, env } = home();
+  const base = '/usr/bin:/bin:' + path.dirname(process.execPath);
+  assert.equal(install({ ...env, AIK_NO_MODIFY_PATH: '1', AIK_REPO_URL: makeRemote().url, PATH: base }).status, 0);
+  assert.ok(!fs.existsSync(path.join(h, '.zshrc')));
+  const outside = { PATH: process.env.PATH, SHELL: '/bin/zsh' };
+  let r = run(h, ['self-update', '--check'], outside);
+  assert.match(r.stdout, /warning: .*is not on your PATH.*command not found: aik/, r.stdout + r.stderr);
+  assert.ok(!fs.existsSync(path.join(h, '.zshrc')), '--check edits nothing');
+  r = run(h, ['self-update'], { ...outside, AIK_NO_MODIFY_PATH: '1' });
+  assert.match(r.stdout, /AIK_NO_MODIFY_PATH is set, so no startup file was edited/);
+  assert.ok(!fs.existsSync(path.join(h, '.zshrc')));
+  r = run(h, ['self-update'], outside);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Added .*\.local\/bin to your PATH in ~\/\.zshrc/);
+  assert.match(r.stdout, /For this terminal, run: source ~\/\.zshrc/);
+  assert.equal(fs.readFileSync(path.join(h, '.zshrc'), 'utf8'), `${MARK}\nexport PATH="$HOME/.local/bin:$PATH"\n`);
+  r = run(h, ['self-update'], outside);
+  assert.match(r.stdout, /already puts/);
+  assert.equal(fs.readFileSync(path.join(h, '.zshrc'), 'utf8').split(MARK).length, 2, 'one marked line, not two');
+  // on PATH: silent
+  r = run(h, ['self-update'], { PATH: `${h}/.local/bin:${process.env.PATH}`, SHELL: '/bin/zsh' });
+  assert.ok(!/PATH/.test(r.stdout), r.stdout);
+});
+
+test('aik doctor warns, with the fix, when the installed command is not on PATH, and says ok when it is', () => {
+  const { h, env } = home();
+  assert.equal(install({ ...env, AIK_REPO_URL: makeRemote().url }).status, 0);
+  assert.equal(run(h, ['init', 'fjord-aik', '--team', 'Fjord Freight']).status, 0);
+  const ws = path.join(h, 'fjord-aik');
+  let r = run(h, ['doctor', ws], { PATH: process.env.PATH, SHELL: '/bin/zsh' });
+  assert.equal(r.status, 0, 'a PATH warning is not a failure: ' + r.stdout);
+  assert.match(r.stdout, /warn {2}.*\.local\/bin\/aik exists but .*\.local\/bin is not on your PATH.*self-update.*export PATH="\$HOME\/\.local\/bin:\$PATH"/);
+  r = run(h, ['doctor', ws], { PATH: `${h}/.local/bin:${process.env.PATH}` });
+  assert.match(r.stdout, /ok {4}the aik command is on your PATH/);
+  // an engine that is not the installed one (a clone run by hand) says nothing about PATH
+  r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'aik'), 'doctor', ws], { encoding: 'utf8', env: { ...process.env, HOME: h, AIK_HOME: path.join(h, '.aik') } });
+  assert.ok(!/your PATH/.test(r.stdout), r.stdout);
 });

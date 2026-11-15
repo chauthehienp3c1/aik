@@ -1,18 +1,25 @@
 #!/bin/sh
 # aik installer: run once per machine.
 #
-#   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.9.1/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.9.2/install.sh | bash
 #
 # What it does (it prints this before doing it, and --dry-run prints it and stops):
 #   1. puts the engine (a git checkout of a release) in   $AIK_HOME/engine      default ~/.aik/engine
-#   2. links the `aik` command at                         $AIK_BIN_DIR/aik      default ~/.local/bin/aik
+#   2. links the `aik` command in a folder that is already on your PATH and that you can write to, so it works in the
+#      terminal you are typing in:  the first of /opt/homebrew/bin /usr/local/bin ~/bin ~/.local/bin that qualifies.
+#      If none does it uses ~/.local/bin and adds one marked line (`# added by aik installer`) to your shell's startup
+#      file (~/.zshrc, ~/.bash_profile / ~/.bashrc, ~/.config/fish/conf.d/aik.fish, ~/.profile), once; then it tells you
+#      the one command that makes the current terminal pick it up.
 #   3. installs the Cursor skill that provides /aik at    ~/.cursor/skills/aik/SKILL.md
-# It never uses sudo, never edits shell startup files (if the bin directory is not on your PATH it prints the line to
-# add), and stops without changing anything if an `aik` that is not ours, or a ~/.cursor/skills/aik that is not
-# ours, already exists. Running it again is safe: it checks and updates what it put there.
+# It never uses sudo, never edits a startup file unless it had to fall back to a folder that is not on your PATH (and
+# never with AIK_NO_MODIFY_PATH=1: then it prints the line to add), and stops without changing anything if an `aik` that
+# is not ours, or a ~/.cursor/skills/aik that is not ours, already exists. Running it again is safe: it checks and
+# updates what it put there.
 #
 # Options (after `bash -s --` when piped):  --dry-run   --version <tag>   --help
-# Environment:  AIK_VERSION (a release tag, default: the one this script came with)   AIK_HOME   AIK_BIN_DIR
+# Environment:  AIK_VERSION (a release tag, default: the one this script came with)   AIK_HOME   AIK_BIN_DIR (use exactly
+#               this folder for the command)   AIK_BIN_CANDIDATES (colon-separated folders to try instead of the default
+#               list)   AIK_NO_MODIFY_PATH=1 (do not edit shell startup files)
 #               AIK_REPO (owner/name on GitHub, for a fork)   AIK_REPO_URL (a full git URL; overrides AIK_REPO)
 # Works on macOS, Linux and WSL. Native Windows is not covered. Needs Node 18.17+ and git.
 
@@ -20,7 +27,7 @@
 main() {
   set -eu
 
-  DEFAULT_VERSION="v0.9.1"
+  DEFAULT_VERSION="v0.9.2"
   DRY_RUN=0
   VERSION="${AIK_VERSION:-}"
   EXPLICIT=0
@@ -33,9 +40,9 @@ main() {
         [ $# -ge 2 ] || die "--version needs a value, for example --version v0.9.0"
         VERSION="$2"; EXPLICIT=1; shift ;;
       -h|--help)
-        say "aik installer. Puts the engine in ~/.aik/engine, links ~/.local/bin/aik, installs the /aik Cursor skill."
+        say "aik installer. Puts the engine in ~/.aik/engine, links the aik command in a folder already on your PATH (else ~/.local/bin and a marked line in your shell startup file), installs the /aik Cursor skill."
         say "Options: --dry-run (say what would happen, change nothing)   --version <tag> (default $DEFAULT_VERSION)"
-        say "Environment: AIK_VERSION  AIK_HOME  AIK_BIN_DIR  AIK_REPO (owner/name)  AIK_REPO_URL"
+        say "Environment: AIK_VERSION  AIK_HOME  AIK_BIN_DIR  AIK_BIN_CANDIDATES  AIK_NO_MODIFY_PATH=1  AIK_REPO (owner/name)  AIK_REPO_URL"
         return 0 ;;
       *) die "unknown option: $1 (try --help)" ;;
     esac
@@ -56,16 +63,10 @@ main() {
   [ -n "${HOME:-}" ] || die "HOME is not set"
   case "$HOME" in /*) ;; *) die "HOME must be an absolute path" ;; esac
   AIK_HOME="${AIK_HOME:-$HOME/.aik}"
-  BIN_DIR="${AIK_BIN_DIR:-$HOME/.local/bin}"
   SKILLS_DIR="$HOME/.cursor/skills"
-  for p in "$AIK_HOME" "$BIN_DIR"; do
-    case "$p" in /*) ;; *) die "paths must be absolute: $p" ;; esac
-    case "$p" in *"
-"*) die "paths must not contain line breaks" ;; esac
-  done
   ENGINE="$AIK_HOME/engine"
-  SHIM="$BIN_DIR/aik"
   SKILL_DIR="$SKILLS_DIR/aik"
+  case "${AIK_NO_MODIFY_PATH:-}" in ""|0) NO_MODIFY=0 ;; *) NO_MODIFY=1 ;; esac
 
   # ---- what this machine is ---------------------------------------------------------------------------------------
   case "$(uname -s 2>/dev/null || echo unknown)" in
@@ -93,19 +94,42 @@ main() {
 
   ENGINE_REAL=""
   if [ "$ENGINE_STATE" = "ours" ]; then ENGINE_REAL="$(real_path "$ENGINE")"; fi
+  ON_PATH="$(command -v aik 2>/dev/null || true)"
+  OURS_ON_PATH=""
+  if [ -n "$ON_PATH" ]; then
+    OTHER="$(real_path "$ON_PATH")"
+    if [ "$ENGINE_STATE" = "ours" ] && [ "$OTHER" = "$ENGINE_REAL/bin/aik" ]; then OURS_ON_PATH="$ON_PATH"
+    else die "an \`aik\` command that is not this tool is already on your PATH: $ON_PATH. (Another tool uses that name.) Nothing was changed. Run the installer again with AIK_BIN_DIR set to a folder that comes earlier on your PATH, or remove the other one."; fi
+  fi
+
+  # Where the command goes: an explicit AIK_BIN_DIR; else where our command already is on PATH; else the first folder
+  # that is on PATH and writable (so it works in this terminal, no sudo); else ~/.local/bin plus a PATH line.
+  BIN_AUTO=0
+  if [ -n "${AIK_BIN_DIR:-}" ]; then BIN_DIR="$AIK_BIN_DIR"; BIN_WHY="AIK_BIN_DIR"
+  elif [ -n "$OURS_ON_PATH" ]; then BIN_DIR="$(dirname "$OURS_ON_PATH")"; BIN_WHY="where the installed command already is"
+  else
+    BIN_AUTO=1
+    BIN_DIR="$(pick_bin_dir)"
+    if [ -n "$BIN_DIR" ]; then BIN_WHY="already on your PATH and writable by you"
+    else BIN_DIR="$HOME/.local/bin"; BIN_WHY="no writable folder on your PATH was found"; fi
+  fi
+  for p in "$AIK_HOME" "$BIN_DIR"; do
+    case "$p" in /*) ;; *) die "paths must be absolute: $p" ;; esac
+    case "$p" in *"
+"*) die "paths must not contain line breaks" ;; esac
+  done
+  SHIM="$BIN_DIR/aik"
+  BIN_ON_PATH=0
+  case ":$PATH:" in *":$BIN_DIR:"*|*":$BIN_DIR/:"*) BIN_ON_PATH=1 ;; esac
   SHIM_STATE="new"
   if [ -e "$SHIM" ] || [ -L "$SHIM" ]; then
     if [ -L "$SHIM" ] && [ "$ENGINE_STATE" = "ours" ] && [ "$(real_path "$SHIM")" = "$ENGINE_REAL/bin/aik" ]; then SHIM_STATE="ours"
     elif [ -L "$SHIM" ] && [ "$(readlink "$SHIM")" = "$ENGINE/bin/aik" ]; then SHIM_STATE="ours"
     else die "$SHIM already exists and is not the aik command this installer makes. Nothing was changed. Remove it or set AIK_BIN_DIR to another folder."; fi
   fi
-  ON_PATH="$(command -v aik 2>/dev/null || true)"
-  if [ -n "$ON_PATH" ] && [ "$SHIM_STATE" != "ours" ]; then
-    OTHER="$(real_path "$ON_PATH")"
-    if [ "$ENGINE_STATE" != "ours" ] || [ "$OTHER" != "$ENGINE_REAL/bin/aik" ]; then
-      die "an \`aik\` command that is not this tool is already on your PATH: $ON_PATH. (Another tool uses that name.) Nothing was changed. Run the installer again with AIK_BIN_DIR set to a folder that comes earlier on your PATH, or remove the other one."
-    fi
-  fi
+  # An earlier install (before the command moved to a folder on PATH) may have left our link in ~/.local/bin.
+  OLD_LINK=""
+  if [ "$BIN_AUTO" = "1" ] && [ "$BIN_DIR" != "$HOME/.local/bin" ] && [ -L "$HOME/.local/bin/aik" ] && [ "$(readlink "$HOME/.local/bin/aik")" = "$ENGINE/bin/aik" ]; then OLD_LINK="$HOME/.local/bin/aik"; fi
   SKILL_STATE="new"
   if [ -e "$SKILL_DIR" ] || [ -L "$SKILL_DIR" ]; then
     if [ -d "$SKILL_DIR" ] && [ ! -L "$SKILL_DIR" ] && [ "$(ls -A "$SKILL_DIR" | wc -l | tr -d ' ')" = "1" ] && [ -f "$SKILL_DIR/SKILL.md" ] && grep -q 'aik-global-skill' "$SKILL_DIR/SKILL.md"; then
@@ -124,8 +148,16 @@ main() {
   say "This will, and nothing else:"
   if [ "$ENGINE_STATE" = "ours" ]; then say "  1. update the engine already at   $ENGINE   (a git checkout; no sudo)"; else say "  1. put the engine in              $ENGINE   (a git checkout; no sudo)"; fi
   if [ "$SHIM_STATE" = "ours" ]; then say "  2. keep the command link          $SHIM -> $ENGINE/bin/aik"; else say "  2. link the aik command           $SHIM -> $ENGINE/bin/aik"; fi
+  say "     ($BIN_DIR: $BIN_WHY)"
+  if [ -n "$OLD_LINK" ]; then say "     and remove the older link $OLD_LINK (that folder is not on your PATH)"; fi
   if [ "$SKILL_STATE" = "ours" ]; then say "  3. refresh the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; else say "  3. install the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; fi
-  say "It does not edit your shell startup files and does not use sudo."
+  if [ "$BIN_ON_PATH" = "1" ]; then
+    say "$BIN_DIR is already on your PATH, so no shell startup file is edited. Nothing uses sudo."
+  elif [ "$NO_MODIFY" = "1" ]; then
+    say "$BIN_DIR is not on your PATH. AIK_NO_MODIFY_PATH is set, so no shell startup file is edited: you will be told the line to add. Nothing uses sudo."
+  else
+    say "$BIN_DIR is not on your PATH, so this also adds one line marked \"# added by aik installer\" to your shell startup file ($(startup_hint)), once. Opt out: AIK_NO_MODIFY_PATH=1. Nothing uses sudo."
+  fi
   say ""
   if [ "$DRY_RUN" = "1" ]; then say "--dry-run: nothing was changed."; return 0; fi
 
@@ -159,6 +191,7 @@ main() {
   ln -sfn "$ENGINE/bin/aik" "$SHIM"
   chmod +x "$ENGINE/bin/aik" 2>/dev/null || true
   say "  ok  command: $SHIM"
+  if [ -n "$OLD_LINK" ]; then rm -f "$OLD_LINK"; say "  ok  removed the older link $OLD_LINK"; fi
 
   # ---- 3. the Cursor skill ----------------------------------------------------------------------------------------
   mkdir -p "$SKILL_DIR"
@@ -166,19 +199,58 @@ main() {
   mv "$SKILL_DIR/SKILL.md.new.$$" "$SKILL_DIR/SKILL.md"
   say "  ok  Cursor skill: $SKILL_DIR/SKILL.md"
 
-  # ---- check it works, then the next step ------------------------------------------------------------------------
+  # ---- check it works, and that the shell will find it ----------------------------------------------------------
   INSTALLED="$(node "$ENGINE/bin/aik" --version 2>/dev/null)" || die "installed, but \`aik --version\` failed"
   say ""
   say "Installed aik $INSTALLED."
-  case ":$PATH:" in
-    *":$BIN_DIR:"*) ;;
-    *)
-      say ""
-      say "$BIN_DIR is not on your PATH yet. Add this line to your shell startup file (~/.zshrc, ~/.bashrc), then open a new terminal:"
-      say ""
-      say "  export PATH=\"$BIN_DIR:\$PATH\""
-      ;;
-  esac
+  ENGINE_BIN_REAL="$(real_path "$ENGINE/bin/aik")"
+  say ""
+  if [ "$BIN_ON_PATH" = "1" ]; then
+    # This terminal's own PATH already has the folder: what `command -v aik` finds here is what the person will get.
+    if [ "$(real_path "$(command -v aik 2>/dev/null || echo /nonexistent)")" = "$ENGINE_BIN_REAL" ]; then
+      say "aik is ready. Try: aik --version"
+    else
+      say "aik was linked at $SHIM, but this terminal finds a different \`aik\`. Run \`hash -r\` (or open a new terminal) and check with: command -v aik"
+    fi
+  else
+    PS_ACTION="manual"; PS_RELOAD=""; PS_LINE="export PATH=\"$BIN_DIR:\$PATH\""
+    if [ "$NO_MODIFY" = "1" ]; then PS_ACTION="skipped"
+    elif [ -f "$ENGINE/src/pathsetup.mjs" ]; then
+      if PS_OUT="$(AIK_NO_MODIFY_PATH= node "$ENGINE/src/pathsetup.mjs" apply --bin-dir "$BIN_DIR" 2>/dev/null)"; then
+        PS_ACTION="$(printf '%s\n' "$PS_OUT" | sed -n 's/^action=//p' | head -n 1)"
+        PS_RELOAD="$(printf '%s\n' "$PS_OUT" | sed -n 's/^reload=//p' | head -n 1)"
+        PS_LINE="$(printf '%s\n' "$PS_OUT" | sed -n 's/^line=//p' | head -n 1)"
+        printf '%s\n' "$PS_OUT" | sed -n 's/^file=//p' | while IFS= read -r _f; do
+          if [ "$PS_ACTION" = "added" ]; then say "  ok  PATH: added $BIN_DIR in $_f (one line, marked \"# added by aik installer\")"; else say "  ok  PATH: $_f already puts $BIN_DIR on your PATH"; fi
+        done
+      fi
+    fi
+    case "$PS_ACTION" in
+      added|already)
+        FRESH="$(fresh_shell_aik)"
+        if [ -z "$PS_RELOAD" ]; then PS_RELOAD="exec \"\$SHELL\" -l"; fi
+        if [ "$FRESH" = "found" ]; then
+          say "A new terminal finds aik by itself. To use it in this terminal, run this one command:"
+        elif [ "$FRESH" = "missing" ]; then
+          say "I started a new $(basename "$SHELL") to check, and it did not find aik. This may be a startup-file order issue in your setup. Try this one command, then run: command -v aik"
+        else
+          say "To use aik in this terminal, run this one command (a new terminal will find it by itself):"
+        fi
+        say ""
+        say "  $PS_RELOAD"
+        ;;
+      skipped)
+        say "aik is not on your PATH yet. AIK_NO_MODIFY_PATH is set, so no startup file was edited. Add this line to your shell startup file, then open a new terminal:"
+        say ""
+        say "  $PS_LINE"
+        ;;
+      *)
+        say "aik is not on your PATH yet, and I do not know how to edit the startup file of your shell ($(basename "${SHELL:-unknown}")). Add this line to it, then open a new terminal:"
+        say ""
+        say "  $PS_LINE"
+        ;;
+    esac
+  fi
   say ""
   say "Next, for a team:"
   say "  aik init <team>-aik --team \"<Team>\"   create the team's workspace (skip if the team already has one: git clone it)"
@@ -189,6 +261,64 @@ main() {
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'aik install: %s\n' "$*" >&2; exit 1; }
+
+# The first folder from the candidate list that is on PATH, a directory and writable by this user (never sudo).
+pick_bin_dir() {
+  _list="${AIK_BIN_CANDIDATES:-/opt/homebrew/bin:/usr/local/bin:$HOME/bin:$HOME/.local/bin}"
+  _picked=""
+  _ifs="$IFS"; IFS=:; set -f
+  for _d in $_list; do
+    case "$_d" in /*) ;; *) continue ;; esac
+    case ":$PATH:" in *":$_d:"*|*":$_d/:"*) ;; *) continue ;; esac
+    if [ -d "$_d" ] && [ -w "$_d" ] && [ -x "$_d" ]; then _picked="$_d"; break; fi
+  done
+  IFS="$_ifs"; set +f
+  printf '%s' "$_picked"
+}
+
+# Which startup file would get the PATH line, for the plan text only (src/pathsetup.mjs decides for real).
+startup_hint() {
+  case "$(basename "${SHELL:-}")" in
+    zsh) printf '~/.zshrc' ;;
+    bash) printf '~/.bash_profile or ~/.bashrc' ;;
+    fish) printf '~/.config/fish/conf.d/aik.fish' ;;
+    sh|dash|ksh|ash) printf '~/.profile' ;;
+    *) printf 'none: your shell is not one the installer edits; it will print the line to add' ;;
+  esac
+}
+
+# Start a fresh interactive shell of the user's kind, as a new terminal would, and ask it for `aik`. A login shell first
+# (macOS Terminal opens those); for bash also a plain interactive one (most Linux terminals), which reads .bashrc only.
+# Prints: found | missing | unknown (shell not checkable, or it took longer than ~10 seconds).
+fresh_shell_aik() {
+  _sh="${SHELL:-}"
+  _flags="-ilc"
+  case "$(basename "$_sh")" in zsh|fish) ;; bash) _flags="-ilc -ic" ;; *) printf unknown; return 0 ;; esac
+  [ -x "$_sh" ] || { printf unknown; return 0; }
+  _result="missing"
+  for _f in $_flags; do
+    _probe="$(probe_shell "$_sh" "$_f")"
+    if [ "$_probe" = "found" ]; then _result="found"; break; fi
+    if [ "$_probe" = "unknown" ]; then _result="unknown"; fi
+  done
+  printf '%s' "$_result"
+}
+
+probe_shell() {
+  _out="$(mktemp "${TMPDIR:-/tmp}/aik-install.XXXXXX")"
+  ( exec "$1" "$2" 'command -v aik' </dev/null >"$_out" 2>/dev/null ) &
+  _pid=$!
+  _n=0
+  while kill -0 "$_pid" 2>/dev/null; do
+    _n=$((_n + 1))
+    if [ "$_n" -gt 50 ]; then kill "$_pid" 2>/dev/null || true; rm -f "$_out"; printf unknown; return 0; fi
+    sleep 0.2
+  done
+  wait "$_pid" 2>/dev/null || true
+  _found="$(tail -n 1 "$_out" 2>/dev/null || true)"
+  rm -f "$_out"
+  if [ -n "$_found" ] && [ "$(real_path "$_found")" = "$ENGINE_BIN_REAL" ]; then printf found; else printf missing; fi
+}
 
 # A directory is ours if it is an aik checkout.
 is_our_engine() {

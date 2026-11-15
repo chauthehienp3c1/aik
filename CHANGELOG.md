@@ -3,6 +3,18 @@
 Engine releases, following [semver](https://semver.org). A workspace pins the release it was initialised or upgraded from (`engine_version` in `aik.config.yaml`).
 While the engine is 0.x, minor releases may change behaviour; each entry says what a workspace maintainer needs to do.
 
+## 0.9.2 - 2026-11-15
+
+The installer now leaves `aik` working right after the first install, without anyone editing `PATH` by hand. A `curl | bash` cannot change the PATH of the terminal it was started from, so it does the next best thing. No behaviour or schema change in workspaces, no migration: re-run the installer (or `aik self-update`), then `aik upgrade` in each workspace.
+
+- **Where the command goes.** `install.sh` links `aik` into the first of `/opt/homebrew/bin`, `/usr/local/bin`, `~/bin`, `~/.local/bin` that is already on your `PATH` and that you can write to (never `sudo`), so it works in the terminal you are typing in. `AIK_BIN_DIR` still forces one folder; `AIK_BIN_CANDIDATES` replaces the list. A re-run keeps the command where it already is on PATH, and removes the older `~/.local/bin/aik` link of ours if the command moved.
+- **When no such folder exists** it uses `~/.local/bin` and adds one line marked `# added by aik installer` to the startup file for `$SHELL` (zsh: `~/.zshrc`; bash: `~/.bash_profile` on macOS, `~/.bashrc` on Linux; fish: `~/.config/fish/conf.d/aik.fish`; sh/dash/ksh: `~/.profile`). Once only: an existing line of yours that already puts the folder on PATH is respected. Other shells are not edited; the line to add is printed. Opt out with `AIK_NO_MODIFY_PATH=1`.
+- **The last message is explicit.** It starts a fresh interactive shell of your kind to check, then says either `aik is ready` or exactly one command for the current terminal, for example `source ~/.zshrc`.
+- **`aik self-update`** repairs the same problem (adds the line, prints the command to run; `--check` only reports; `AIK_NO_MODIFY_PATH=1` is honoured). **`aik doctor`** warns, with the fix, when the installed command is not on PATH.
+- **Tests.** Folder choice (skips a folder not on PATH or not writable), the startup-file logic per shell, idempotency, a line the user wrote, opt-out, an unknown shell, unsafe folder names, the move out of `~/.local/bin`, a new zsh finding the command, and the self-update and doctor paths, all under a throwaway HOME.
+
+Already installed and `aik` says "command not found"? Re-run the installer from the 0.9.2 URL (README), or run `~/.local/bin/aik self-update` twice (the first run moves the engine to this release; the second repairs the PATH), then open a new terminal.
+
 ## 0.9.1 - 2026-11-15
 
 The repository is renamed `team-aik` to `aik` (https://github.com/chauthehienp3c1/aik); install URLs, `engine_source` and links now point there. No behaviour or schema change, no migration: run `aik self-update`, then `aik upgrade` in each workspace.

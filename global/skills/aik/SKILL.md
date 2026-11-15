@@ -32,7 +32,7 @@ Say what aik is, in three lines at most: a team keeps a knowledge base in a git 
 
 Then find out which of these applies, by asking, and act on only that one:
 
-1. **The team already has a workspace.** Run `aik list` (if `aik` is not found, say the installer's PATH line has not been applied and show `~/.local/bin/aik`). If their workspace is listed, give its folder. If not, ask for the repository URL and tell them to `git clone <url>`, then `aik add <folder>` so it is remembered. Either way: **open that folder in Cursor** (File > Open Folder) and run `/aik-onboard` there.
+1. **The team already has a workspace.** Run `aik list` (if `aik` is not found, the terminal has not picked up the PATH line the installer added: tell them to open a new terminal or run the `source ...` command the installer printed, or to re-run the installer; `~/.local/bin/aik` is the command's full path). If their workspace is listed, give its folder. If not, ask for the repository URL and tell them to `git clone <url>`, then `aik add <folder>` so it is remembered. Either way: **open that folder in Cursor** (File > Open Folder) and run `/aik-onboard` there.
 2. **No workspace exists for this team.** Ask for the team's display name and a short workspace name (lowercase letters, digits and hyphens, for example `<team>-aik`), and where on disk to put it (not inside another git repository). Check that nothing sensitive is about to be ingested: if the team handles health, finance or HR data, tell them to check company policy first and to keep the workspace on the company's own git host, because ingested text is committed. Then run, with each value quoted:
 
    ```bash

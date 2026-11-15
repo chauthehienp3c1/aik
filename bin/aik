@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { engineInfo, managedHashes, compareVersions } from '../src/managed.mjs';
+import { engineInfo, managedHashes, compareVersions, ENGINE_ROOT } from '../src/managed.mjs';
 import { initWorkspace } from '../src/init.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { runDoctor, printDoctor } from '../engine/scripts/doctor.mjs';
 import { resolveWorkspace } from '../engine/scripts/lib/workspace.mjs';
 import { registerWorkspace, describeWorkspaces, aikHome } from '../src/home.mjs';
 import { selfUpdate } from '../src/selfupdate.mjs';
+import { diagnosePath, describeProblem } from '../src/pathsetup.mjs';
 import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript } from '../src/run.mjs';
 import { checkAdapterFlags, runAdapterStep } from '../src/adapters-step.mjs';
 
@@ -126,6 +127,10 @@ async function main() {
     const ws = resolveWorkspace(workspaceArg(cmd, positionals[0]));
     const info = engineInfo();
     const r = runDoctor(ws, { version: info.version, hashes: managedHashes() }, { skipTools: values['skip-tools'], requireSources: values['require-sources'] });
+    // Only for the engine installed by install.sh: is the `aik` command found on this PATH?
+    const onPath = diagnosePath({ engineRoot: ENGINE_ROOT, aikHomeDir: aikHome() });
+    if (onPath?.state === 'ok') r.checks.push({ level: 'ok', msg: `the aik command is on your PATH (${onPath.shim})` });
+    else if (onPath?.state === 'not-on-path') r.checks.push({ level: 'warn', msg: describeProblem(onPath) });
     printDoctor(r);
     process.exit(r.failed ? 1 : 0);
   }
