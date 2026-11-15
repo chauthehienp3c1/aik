@@ -94,3 +94,4 @@ A transcript says why something was decided and who knows about it. What it says
 - Each new source is `unverified` until `/atlas-ingest` spot-checks it.
 - Read the files in `sources/normalized/` for private content before you commit: they are what gets committed.
 - To bring sources up to date later: [refresh.md](refresh.md).
+- Tired of exporting? A team can have atlas fetch some sources for it, only if each connector is confirmed first: `atlas adapters` (optional; manual stays the default).

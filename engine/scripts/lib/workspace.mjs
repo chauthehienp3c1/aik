@@ -77,20 +77,28 @@ export function saveManifest(ws, manifest) {
   writeFileEnsured(file, MANIFEST_HEADER + stringify(manifest));
 }
 
-/** Machine-local, git-ignored: where this checkout keeps each repo source and each exported file. */
+/**
+ * Machine-local, git-ignored: where this checkout keeps each repo source and each exported file, this person's own `adapters:`
+ * choices, and `connectors:` (the MCP servers `atlas` wrote into .cursor/mcp.json for them, so `adapters remove` can take them out).
+ */
 export function loadLocal(ws) {
   const file = path.join(ws, '.atlas', 'local.yaml');
-  if (!fs.existsSync(file)) return { repo_paths: {}, export_paths: {} };
+  if (!fs.existsSync(file)) return { repo_paths: {}, export_paths: {}, adapters: {}, connectors: {} };
   const v = readYamlFile(file, { numbers: false }) ?? {};
-  return { repo_paths: v.repo_paths ?? {}, export_paths: v.export_paths ?? {} };
+  return { repo_paths: v.repo_paths ?? {}, export_paths: v.export_paths ?? {}, adapters: v.adapters ?? {}, connectors: v.connectors ?? {} };
 }
 
 export function saveLocal(ws, local) {
   const file = safeJoin(ws, '.atlas', 'local.yaml');
   writeFileEnsured(
     file,
-    '# Machine-local (git-ignored): where this checkout keeps the code repos and the exported files named in the manifest.\n' +
-      stringify({ repo_paths: local.repo_paths ?? {}, ...(Object.keys(local.export_paths ?? {}).length ? { export_paths: local.export_paths } : {}) }),
+    '# Machine-local (git-ignored): where this checkout keeps the code repos and the exported files named in the manifest, and this person\'s own adapter choices.\n' +
+      stringify({
+        repo_paths: local.repo_paths ?? {},
+        ...(Object.keys(local.export_paths ?? {}).length ? { export_paths: local.export_paths } : {}),
+        ...(Object.keys(local.adapters ?? {}).length ? { adapters: local.adapters } : {}),
+        ...(Object.keys(local.connectors ?? {}).length ? { connectors: local.connectors } : {}),
+      }),
   );
 }
 

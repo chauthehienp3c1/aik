@@ -2,6 +2,8 @@
 // Replaces only files listed in .atlas/engine.lock.json (and only under the managed prefixes),
 // runs schema migrations, restamps the version pin. Never touches sources/, roles/ or the team's own values
 // in atlas.config.yaml, and touches kb/ only to refresh a placeholder page nobody has edited (see placeholders.mjs).
+// It never touches the `adapters:` block, the root adapters/ folder or .cursor/mcp.json, and never turns on or sets up a connector:
+// when this release has one the workspace has not met, it says so and stops there.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -12,6 +14,7 @@ import { loadConfig, setTopLevelScalar } from '../engine/scripts/lib/workspace.m
 import { ENGINE_ROOT, engineInfo, managedFileMap, managedHashes, compareVersions } from './managed.mjs';
 import { planPlaceholderRefresh, applyPlaceholderRefresh, recordPlaceholders } from './placeholders.mjs';
 import { planReadmeRefresh, applyReadmeRefresh, recordRendered } from './readme.mjs';
+import { CONNECTORS } from '../engine/scripts/lib/connectors.mjs';
 
 function stamp() {
   return new Date().toISOString().replace(/[:.]/g, '-');
@@ -75,6 +78,9 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
   if (readme.action === 'refresh') log('  README.md to refresh (it is still exactly what an engine release wrote, so nobody has edited it)');
   if (readme.action === 'left-alone') log('  README.md left alone (it has been edited, so it is the team\'s; the engine\'s current one is workspace-template/README.md in the engine checkout)');
   if (migrations.length) log(`  schema migrations to run: ${migrations.map((m) => path.basename(m)).join(', ')}`);
+  // Connectors that appeared since the version this workspace is pinned to: a mention, never a switch.
+  const fresh = CONNECTORS.filter((c) => compareVersions(c.since, pinned) > 0 && compareVersions(c.since, info.version) <= 0);
+  if (fresh.length) log(`  new in this release (optional, off, nothing was enabled or installed): ${[...new Set(fresh.map((c) => c.key))].join(', ')} can be connected automatically. See: atlas adapters`);
   if (fs.existsSync(path.join(ws, '.git'))) {
     try {
       const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: ws, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();

@@ -11,3 +11,7 @@ Runs `gh pr list --json ...` (read-only) and writes, per pull request: number, t
 Trust tier `history`: PRs show what changed, why, who reviewed and what is active now. They are not a substitute for reading the diff of a PR that matters, and they say little about code that predates the repo's PR habit.
 
 Limits: clipped text, no inline review-thread detail, no diffs. If the limit is hit the adapter says older PRs were not fetched; run again with `--since` or a larger `--limit` under a different `--id` if you need them.
+
+## Optional: through an MCP server
+
+The `gh` script above is the default and needs no setup. A team can instead choose a provider that provides `code.prs`, for example the built-in GitHub MCP server after confirming it: see [Connecting sources automatically](README.md#connecting-sources-automatically-optional).

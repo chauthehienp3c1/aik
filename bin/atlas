@@ -9,6 +9,7 @@ import { resolveWorkspace } from '../engine/scripts/lib/workspace.mjs';
 import { registerWorkspace, describeWorkspaces, atlasHome } from '../src/home.mjs';
 import { selfUpdate } from '../src/selfupdate.mjs';
 import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript } from '../src/run.mjs';
+import { checkAdapterFlags, runAdapterStep } from '../src/adapters-step.mjs';
 
 const USAGE = `atlas - catch up on a team's code, docs and meetings; every claim cites its source
 
@@ -22,6 +23,7 @@ SET UP
 BRING MATERIAL IN
   ingest folder [dir]          import every .md .pdf .vtt .txt (default: sources/exports)
   ingest repo <clone> --id <x> register the team's code        (more kinds: ingest --help)
+  adapters [set|remove]        how each source is brought in; manual unless you choose
   Cursor: /atlas-ingest        the same, plus a spot-check of what came in
 CATCH UP
   Cursor: /atlas-onboard       guided catch-up for your role; writes your reading path
@@ -63,7 +65,7 @@ async function main() {
     try { process.exit(runWorkspaceScript(script, args, { verb: cmd })); } catch (e) { console.error(e.message.startsWith('atlas:') ? e.message : `atlas ${cmd}: ${e.message}`); process.exit(1); }
   }
   const spec = {
-    init: { team: { type: 'string' }, 'no-git': { type: 'boolean' } },
+    init: { team: { type: 'string' }, 'no-git': { type: 'boolean' }, adapters: { type: 'string' }, 'yes-install': { type: 'string', multiple: true } },
     upgrade: { check: { type: 'boolean' } },
     doctor: { 'skip-tools': { type: 'boolean' }, 'require-sources': { type: 'boolean' } },
     list: {},
@@ -77,10 +79,13 @@ async function main() {
 
   if (cmd === 'init') {
     if (positionals.length < 1 || positionals.length > 2) { console.error(`init takes <name> and an optional [path].\n\n${USAGE}`); process.exit(1); }
+    let wanted;
+    try { wanted = checkAdapterFlags({ adapters: values.adapters, yesInstall: values['yes-install'] }); } catch (e) { console.error(`atlas init: ${e.message}`); process.exit(1); }
     const r = initWorkspace(positionals[0], positionals[1], { team: values.team, git: !values['no-git'] });
     console.log(`Created workspace ${positionals[0]} at ${r.target}`);
     console.log(`  engine ${r.version}, ${r.files} engine-managed files installed`);
     printDoctor(r.doctor);
+    try { await runAdapterStep(r.target, { mode: values.adapters, yesInstall: wanted }); } catch (e) { console.error(`atlas init: the workspace was created, but the adapter step stopped: ${e.message}\n  Sources stay manual; change that any time with: atlas adapters`); process.exitCode = 1; }
     try { registerWorkspace(r.target); } catch (e) { console.error(`note: could not record this workspace in ${atlasHome()}: ${e.message}`); }
     console.log(`\nNext:\n  1. cd ${r.target} and run: atlas status    (it says what to do next, each time)\n  2. bring material in: atlas ingest repo <your clone of the code> --id <name>, then atlas ingest folder <folder of documents>; then open the folder in Cursor and type /atlas-onboard in chat\n  3. when it is ready: git add -A && git commit, and push it to a repository your team can reach.`);
     if (r.doctor.failed) process.exit(1);

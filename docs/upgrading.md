@@ -100,3 +100,12 @@ No file format changes and no migration. Run `atlas upgrade` and then `atlas doc
 - **New engine files:** the `atlas-explore` skill, `scripts/explore.mjs` and `scripts/lib/explore-state.mjs`, and `.atlas/docs/explore.md`. `atlas status` and `atlas help` also change (status suggests `/atlas-explore` once an orientation exists and nothing is stale; the `atlas-onboard` skill records the role it is told).
 - **`.gitignore` is the team's and is not changed.** New workspaces list `.atlas/explore/` (a person's progress in `/atlas-explore`: per person, never committed). In an older workspace the first write of that file adds the line to your clone's own ignore list (`.git/info/exclude`) and says so; it will not write a progress file git would offer for commit. To do it for everyone, add `.atlas/explore/` to `.gitignore`.
 - **The README** is replaced only if it is an unedited release README (as above); the 0.6.1 one counts. Edited ones are left alone and reported.
+
+## Upgrading from 0.7.0 to 0.8.0 (schema 3, no migration)
+
+No file format changes that need a migration and nothing is switched on. Run `atlas upgrade` and then `atlas doctor`.
+
+- **New:** an optional `adapters:` block in `atlas.config.yaml` (and in `.atlas/local.yaml`), `atlas adapters`, and the adapter contract in `.atlas/adapters/README.md`. Without the block every source is manual, exactly as before.
+- **Upgrade never touches** the `adapters:` block, the root `adapters/` folder (a team's own skills) or `.cursor/mcp.json`, and never enables or sets up a connector. If this release has one your workspace has not met, `upgrade` prints one line saying so and stops there.
+- **`.gitignore` is the team's and is not changed.** New workspaces list `.cursor/mcp.json` (one person's MCP servers; never committed). In an older workspace atlas will not edit a `.cursor/mcp.json` that git tracks, and for one it does not track it adds the line to your clone's own ignore list (`.git/info/exclude`) before writing. To do it for everyone, add `.cursor/mcp.json` to `.gitignore`. The commented `adapters:` example in the new template config is not added to an existing config; the engine README and `.atlas/adapters/README.md` show it.
+- **The README** is replaced only if it is an unedited release README (as above); the 0.7.0 one counts. Edited ones are left alone and reported.

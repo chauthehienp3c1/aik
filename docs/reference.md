@@ -55,7 +55,7 @@ If you manage an engine clone yourself instead of installing with `install.sh`: 
 ```text
 README.md  CHANGELOG.md  package.json   no dependencies; "type": "module"
 install.sh                 the one-time installer (fetched at a release tag and piped to bash); docs/install.md says what it does
-bin/atlas                  CLI: init | upgrade | doctor | list | add | self-update, plus workspace verbs (status, ingest, sync, stale, lint, index, banners, cite, findings, work, review, publish, explore, run)
+bin/atlas                  CLI: init | upgrade | doctor | list | add | self-update, plus workspace verbs (status, ingest, sync, stale, lint, index, banners, cite, findings, work, review, publish, explore, adapters, run)
 src/                       the CLI's implementation (init, upgrade, self-update, running a workspace's scripts, the per-machine home, README refresh, managed-file mapping)
 global/skills/atlas/       the one global Cursor skill (/atlas), installed into ~/.cursor/skills by install.sh; not copied into workspaces
 engine/                    copied into every workspace by init/upgrade
@@ -65,7 +65,7 @@ engine/                    copied into every workspace by init/upgrade
   adapters/                one doc per input type (the scripts are in scripts/adapters/)
   publishers/              the publishers' contract and docs, the default site template, an example Pages workflow
   templates/               page, flow, component, decision, and work/ (one per artifact kind)
-  scripts/                 build-index, check-stale, lint-kb, lint-work, work, left-out, findings, scope-check, ingest, sync-sources, publish, explore, doctor, sync-status, cite, verify-packet, verify-stamp, review, adapters/, lib/
+  scripts/                 build-index, check-stale, lint-kb, lint-work, work, left-out, findings, scope-check, ingest, sync-sources, publish, explore, adapters, doctor, sync-status, cite, verify-packet, verify-stamp, review, adapters/, lib/
   schema/                  config, manifest, frontmatter, work and finding schemas, plus migrations/
 workspace-template/        the empty skeleton `atlas init` starts from
 examples/demo-workspace/   a FICTIONAL project (Pebble Pizza) for demos and for testing the engine
@@ -108,6 +108,7 @@ The schemas live under `engine/schema/` (not at the repository top) because a wo
 | `scripts/ingest.mjs` | Runs an adapter and registers the source. `folder` ingests a whole folder of mixed exports; `locate` records where a clone is. |
 | `scripts/sync-sources.mjs` | Brings each source up to date where it can, then prints the freshness report. [Refresh](refresh.md). |
 | `scripts/explore.mjs` | `status`, `candidates` (what questions can be drawn from: pages still placeholders, open findings, recent commits and pull requests, each with the line to cite), and the progress file `.atlas/explore/` that `/atlas-explore` keeps (role, agenda, covered / unanswered / skipped; limits on agenda size and digest length; refuses a question that names a finding, page or commit that does not exist). [Explore](explore.md). |
+| `scripts/adapters.mjs` | `atlas adapters`: which provider brings each source type in (manual unless someone chose otherwise), who chose it (default, team or personal) and what is wrong with it; `set` and `remove` edit only the `adapters:` block (or, with `--personal`, `.atlas/local.yaml`), and a built-in connector is set up only after a yes to that one connector. [Contract, pinned connectors, safety](../engine/adapters/README.md). |
 | `scripts/publish.mjs` | One-way copies of the pages: Markdown bundle, static site, Confluence. Refuses unless `lint-kb` is clean. [Publishing](publishing.md). |
 | `scripts/lint-work.mjs` | Checks work artifacts and findings: sections, size, parents, citations of slim artifacts, criteria and evidence, approvals and checks that went out of date. `lint-kb` runs it too. [What it does and does not check](docs/lifecycle.md). |
 | `scripts/work.mjs` | `new` scaffolds an artifact (validated id and kind), `list`, and `approve`, which records an owner's approval and only runs at a terminal. |
@@ -126,6 +127,8 @@ The schemas live under `engine/schema/` (not at the repository top) because a wo
 | transcript (`.vtt`/`.txt`) | implemented | script | nothing |
 | github-pr | implemented | script | `gh`, logged in |
 | confluence, onedrive, rally | **not implemented** | a doc stating so, with the interim route (export to `sources/exports/`, then ingest the export; [sources.md](sources.md)) | - |
+
+A team can choose a provider that fetches a type's content into `sources/exports/` for it (a skill of its own, an MCP server or a program; `atlas adapters`). That is optional, off by default, and never changes what the adapters above do with the file. Zoom and Rally have no built-in connector.
 
 `ingest.mjs folder` picks the adapter by file type and says, per file, what it could not read or tell.
 

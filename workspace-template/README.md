@@ -85,6 +85,41 @@ No `atlas` command? Every `atlas <verb>` here is also `node scripts/<script>.mjs
 
 [Confluence, OneDrive, PRs, recorded meetings](.atlas/docs/sources.md)
 
+## Connect sources automatically (optional)
+
+> Make this repository private before fetching automatically: what is fetched becomes text in git.
+
+Manual is the default: you export, then `atlas ingest folder`. Nothing is switched on or installed unless you say yes to that one connector.
+
+1. **See what is chosen:**
+
+   ```bash
+   atlas adapters
+   ```
+
+   Each source shows its provider and who chose it: default, team or personal.
+
+2. **Add a connector, one at a time.** Atlas shows its package, version, source, licence, what it reads and where it connects, then asks `[y/N]`. Skip it and nothing changes. `ATLAS_INSTALL_POLICY=never` removes the questions.
+
+   ```bash
+   atlas adapters set confluence connector:atlassian-remote
+   ```
+
+3. **Or write your team's own.** Put a skill in `adapters/<name>/` (never inside `.atlas/`) whose `SKILL.md` says `provides: docs.fetch`. Then run it and open a pull request, because the team's choice is committed:
+
+   ```bash
+   atlas adapters set confluence skill:<name>
+   ```
+
+4. **Protect the team's choice.** Put your team in `.github/CODEOWNERS`, then turn on "Require review from Code Owners" for the default branch.
+5. **Keep a choice to yourself.** Add `--personal`: it goes in `.atlas/local.yaml`, which is git-ignored. To go back to manual:
+
+   ```bash
+   atlas adapters remove confluence
+   ```
+
+[The contract, the pinned connectors, safety](.atlas/adapters/README.md)
+
 ## Refresh
 
 1. **Pull your clone**, if the team's code has moved:

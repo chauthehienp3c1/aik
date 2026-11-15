@@ -12,3 +12,7 @@
 ## What a real adapter would do (not built)
 
 Authenticate with Microsoft Graph using credentials kept outside the workspace, fetch by drive item id, convert Office formats, and record item id and version in the manifest. Until then, re-export manually when the source changes, save it under the same name, and run `node scripts/sync-sources.mjs`.
+
+## Optional: fetch it for you
+
+Export-then-ingest stays the default. A team can choose a provider that provides `files.fetch`, or set up a built-in one after confirming it: see [Connecting sources automatically](README.md#connecting-sources-automatically-optional). A provider saves the file into `sources/exports/`; the route above does the rest.

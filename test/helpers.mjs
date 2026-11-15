@@ -18,16 +18,24 @@ export function copyDemo() {
   return dir;
 }
 
+// Tests never read the real ~/.cursor, and never inherit an adapter choice or install policy from the developer's shell.
+export const TEST_CURSOR_HOME = tmp('cursor-home-');
+export function cleanEnv(env = process.env) {
+  const out = { ...env, ATLAS_CURSOR_HOME: TEST_CURSOR_HOME };
+  for (const k of Object.keys(out)) if (k.startsWith('ATLAS_ADAPTER_') || k === 'ATLAS_INSTALL_POLICY') delete out[k];
+  return out;
+}
+
 /** Run a node script, return { status, stdout, stderr }. */
 export function node(args, opts = {}) {
-  const r = spawnSync(process.execPath, args, { encoding: 'utf8', ...opts });
+  const r = spawnSync(process.execPath, args, { encoding: 'utf8', ...opts, env: { ...cleanEnv(process.env), ...(opts.env ?? {}) } });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
 export const script = (ws, name, extra = []) => node([path.join(ws, 'scripts', name), '--workspace', ws, ...extra]);
 // Tests never write to the real ~/.atlas: the workspace record goes to a per-process temp directory.
 export const TEST_ATLAS_HOME = tmp('atlas-home-');
-export const atlas = (args, opts = {}) => node([path.join(ROOT, 'bin', 'atlas'), ...args], { ...opts, env: { ...process.env, ATLAS_HOME: TEST_ATLAS_HOME, ...(opts.env ?? {}) } });
+export const atlas = (args, opts = {}) => node([path.join(ROOT, 'bin', 'atlas'), ...args], { ...opts, env: { ATLAS_HOME: TEST_ATLAS_HOME, ...(opts.env ?? {}) } });
 
 export function write(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -12,6 +12,7 @@ import { walk, isMain } from './lib/fs-safe.mjs';
 import { checkStale } from './check-stale.mjs';
 import { hint, inCursor, viaAtlas, cliUsage } from './lib/cli-hint.mjs';
 import { loadExploreQuietly, summarize } from './lib/explore-state.mjs';
+import { describeAdapters, providerLabel } from './lib/adapters.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/status.mjs [--workspace <dir>]
 
@@ -54,6 +55,17 @@ export function workspaceStatus(ws) {
     if (reviewState(p.data, p.body).human === 'current') reviewed++;
   }
 
+  // Which providers bring sources in, if anyone chose one; and providers that already exist here but nobody chose. A nudge only: nothing switches by itself.
+  const found = describeAdapters(ws);
+  const adapters = {
+    active: found.rows.filter((r) => r.provider.kind !== 'manual' && r.origin !== 'default').map((r) => ({ key: r.key, provider: providerLabel(r.provider), origin: r.origin, level: r.status.level })),
+    nudges: found.nudges,
+  };
+
+  // CODEOWNERS ships with a placeholder owner; until a team fills it in, nobody is actually required to review adapters/ or the config.
+  let ownersPlaceholder = false;
+  try { ownersPlaceholder = /^[^#\n]*@<[^>\n]*>/m.test(fs.readFileSync(path.join(ws, '.github', 'CODEOWNERS'), 'utf8')); } catch { /* no CODEOWNERS: the team's choice */ }
+
   const stateOfExplore = loadExploreQuietly(ws);
   const explore = stateOfExplore ? summarize(stateOfExplore) : null;
   const stale = checkStale(ws);
@@ -86,7 +98,7 @@ export function workspaceStatus(ws) {
     workspace: config.workspace, team: config.team, engine: config.engine_version,
     sources: { total: manifest.sources.length, byType, noClone, pendingExports: pending.length },
     pages: { written, placeholders, reviewed },
-    outOfDate, openFindings: open, explore, next,
+    outOfDate, openFindings: open, explore, adapters, ownersPlaceholder, next,
   };
 }
 
@@ -100,11 +112,14 @@ export function renderStatus(s) {
   L.push(`  Out of date  ${s.outOfDate} page${s.outOfDate === 1 ? '' : 's'}`);
   L.push(`  Findings     ${s.openFindings} open (documents and code that disagree)`);
   if (s.explore?.total) L.push(`  Explore      ${s.explore.covered + s.explore.unanswered + s.explore.skipped} of ${s.explore.total} questions dealt with (yours, not shared)`);
+  if (s.adapters.active.length) L.push(`  Adapters     ${s.adapters.active.map((a) => `${a.key}: ${a.provider} (${a.origin}${a.level === 'warn' ? ', needs attention' : a.level === 'todo' ? ', TODO' : ''})`).join('; ')}; ${hint('adapters')} for details`);
   L.push('');
   L.push(`You are here: ${s.next.here}`);
   L.push(s.next.cursor ? `Next, in Cursor chat (not the terminal): ${s.next.cursor}` : `Next: ${s.next.do}`);
   if (s.next.then) L.push(`  ${s.next.then}`);
   if (s.next.also) L.push(`Also: ${s.next.also}`);
+  if (s.ownersPlaceholder) L.push('Warning: .github/CODEOWNERS still has the placeholder owner @<team>/atlas-owners, so nobody is required to review changes to adapters/ or atlas.config.yaml. Put your team there, then turn on "Require review from Code Owners" for the default branch.');
+  for (const n of s.adapters.nudges.slice(0, 2)) L.push(`Tip: ${n.kind === 'mcp' ? 'an MCP server' : 'a skill'} "${n.name}" (${n.where}) could bring ${n.key} in automatically. To use it: ${n.command} (nothing changes unless you run that)`);
   return L.join('\n');
 }
 

@@ -14,3 +14,7 @@ Tickets are trust tier 3: good for what was *intended* and *planned*, not proof 
 ## What a real adapter would do (not built)
 
 Query the Rally WSAPI with an API key held outside the workspace, normalise work items, and record the query and last-modified timestamps in the manifest. Until then, re-export manually when the source changes.
+
+## Optional: your own provider
+
+Atlas ships no live Rally connector. The default is the manual route above. A team that wants one writes its own skill in `adapters/<name>/` (its `SKILL.md` says `provides: tickets.get`), then runs `atlas adapters set rally skill:<name>` and opens a pull request; until then `atlas adapters set rally own` keeps a reminder visible. See [Connecting sources automatically](README.md#connecting-sources-automatically-optional).

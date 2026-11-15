@@ -1,0 +1,11 @@
+# Who must review changes to the files that decide how sources are brought in.
+# Replace <team>/atlas-owners below with your GitHub team or people (for example @acme/payments-leads or @ada @grace).
+# Until you do, GitHub reports this file as invalid and `atlas status` warns. Then, in the repository settings, turn on
+# branch protection for the default branch with "Require review from Code Owners": without it this file only suggests reviewers.
+
+# A team skill under adapters/ is agent instructions that run with a person's own credentials.
+/adapters/ @<team>/atlas-owners
+# Which provider fetches each source type.
+/atlas.config.yaml @<team>/atlas-owners
+# MCP servers. It is git-ignored by default; this applies only if your team ever commits one.
+/.cursor/mcp.json @<team>/atlas-owners

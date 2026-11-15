@@ -14,3 +14,7 @@ Every normalized transcript starts with a reading note, because of how this tier
 **Speech-to-text mangles names, numbers and product terms** ("Kafka" becomes "Cuffka", "15" becomes "50", a service name becomes a similar common word). The normalized file keeps what the export says. A page cites a turn by timestamp with a verbatim quote (`[source-id] @00:12:31 "..."`), should present it as what the speaker said, and should not state a name or number found only in a transcript as fact until another source confirms it. `lint-kb` warns on statements that rest only on a transcript and are not phrased as what someone said. Keep timestamps (prefer `.vtt` over `.txt`): a citation without one is rejected for transcripts that have them.
 
 Trust tier `transcript`: fourth in the trust order in `AGENTS.md` (below code, history and tickets). Transcripts often contain personal and sensitive remarks: read the normalized file before committing it, and drop anything that should not live in git.
+
+## Optional: your own provider
+
+Atlas ships no live Zoom or Teams connector. The default is a downloaded `.vtt`, as above. A team that wants one writes its own skill in `adapters/<name>/` whose `SKILL.md` says `provides: transcripts.get` and which returns the speakers, timestamped text, meeting date and source URL, then runs `atlas adapters set transcript.zoom skill:<name>` (or `transcript.teams`) and opens a pull request. See [Connecting sources automatically](README.md#connecting-sources-automatically-optional).

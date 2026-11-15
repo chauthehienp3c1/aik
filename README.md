@@ -24,7 +24,7 @@ You need:
 - [Cursor](https://cursor.com)
 - Mac, Linux or WSL
 
-Status: working draft, v0.7.0. [What is and is not built](docs/status.md)
+Status: working draft, v0.8.0. [What is and is not built](docs/status.md)
 
 ## You have just joined Pebble Pizza as a solution designer
 
@@ -35,7 +35,7 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
 1. **Install, once**
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/team-atlas/v0.7.0/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/team-atlas/v0.8.0/install.sh | bash
    atlas --version
    ```
 
@@ -201,6 +201,27 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
    ```
 
    [Details](docs/upgrading.md)
+
+## Connect sources automatically (optional)
+
+> Make the `<team>-atlas` repository private before fetching automatically: what is fetched becomes text in git.
+
+Everything above brings sources in by hand. That is the default and it always works. A team can instead let atlas fetch some: Confluence, OneDrive, GitHub pull requests, or its own skill for Rally and recorded meetings.
+
+1. **Nothing switches on for you.** `atlas init` asks; the default is no. To skip, press Enter or pass `--adapters manual`. `ATLAS_INSTALL_POLICY=never` removes the questions.
+2. **Every connector is its own yes.** Atlas shows its package, version, source, licence, what it reads and where it connects, then asks `[y/N]`. A yes adds one entry to `.cursor/mcp.json`, which is not committed. Nothing installs globally. There is no "all".
+3. **Look, or change your mind**
+
+   ```bash
+   atlas adapters
+   atlas adapters remove confluence
+   ```
+
+4. **Add your team's own.** Put a skill in `adapters/<name>/` whose `SKILL.md` says `provides: docs.fetch` (never inside `.atlas/`). Then run `atlas adapters set confluence skill:<name>` and open a pull request: the choice is committed.
+5. **Keep a choice to yourself.** Add `--personal`, or set `ATLAS_ADAPTER_CONFLUENCE`. It stays on your machine in `.atlas/local.yaml`, which is git-ignored.
+6. **Protect the choice.** Put your team in `.github/CODEOWNERS` and turn on "Require review from Code Owners" for the default branch.
+
+[What each provider must offer, the pinned connectors, the safety rules](engine/adapters/README.md)
 
 More: [reference](docs/reference.md), [install and removal](docs/install.md).
 
