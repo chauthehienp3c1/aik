@@ -63,3 +63,5 @@ You need Node 18.17+, git and [Cursor](https://cursor.com), on Mac, Linux or Win
 
 1. New release: `atlas self-update`, then `atlas upgrade <workspace folder>` ([details](docs/upgrading.md)).
 2. How it works and what is in this repository: [reference](docs/reference.md).
+
+Licensed under the [Apache License 2.0](LICENSE).

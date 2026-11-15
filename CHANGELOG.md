@@ -3,6 +3,10 @@
 Engine releases, following [semver](https://semver.org). A workspace pins the release it was initialised or upgraded from (`engine_version` in `atlas.config.yaml`).
 While the engine is 0.x, minor releases may change behaviour; each entry says what a workspace maintainer needs to do.
 
+## Unreleased
+
+- **Licence and ownership.** The repository is released under the [Apache License 2.0](LICENSE) (`Copyright 2026 Cam Chau`, see [NOTICE](NOTICE)), with `CODEOWNERS`, a short [CONTRIBUTING](CONTRIBUTING.md) and an individual [CLA](CLA.md) (not yet enforced automatically; not lawyer-reviewed). These files live only at the repository root and in `.github/`: `atlas init` does not copy them into a workspace, so a team's workspace keeps its own licence and ownership. No change to the engine, the schema or a workspace; nothing to do on upgrade.
+
 ## 0.5.0 - 2026-11-15
 
 Bring in more kinds of material, send the knowledge base out in three ways, refresh it with one command, and a README that is a list of tasks.
