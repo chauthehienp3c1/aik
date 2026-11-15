@@ -26,6 +26,7 @@ BRING MATERIAL IN
 CATCH UP
   Cursor: /atlas-onboard       guided catch-up for your role; writes your reading path
   Cursor: /atlas-ask           ask a question; the answer cites its sources
+  Cursor: /atlas-explore       not sure what to ask? it asks as a newcomer would  explore  progress
   findings list                where documents and code disagree        cite  find a line to cite
 KEEP CURRENT
   sync [--pull]                re-read the sources, then list pages that went stale

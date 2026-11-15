@@ -10,7 +10,7 @@ suggestions: reuse an existing page when one covers it). Every page: template fr
 `kb/` page unless a source states it. Where a guide asks what you could only reason out, it becomes a question on `kb/open-questions.md`. A page that is thinner but true beats a
 rich page nobody can check.
 
-Stop after each numbered chunk and let the person steer.
+Stop after each numbered chunk and let the person steer. `/atlas-explore` reads these guides too: each numbered chunk is something a newcomer in that role needs, and it turns the chunks whose pages are still placeholders into questions.
 
 ## Everyone
 

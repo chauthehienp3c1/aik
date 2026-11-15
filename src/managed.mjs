@@ -25,7 +25,7 @@ const MAPPING = [
 
 // Task guides from the engine's docs/ that every workspace carries (as .atlas/docs/<name>), so the
 // workspace README can link to them and they match the engine version the workspace is on.
-export const SHIPPED_DOCS = ['sources.md', 'refresh.md', 'publishing.md', 'status.md', 'workspace.md'];
+export const SHIPPED_DOCS = ['sources.md', 'refresh.md', 'publishing.md', 'explore.md', 'status.md', 'workspace.md'];
 
 /** Map of workspace-relative path -> absolute source file in the engine checkout. */
 export function managedFileMap(root = ENGINE_ROOT) {

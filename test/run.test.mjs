@@ -311,7 +311,7 @@ test('status on the demo with its clone: a page may be out of date, so sync, the
   assert.match(r, /\/atlas-refresh/);
 });
 
-test('status when nothing is out of date points at the reading paths, and counts only people\'s confirmations as reviews', () => {
+test('status when nothing is out of date points at /atlas-explore (the reading paths come after it), and counts only people\'s confirmations as reviews', () => {
   const ws = copyDemoWithClone();
   // make the one stale page current: its verified commit becomes the clone's head
   const head = spawnSync('git', ['-C', path.join(ws, '..'), 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' });
@@ -323,7 +323,7 @@ test('status when nothing is out of date points at the reading paths, and counts
   fs.writeFileSync(flow, fm.replace(/commit: [0-9a-f]{7,}/, `commit: ${sha}`));
   const r = status(ws).stdout;
   assert.match(r, /Pages exist and nothing is out of date\./);
-  assert.match(r, /Next: open roles\/<your role>\.md \(.*solution-designer.*\) and read it top to bottom/);
+  assert.match(r, /Next, in Cursor chat \(not the terminal\): \/atlas-explore\n {2}Not sure what to ask\?.*read roles\/<your role>\.md, or ask one thing: \/atlas-ask/);
   assert.match(r, /0 of 9 confirmed by a person/);
 });
 

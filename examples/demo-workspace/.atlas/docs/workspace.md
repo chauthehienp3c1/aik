@@ -7,6 +7,7 @@ Everyday commands, how the checks work, what is where. The steps for the main ta
 | I want to... | Do this |
 |---|---|
 | Ask how something works | **`/atlas-ask`** (or just ask in a Cursor chat in this folder). It answers only from the sources, with citations, says so when the sources do not contain the answer (and records the question), and writes what it learned back as a new or updated page. |
+| Not know what to ask | **`/atlas-explore`**. It plays a curious newcomer in your role, proposes about ten questions this system raises, and answers them one at a time from the sources, citing each. [explore.md](explore.md). |
 | Check a page independently | **`/atlas-verify`**. A separate agent checks every statement and diagram element against the text it cites. The other skills run it before proposing changes. |
 | Add sources | [sources.md](sources.md): `atlas ingest folder`, or **`/atlas-ingest`** for one source. |
 | Bring stale pages up to date | [refresh.md](refresh.md): `atlas sync`, then **`/atlas-refresh`**. |

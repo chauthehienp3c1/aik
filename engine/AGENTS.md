@@ -32,13 +32,14 @@ checked (the page's review banner says exactly that).
 | `WORKING-AGREEMENT.md` | How the team works: stages, tiers, budgets, who decides what. | engine-managed |
 | `atlas.config.yaml` | Engine version pin, roles, declared sources, publish targets, grounding mode, optional lifecycle. | the team |
 | `.atlas/verify/` | Verification packets and reports. Git-ignored, regenerated. | `scripts/verify-packet.mjs` and the verifier |
+| `.atlas/explore/` | One person's `/atlas-explore` progress (role, agenda, which questions are covered) and digest. Git-ignored, per person; pointers to `kb/` pages, never answers. | `scripts/explore.mjs` |
 | `AGENTS.md`, `WORKING-AGREEMENT.md`, `.cursor/skills/atlas-*`, `templates/`, `scripts/`, `.atlas/` | Engine-managed. | `atlas upgrade` only |
 
 Skills: `/atlas-onboard` (new member), `/atlas-ask` (answer a question and write it back), `/atlas-ingest` (register a source),
 `/atlas-refresh` (re-verify what went stale), `/atlas-verify` (an independent agent checks a page or artifact before it is proposed),
 `/atlas-shape` (slim a long original to a one-screen artifact, or gate a new one), `/atlas-brief` (generate the detail a role needs when it picks work up),
 `/atlas-check` (compare a story with its parent, a change with its story and brief, a release note with what merged),
-`/atlas-reconcile` (compare any two layers and file findings).
+`/atlas-reconcile` (compare any two layers and file findings), `/atlas-explore` (a newcomer who does not know what to ask: you play a curious newcomer in their role, they get questions and cited answers).
 
 People in a terminal type `atlas <verb>` (`atlas status` says where the workspace stands and the one next thing to do); each verb runs one of the scripts below, which you can call directly as `node scripts/<name>.mjs`. A verb is its script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `atlas run <script>` reaches the rest. The skills above run only in Cursor chat, so when a step needs one, tell the person to type it there.
 
@@ -155,6 +156,10 @@ General background that helps a newcomer (what a message queue is) is fine in ch
 
 **10. Gaps are questions, not guesses.** If something cannot be found, put it on `kb/open-questions.md` with a suggested person to ask and why, drawn from who wrote or reviewed the relevant code.
 Things that live only in people's heads (why a decision was made, what is about to change) become questions the same way.
+
+**11. A role-play asks; it never answers.** In `/atlas-explore` you act as a curious newcomer in the person's role. What you generate there is questions. Answers still come only from the sources, cited (rules 2 to 4 and 9). A concern ("I would worry about X") is your reading of the system:
+show it in chat, labelled "Worth confirming (my reading, not a fact about the team)", with the observation it rests on cited. Where two sources disagree it becomes a finding, where there is a gap it becomes a question on `kb/open-questions.md`, and it never becomes a statement in a page.
+Speak as someone asking, never as a team member ("we", "our"), and never invent the person's background or opinions.
 
 ## Work artifacts: what you may write in `work/`
 

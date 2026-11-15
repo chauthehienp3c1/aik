@@ -92,3 +92,11 @@ No file format changes and no migration. Run `atlas upgrade` and then `atlas doc
 ## Upgrading from 0.6.0 to 0.6.1 (schema 3, no migration)
 
 No behaviour change. Run `atlas upgrade`. The workspace README and the task pages in `.atlas/docs/` are reformatted; the content is the same. An unedited 0.6.0 README is replaced (as above); an edited one is left alone and reported.
+
+## Upgrading from 0.6.1 to 0.7.0 (schema 3, no migration)
+
+No file format changes and no migration. Run `atlas upgrade` and then `atlas doctor`.
+
+- **New engine files:** the `atlas-explore` skill, `scripts/explore.mjs` and `scripts/lib/explore-state.mjs`, and `.atlas/docs/explore.md`. `atlas status` and `atlas help` also change (status suggests `/atlas-explore` once an orientation exists and nothing is stale; the `atlas-onboard` skill records the role it is told).
+- **`.gitignore` is the team's and is not changed.** New workspaces list `.atlas/explore/` (a person's progress in `/atlas-explore`: per person, never committed). In an older workspace the first write of that file adds the line to your clone's own ignore list (`.git/info/exclude`) and says so; it will not write a progress file git would offer for commit. To do it for everyone, add `.atlas/explore/` to `.gitignore`.
+- **The README** is replaced only if it is an unedited release README (as above); the 0.6.1 one counts. Edited ones are left alone and reported.

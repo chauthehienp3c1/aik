@@ -13,7 +13,8 @@ import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
 // v0.6.0 had 635 and 466 (dense prose with commands inline). v0.6.1 moves every command into a fenced block, parallel items into
 // lists and tables, and cuts prose: the count rises (about 725 and 535) because the fences, table rules and one-command-per-line
 // blocks count as words, while the prose alone falls (about 560 to 460 in the engine README, 450 to 435 in the workspace one).
-const BUDGET = { engine: 735, workspace: 545 };
+// v0.7.0 adds one "not sure what to ask" block to each (about 760 and 570 words).
+const BUDGET = { engine: 770, workspace: 576 };
 const words = (t) => t.trim().split(/\s+/).length;
 
 const engineReadme = readFile(path.join(ROOT, 'README.md'));
@@ -181,7 +182,7 @@ test('the walkthrough commands run as written, in order, and print what the READ
 });
 
 test('each task has a docs page that opens with its steps', () => {
-  for (const [file, firstStep] of [['sources.md', /^> \*\*Sensitive data\.\*\*[\s\S]*?\n1\. /m], ['refresh.md', /^Four steps\.[\s\S]*?\n1\. /m], ['publishing.md', /^> \*\*A GitHub Pages site is public[\s\S]*?\n1\. /m]]) {
+  for (const [file, firstStep] of [['sources.md', /^> \*\*Sensitive data\.\*\*[\s\S]*?\n1\. /m], ['refresh.md', /^Four steps\.[\s\S]*?\n1\. /m], ['explore.md', /^Four steps\.[\s\S]*?\n1\. /m], ['publishing.md', /^> \*\*A GitHub Pages site is public[\s\S]*?\n1\. /m]]) {
     const t = readFile(path.join(ROOT, 'docs', file));
     assert.match(t, firstStep, file);
     assert.ok(t.search(/\n1\. /) < 1500, `${file}: the steps come first`);
@@ -189,7 +190,7 @@ test('each task has a docs page that opens with its steps', () => {
 });
 
 test('the docs a workspace carries name commands as atlas verbs, and the verbs they name exist', () => {
-  for (const d of ['sources.md', 'refresh.md', 'publishing.md', 'workspace.md']) {
+  for (const d of ['sources.md', 'refresh.md', 'publishing.md', 'explore.md', 'workspace.md']) {
     const t = readFile(path.join(ROOT, 'docs', d));
     for (const m of t.matchAll(/`atlas ([a-z-]+)/g)) assert.ok(['init', 'add', 'list', 'doctor', 'upgrade', 'self-update', 'run'].includes(m[1]) || Object.hasOwn(VERBS, m[1]), `${d}: atlas ${m[1]}`);
   }

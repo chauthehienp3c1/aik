@@ -7,6 +7,9 @@ sources/exports/*
 .atlas/local.yaml
 .atlas/backup/
 
+# Where one person is in /atlas-explore (their role, agenda, progress): per person, so not shared.
+.atlas/explore/
+
 # Verification packets and reports (atlas-verify): regenerated, not committed.
 .atlas/verify/
 

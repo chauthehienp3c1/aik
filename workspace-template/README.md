@@ -52,6 +52,14 @@ The terminal brings material in. **Cursor is required for the catch-up part**: t
    /atlas-ask
    ```
 
+   Not sure what to ask? In Cursor chat (not the terminal):
+
+   ```text
+   /atlas-explore
+   ```
+
+   It plays a new joiner in your role and walks you through the answers. [How it works](.atlas/docs/explore.md)
+
 No `atlas` command? Every `atlas <verb>` here is also `node scripts/<script>.mjs`. Three names differ: `atlas sync` is `sync-sources`, `atlas stale` is `check-stale`, `atlas lint` is `lint-kb`. The rest share their name.
 
 ## Add sources

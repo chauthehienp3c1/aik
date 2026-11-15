@@ -20,6 +20,7 @@ Read `atlas.config.yaml` (`team`, `engine_version`) and say, in a few lines: whi
 - nothing ingested yet (`sources/manifest.yaml` lists no sources, `kb/` pages say "placeholder") -> `/atlas-ingest` with the team's code repository first, then `/atlas-onboard`
 - a new member -> `/atlas-onboard`
 - a question -> `/atlas-ask`
+- read the orientation but unsure what to ask -> `/atlas-explore` (it acts as a curious newcomer in their role and proposes the questions this system raises)
 - stale pages -> `/atlas-refresh`; a long requirement or story -> `/atlas-shape`; documents and code that disagree -> `/atlas-reconcile`
 
 If `atlas` is on the PATH, run `atlas list`: if this workspace's engine is older than the installed one, tell the person that `atlas upgrade .` followed by a pull request brings it up to date. Do not run it yourself.

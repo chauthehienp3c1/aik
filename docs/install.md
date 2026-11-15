@@ -1,12 +1,12 @@
 # Installing atlas
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/team-atlas/v0.6.1/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/team-atlas/v0.7.0/install.sh | bash
 ```
 
 Run it once per machine. It works on macOS, Linux and WSL. **Native Windows is not covered**: use WSL. It needs Node.js 18.17 or newer and git, and says plainly which is missing.
 
-The release is in the URL (`v0.6.1`), so what you run is exactly the file at that tag, and it installs that same release. To read it first: `curl -fsSL <url> | less`. To see what it would do without doing it: `curl -fsSL <url> | bash -s -- --dry-run`.
+The release is in the URL (`v0.7.0`), so what you run is exactly the file at that tag, and it installs that same release. To read it first: `curl -fsSL <url> | less`. To see what it would do without doing it: `curl -fsSL <url> | bash -s -- --dry-run`.
 
 ## What it does
 
@@ -14,7 +14,7 @@ It prints this before doing anything:
 
 ```text
 atlas installer
-  release:   v0.6.1  (from https://github.com/chauthehienp3c1/team-atlas.git)
+  release:   v0.7.0  (from https://github.com/chauthehienp3c1/team-atlas.git)
 
 This will, and nothing else:
   1. put the engine in              ~/.atlas/engine   (a git checkout; no sudo)
@@ -66,7 +66,7 @@ It refuses if the installed engine has local changes. It only manages the engine
 | `~/.local/bin/atlas` | a symbolic link to `~/.atlas/engine/bin/atlas` | the installer |
 | `~/.cursor/skills/atlas/SKILL.md` | the `/atlas` skill: explains atlas, finds or creates a workspace, says which folder to open | the installer, `atlas self-update` |
 
-The nine `atlas-*` skills are **not** installed globally. Each workspace carries its own copy, pinned to that workspace's engine version, because they run that workspace's scripts. `/atlas` only gets you to the right folder.
+The ten `atlas-*` skills are **not** installed globally. Each workspace carries its own copy, pinned to that workspace's engine version, because they run that workspace's scripts. `/atlas` only gets you to the right folder.
 
 ## Removing it
 

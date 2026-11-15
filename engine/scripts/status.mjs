@@ -11,6 +11,7 @@ import { reviewState } from './lib/status.mjs';
 import { walk, isMain } from './lib/fs-safe.mjs';
 import { checkStale } from './check-stale.mjs';
 import { hint, inCursor, viaAtlas, cliUsage } from './lib/cli-hint.mjs';
+import { loadExploreQuietly, summarize } from './lib/explore-state.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/status.mjs [--workspace <dir>]
 
@@ -53,6 +54,8 @@ export function workspaceStatus(ws) {
     if (reviewState(p.data, p.body).human === 'current') reviewed++;
   }
 
+  const stateOfExplore = loadExploreQuietly(ws);
+  const explore = stateOfExplore ? summarize(stateOfExplore) : null;
   const stale = checkStale(ws);
   const outOfDate = stale.summary.stale + stale.summary.possibly + stale.summary.unknown + stale.summary.aging;
   const open = stale.openFindings.length;
@@ -69,6 +72,11 @@ export function workspaceStatus(ws) {
     next = { here: written === 0 ? 'Material is in, but no knowledge-base page has been written yet.' : 'The orientation page is still a placeholder.', cursor: '/atlas-onboard', then: 'It asks for your role, then writes the orientation, glossary, system map and your reading path from the registered sources.' };
   } else if (outOfDate) {
     next = { here: `${outOfDate} page${outOfDate === 1 ? '' : 's'} may be out of date.`, do: hint('sync-sources'), then: `Then, ${inCursor('/atlas-refresh')}: it re-checks only those pages.` };
+  } else if (!explore || explore.total === 0 || explore.planned > 0) {
+    // Sources are in, an orientation exists and nothing is stale: the newcomer's next problem is not knowing what to ask.
+    next = explore?.planned > 0
+      ? { here: `You are partway through /atlas-explore: ${explore.covered + explore.unanswered + explore.skipped} of ${explore.total} questions dealt with.`, cursor: '/atlas-explore', then: 'It picks up where you left off.' }
+      : { here: 'Pages exist and nothing is out of date.', cursor: '/atlas-explore', then: `Not sure what to ask? It plays a curious newcomer in your role, proposes the questions this system raises and answers them from the sources, citing each. Or ${roles.length ? 'read roles/<your role>.md, or ' : ''}ask one thing: /atlas-ask.` };
   } else {
     next = { here: 'Pages exist and nothing is out of date.', do: roles.length ? `open roles/<your role>.md (${roles.join(', ')}) and read it top to bottom` : 'read kb/orientation.md', then: `${placeholders ? `${placeholders} page${placeholders === 1 ? ' is' : 's are'} still placeholders (a reading path links to them): ${inCursor('/atlas-onboard')}, then "continue", writes the next stage. ` : ''}Ask anything: ${inCursor('/atlas-ask')} and your question.` };
   }
@@ -78,7 +86,7 @@ export function workspaceStatus(ws) {
     workspace: config.workspace, team: config.team, engine: config.engine_version,
     sources: { total: manifest.sources.length, byType, noClone, pendingExports: pending.length },
     pages: { written, placeholders, reviewed },
-    outOfDate, openFindings: open, next,
+    outOfDate, openFindings: open, explore, next,
   };
 }
 
@@ -91,6 +99,7 @@ export function renderStatus(s) {
   L.push(`  Pages        ${s.pages.written} written, ${s.pages.placeholders} still placeholders; ${s.pages.reviewed} of ${s.pages.written} confirmed by a person`);
   L.push(`  Out of date  ${s.outOfDate} page${s.outOfDate === 1 ? '' : 's'}`);
   L.push(`  Findings     ${s.openFindings} open (documents and code that disagree)`);
+  if (s.explore?.total) L.push(`  Explore      ${s.explore.covered + s.explore.unanswered + s.explore.skipped} of ${s.explore.total} questions dealt with (yours, not shared)`);
   L.push('');
   L.push(`You are here: ${s.next.here}`);
   L.push(s.next.cursor ? `Next, in Cursor chat (not the terminal): ${s.next.cursor}` : `Next: ${s.next.do}`);

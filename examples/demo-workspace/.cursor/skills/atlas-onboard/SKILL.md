@@ -46,6 +46,8 @@ Ask these before starting, in one message, skipping anything the person has alre
 5. **Sources outside the repo**: Confluence, OneDrive/SharePoint, Rally or Jira, shared drives, meeting recordings, anything else.
    Also ask for the **paths of local clones of the team's code repositories**; you cannot verify anything without the code. If the manifest already lists the repository (a member cloning a workspace the team has), do not re-ingest it (that would replace the snapshot the existing pages cite): write the clone's path into `.atlas/local.yaml` (`repo_paths: {<source id>: <path>}`, git-ignored) and run `node scripts/lint-kb.mjs` to see the code citations resolve.
 
+Once you have the role (and the first task, if they gave one), record it: `node scripts/explore.mjs role <role> --first-task "<one line>"`. It is kept on this machine only (git-ignored, per person), and it is what lets `/atlas-explore` start without asking the same question again. Record what the person said, not what you infer.
+
 For each source, follow the `atlas-ingest` skill (`.cursor/skills/atlas-ingest/SKILL.md`) so it lands in `sources/normalized/`
 with a manifest entry. If a source cannot be reached (no access, no adapter yet), say so plainly and carry on; do not fill
 the gap from imagination. Raw exports go in `sources/exports/` (never committed).
@@ -83,7 +85,7 @@ transcript time), not as a definition, until the code or a doc confirms it; a na
 For "what the team is working on now", use git history and PRs first (they show what is actually active), tickets second (intent),
 and transcripts last (discussion). Say which is which, citing each (the repo snapshot's commit list, a PR, a ticket export, a transcript turn). Do not summarise a direction or theme the sources do not state.
 
-**Stop.** Ask whether the orientation matches the person's expectations and where they want to go deeper.
+**Stop.** Ask whether the orientation matches the person's expectations and where they want to go deeper. Offer `/atlas-explore` in one line for a person who does not yet know what to ask: it plays a curious newcomer in their role, proposes the questions this system raises, and answers them from the sources. It is an offer, not a stage: the stages below still stand.
 
 ## Stage 3: Depth for the role
 
@@ -123,7 +125,7 @@ cited text, and whatever is not supported is removed or becomes a question. Do t
 
 ## After the walk-through: questions and answers
 
-Stay available for questions in Q&A mode: answer only from the sources, with citations; say "the sources do not say" when they do not, and add the question to `kb/open-questions.md`; mark general background as such and keep it out of statements about the team's system
+If the person does not know what to ask, point them to `/atlas-explore`. Otherwise stay available for questions in Q&A mode: answer only from the sources, with citations; say "the sources do not say" when they do not, and add the question to `kb/open-questions.md`; mark general background as such and keep it out of statements about the team's system
 (`AGENTS.md`, rule 9). Write anything new back to the knowledge base (the `atlas-ask` skill describes how). If the person asks to be tested, ask **five questions** about what they should know by now,
 drawn from the pages you built, one at a time, then correct their answers with references (file paths or page links). Do not hint
 at answers beforehand, and say when an answer is genuinely uncertain in the knowledge base rather than pretending it is settled.
