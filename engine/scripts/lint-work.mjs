@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lint work/ artifacts and findings/ against the lifecycle in atlas.config.yaml.
+// Lint work/ artifacts and findings/ against the lifecycle in aik.config.yaml.
 // lint-kb runs this too, so the pull-request workflow needs no extra step; run it alone for a quick check.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,7 +19,7 @@ import { cliUsage } from './lib/cli-hint.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/lint-work.mjs [--workspace <dir>] [--strict] [--require-checked] [--json]
 
-Checks every artifact in work/<ID>/ and every finding in findings/ against the lifecycle in atlas.config.yaml
+Checks every artifact in work/<ID>/ and every finding in findings/ against the lifecycle in aik.config.yaml
 (the engine's defaults when the config has no lifecycle block).
   errors    frontmatter that does not match the schema; a kind that is unknown, disabled or does not match the file
             name; a missing required section; acceptance criteria that are not a numbered list; a parent that does
@@ -37,7 +37,7 @@ Checks every artifact in work/<ID>/ and every finding in findings/ against the l
 
 NOT verified: that a clear objective is clear, that criteria are testable, that a slim artifact kept every
 requirement of its original (left-out.mjs lists what it does not cite; a second agent judges it), that a cited
-passage supports the line it is attached to (atlas-verify), or that anything is true.
+passage supports the line it is attached to (aik-verify), or that anything is true.
 Exit status: 0 clean, 1 errors (or warnings with --strict).`);
 
 const VERDICT = /^\s*\d+[.)]\s+\*{0,2}(met|not met|partly met|no evidence)\*{0,2}(?![A-Za-z])/i;
@@ -54,7 +54,7 @@ export function lintWork(ws, { requireChecked = false } = {}) {
 
   const config = loadConfig(ws);
   const lc = resolveLifecycle(config);
-  for (const p of lc.problems) add('atlas.config.yaml', 1, 'error', 'lifecycle-config', p);
+  for (const p of lc.problems) add('aik.config.yaml', 1, 'error', 'lifecycle-config', p);
   const manifest = loadManifest(ws);
   const sourceIds = new Set(manifest.sources.map((s) => s.id));
   const resolver = createResolver(ws, manifest, loadLocal(ws));
@@ -119,7 +119,7 @@ export function lintWork(ws, { requireChecked = false } = {}) {
     if (it.id === null) add(it.rel, 1, 'error', 'work-file-stray', 'files in work/ live in a folder per work item: work/<ID>/<kind>.md');
   }
   for (const it of items.filter((x) => !x.stray && !x.generated && !x.named)) {
-    add(it.rel, 1, 'error', 'work-kind-unknown', `"${it.file}" is not an artifact of a known kind (known: ${Object.keys(lc.kinds).join(', ')}); add the kind to the lifecycle block of atlas.config.yaml, or rename the file`);
+    add(it.rel, 1, 'error', 'work-kind-unknown', `"${it.file}" is not an artifact of a known kind (known: ${Object.keys(lc.kinds).join(', ')}); add the kind to the lifecycle block of aik.config.yaml, or rename the file`);
   }
 
   const parentOf = (a) => (typeof a.data?.parent === 'string' ? byRel.get(a.data.parent) : null);
@@ -134,10 +134,10 @@ export function lintWork(ws, { requireChecked = false } = {}) {
     const kd = lc.kinds[a.kind];
     for (const msg of validate(d, workSchema)) add(file, 1, 'error', 'frontmatter-schema', msg);
     if (d.kind !== a.kind) add(file, 1, 'error', 'kind-mismatch', `frontmatter says kind "${d.kind}" but the file name says "${a.kind}"`);
-    if (kd.enabled === false) add(file, 1, 'error', 'kind-disabled', `kind "${a.kind}" is disabled in the lifecycle block of atlas.config.yaml`);
+    if (kd.enabled === false) add(file, 1, 'error', 'kind-disabled', `kind "${a.kind}" is disabled in the lifecycle block of aik.config.yaml`);
     if (kd.per_role) {
       if (d.role !== a.role) add(file, 1, 'error', 'role-mismatch', `file name says role "${a.role}" but frontmatter says ${d.role ? `"${d.role}"` : 'nothing'}`);
-      if (!roles.has(a.role)) add(file, 1, 'error', 'role-unknown', `role "${a.role}" is not listed in atlas.config.yaml (known: ${[...roles].join(', ')})`);
+      if (!roles.has(a.role)) add(file, 1, 'error', 'role-unknown', `role "${a.role}" is not listed in aik.config.yaml (known: ${[...roles].join(', ')})`);
     }
     for (const p of Array.isArray(d.paths) ? d.paths : []) {
       if (typeof p === 'string' && (p.startsWith('/') || p.split('/').includes('..'))) add(file, 1, 'error', 'paths-invalid', `paths entry "${p}" must be relative and must not contain ".."`);
@@ -261,8 +261,8 @@ export function lintWork(ws, { requireChecked = false } = {}) {
     const st = workState(d, a.body);
     if (st.approval === 'current') stats.approved++;
     if (st.approval === 'outdated') add(file, 1, 'warning', 'approval-outdated', 'the artifact changed after its owner approved it; the owner needs to approve it again');
-    if (st.agent === 'outdated') add(file, 1, 'warning', 'verification-outdated', 'the artifact changed after the claims check passed, so it no longer counts; run atlas-verify again');
-    if (st.completeness === 'outdated') add(file, 1, 'warning', 'completeness-outdated', 'the artifact changed after the completeness check passed, so it no longer counts; run atlas-verify (completeness) again');
+    if (st.agent === 'outdated') add(file, 1, 'warning', 'verification-outdated', 'the artifact changed after the claims check passed, so it no longer counts; run aik-verify again');
+    if (st.completeness === 'outdated') add(file, 1, 'warning', 'completeness-outdated', 'the artifact changed after the completeness check passed, so it no longer counts; run aik-verify (completeness) again');
     const expected = workBanner(d, a.body, kd).join('\n');
     const m = new RegExp(`${BANNER_START}[\\s\\S]*?${BANNER_END}`).exec(a.body);
     if (!m) add(file, a.bodyStartLine, 'error', 'status-banner-missing', 'the status banner is missing; run node scripts/sync-status.mjs');

@@ -12,4 +12,4 @@
 8. [current](../kb/current/overview.md) - Work in flight that may change the design
 9. [open-questions](../kb/open-questions.md) - What is still unknown
 
-> The pages above are placeholders until someone fills them in: run `/atlas-onboard` with the role "Solution designer". This reading path is the team's to edit: reorder it, add links, and note what matters for this role on this team.
+> The pages above are placeholders until someone fills them in: run `/aik-onboard` with the role "Solution designer". This reading path is the team's to edit: reorder it, add links, and note what matters for this role on this team.

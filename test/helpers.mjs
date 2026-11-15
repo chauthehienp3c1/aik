@@ -7,22 +7,22 @@ import { spawnSync } from 'node:child_process';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEMO = path.join(ROOT, 'examples', 'demo-workspace');
 
-export function tmp(prefix = 'atlas-test-') {
+export function tmp(prefix = 'aik-test-') {
   return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
 }
 
 export function copyDemo() {
   const dir = path.join(tmp(), 'ws');
   fs.cpSync(DEMO, dir, { recursive: true });
-  fs.rmSync(path.join(dir, '.atlas', 'local.yaml'), { force: true });
+  fs.rmSync(path.join(dir, '.aik', 'local.yaml'), { force: true });
   return dir;
 }
 
 // Tests never read the real ~/.cursor, and never inherit an adapter choice or install policy from the developer's shell.
 export const TEST_CURSOR_HOME = tmp('cursor-home-');
 export function cleanEnv(env = process.env) {
-  const out = { ...env, ATLAS_CURSOR_HOME: TEST_CURSOR_HOME };
-  for (const k of Object.keys(out)) if (k.startsWith('ATLAS_ADAPTER_') || k === 'ATLAS_INSTALL_POLICY') delete out[k];
+  const out = { ...env, AIK_CURSOR_HOME: TEST_CURSOR_HOME };
+  for (const k of Object.keys(out)) if (k.startsWith('AIK_ADAPTER_') || k === 'AIK_INSTALL_POLICY') delete out[k];
   return out;
 }
 
@@ -33,9 +33,9 @@ export function node(args, opts = {}) {
 }
 
 export const script = (ws, name, extra = []) => node([path.join(ws, 'scripts', name), '--workspace', ws, ...extra]);
-// Tests never write to the real ~/.atlas: the workspace record goes to a per-process temp directory.
-export const TEST_ATLAS_HOME = tmp('atlas-home-');
-export const atlas = (args, opts = {}) => node([path.join(ROOT, 'bin', 'atlas'), ...args], { ...opts, env: { ATLAS_HOME: TEST_ATLAS_HOME, ...(opts.env ?? {}) } });
+// Tests never write to the real ~/.aik: the workspace record goes to a per-process temp directory.
+export const TEST_AIK_HOME = tmp('aik-home-');
+export const aik = (args, opts = {}) => node([path.join(ROOT, 'bin', 'aik'), ...args], { ...opts, env: { AIK_HOME: TEST_AIK_HOME, ...(opts.env ?? {}) } });
 
 export function write(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -56,7 +56,7 @@ export function pebbleClone() {
 /** A copy of the demo with the pebble-api clone registered, so code citations resolve. */
 export function copyDemoWithClone() {
   const dir = copyDemo();
-  write(path.join(dir, '.atlas', 'local.yaml'), `repo_paths:\n  pebble-api: ${pebbleClone()}\n`);
+  write(path.join(dir, '.aik', 'local.yaml'), `repo_paths:\n  pebble-api: ${pebbleClone()}\n`);
   return dir;
 }
 

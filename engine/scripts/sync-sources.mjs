@@ -8,7 +8,7 @@
 //   Confluence, OneDrive, recordings   cannot be fetched from here: they have to be exported again
 //
 // It never changes the team's code repositories, except for `git pull --ff-only` on a clone when
-// you pass --pull. It ends with the freshness report; the pages it lists are what /atlas-refresh
+// you pass --pull. It ends with the freshness report; the pages it lists are what /aik-refresh
 // then re-checks. Pages whose sources did not change are not touched.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -150,7 +150,7 @@ async function main() {
   const flagged = report.results.filter((r) => ['stale', 'possibly', 'unknown', 'aging', 'unchecked'].includes(r.status)).length;
   console.log(`${flagged} of ${filled} filled-in page(s) need re-checking. Only those are re-checked; the other ${filled - flagged} cite nothing that changed and are left alone.`);
   if (report.actionable > 0) {
-    console.log(`\nNext: 1. ${inCursor('/atlas-refresh')} (it re-checks just the pages above)   2. a teammate reviews the pull request.`);
+    console.log(`\nNext: 1. ${inCursor('/aik-refresh')} (it re-checks just the pages above)   2. a teammate reviews the pull request.`);
     console.log('(Exit status 2 here means there is something to do. It is not an error.)');
   } else {
     console.log('\nNothing to refresh.');

@@ -1,7 +1,7 @@
-// atlas upgrade: bring a workspace's engine-managed files up to the engine checkout being run.
-// Replaces only files listed in .atlas/engine.lock.json (and only under the managed prefixes),
+// aik upgrade: bring a workspace's engine-managed files up to the engine checkout being run.
+// Replaces only files listed in .aik/engine.lock.json (and only under the managed prefixes),
 // runs schema migrations, restamps the version pin. Never touches sources/, roles/ or the team's own values
-// in atlas.config.yaml, and touches kb/ only to refresh a placeholder page nobody has edited (see placeholders.mjs).
+// in aik.config.yaml, and touches kb/ only to refresh a placeholder page nobody has edited (see placeholders.mjs).
 // It never touches the `adapters:` block, the root adapters/ folder or .cursor/mcp.json, and never turns on or sets up a connector:
 // when this release has one the workspace has not met, it says so and stops there.
 import fs from 'node:fs';
@@ -22,10 +22,10 @@ function stamp() {
 
 export async function upgradeWorkspace(wsArg, { check = false, log = console.log, engineRoot = ENGINE_ROOT } = {}) {
   const ws = path.resolve(wsArg ?? '.');
-  const cfgFile = path.join(ws, 'atlas.config.yaml');
-  if (!fs.existsSync(cfgFile)) throw new Error(`${ws} is not an atlas workspace (no atlas.config.yaml)`);
+  const cfgFile = path.join(ws, 'aik.config.yaml');
+  if (!fs.existsSync(cfgFile)) throw new Error(`${ws} is not an aik workspace (no aik.config.yaml)`);
   const lock = readLock(ws);
-  if (!lock) throw new Error(`${LOCK_PATH} is missing: this workspace was not created by \`atlas init\`, so the engine files cannot be told apart from team files`);
+  if (!lock) throw new Error(`${LOCK_PATH} is missing: this workspace was not created by \`aik init\`, so the engine files cannot be told apart from team files`);
   const info = engineInfo(engineRoot);
   const cfg = loadConfig(ws, { check: false });
   const pinned = lock.engine_version;
@@ -71,7 +71,7 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
   const changes = plan.add.length + plan.update.length + plan.remove.length + migrations.length + skipped.length + placeholders.refresh.length + (readme.action === 'refresh' ? 1 : 0) + (versionChange ? 1 : 0);
   log(`Engine ${info.version} (workspace pinned to ${pinned}, schema ${wsSchema} -> ${info.schemaVersion})`);
   log(`  engine files: ${plan.add.length} to add, ${plan.update.length} to update, ${plan.remove.length} to remove, ${plan.same.length} unchanged`);
-  for (const rel of plan.edited) log(`  edited by hand (will be backed up to .atlas/backup/ first): ${rel}`);
+  for (const rel of plan.edited) log(`  edited by hand (will be backed up to .aik/backup/ first): ${rel}`);
   for (const rel of skipped) log(`  ignoring lock entry outside the managed area: ${rel}`);
   if (placeholders.refresh.length) log(`  placeholder pages to refresh (unedited since the engine shipped them): ${placeholders.refresh.map((p) => p.rel).join(', ')}`);
   if (placeholders.leftAlone.length) log(`  placeholder pages left alone (their text is not a version the engine shipped, so someone has edited them): ${placeholders.leftAlone.join(', ')}`);
@@ -80,7 +80,7 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
   if (migrations.length) log(`  schema migrations to run: ${migrations.map((m) => path.basename(m)).join(', ')}`);
   // Connectors that appeared since the version this workspace is pinned to: a mention, never a switch.
   const fresh = CONNECTORS.filter((c) => compareVersions(c.since, pinned) > 0 && compareVersions(c.since, info.version) <= 0);
-  if (fresh.length) log(`  new in this release (optional, off, nothing was enabled or installed): ${[...new Set(fresh.map((c) => c.key))].join(', ')} can be connected automatically. See: atlas adapters`);
+  if (fresh.length) log(`  new in this release (optional, off, nothing was enabled or installed): ${[...new Set(fresh.map((c) => c.key))].join(', ')} can be connected automatically. See: aik adapters`);
   if (fs.existsSync(path.join(ws, '.git'))) {
     try {
       const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: ws, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -97,12 +97,12 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
   }
 
   if (check) {
-    log(changes === 0 ? 'Workspace is up to date.' : 'Workspace is NOT up to date. Run `atlas upgrade` to apply.');
+    log(changes === 0 ? 'Workspace is up to date.' : 'Workspace is NOT up to date. Run `aik upgrade` to apply.');
     return { changes, plan, placeholders, applied: false };
   }
   if (changes === 0) { log('Nothing to do.'); return { changes, plan, placeholders, applied: false }; }
 
-  const backupDir = path.join(ws, '.atlas', 'backup', stamp());
+  const backupDir = path.join(ws, '.aik', 'backup', stamp());
   for (const rel of new Set(plan.edited)) {
     const dest = safeJoin(backupDir, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });

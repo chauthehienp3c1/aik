@@ -1,10 +1,10 @@
 // Schema 2 -> 3 (engine 0.3.0): the working agreement.
-//   1. atlas.config.yaml gets a commented-out `lifecycle:` block. It is comments only: nothing changes until the team
+//   1. aik.config.yaml gets a commented-out `lifecycle:` block. It is comments only: nothing changes until the team
 //      uncomments something, and the engine's defaults apply to a config without the block.
 //   2. work/ and findings/ are created (empty, with a short README in work/). Nothing is written into them.
 //   3. kb/doc-vs-code.md is now a view generated from findings/. A page a team wrote by hand is NOT rewritten or replaced:
 //      it is listed so the team can raise each item as a finding and then switch to the generated page. An untouched
-//      placeholder is handled by the placeholder refresh in `atlas upgrade`, not here.
+//      placeholder is handled by the placeholder refresh in `aik upgrade`, not here.
 // It rewrites no team content. Workflows need no change: lint-kb now also runs lint-work, and the weekly check lists open findings.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,11 +37,11 @@ const LIFECYCLE_BLOCK = `
 export async function migrate({ workspace }) {
   const actions = [];
 
-  const cfgFile = safeJoin(workspace, 'atlas.config.yaml');
+  const cfgFile = safeJoin(workspace, 'aik.config.yaml');
   const cfg = fs.readFileSync(cfgFile, 'utf8');
   if (!/^#?\s*lifecycle:/m.test(cfg)) {
     fs.writeFileSync(cfgFile, cfg.replace(/\n*$/, '\n') + LIFECYCLE_BLOCK);
-    actions.push('atlas.config.yaml: added a commented-out lifecycle block (the engine defaults apply; nothing changed)');
+    actions.push('aik.config.yaml: added a commented-out lifecycle block (the engine defaults apply; nothing changed)');
   }
 
   for (const dir of ['work', 'findings']) {

@@ -1,17 +1,17 @@
 {
-  "name": "team-atlas",
-  "version": "0.8.0",
+  "name": "team-aik",
+  "version": "0.9.0",
   "description": "Engine for team knowledge bases: Cursor skills, scripts, templates and a small CLI. Contains no company content.",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "homepage": "https://github.com/chauthehienp3c1/team-atlas",
-  "bin": { "atlas": "bin/atlas" },
+  "homepage": "https://github.com/chauthehienp3c1/team-aik",
+  "bin": { "aik": "bin/aik" },
   "engines": { "node": ">=18.17" },
   "scripts": {
     "test": "node --test",
-    "demo:sync": "node bin/atlas upgrade examples/demo-workspace",
-    "demo:check": "node bin/atlas upgrade examples/demo-workspace --check"
+    "demo:sync": "node bin/aik upgrade examples/demo-workspace",
+    "demo:check": "node bin/aik upgrade examples/demo-workspace --check"
   },
   "dependencies": {},
   "devDependencies": {}

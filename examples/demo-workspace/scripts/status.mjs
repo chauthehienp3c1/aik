@@ -10,7 +10,7 @@ import { listPages, isPlaceholder, isGenerated } from './lib/kb.mjs';
 import { reviewState } from './lib/status.mjs';
 import { walk, isMain } from './lib/fs-safe.mjs';
 import { checkStale } from './check-stale.mjs';
-import { hint, inCursor, viaAtlas, cliUsage } from './lib/cli-hint.mjs';
+import { hint, inCursor, viaAik, cliUsage } from './lib/cli-hint.mjs';
 import { loadExploreQuietly, summarize } from './lib/explore-state.mjs';
 import { describeAdapters, providerLabel } from './lib/adapters.mjs';
 
@@ -81,16 +81,16 @@ export function workspaceStatus(ws) {
   } else if (noClone.length) {
     next = { here: `The code (${noClone.join(', ')}) is registered, but this machine does not know where your clone is.`, do: hint('ingest', `locate ${noClone[0]} <path to your clone>`), then: 'Without the clone, code citations cannot be opened, so pages cannot be checked against it.' };
   } else if (written === 0 || orientationPlaceholder) {
-    next = { here: written === 0 ? 'Material is in, but no knowledge-base page has been written yet.' : 'The orientation page is still a placeholder.', cursor: '/atlas-onboard', then: 'It asks for your role, then writes the orientation, glossary, system map and your reading path from the registered sources.' };
+    next = { here: written === 0 ? 'Material is in, but no knowledge-base page has been written yet.' : 'The orientation page is still a placeholder.', cursor: '/aik-onboard', then: 'It asks for your role, then writes the orientation, glossary, system map and your reading path from the registered sources.' };
   } else if (outOfDate) {
-    next = { here: `${outOfDate} page${outOfDate === 1 ? '' : 's'} may be out of date.`, do: hint('sync-sources'), then: `Then, ${inCursor('/atlas-refresh')}: it re-checks only those pages.` };
+    next = { here: `${outOfDate} page${outOfDate === 1 ? '' : 's'} may be out of date.`, do: hint('sync-sources'), then: `Then, ${inCursor('/aik-refresh')}: it re-checks only those pages.` };
   } else if (!explore || explore.total === 0 || explore.planned > 0) {
     // Sources are in, an orientation exists and nothing is stale: the newcomer's next problem is not knowing what to ask.
     next = explore?.planned > 0
-      ? { here: `You are partway through /atlas-explore: ${explore.covered + explore.unanswered + explore.skipped} of ${explore.total} questions dealt with.`, cursor: '/atlas-explore', then: 'It picks up where you left off.' }
-      : { here: 'Pages exist and nothing is out of date.', cursor: '/atlas-explore', then: `Not sure what to ask? It plays a curious newcomer in your role, proposes the questions this system raises and answers them from the sources, citing each. Or ${roles.length ? 'read roles/<your role>.md, or ' : ''}ask one thing: /atlas-ask.` };
+      ? { here: `You are partway through /aik-explore: ${explore.covered + explore.unanswered + explore.skipped} of ${explore.total} questions dealt with.`, cursor: '/aik-explore', then: 'It picks up where you left off.' }
+      : { here: 'Pages exist and nothing is out of date.', cursor: '/aik-explore', then: `Not sure what to ask? It plays a curious newcomer in your role, proposes the questions this system raises and answers them from the sources, citing each. Or ${roles.length ? 'read roles/<your role>.md, or ' : ''}ask one thing: /aik-ask.` };
   } else {
-    next = { here: 'Pages exist and nothing is out of date.', do: roles.length ? `open roles/<your role>.md (${roles.join(', ')}) and read it top to bottom` : 'read kb/orientation.md', then: `${placeholders ? `${placeholders} page${placeholders === 1 ? ' is' : 's are'} still placeholders (a reading path links to them): ${inCursor('/atlas-onboard')}, then "continue", writes the next stage. ` : ''}Ask anything: ${inCursor('/atlas-ask')} and your question.` };
+    next = { here: 'Pages exist and nothing is out of date.', do: roles.length ? `open roles/<your role>.md (${roles.join(', ')}) and read it top to bottom` : 'read kb/orientation.md', then: `${placeholders ? `${placeholders} page${placeholders === 1 ? ' is' : 's are'} still placeholders (a reading path links to them): ${inCursor('/aik-onboard')}, then "continue", writes the next stage. ` : ''}Ask anything: ${inCursor('/aik-ask')} and your question.` };
   }
   if (open && !next.also) next.also = `${open} place${open === 1 ? '' : 's'} where two documents or a document and the code disagree: ${hint('findings', 'list')}`;
 
@@ -118,7 +118,7 @@ export function renderStatus(s) {
   L.push(s.next.cursor ? `Next, in Cursor chat (not the terminal): ${s.next.cursor}` : `Next: ${s.next.do}`);
   if (s.next.then) L.push(`  ${s.next.then}`);
   if (s.next.also) L.push(`Also: ${s.next.also}`);
-  if (s.ownersPlaceholder) L.push('Warning: .github/CODEOWNERS still has the placeholder owner @<team>/atlas-owners, so nobody is required to review changes to adapters/ or atlas.config.yaml. Put your team there, then turn on "Require review from Code Owners" for the default branch.');
+  if (s.ownersPlaceholder) L.push('Warning: .github/CODEOWNERS still has the placeholder owner @<team>/aik-owners, so nobody is required to review changes to adapters/ or aik.config.yaml. Put your team there, then turn on "Require review from Code Owners" for the default branch.');
   for (const n of s.adapters.nudges.slice(0, 2)) L.push(`Tip: ${n.kind === 'mcp' ? 'an MCP server' : 'a skill'} "${n.name}" (${n.where}) could bring ${n.key} in automatically. To use it: ${n.command} (nothing changes unless you run that)`);
   return L.join('\n');
 }

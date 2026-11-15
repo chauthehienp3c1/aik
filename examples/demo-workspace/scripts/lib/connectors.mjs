@@ -1,13 +1,13 @@
-// The built-in connectors atlas can set up for a person, and the one gate every setup goes through.
+// The built-in connectors aik can set up for a person, and the one gate every setup goes through.
 //
 // What "set up" means here, and all it ever means: add ONE entry to THIS workspace's .cursor/mcp.json (git-ignored) that
 // Cursor starts on demand (hosted, `uvx pkg@version`, `npx pkg@version`, or `docker run image:tag`). Nothing is installed
-// globally, no package manager is run by atlas, no file outside the workspace is written, and no secret is written:
+// globally, no package manager is run by aik, no file outside the workspace is written, and no secret is written:
 // credentials are `${env:NAME}` references to variables the person sets themselves.
 //
 // The gate: an install happens only when a person answered yes to THAT connector (prompt, default No) or named its type in
-// --yes-install. A config file, an environment variable other than ATLAS_INSTALL_POLICY, or `atlas upgrade` can never
-// cause one. ATLAS_INSTALL_POLICY=never turns the gate off entirely.
+// --yes-install. A config file, an environment variable other than AIK_INSTALL_POLICY, or `aik upgrade` can never
+// cause one. AIK_INSTALL_POLICY=never turns the gate off entirely.
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -21,17 +21,17 @@ export const MCP_FILE = '.cursor/mcp.json';
 /**
  * Pinned on purpose: a version a person confirmed is the version that runs. Raise a pin in a release, with the changelog saying so.
  * Checked against the upstream releases and licences on 2026-11-15. `since` is the engine release that introduced the entry
- * (`atlas upgrade` mentions newer ones; it enables none).
+ * (`aik upgrade` mentions newer ones; it enables none).
  */
 export const CONNECTORS = [
   {
     id: 'atlassian-remote', key: 'confluence', preferred: true, since: '0.8.0',
     name: 'Atlassian Remote MCP Server', server: 'atlassian-remote',
     package: 'none (a hosted service, nothing is downloaded)',
-    version: 'hosted by Atlassian, so not pinned by atlas (endpoint /v2/mcp)',
+    version: 'hosted by Atlassian, so not pinned by aik (endpoint /v2/mcp)',
     source: 'https://github.com/atlassian/atlassian-mcp-server', license: 'Apache-2.0',
     runs: 'on Atlassian\'s servers; nothing runs on this machine',
-    access: 'atlas only asks it for docs.fetch / docs.search (read-only). The service also offers write tools and your Atlassian permissions decide what it may do: atlas cannot switch it to read-only. Turn the write tools off in Cursor\'s MCP settings, or choose the self-run server below, which is read-only by setting.',
+    access: 'aik only asks it for docs.fetch / docs.search (read-only). The service also offers write tools and your Atlassian permissions decide what it may do: aik cannot switch it to read-only. Turn the write tools off in Cursor\'s MCP settings, or choose the self-run server below, which is read-only by setting.',
     network: 'https://mcp.atlassian.com (sign-in in your browser, OAuth); your Atlassian Cloud site',
     credentials: 'none written anywhere (OAuth in the browser)',
     entry: () => ({ url: 'https://mcp.atlassian.com/v2/mcp' }),
@@ -80,10 +80,10 @@ export const CONNECTORS = [
 export const connectorsFor = (key) => CONNECTORS.filter((c) => c.key === key);
 export const connectorById = (id) => CONNECTORS.find((c) => c.id === id);
 
-/** ATLAS_INSTALL_POLICY=never: no install prompts, no installs, even when asked by flag. Only manual or what already exists. */
-export const installPolicyNever = (env = process.env) => String(env.ATLAS_INSTALL_POLICY ?? '').trim().toLowerCase() === 'never';
+/** AIK_INSTALL_POLICY=never: no install prompts, no installs, even when asked by flag. Only manual or what already exists. */
+export const installPolicyNever = (env = process.env) => String(env.AIK_INSTALL_POLICY ?? '').trim().toLowerCase() === 'never';
 
-export const POLICY_MESSAGE = 'ATLAS_INSTALL_POLICY=never is set: atlas will not set up any connector. Sources stay manual, or use one you already have (atlas adapters set <type> mcp:<server> | skill:<name>).';
+export const POLICY_MESSAGE = 'AIK_INSTALL_POLICY=never is set: aik will not set up any connector. Sources stay manual, or use one you already have (aik adapters set <type> mcp:<server> | skill:<name>).';
 
 /** The text a person reads before answering. Every field is shown, every time. */
 export function disclosure(c) {
@@ -140,7 +140,7 @@ function guardMcpFile(ws) {
   const inside = git(ws, ['rev-parse', '--is-inside-work-tree']);
   if (inside.error || inside.status !== 0) return null; // not a repository: nothing can be committed
   if (git(ws, ['ls-files', '--error-unmatch', '--', MCP_FILE]).status === 0) {
-    throw new Error(`${MCP_FILE} is committed in this repository, so atlas will not edit it. Add the "mcpServers" entry yourself (atlas adapters shows the connector's details), or keep your own copy out of git.`);
+    throw new Error(`${MCP_FILE} is committed in this repository, so aik will not edit it. Add the "mcpServers" entry yourself (aik adapters shows the connector's details), or keep your own copy out of git.`);
   }
   if (git(ws, ['check-ignore', '-q', '--', MCP_FILE]).status === 0) return null;
   const exclude = git(ws, ['rev-parse', '--git-path', 'info/exclude']).stdout.trim();
@@ -149,7 +149,7 @@ function guardMcpFile(ws) {
   const file = path.resolve(ws, exclude);
   const have = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   const line = `/${prefix}${MCP_FILE}`;
-  if (!have.split('\n').includes(line)) writeFileEnsured(file, `${have.replace(/\n*$/, have ? '\n' : '')}# personal MCP setup (added by atlas)\n${line}\n`);
+  if (!have.split('\n').includes(line)) writeFileEnsured(file, `${have.replace(/\n*$/, have ? '\n' : '')}# personal MCP setup (added by aik)\n${line}\n`);
   return `note: your .gitignore does not list ${MCP_FILE}, so this clone now ignores it (.git/info/exclude). To do it for everyone, add that line to .gitignore.`;
 }
 
@@ -165,8 +165,8 @@ function readMcp(ws) {
 }
 
 /**
- * Add the connector's entry to this workspace's .cursor/mcp.json and record that atlas did, in .atlas/local.yaml.
- * CALL ONLY AFTER A PERSON CONFIRMED THIS CONNECTOR. Refuses under ATLAS_INSTALL_POLICY=never and never overwrites an entry that is
+ * Add the connector's entry to this workspace's .cursor/mcp.json and record that aik did, in .aik/local.yaml.
+ * CALL ONLY AFTER A PERSON CONFIRMED THIS CONNECTOR. Refuses under AIK_INSTALL_POLICY=never and never overwrites an entry that is
  * already there. -> { status: 'added'|'present', note? }
  */
 export function installConnector(ws, c, { env = process.env } = {}) {
@@ -186,7 +186,7 @@ export function installConnector(ws, c, { env = process.env } = {}) {
 }
 
 /**
- * Take back what installConnector wrote for `key`: remove that one entry from .cursor/mcp.json, only if it is still exactly what atlas
+ * Take back what installConnector wrote for `key`: remove that one entry from .cursor/mcp.json, only if it is still exactly what aik
  * wrote (a hand-edited entry is left alone), and forget the record. -> { removed: boolean, server?, note? }
  */
 export function uninstallConnector(ws, key) {
@@ -204,9 +204,9 @@ export function uninstallConnector(ws, key) {
   if (have === undefined) return { removed: false, server: c.server };
   const shared = Object.keys(rest).some((k) => rest[k].server === c.server);
   if (shared) return { removed: false, server: c.server, note: `"${c.server}" is still used for another source type, so it stays in ${MCP_FILE}` };
-  if (JSON.stringify(have) !== JSON.stringify(c.entry())) return { removed: false, server: c.server, note: `"${c.server}" in ${MCP_FILE} was changed after atlas wrote it, so it was left alone; delete it yourself if you do not want it` };
+  if (JSON.stringify(have) !== JSON.stringify(c.entry())) return { removed: false, server: c.server, note: `"${c.server}" in ${MCP_FILE} was changed after aik wrote it, so it was left alone; delete it yourself if you do not want it` };
   delete json.mcpServers[c.server];
-  if (Object.keys(json).length === 1 && Object.keys(json.mcpServers).length === 0) fs.rmSync(file); // the file only held what atlas wrote
+  if (Object.keys(json).length === 1 && Object.keys(json.mcpServers).length === 0) fs.rmSync(file); // the file only held what aik wrote
   else writeFileEnsured(file, `${JSON.stringify(json, null, 2)}\n`);
   return { removed: true, server: c.server };
 }

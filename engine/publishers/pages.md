@@ -6,7 +6,7 @@
 
 ## Templates
 
-`default` is the engine's (`pages/default/`). A team's own lives in `publish/<name>/` in its workspace (`atlas upgrade` never touches it); `node scripts/publish.mjs template <name>` starts one from the default. A template is a folder of data:
+`default` is the engine's (`pages/default/`). A team's own lives in `publish/<name>/` in its workspace (`aik upgrade` never touches it); `node scripts/publish.mjs template <name>` starts one from the default. A template is a folder of data:
 
 | File | What |
 |---|---|

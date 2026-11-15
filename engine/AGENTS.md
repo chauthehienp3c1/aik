@@ -1,4 +1,4 @@
-<!-- ENGINE-MANAGED by team-atlas. Do not edit: `atlas upgrade` replaces this file (edits are backed up to .atlas/backup/).
+<!-- ENGINE-MANAGED by team-aik. Do not edit: `aik upgrade` replaces this file (edits are backed up to .aik/backup/).
      Team-specific agent guidance belongs in .cursor/rules/ instead. -->
 # Working rules for the team knowledge base and way of working
 
@@ -30,21 +30,21 @@ checked (the page's review banner says exactly that).
 | `work/<ID>/` | One folder per work item: `opportunity.md`, `epic.md`, `feature.md`, `story.md`, `design-note.md` (owned by a person), and generated `brief-<role>.md`, `check.md`, `release-note.md`, and one `left-out-<artifact>.md` per slim artifact. Kinds and sections come from the `lifecycle` block of the config. | people own intent; you draft and check, via the skills |
 | `findings/` | One small file per mismatch between two layers, plus a generated `index.md`. `kb/doc-vs-code.md` is generated from it. | you raise (`scripts/findings.mjs new`); only a person decides |
 | `WORKING-AGREEMENT.md` | How the team works: stages, tiers, budgets, who decides what. | engine-managed |
-| `atlas.config.yaml` | Engine version pin, roles, declared sources, publish targets, grounding mode, optional lifecycle. | the team |
-| `.atlas/verify/` | Verification packets and reports. Git-ignored, regenerated. | `scripts/verify-packet.mjs` and the verifier |
-| `.atlas/explore/` | One person's `/atlas-explore` progress (role, agenda, which questions are covered) and digest. Git-ignored, per person; pointers to `kb/` pages, never answers. | `scripts/explore.mjs` |
-| `AGENTS.md`, `WORKING-AGREEMENT.md`, `.cursor/skills/atlas-*`, `templates/`, `scripts/`, `.atlas/` | Engine-managed. | `atlas upgrade` only |
+| `aik.config.yaml` | Engine version pin, roles, declared sources, publish targets, grounding mode, optional lifecycle. | the team |
+| `.aik/verify/` | Verification packets and reports. Git-ignored, regenerated. | `scripts/verify-packet.mjs` and the verifier |
+| `.aik/explore/` | One person's `/aik-explore` progress (role, agenda, which questions are covered) and digest. Git-ignored, per person; pointers to `kb/` pages, never answers. | `scripts/explore.mjs` |
+| `AGENTS.md`, `WORKING-AGREEMENT.md`, `.cursor/skills/aik-*`, `templates/`, `scripts/`, `.aik/` | Engine-managed. | `aik upgrade` only |
 
-Skills: `/atlas-onboard` (new member), `/atlas-ask` (answer a question and write it back), `/atlas-ingest` (register a source),
-`/atlas-refresh` (re-verify what went stale), `/atlas-verify` (an independent agent checks a page or artifact before it is proposed),
-`/atlas-shape` (slim a long original to a one-screen artifact, or gate a new one), `/atlas-brief` (generate the detail a role needs when it picks work up),
-`/atlas-check` (compare a story with its parent, a change with its story and brief, a release note with what merged),
-`/atlas-reconcile` (compare any two layers and file findings), `/atlas-explore` (a newcomer who does not know what to ask: you play a curious newcomer in their role, they get questions and cited answers).
+Skills: `/aik-onboard` (new member), `/aik-ask` (answer a question and write it back), `/aik-ingest` (register a source),
+`/aik-refresh` (re-verify what went stale), `/aik-verify` (an independent agent checks a page or artifact before it is proposed),
+`/aik-shape` (slim a long original to a one-screen artifact, or gate a new one), `/aik-brief` (generate the detail a role needs when it picks work up),
+`/aik-check` (compare a story with its parent, a change with its story and brief, a release note with what merged),
+`/aik-reconcile` (compare any two layers and file findings), `/aik-explore` (a newcomer who does not know what to ask: you play a curious newcomer in their role, they get questions and cited answers).
 
-People in a terminal type `atlas <verb>` (`atlas status` says where the workspace stands and the one next thing to do); each verb runs one of the scripts below, which you can call directly as `node scripts/<name>.mjs`. A verb is its script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `atlas run <script>` reaches the rest. The skills above run only in Cursor chat, so when a step needs one, tell the person to type it there.
+People in a terminal type `aik <verb>` (`aik status` says where the workspace stands and the one next thing to do); each verb runs one of the scripts below, which you can call directly as `node scripts/<name>.mjs`. A verb is its script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `aik run <script>` reaches the rest. The skills above run only in Cursor chat, so when a step needs one, tell the person to type it there.
 
 Read the index first and open only the pages you need. Read `sources/normalized/` and the team's code
-repositories (the paths in `.atlas/local.yaml`, or the remote in the manifest). Everything you read and write
+repositories (the paths in `.aik/local.yaml`, or the remote in the manifest). Everything you read and write
 stays inside this workspace: never copy workspace content into another repository, and never write outside it.
 
 ## Trust order for sources
@@ -93,7 +93,7 @@ A faithful restatement of a wrong source is still wrong: a citation proves you c
 These rules are checked by `node scripts/lint-kb.mjs` where a script can check them, and by a second agent where it cannot.
 
 **1. No sources, no content.** Before writing any page, run `node scripts/doctor.mjs --require-sources`. If it fails, stop: tell the
-user nothing is registered and what to ingest first (a code repo, documents, meeting transcripts or pull requests; `/atlas-ingest`).
+user nothing is registered and what to ingest first (a code repo, documents, meeting transcripts or pull requests; `/aik-ingest`).
 Do not write a plausible page from general knowledge about the kind of system this might be.
 
 **2. Every statement in a `kb/` page cites a source.** The unit is a paragraph, a list item, a table row or a code block: each carries
@@ -122,7 +122,7 @@ Stay close to the source's wording; do not strengthen it ("can" becomes "does"),
 or turn a doc's intention into current behaviour. Absence is the usual trap: "there is no scheduler" cannot be cited. Write the positive statement the source
 supports ("the repository's top level lists only `.github`, `README.md`, `package.json`, `src` and `tests`") and put the open point in `open-questions.md`.
 
-**4. Your own reasoning is not content.** By default (`grounding.inference: forbid` in `atlas.config.yaml`) no statement in a page may be an inference, an
+**4. Your own reasoning is not content.** By default (`grounding.inference: forbid` in `aik.config.yaml`) no statement in a page may be an inference, an
 educated guess, or general knowledge presented as a fact about this team. The linter rejects `evidence: inferred`, rejects statements labelled `**Inferred:**`, and
 warns on hedging words ("probably", "seems to", "typically"). What you would have written as an inference becomes a question on `kb/open-questions.md`:
 
@@ -141,7 +141,7 @@ the code pages can stay `verified`.
 Do not add a component or an arrow "for completeness", or draw what the system should have. The linter matches names; the second agent checks direction and meaning.
 Draw only what is cited, and list it in a cited table or bullets under the diagram.
 
-**7. Verification before you propose anything.** You are not allowed to be the checker of your own page. After writing or changing a page, run the `atlas-verify` skill: it builds a
+**7. Verification before you propose anything.** You are not allowed to be the checker of your own page. After writing or changing a page, run the `aik-verify` skill: it builds a
 packet of the statements with their cited text and has a **separate agent** judge each one. Unsupported statements are removed or turned into open questions, not softened and kept.
 A page that passed carries a hash-stamped record, shown in its banner. If you cannot launch a separate agent, leave the page unverified and say so; do not verify it yourself.
 
@@ -157,22 +157,22 @@ General background that helps a newcomer (what a message queue is) is fine in ch
 **10. Gaps are questions, not guesses.** If something cannot be found, put it on `kb/open-questions.md` with a suggested person to ask and why, drawn from who wrote or reviewed the relevant code.
 Things that live only in people's heads (why a decision was made, what is about to change) become questions the same way.
 
-**11. A role-play asks; it never answers.** In `/atlas-explore` you act as a curious newcomer in the person's role. What you generate there is questions. Answers still come only from the sources, cited (rules 2 to 4 and 9). A concern ("I would worry about X") is your reading of the system:
+**11. A role-play asks; it never answers.** In `/aik-explore` you act as a curious newcomer in the person's role. What you generate there is questions. Answers still come only from the sources, cited (rules 2 to 4 and 9). A concern ("I would worry about X") is your reading of the system:
 show it in chat, labelled "Worth confirming (my reading, not a fact about the team)", with the observation it rests on cited. Where two sources disagree it becomes a finding, where there is a gap it becomes a question on `kb/open-questions.md`, and it never becomes a statement in a page.
 Speak as someone asking, never as a team member ("we", "our"), and never invent the person's background or opinions.
 
 ## Work artifacts: what you may write in `work/`
 
 People own intent and decisions; you produce detail and check it. The point of every rule here is that a person's reading gets shorter and their decision clearer.
-The stages, kinds, tiers and budgets are in `WORKING-AGREEMENT.md`; the kinds and their required sections are in the `lifecycle` block of `atlas.config.yaml` (engine defaults if absent).
+The stages, kinds, tiers and budgets are in `WORKING-AGREEMENT.md`; the kinds and their required sections are in the `lifecycle` block of `aik.config.yaml` (engine defaults if absent).
 Create artifacts with `node scripts/work.mjs new <kind> <ID> --owner "Name"`, and check them with `node scripts/lint-work.mjs` (`lint-kb` runs it too).
 
 - **Size.** `node scripts/work.mjs list` shows each artifact's words against its budget. An artifact has the sections its kind lists and stays near its word budget (about 300 words for an artifact a person owns, 600 for a brief). Budgets warn rather than block;
   go over only with a stated `budget_reason`. Do not add background, vision, risks or stakeholders sections nobody asked for. Link to the parent and to `kb/` pages; never repeat them.
-- **Slimming a long original** (`/atlas-shape`): the artifact sets `derived_from: <source id>` and **every line cites the original with a verbatim quote**, exactly as a `kb/` page does. Do not add a requirement, reword a rule into something stronger,
+- **Slimming a long original** (`/aik-shape`): the artifact sets `derived_from: <source id>` and **every line cites the original with a verbatim quote**, exactly as a `kb/` page does. Do not add a requirement, reword a rule into something stronger,
   or fill a gap. A point that is unclear or contradictory becomes an open question for the owner. Then run `node scripts/left-out.mjs`: it lists, mechanically, every block of the original the artifact does not cite, and a second agent checks that nothing
   that changes behaviour, scope or acceptance was dropped.
-- **Briefs** (`/atlas-brief`) are generated per role when someone picks the work up. "What exists today" is cited and linted exactly like a `kb/` page. "Proposed" is visibly your proposal: it is not fact, never flows into `kb/`, and the owner decides what is used.
+- **Briefs** (`/aik-brief`) are generated per role when someone picks the work up. "What exists today" is cited and linted exactly like a `kb/` page. "Proposed" is visibly your proposal: it is not fact, never flows into `kb/`, and the owner decides what is used.
   This is the only place in the repository where you may state something no source says, and only under that label.
 - **Tiers** (small, medium, high) guide how much a change needs; they do not gate it. Propose a tier with the reasons from the sources (what changes, and which trigger in the working agreement it matches) and let a person confirm it. High calls for a design note.
 - **Outcomes** (`outcome`) may cite only reports that have been ingested. With none, the result is an open question, never an estimate.
@@ -192,7 +192,7 @@ The page's `evidence:` frontmatter field is `verified` or `documented-only` (and
 
 Readability is the main requirement. A reader should get what they need in about five minutes.
 
-- Frontmatter first (schema: `.atlas/schema/frontmatter.schema.json`; templates in `templates/`), then the title, then the generated review banner (do not write it; run `node scripts/sync-status.mjs`),
+- Frontmatter first (schema: `.aik/schema/frontmatter.schema.json`; templates in `templates/`), then the title, then the generated review banner (do not write it; run `node scripts/sync-status.mjs`),
   then a one-line summary at the top of the body.
 - Plain language. Link terms to `kb/glossary.md` on first use. Explain, do not list everything you found.
 - Keep the body clean: footnote markers in the text, the definitions in an `## Evidence` section at the bottom.

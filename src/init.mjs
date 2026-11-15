@@ -1,4 +1,4 @@
-// atlas init: create a workspace from workspace-template/ plus the engine-managed files.
+// aik init: create a workspace from workspace-template/ plus the engine-managed files.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -10,7 +10,7 @@ import { recordPlaceholders } from './placeholders.mjs';
 import { recordRendered } from './readme.mjs';
 
 function defaultTeam(name) {
-  const base = name.replace(/-atlas$/, '');
+  const base = name.replace(/-aik$/, '');
   return base.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
@@ -32,7 +32,7 @@ export function initWorkspace(name, targetArg, { team, git = true, engineRoot = 
   const target = path.resolve(targetArg ?? name);
   if (fs.existsSync(target)) {
     if (!fs.statSync(target).isDirectory()) throw new Error(`${target} exists and is not a directory`);
-    if (fs.readdirSync(target).length > 0) throw new Error(`${target} is not empty. Init only creates new workspaces; use \`atlas upgrade\` for an existing one.`);
+    if (fs.readdirSync(target).length > 0) throw new Error(`${target} is not empty. Init only creates new workspaces; use \`aik upgrade\` for an existing one.`);
   }
   fs.mkdirSync(target, { recursive: true });
 

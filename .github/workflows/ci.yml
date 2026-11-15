@@ -33,7 +33,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/demo" "$RUNNER_TEMP/pebble-api"
           node examples/make-pebble-api.mjs "$RUNNER_TEMP/pebble-api"
           cp -R examples/demo-workspace "$RUNNER_TEMP/demo"
-          printf 'repo_paths:\n  pebble-api: %s\n' "$RUNNER_TEMP/pebble-api" > "$RUNNER_TEMP/demo/.atlas/local.yaml"
+          printf 'repo_paths:\n  pebble-api: %s\n' "$RUNNER_TEMP/pebble-api" > "$RUNNER_TEMP/demo/.aik/local.yaml"
           node "$RUNNER_TEMP/demo/scripts/lint-kb.mjs" --workspace "$RUNNER_TEMP/demo" --require-checked
       - name: Demo workspace builds into a site that hangs together (default template, then a team-supplied one)
         run: |

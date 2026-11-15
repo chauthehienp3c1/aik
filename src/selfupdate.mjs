@@ -1,10 +1,10 @@
-// atlas self-update: move the installed engine (a git checkout in $ATLAS_HOME/engine) to a release tag.
-// It touches only that checkout and the global /atlas skill. It never touches a workspace: that is `atlas upgrade`.
+// aik self-update: move the installed engine (a git checkout in $AIK_HOME/engine) to a release tag.
+// It touches only that checkout and the global /aik skill. It never touches a workspace: that is `aik upgrade`.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ENGINE_ROOT, engineInfo, compareVersions } from './managed.mjs';
-import { atlasHome, installGlobalSkill, describeWorkspaces } from './home.mjs';
+import { aikHome, installGlobalSkill, describeWorkspaces } from './home.mjs';
 
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 const ANY_TAG = /^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/;
@@ -33,11 +33,11 @@ function fetchTags(root) {
   throw new Error(`Could not fetch releases from the engine's remote:\n  ${scrub(r.stderr).trim().split('\n').join('\n  ')}\nIf the engine repository is private, log in with \`gh auth login\` and try again.`);
 }
 
-export function selfUpdate({ to, check = false, log = console.log, engineRoot = ENGINE_ROOT, home = atlasHome() } = {}) {
+export function selfUpdate({ to, check = false, log = console.log, engineRoot = ENGINE_ROOT, home = aikHome() } = {}) {
   const root = fs.realpathSync(engineRoot);
   const installed = path.join(fs.existsSync(home) ? fs.realpathSync(home) : home, 'engine');
   if (root !== installed) {
-    throw new Error(`This engine is at ${root}, not in the atlas home (${installed}), so self-update will not touch it. If it is a clone you manage yourself, update it with git (git fetch --tags; git checkout vX.Y.Z).`);
+    throw new Error(`This engine is at ${root}, not in the aik home (${installed}), so self-update will not touch it. If it is a clone you manage yourself, update it with git (git fetch --tags; git checkout vX.Y.Z).`);
   }
   if (!fs.existsSync(path.join(root, '.git'))) throw new Error(`${root} is not a git checkout; run the installer again.`);
   if (to !== undefined && !ANY_TAG.test(to)) throw new Error(`--to takes a release tag like v0.4.0, not "${to}"`);
@@ -60,28 +60,28 @@ export function selfUpdate({ to, check = false, log = console.log, engineRoot = 
 
   const targetVersion = target.slice(1);
   const cmp = compareVersions(targetVersion, current);
-  if (cmp === 0) { log(`atlas is already at ${current}.`); return { changed: false, from: current, to: current }; }
-  if (cmp < 0 && !to) { log(`atlas is at ${current}, which is newer than the latest release (${target}); nothing to do.`); return { changed: false, from: current, to: current }; }
-  if (check) { log(`atlas ${current} is installed; ${target} is available. Run \`atlas self-update\` to move to it.`); return { changed: false, from: current, to: targetVersion, available: true }; }
+  if (cmp === 0) { log(`aik is already at ${current}.`); return { changed: false, from: current, to: current }; }
+  if (cmp < 0 && !to) { log(`aik is at ${current}, which is newer than the latest release (${target}); nothing to do.`); return { changed: false, from: current, to: current }; }
+  if (check) { log(`aik ${current} is installed; ${target} is available. Run \`aik self-update\` to move to it.`); return { changed: false, from: current, to: targetVersion, available: true }; }
   if (cmp < 0) log(`note: ${target} is older than the installed ${current}. A workspace already upgraded past ${targetVersion} will refuse to use it.`);
 
   const co = git(['checkout', '--quiet', '--detach', `refs/tags/${target}`], root);
   if (co.status !== 0) throw new Error(`git checkout of ${target} failed:\n  ${scrub(co.stderr).trim()}`);
   const now = engineInfo(root).version;
   if (now !== targetVersion) log(`warning: the ${target} checkout reports version ${now}`);
-  log(`atlas ${current} -> ${now}`);
+  log(`aik ${current} -> ${now}`);
 
   const skill = installGlobalSkill(root);
-  if (skill === 'foreign') log('note: ~/.cursor/skills/atlas exists and is not the atlas skill, so it was left alone (/atlas will not be available).');
-  else if (skill !== 'unchanged') log(`The /atlas Cursor skill was ${skill}.`);
+  if (skill === 'foreign') log('note: ~/.cursor/skills/aik exists and is not the aik skill, so it was left alone (/aik will not be available).');
+  else if (skill !== 'unchanged') log(`The /aik Cursor skill was ${skill}.`);
 
   let behind = [];
   try { behind = describeWorkspaces(home).filter((w) => w.state === 'ok' && compareVersions(w.pinned, now) < 0); } catch { /* the record is optional */ }
   if (behind.length) {
-    log('Workspaces on this machine that are on an older engine (each moves with `atlas upgrade <folder>`, then a pull request):');
+    log('Workspaces on this machine that are on an older engine (each moves with `aik upgrade <folder>`, then a pull request):');
     for (const w of behind) log(`  ${w.name}  ${w.path}  (engine ${w.pinned})`);
   } else {
-    log('To bring a workspace up to this engine: `atlas upgrade <folder>`, review the diff, open a pull request.');
+    log('To bring a workspace up to this engine: `aik upgrade <folder>`, review the diff, open a pull request.');
   }
   return { changed: true, from: current, to: now };
 }

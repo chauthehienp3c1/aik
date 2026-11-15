@@ -11,6 +11,6 @@ status: placeholder
 
 This page will hold: the team's vocabulary, one line per term.
 
-**Filled in by:** `/atlas-onboard` (stage 2) starts it; `/atlas-ask` adds terms as they come up.
+**Filled in by:** `/aik-onboard` (stage 2) starts it; `/aik-ask` adds terms as they come up.
 
-When you fill it in: replace this text, remove `status: placeholder` from the frontmatter, add `sources`, `verified_at` and `evidence`, and cite a source for every statement (see `templates/page.md`). No sources registered yet? Ingest them first (`/atlas-ingest`); do not write a page from general knowledge.
+When you fill it in: replace this text, remove `status: placeholder` from the frontmatter, add `sources`, `verified_at` and `evidence`, and cite a source for every statement (see `templates/page.md`). No sources registered yet? Ingest them first (`/aik-ingest`); do not write a page from general knowledge.

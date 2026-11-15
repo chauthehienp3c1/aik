@@ -23,7 +23,7 @@ it has exactly one result for every item, and every verdict is "supported".
 With --completeness (slim work artifacts): the report must judge every uncited block of the original, with a note on
 each, and none may be "missing" (resolve a missing block by adding it to the artifact, cited, or by the owner deciding it is
 out of scope; then rebuild the packet and check again). Records completeness_check.
-The writer of a page must not verify it: run the verifier as a separate agent (see the atlas-verify skill).`);
+The writer of a page must not verify it: run the verifier as a separate agent (see the aik-verify skill).`);
 
 const VERDICTS = ['supported', 'partly supported', 'not supported'];
 

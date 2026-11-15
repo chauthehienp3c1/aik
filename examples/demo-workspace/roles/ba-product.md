@@ -10,4 +10,4 @@
 6. [doc-vs-code](../kb/doc-vs-code.md) - Where requirements and implementation differ
 7. [open-questions](../kb/open-questions.md) - Questions for stakeholders
 
-> The pages above are placeholders until someone fills them in: run `/atlas-onboard` with the role "BA / product". This reading path is the team's to edit: reorder it, add links, and note what matters for this role on this team.
+> The pages above are placeholders until someone fills them in: run `/aik-onboard` with the role "BA / product". This reading path is the team's to edit: reorder it, add links, and note what matters for this role on this team.

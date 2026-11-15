@@ -5,21 +5,21 @@ Four steps. Run them on a machine that has the team's code clones.
 1. **Sync**
 
    ```bash
-   atlas sync
+   aik sync
    ```
 
    It brings each source up to date where it can, then lists the pages that leaves out of date.
 2. **Export again** each source it says it could not refresh (Confluence, OneDrive, a recording). Save it in `sources/exports/` under the same name, then:
 
    ```bash
-   atlas ingest folder
+   aik ingest folder
    ```
 
    Then run step 1 again.
 3. **Re-check the pages.** In Cursor chat (not the terminal):
 
    ```text
-   /atlas-refresh
+   /aik-refresh
    ```
 
    It re-checks the pages listed, and only those.
@@ -46,7 +46,7 @@ A GitHub workflow runs the same report each week and opens an issue when pages n
 
 ## When something looks wrong
 
-- **A source changed and its reliability went back to `unverified`.** Intended: `/atlas-ingest` spot-checks it again.
-- **`lint-kb` now fails on a page.** The page quotes text from the old version of a source. `/atlas-refresh` re-cites it; if the statement is no longer supported, it is removed or becomes a question.
-- **"no clone of this repo on this machine".** `atlas ingest locate <id> <path-to-clone>`.
+- **A source changed and its reliability went back to `unverified`.** Intended: `/aik-ingest` spot-checks it again.
+- **`lint-kb` now fails on a page.** The page quotes text from the old version of a source. `/aik-refresh` re-cites it; if the statement is no longer supported, it is removed or becomes a question.
+- **"no clone of this repo on this machine".** `aik ingest locate <id> <path-to-clone>`.
 - **A page you edited by hand.** Refresh re-checks it like any other page: citations decide, not who wrote it.

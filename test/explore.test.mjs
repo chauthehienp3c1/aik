@@ -1,5 +1,5 @@
-// /atlas-explore: the script that remembers where a person is and lists what is worth asking about, the CLI verb, what
-// `atlas status` suggests and when, that the progress file never reaches git, and that upgrade delivers the skill to an
+// /aik-explore: the script that remembers where a person is and lists what is worth asking about, the CLI verb, what
+// `aik status` suggests and when, that the progress file never reaches git, and that upgrade delivers the skill to an
 // existing workspace without touching what the team owns. (The skill itself is instructions for an agent: see docs/status.md
 // for what was and was not run with one.)
 import test from 'node:test';
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { atlas, node, tmp, write, readFile, copyDemo, copyDemoWithClone, ROOT, pebbleClone } from './helpers.mjs';
+import { aik, node, tmp, write, readFile, copyDemo, copyDemoWithClone, ROOT, pebbleClone } from './helpers.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { loadExplore, saveExplore, emptyState, addQuestion, LIMITS } from '../engine/scripts/lib/explore-state.mjs';
 
@@ -16,26 +16,26 @@ const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8', en
 
 function initWs(name = 'team-x') {
   const dir = path.join(tmp(), name);
-  const r = atlas(['init', name, dir, '--team', 'Team X']);
+  const r = aik(['init', name, dir, '--team', 'Team X']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return dir;
 }
-const exp = (ws, ...args) => atlas(['explore', ...args], { cwd: ws });
+const exp = (ws, ...args) => aik(['explore', ...args], { cwd: ws });
 const ok = (r, what = '') => { assert.equal(r.status, 0, `${what}\n${r.stdout}${r.stderr}`); return r.stdout; };
 const refused = (r, re) => { assert.equal(r.status, 1, r.stdout + r.stderr); assert.match(r.stderr, re); };
 const add = (ws, n, extra = []) => exp(ws, 'add', '--topic', 'Boundaries', '--ask', `Why does the queue exist ${n}?`, '--why', 'The draft and the code disagree', '--basis', 'F-0004', ...extra);
-const stateFile = (ws) => path.join(ws, '.atlas', 'explore', 'state.yaml');
-const lockOf = (ws) => JSON.parse(readFile(path.join(ws, '.atlas/engine.lock.json')));
+const stateFile = (ws) => path.join(ws, '.aik', 'explore', 'state.yaml');
+const lockOf = (ws) => JSON.parse(readFile(path.join(ws, '.aik/engine.lock.json')));
 
 // ---- the verb and the script ----------------------------------------------------------------------------------------
 
 test('explore is a verb, listed in help in the catch-up group, and the workspace carries the script and the skill', () => {
-  const help = atlas(['help']).stdout;
-  assert.match(help, /CATCH UP[\s\S]*\/atlas-explore[\s\S]*KEEP CURRENT/);
+  const help = aik(['help']).stdout;
+  assert.match(help, /CATCH UP[\s\S]*\/aik-explore[\s\S]*KEEP CURRENT/);
   const ws = initWs();
-  for (const f of ['scripts/explore.mjs', 'scripts/lib/explore-state.mjs', '.cursor/skills/atlas-explore/SKILL.md']) assert.ok(fs.existsSync(path.join(ws, f)), f);
+  for (const f of ['scripts/explore.mjs', 'scripts/lib/explore-state.mjs', '.cursor/skills/aik-explore/SKILL.md']) assert.ok(fs.existsSync(path.join(ws, f)), f);
   assert.match(ok(exp(ws, 'status')), /no role recorded yet, guided[\s\S]*No agenda yet\./);
-  assert.match(ok(exp(ws, '--help')), /node scripts\/explore\.mjs|atlas explore/);
+  assert.match(ok(exp(ws, '--help')), /node scripts\/explore\.mjs|aik explore/);
   refused(exp(ws, 'nonsense'), /unknown command/);
 });
 
@@ -43,7 +43,7 @@ test('the role is recorded once (onboarding does it), kept as typed, and a bad r
   const ws = initWs();
   assert.match(ok(exp(ws, 'role', 'solution-designer', '--first-task', 'Design the notification hand-off')), /Recorded role solution-designer and your first task/);
   assert.match(ok(exp(ws, 'status')), /role solution-designer, guided\n {2}First task: Design the notification hand-off/);
-  assert.match(ok(exp(ws, 'role', 'data-analyst')), /not in roles: of atlas\.config\.yaml/);
+  assert.match(ok(exp(ws, 'role', 'data-analyst')), /not in roles: of aik\.config\.yaml/);
   assert.match(readFile(stateFile(ws)), /first_task: Design the notification hand-off/, 'a role change keeps the first task');
   refused(exp(ws, 'role', 'Solution Designer'), /not a role id/);
   refused(exp(ws, 'role', '../x'), /not a role id/);
@@ -55,7 +55,7 @@ test('the role is recorded once (onboarding does it), kept as typed, and a bad r
 test('with no sources registered it adds and lists nothing: there is nothing about this team to ask', () => {
   const ws = initWs();
   ok(exp(ws, 'role', 'developer'));
-  refused(exp(ws, 'candidates'), /no sources are registered.*atlas ingest folder/);
+  refused(exp(ws, 'candidates'), /no sources are registered.*aik ingest folder/);
   refused(add(ws, 1), /no sources are registered/);
   assert.ok(!/q1/.test(readFile(stateFile(ws))));
 });
@@ -109,7 +109,7 @@ test('add: a question ends with ?, stays short, names something real in this tea
   refused(exp(ws, 'add', ...base, '--ask', 'Why?', '--basis', 'F-0004', '--from', 'q9'), /no question q9/);
   // where a question that two sources disagree on is marked covered: the finding itself, not a page that merely lists it
   ok(exp(ws, 'mark', 'q2', 'covered', '--page', 'findings/F-0004.md'));
-  refused(exp(ws, 'mark', 'q2', 'covered', '--page', 'findings/../atlas.config.yaml'), /page under kb\//);
+  refused(exp(ws, 'mark', 'q2', 'covered', '--page', 'findings/../aik.config.yaml'), /page under kb\//);
   refused(exp(ws, 'mark', 'q2', 'covered', '--page', 'findings/F-0099.md'), /does not exist/);
 });
 
@@ -141,7 +141,7 @@ test('mark and move: covered points at a real kb page, never holds an answer, an
   for (let i = 1; i <= 3; i++) ok(add(ws, i));
   refused(exp(ws, 'mark', 'q1', 'covered'), /needs --page/);
   refused(exp(ws, 'mark', 'q1', 'covered', '--page', 'kb/system/nothing.md'), /does not exist/);
-  refused(exp(ws, 'mark', 'q1', 'covered', '--page', 'kb/../atlas.config.yaml'), /page under kb\//);
+  refused(exp(ws, 'mark', 'q1', 'covered', '--page', 'kb/../aik.config.yaml'), /page under kb\//);
   refused(exp(ws, 'mark', 'q1', 'covered', '--page', '/etc/passwd'), /page under kb\//);
   refused(exp(ws, 'mark', 'q9', 'skipped'), /no question q9/);
   refused(exp(ws, 'mark', 'q1', 'done'), /status is one of/);
@@ -176,21 +176,21 @@ test('the progress file round-trips awkward text and a hand edit that breaks it 
   refused(exp(ws, 'status'), /state\.yaml: q1 has status "maybe"/);
   fs.writeFileSync(stateFile(ws), readFile(stateFile(ws)).replace('status: maybe', 'status: covered'));
   refused(exp(ws, 'status'), /q1 is covered but names no page/);
-  // atlas status does not trip over it either
-  assert.equal(atlas(['status'], { cwd: ws }).status, 0);
+  // aik status does not trip over it either
+  assert.equal(aik(['status'], { cwd: ws }).status, 0);
 });
 
 test('check: a digest over its word budget and a page that moved are both reported (exit 2)', () => {
   const ws = copyDemoWithClone();
   ok(exp(ws, 'role', 'developer'));
   assert.match(ok(exp(ws, 'check')), /No digest saved yet/);
-  write(path.join(ws, '.atlas/explore/digest.md'), 'word '.repeat(LIMITS.digestWords));
+  write(path.join(ws, '.aik/explore/digest.md'), 'word '.repeat(LIMITS.digestWords));
   assert.match(ok(exp(ws, 'check')), /350 words \(budget 350\)/);
-  write(path.join(ws, '.atlas/explore/digest.md'), 'word '.repeat(LIMITS.digestWords + 1));
+  write(path.join(ws, '.aik/explore/digest.md'), 'word '.repeat(LIMITS.digestWords + 1));
   const r = exp(ws, 'check');
   assert.equal(r.status, 2);
   assert.match(r.stdout, /351 words; the budget is 350/);
-  fs.rmSync(path.join(ws, '.atlas/explore/digest.md'));
+  fs.rmSync(path.join(ws, '.aik/explore/digest.md'));
   ok(add(ws, 1));
   ok(exp(ws, 'mark', 'q1', 'covered', '--page', 'kb/system/map.md'));
   fs.renameSync(path.join(ws, 'kb/system/map.md'), path.join(ws, 'kb/system/map2.md'));
@@ -199,95 +199,95 @@ test('check: a digest over its word budget and a page that moved are both report
   assert.match(moved.stdout, /q1: kb\/system\/map\.md no longer exists/);
 });
 
-// ---- atlas status ----------------------------------------------------------------------------------------------------
+// ---- aik status ----------------------------------------------------------------------------------------------------
 
-const status = (ws) => ok(atlas(['status'], { cwd: ws }));
+const status = (ws) => ok(aik(['status'], { cwd: ws }));
 
-test('status suggests /atlas-explore only once sources AND an orientation exist, and nothing is stale', () => {
+test('status suggests /aik-explore only once sources AND an orientation exist, and nothing is stale', () => {
   const ws = initWs();
-  assert.doesNotMatch(status(ws), /atlas-explore/, 'nothing brought in');
+  assert.doesNotMatch(status(ws), /aik-explore/, 'nothing brought in');
   write(path.join(ws, 'sources', 'exports', 'design.md'), '# Design\n\nThe service has a queue.\n');
-  assert.doesNotMatch(status(ws), /atlas-explore/, 'material waiting to be imported');
-  ok(atlas(['ingest', 'folder'], { cwd: ws }));
-  assert.doesNotMatch(status(ws), /atlas-explore/, 'sources, but no page written');
-  assert.match(status(ws), /Next, in Cursor chat \(not the terminal\): \/atlas-onboard/);
+  assert.doesNotMatch(status(ws), /aik-explore/, 'material waiting to be imported');
+  ok(aik(['ingest', 'folder'], { cwd: ws }));
+  assert.doesNotMatch(status(ws), /aik-explore/, 'sources, but no page written');
+  assert.match(status(ws), /Next, in Cursor chat \(not the terminal\): \/aik-onboard/);
   // a page is written but the orientation is still a placeholder: onboarding, not explore
   write(path.join(ws, 'kb', 'glossary.md'), '---\ntitle: Glossary\nsummary: Terms.\nroles: [all]\nkind: reference\n---\n\n# Glossary\n\nA term.\n');
-  assert.doesNotMatch(status(ws), /atlas-explore/);
+  assert.doesNotMatch(status(ws), /aik-explore/);
   assert.match(status(ws), /orientation page is still a placeholder/);
 });
 
 test('status on the demo with its clone: refresh comes first; once nothing is stale, explore is the next step', () => {
   const ws = copyDemoWithClone();
-  assert.match(status(ws), /Next: atlas sync/);
-  assert.doesNotMatch(status(ws), /Next, in Cursor chat \(not the terminal\): \/atlas-explore/);
+  assert.match(status(ws), /Next: aik sync/);
+  assert.doesNotMatch(status(ws), /Next, in Cursor chat \(not the terminal\): \/aik-explore/);
   // make the one stale page current
-  const clone = readFile(path.join(ws, '.atlas', 'local.yaml')).match(/pebble-api: (.+)/)[1].trim();
+  const clone = readFile(path.join(ws, '.aik', 'local.yaml')).match(/pebble-api: (.+)/)[1].trim();
   const sha = spawnSync('git', ['-C', clone, 'rev-parse', '--short=7', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
   const flow = path.join(ws, 'kb', 'flows', 'place-order.md');
   fs.writeFileSync(flow, readFile(flow).replace(/commit: [0-9a-f]{7,}/, `commit: ${sha}`));
   let r = status(ws);
   assert.match(r, /You are here: Pages exist and nothing is out of date\./);
-  assert.match(r, /Next, in Cursor chat \(not the terminal\): \/atlas-explore\n {2}Not sure what to ask\?/);
+  assert.match(r, /Next, in Cursor chat \(not the terminal\): \/aik-explore\n {2}Not sure what to ask\?/);
   assert.doesNotMatch(r, /Explore {6}/, 'no progress line before anyone started');
   // onboarding recorded a role, nothing more: still not started
   ok(exp(ws, 'role', 'solution-designer'));
-  assert.match(status(ws), /Next, in Cursor chat \(not the terminal\): \/atlas-explore/);
+  assert.match(status(ws), /Next, in Cursor chat \(not the terminal\): \/aik-explore/);
   // an agenda is under way
   for (let i = 1; i <= 4; i++) ok(add(ws, i));
   ok(exp(ws, 'mark', 'q1', 'covered', '--page', 'kb/system/map.md'));
   ok(exp(ws, 'mark', 'q2', 'unanswered'));
   r = status(ws);
   assert.match(r, /Explore {6}2 of 4 questions dealt with \(yours, not shared\)/);
-  assert.match(r, /You are here: You are partway through \/atlas-explore: 2 of 4 questions dealt with\./);
-  assert.match(r, /Next, in Cursor chat \(not the terminal\): \/atlas-explore\n {2}It picks up where you left off\./);
-  // finished: back to the reading path and /atlas-ask
+  assert.match(r, /You are here: You are partway through \/aik-explore: 2 of 4 questions dealt with\./);
+  assert.match(r, /Next, in Cursor chat \(not the terminal\): \/aik-explore\n {2}It picks up where you left off\./);
+  // finished: back to the reading path and /aik-ask
   ok(exp(ws, 'mark', 'q3', 'skipped'));
   ok(exp(ws, 'mark', 'q4', 'skipped'));
   r = status(ws);
-  assert.doesNotMatch(r, /Next, in Cursor chat \(not the terminal\): \/atlas-explore/);
+  assert.doesNotMatch(r, /Next, in Cursor chat \(not the terminal\): \/aik-explore/);
   assert.match(r, /Next: open roles\/<your role>\.md/);
 });
 
 test('status stays read-only: it never creates the progress file', () => {
   const ws = copyDemoWithClone();
   status(ws);
-  assert.ok(!fs.existsSync(path.join(ws, '.atlas', 'explore')));
+  assert.ok(!fs.existsSync(path.join(ws, '.aik', 'explore')));
 });
 
 // ---- the progress file stays out of git --------------------------------------------------------------------------------
 
 test('a new workspace ignores the progress folder: git never offers it', () => {
   const ws = initWs();
-  assert.match(readFile(path.join(ws, '.gitignore')), /^\.atlas\/explore\/$/m);
+  assert.match(readFile(path.join(ws, '.gitignore')), /^\.aik\/explore\/$/m);
   ok(exp(ws, 'role', 'developer', '--first-task', 'Fix the retry'));
-  write(path.join(ws, '.atlas/explore/digest.md'), 'a digest\n');
+  write(path.join(ws, '.aik/explore/digest.md'), 'a digest\n');
   assert.ok(fs.existsSync(stateFile(ws)));
-  assert.equal(git(ws, 'check-ignore', '-q', '.atlas/explore/state.yaml').status, 0);
-  assert.doesNotMatch(git(ws, 'status', '--porcelain', '--untracked-files=all').stdout, /\.atlas\/explore/);
+  assert.equal(git(ws, 'check-ignore', '-q', '.aik/explore/state.yaml').status, 0);
+  assert.doesNotMatch(git(ws, 'status', '--porcelain', '--untracked-files=all').stdout, /\.aik\/explore/);
   git(ws, 'add', '-A');
-  assert.doesNotMatch(git(ws, 'ls-files').stdout, /\.atlas\/explore\//);
+  assert.doesNotMatch(git(ws, 'ls-files').stdout, /\.aik\/explore\//);
 });
 
 test('a workspace made before 0.7.0 does not list it in .gitignore: the clone ignores it itself, once, and .gitignore stays the team\'s', () => {
   const ws = initWs();
-  const gi = readFile(path.join(ws, '.gitignore')).replace(/# Where one person[^\n]*\n\.atlas\/explore\/\n\n/, '');
+  const gi = readFile(path.join(ws, '.gitignore')).replace(/# Where one person[^\n]*\n\.aik\/explore\/\n\n/, '');
   assert.doesNotMatch(gi, /explore/);
   fs.writeFileSync(path.join(ws, '.gitignore'), gi);
   const r = exp(ws, 'role', 'developer');
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stderr, /your \.gitignore does not list \.atlas\/explore\/, so this clone now ignores it/);
+  assert.match(r.stderr, /your \.gitignore does not list \.aik\/explore\/, so this clone now ignores it/);
   assert.equal(readFile(path.join(ws, '.gitignore')), gi, 'the team\'s .gitignore is untouched');
-  assert.equal(git(ws, 'check-ignore', '-q', '.atlas/explore/state.yaml').status, 0);
-  assert.doesNotMatch(git(ws, 'status', '--porcelain', '--untracked-files=all').stdout, /\.atlas\/explore/);
+  assert.equal(git(ws, 'check-ignore', '-q', '.aik/explore/state.yaml').status, 0);
+  assert.doesNotMatch(git(ws, 'status', '--porcelain', '--untracked-files=all').stdout, /\.aik\/explore/);
   ok(exp(ws, 'mode', 'unattended'));
   const exclude = readFile(path.join(ws, '.git', 'info', 'exclude'));
-  assert.equal(exclude.split('\n').filter((l) => l === '/.atlas/explore/').length, 1, 'added once');
+  assert.equal(exclude.split('\n').filter((l) => l === '/.aik/explore/').length, 1, 'added once');
 });
 
 test('without git (init --no-git) there is nothing to commit and nothing to guard', () => {
   const dir = path.join(tmp(), 'nogit');
-  ok(atlas(['init', 'nogit', dir, '--team', 'No Git', '--no-git']));
+  ok(aik(['init', 'nogit', dir, '--team', 'No Git', '--no-git']));
   assert.equal(exp(dir, 'role', 'qa').status, 0);
   assert.ok(fs.existsSync(stateFile(dir)));
 });
@@ -297,29 +297,29 @@ test('without git (init --no-git) there is nothing to commit and nothing to guar
 test('upgrading a 0.6.1 workspace delivers the skill and script, leaves everything the team owns alone, and changes no schema', async () => {
   const ws = initWs();
   // make it look like a workspace from before 0.7.0: none of the new engine files, none in the lock, no gitignore line
-  const gone = ['.cursor/skills/atlas-explore/SKILL.md', 'scripts/explore.mjs', 'scripts/lib/explore-state.mjs'];
+  const gone = ['.cursor/skills/aik-explore/SKILL.md', 'scripts/explore.mjs', 'scripts/lib/explore-state.mjs'];
   for (const f of gone) fs.rmSync(path.join(ws, f));
-  fs.rmdirSync(path.join(ws, '.cursor/skills/atlas-explore'));
+  fs.rmdirSync(path.join(ws, '.cursor/skills/aik-explore'));
   const lock = lockOf(ws);
   for (const f of gone) delete lock.files[f];
-  fs.writeFileSync(path.join(ws, '.atlas/engine.lock.json'), JSON.stringify(lock, null, 2) + '\n');
+  fs.writeFileSync(path.join(ws, '.aik/engine.lock.json'), JSON.stringify(lock, null, 2) + '\n');
   // the team's own content, edited
   const team = {
     'kb/orientation.md': '---\ntitle: Orientation\nsummary: Mine.\nroles: [all]\nkind: overview\n---\n\n# Orientation\n\nTEAM EDIT\n',
     'roles/developer.md': '# Developer\n\nTEAM ROLE EDIT\n',
-    '.gitignore': 'node_modules/\nsources/exports/*\n.atlas/local.yaml\n',
+    '.gitignore': 'node_modules/\nsources/exports/*\n.aik/local.yaml\n',
     'CHANGELOG.md': '# Changelog\n\nTEAM CHANGELOG\n',
     'work/README.md': 'TEAM WORK\n',
   };
   for (const [f, text] of Object.entries(team)) write(path.join(ws, f), text);
-  const cfgBefore = readFile(path.join(ws, 'atlas.config.yaml'));
+  const cfgBefore = readFile(path.join(ws, 'aik.config.yaml'));
   // a person's progress file (git-ignored) is not the engine's either
-  write(path.join(ws, '.atlas/explore/state.yaml'), '# mine\nrole: developer\n');
+  write(path.join(ws, '.aik/explore/state.yaml'), '# mine\nrole: developer\n');
 
-  fs.writeFileSync(path.join(ws, 'atlas.config.yaml'), cfgBefore.replace(/engine_version: "[^"]+"/, 'engine_version: "0.6.1"'));
+  fs.writeFileSync(path.join(ws, 'aik.config.yaml'), cfgBefore.replace(/engine_version: "[^"]+"/, 'engine_version: "0.6.1"'));
   const old = lockOf(ws);
   old.engine_version = '0.6.1';
-  fs.writeFileSync(path.join(ws, '.atlas/engine.lock.json'), JSON.stringify(old, null, 2) + '\n');
+  fs.writeFileSync(path.join(ws, '.aik/engine.lock.json'), JSON.stringify(old, null, 2) + '\n');
 
   const logs = [];
   const r = await upgradeWorkspace(ws, { log: (m) => logs.push(m) });
@@ -327,17 +327,17 @@ test('upgrading a 0.6.1 workspace delivers the skill and script, leaves everythi
   assert.match(logs.join('\n'), /schema 3 -> 3/);
   assert.deepEqual(r.plan.add.sort(), [...gone].sort());
   for (const f of gone) assert.ok(fs.existsSync(path.join(ws, f)), f);
-  assert.ok(Object.keys(lockOf(ws).files).includes('.cursor/skills/atlas-explore/SKILL.md'));
+  assert.ok(Object.keys(lockOf(ws).files).includes('.cursor/skills/aik-explore/SKILL.md'));
   // (the one thing every upgrade does to a page is refresh its generated review banner; the team's words are untouched)
-  const unbannered = (s) => s.replace(/<!-- atlas:status[\s\S]*?<!-- \/atlas:status -->\n\n?/, '');
+  const unbannered = (s) => s.replace(/<!-- aik:status[\s\S]*?<!-- \/aik:status -->\n\n?/, '');
   for (const [f, text] of Object.entries(team)) assert.equal(unbannered(readFile(path.join(ws, f))), unbannered(text), `${f} is the team's and was not touched`);
-  assert.equal(readFile(path.join(ws, 'atlas.config.yaml')), cfgBefore, 'only the version line moved (and it is back to the engine\'s)');
+  assert.equal(readFile(path.join(ws, 'aik.config.yaml')), cfgBefore, 'only the version line moved (and it is back to the engine\'s)');
   assert.equal(readFile(stateFile(ws)), '# mine\nrole: developer\n');
-  assert.equal(fs.existsSync(path.join(ws, '.atlas/backup')), false, 'nothing of the team\'s was edited, so nothing needed a backup');
-  assert.equal(atlas(['upgrade', ws, '--check']).status, 0);
-  assert.equal(atlas(['doctor', ws, '--skip-tools']).status, 0);
+  assert.equal(fs.existsSync(path.join(ws, '.aik/backup')), false, 'nothing of the team\'s was edited, so nothing needed a backup');
+  assert.equal(aik(['upgrade', ws, '--check']).status, 0);
+  assert.equal(aik(['doctor', ws, '--skip-tools']).status, 0);
   // and the new verb works in the upgraded workspace, with the person's progress file guarded in this clone
   const s = exp(ws, 'role', 'developer');
   assert.equal(s.status, 0, s.stderr);
-  assert.equal(git(ws, 'check-ignore', '-q', '.atlas/explore/state.yaml').status, 0);
+  assert.equal(git(ws, 'check-ignore', '-q', '.aik/explore/state.yaml').status, 0);
 });

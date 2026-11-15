@@ -159,7 +159,7 @@ export function mermaidCliAvailable() {
 
 /** Full parse via the Mermaid CLI. Needs `mmdc` (and the headless browser it drives). */
 export function parseWithCli(text) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-mmd-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aik-mmd-'));
   try {
     const input = path.join(dir, 'in.mmd');
     fs.writeFileSync(input, text);

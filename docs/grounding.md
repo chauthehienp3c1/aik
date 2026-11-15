@@ -3,7 +3,7 @@
 **Nobody can guarantee that a language model never states something untrue, and this project does not claim to.** What 0.2.0 does is change the default from "the agent is asked to be careful" to three layers, each catching what the one before cannot, with the status of every page visible to the reader:
 
 1. **A script** (`lint-kb`, on every pull request) refuses statements that have no checkable source, or whose citation points at something that is not there.
-2. **A second agent** (`/atlas-verify`) that has seen only the page and the cited text judges whether each statement and each diagram element is actually supported.
+2. **A second agent** (`/aik-verify`) that has seen only the page and the cited text judges whether each statement and each diagram element is actually supported.
 3. **A person** (a teammate running `node scripts/review.mjs`) reads the page, spot-checks it, and the page then says who and when.
 
 A reader sees which of these a page has had in the banner under its title and in the index. An agent drafting a page never sets the third one.
@@ -12,7 +12,7 @@ A reader sees which of these a page has had in the banner under its title and in
 
 A page contains only what a registered source states, with a citation. Not the agent's reasoning, not what systems like this usually do, not a summary of its impressions. If the sources do not say it, the agent says so, and adds a question to `kb/open-questions.md` with a person to ask. Chat answers follow the same rule; general background (what a message queue is) is allowed only when marked as such and kept out of statements about the team's system. If nothing is registered, the skills write no page at all (`doctor --require-sources` is the gate). The full text is in `engine/AGENTS.md` ("Grounding").
 
-**Strict inference mode is on by default** (`grounding.inference: forbid` in `atlas.config.yaml`). A conclusion the agent drew rather than read ("it looks like X because of Y") cannot be a page statement; it becomes a question ("it looks like X because of Y; confirm with Z"). `label` mode allows statements labelled "Inferred", each still citing what it rests on. The linter enforces whichever mode is set.
+**Strict inference mode is on by default** (`grounding.inference: forbid` in `aik.config.yaml`). A conclusion the agent drew rather than read ("it looks like X because of Y") cannot be a page statement; it becomes a question ("it looks like X because of Y; confirm with Z"). `label` mode allows statements labelled "Inferred", each still citing what it rests on. The linter enforces whichever mode is set.
 
 ## Citation format
 
@@ -77,7 +77,7 @@ Quotes are at least 20 characters, compared after collapsing whitespace, and may
 |---|---|
 | The rules agents carry | `engine/AGENTS.md` |
 | The linter | `engine/scripts/lint-kb.mjs`; [docs/lint-kb.md](lint-kb.md) |
-| The second-agent skill and its brief | `engine/skills/atlas-verify/` |
+| The second-agent skill and its brief | `engine/skills/aik-verify/` |
 | Packet, stamp | `engine/scripts/verify-packet.mjs`, `verify-stamp.mjs` |
 | Banner and index status | `engine/scripts/sync-status.mjs`, `build-index.mjs` |
 | Human review | `engine/scripts/review.mjs` |

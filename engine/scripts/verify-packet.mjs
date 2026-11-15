@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Build the verification packet for one page: the statements, the cited source text for each, and the
 // diagram boxes and arrows with the statements that should back them. Handed to a second agent
-// (the atlas-verify skill) that has seen none of the writer's reasoning.
+// (the aik-verify skill) that has seen none of the writer's reasoning.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -12,14 +12,14 @@ import { cliUsage } from './lib/cli-hint.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/verify-packet.mjs <kb/page.md | work/ID/kind.md> [--completeness] [--workspace <dir>] [--out <file>]
 
-Writes .atlas/verify/<page>.packet.md (git-ignored) and prints its path. Fails, listing why, if the page has
+Writes .aik/verify/<page>.packet.md (git-ignored) and prints its path. Fails, listing why, if the page has
 uncited statements, malformed or unresolved citations (including code citations with no local clone registered
-in .atlas/local.yaml): a packet is only useful if the cited text can be shown.
+in .aik/local.yaml): a packet is only useful if the cited text can be shown.
   --completeness   for a slim work artifact (derived_from): build the packet that asks a second agent whether anything that
                    changes behaviour, scope or acceptance was dropped from the original (the blocks the artifact does not cite).`);
 
 export function packetPath(ws, pageRel, { completeness = false } = {}) {
-  return safeJoin(ws, '.atlas', 'verify', `${pageRel.replace(/^kb\//, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/-md$/, '')}${completeness ? '.completeness' : ''}.packet.md`);
+  return safeJoin(ws, '.aik', 'verify', `${pageRel.replace(/^kb\//, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/-md$/, '')}${completeness ? '.completeness' : ''}.packet.md`);
 }
 
 function main() {

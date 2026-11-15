@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// The mechanical half of /atlas-explore: remember where one person is, and list what is worth asking about.
+// The mechanical half of /aik-explore: remember where one person is, and list what is worth asking about.
 // It reads files and keeps a small progress file. It never writes a kb/ page, never answers a question and runs no model:
 // choosing and phrasing questions, and answering them from the sources, is the skill's work (and is checked there).
 //
 //   node scripts/explore.mjs status                        where you are (role, agenda, covered / skipped / still open)
-//   node scripts/explore.mjs role <role> [--first-task "..."]   record the role (/atlas-onboard does this, so you are not asked twice)
+//   node scripts/explore.mjs role <role> [--first-task "..."]   record the role (/aik-onboard does this, so you are not asked twice)
 //   node scripts/explore.mjs mode guided|unattended
 //   node scripts/explore.mjs candidates [--role <role>]    material to draw questions from: gaps, findings, recent activity
 //   node scripts/explore.mjs add --topic T --ask "...?" --why "..." --basis "..." [--from q3] [--own]
@@ -36,11 +36,11 @@ const USAGE = cliUsage(`Usage:
   node scripts/explore.mjs check
   node scripts/explore.mjs reset
 
-Progress is yours alone: .atlas/explore/ is git-ignored. It holds pointers to kb/ pages, never answers.
+Progress is yours alone: .aik/explore/ is git-ignored. It holds pointers to kb/ pages, never answers.
 Budgets it enforces: at most ${LIMITS.agenda} questions waiting (${LIMITS.ownExtra} more of your own), ${LIMITS.followUps} follow-ups per question, a question under ${LIMITS.ask} characters,
 a digest under ${LIMITS.digestWords} words. Exit status: 0 ok, 1 error or refused, 2 (check) a budget is exceeded.`);
 
-const GUIDE = '.cursor/skills/atlas-onboard/role-guides.md';
+const GUIDE = '.cursor/skills/aik-onboard/role-guides.md';
 const GUIDE_HEADING = { developer: 'Developer', 'tech-lead': 'Tech lead', 'ba-product': 'BA or product', designer: 'Designer', qa: 'QA', 'solution-designer': 'Solution designer' };
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const words = (t) => t.trim().split(/\s+/).filter(Boolean).length;
@@ -180,7 +180,7 @@ const markOf = { planned: 'to ask   ', covered: 'covered  ', unanswered: 'not in
 function renderStatus(s, cmd = 'explore') {
   const sm = summarize(s);
   const L = [];
-  L.push(`/atlas-explore progress (yours, not committed): ${s.role ? `role ${s.role}` : 'no role recorded yet'}, ${s.mode}`);
+  L.push(`/aik-explore progress (yours, not committed): ${s.role ? `role ${s.role}` : 'no role recorded yet'}, ${s.mode}`);
   if (s.first_task) L.push(`  First task: ${s.first_task}`);
   if (!sm.total) { L.push('  No agenda yet.'); return L.join('\n'); }
   L.push(`  ${sm.total} questions: ${sm.covered} covered, ${sm.unanswered} the sources do not answer, ${sm.skipped} skipped, ${sm.planned} still to ask`);
@@ -216,8 +216,8 @@ function main() {
       setRole(state, pos[0], v['first-task']);
       const roles = loadConfig(ws, { check: false }).roles ?? [];
       save();
-      console.log(`Recorded role ${pos[0]}${v['first-task'] ? ' and your first task' : ''} for /atlas-explore (kept on this machine only).`);
-      if (!roles.includes(pos[0])) console.log(`note: ${pos[0]} is not in roles: of atlas.config.yaml; /atlas-onboard adds a new role there and creates roles/${pos[0]}.md.`);
+      console.log(`Recorded role ${pos[0]}${v['first-task'] ? ' and your first task' : ''} for /aik-explore (kept on this machine only).`);
+      if (!roles.includes(pos[0])) console.log(`note: ${pos[0]} is not in roles: of aik.config.yaml; /aik-onboard adds a new role there and creates roles/${pos[0]}.md.`);
       return;
     }
     case 'mode': {

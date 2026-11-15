@@ -11,4 +11,4 @@
 7. [risks-and-debt](../kb/risks-and-debt.md) - Fragile areas and gotchas
 8. [current](../kb/current/overview.md) - What is in flight
 
-> The pages above are placeholders until someone fills them in: run `/atlas-onboard` with the role "Developer". This reading path is the team's to edit: reorder it, add links, and note what matters for this role on this team.
+> The pages above are placeholders until someone fills them in: run `/aik-onboard` with the role "Developer". This reading path is the team's to edit: reorder it, add links, and note what matters for this role on this team.

@@ -1,11 +1,11 @@
-// The one-time installer (install.sh), `atlas self-update`, the workspace record (`atlas list|add`) and the global /atlas skill.
+// The one-time installer (install.sh), `aik self-update`, the workspace record (`aik list|add`) and the global /aik skill.
 // Everything runs with a throwaway HOME and a local git repository standing in for GitHub. Nothing touches the real home directory.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, tmp, write, atlas } from './helpers.mjs';
+import { ROOT, tmp, write, aik } from './helpers.mjs';
 import { parse } from '../engine/scripts/lib/yaml-lite.mjs';
 import { splitFrontmatter } from '../engine/scripts/lib/frontmatter.mjs';
 
@@ -16,7 +16,7 @@ const gitc = (cwd, ...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'use
 
 /** A local git repository standing in for the GitHub one: the current engine tagged TAG, plus optional later releases. */
 function makeRemote(extraVersions = []) {
-  const dir = path.join(tmp('atlas-remote-'), 'team-atlas');
+  const dir = path.join(tmp('aik-remote-'), 'team-aik');
   fs.mkdirSync(dir, { recursive: true });
   for (const p of ['package.json', 'install.sh', 'bin', 'src', 'engine', 'global', 'workspace-template', 'docs']) {
     fs.cpSync(path.join(ROOT, p), path.join(dir, p), { recursive: true, filter: (s) => !s.includes('node_modules') });
@@ -36,20 +36,20 @@ function makeRemote(extraVersions = []) {
 }
 
 function home() {
-  const h = tmp('atlas-inst-home-');
-  return { h, env: { HOME: h, PATH: `${h}/.local/bin:${process.env.PATH}`, ATLAS_HOME: '', ATLAS_BIN_DIR: '', ATLAS_VERSION: '' } };
+  const h = tmp('aik-inst-home-');
+  return { h, env: { HOME: h, PATH: `${h}/.local/bin:${process.env.PATH}`, AIK_HOME: '', AIK_BIN_DIR: '', AIK_VERSION: '' } };
 }
 
 function install(env, args = [], shell = '/bin/bash') {
   const e = { ...process.env, ...env };
-  for (const k of ['ATLAS_HOME', 'ATLAS_BIN_DIR', 'ATLAS_VERSION']) if (e[k] === '') delete e[k];
+  for (const k of ['AIK_HOME', 'AIK_BIN_DIR', 'AIK_VERSION']) if (e[k] === '') delete e[k];
   const r = spawnSync(shell, [INSTALL, ...args], { encoding: 'utf8', env: e });
   return { status: r.status, out: r.stdout + r.stderr };
 }
 
-/** The atlas command inside a throwaway install. */
+/** The aik command inside a throwaway install. */
 function run(h, args, extraEnv = {}) {
-  return spawnSync(path.join(h, '.local', 'bin', 'atlas'), args, { encoding: 'utf8', cwd: h, env: { ...process.env, HOME: h, ATLAS_HOME: path.join(h, '.atlas'), ...extraEnv } });
+  return spawnSync(path.join(h, '.local', 'bin', 'aik'), args, { encoding: 'utf8', cwd: h, env: { ...process.env, HOME: h, AIK_HOME: path.join(h, '.aik'), ...extraEnv } });
 }
 
 const snapshot = (dir) => fs.readdirSync(dir, { recursive: true }).filter((f) => !f.includes('.git/') && !f.endsWith('.git')).sort().join('\n');
@@ -61,7 +61,7 @@ test('the installer pins the release it ships with', () => {
 
 test('--dry-run says what it would do and changes nothing', () => {
   const { h, env } = home();
-  const r = install({ ...env, ATLAS_REPO_URL: makeRemote().url }, ['--dry-run']);
+  const r = install({ ...env, AIK_REPO_URL: makeRemote().url }, ['--dry-run']);
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, /This will, and nothing else/);
   assert.match(r.out, /does not edit your shell startup files and does not use sudo/);
@@ -71,17 +71,17 @@ test('--dry-run says what it would do and changes nothing', () => {
 test('install: engine, command link and Cursor skill; the command works; PATH hint printed; a second run is safe', () => {
   const { h, env } = home();
   const remote = makeRemote();
-  const r = install({ ...env, ATLAS_REPO_URL: remote.url, PATH: '/usr/bin:/bin:' + path.dirname(process.execPath) });
+  const r = install({ ...env, AIK_REPO_URL: remote.url, PATH: '/usr/bin:/bin:' + path.dirname(process.execPath) });
   assert.equal(r.status, 0, r.out);
-  assert.match(r.out, new RegExp(`Installed atlas ${PKG.version.replace(/\./g, '\\.')}`));
+  assert.match(r.out, new RegExp(`Installed aik ${PKG.version.replace(/\./g, '\\.')}`));
   assert.match(r.out, /export PATH="[^"]*\.local\/bin:\$PATH"/, 'the one line to add to the PATH');
-  assert.ok(fs.lstatSync(path.join(h, '.local/bin/atlas')).isSymbolicLink());
-  assert.equal(fs.readlinkSync(path.join(h, '.local/bin/atlas')), path.join(h, '.atlas/engine/bin/atlas'));
-  assert.match(fs.readFileSync(path.join(h, '.cursor/skills/atlas/SKILL.md'), 'utf8'), /atlas-global-skill/);
+  assert.ok(fs.lstatSync(path.join(h, '.local/bin/aik')).isSymbolicLink());
+  assert.equal(fs.readlinkSync(path.join(h, '.local/bin/aik')), path.join(h, '.aik/engine/bin/aik'));
+  assert.match(fs.readFileSync(path.join(h, '.cursor/skills/aik/SKILL.md'), 'utf8'), /aik-global-skill/);
   assert.equal(run(h, ['--version']).stdout.trim(), PKG.version);
   for (const rc of ['.zshrc', '.bashrc', '.profile', '.bash_profile', '.zprofile']) assert.ok(!fs.existsSync(path.join(h, rc)), `${rc} must not be created`);
   const before = snapshot(h);
-  const again = install({ ...env, ATLAS_REPO_URL: remote.url });
+  const again = install({ ...env, AIK_REPO_URL: remote.url });
   assert.equal(again.status, 0, again.out);
   assert.match(again.out, /update the engine already at/);
   assert.equal(snapshot(h), before, 'a second run changes nothing');
@@ -90,16 +90,16 @@ test('install: engine, command link and Cursor skill; the command works; PATH hi
 test('install also runs under a plain POSIX sh (dash)', (t) => {
   if (!fs.existsSync('/bin/dash')) return t.skip('no dash on this machine');
   const { env } = home();
-  const r = install({ ...env, ATLAS_REPO_URL: makeRemote().url }, [], '/bin/dash');
+  const r = install({ ...env, AIK_REPO_URL: makeRemote().url }, [], '/bin/dash');
   assert.equal(r.status, 0, r.out);
 });
 
-test('install refuses, changing nothing, when an atlas that is not ours is on the PATH', () => {
+test('install refuses, changing nothing, when an aik that is not ours is on the PATH', () => {
   const { h, env } = home();
   const other = tmp('other-bin-');
-  write(path.join(other, 'atlas'), '#!/bin/sh\necho mongodb\n');
-  fs.chmodSync(path.join(other, 'atlas'), 0o755);
-  const r = install({ ...env, PATH: `${other}:${env.PATH}`, ATLAS_REPO_URL: makeRemote().url });
+  write(path.join(other, 'aik'), '#!/bin/sh\necho mongodb\n');
+  fs.chmodSync(path.join(other, 'aik'), 0o755);
+  const r = install({ ...env, PATH: `${other}:${env.PATH}`, AIK_REPO_URL: makeRemote().url });
   assert.equal(r.status, 1);
   assert.match(r.out, /not this tool is already on your PATH/);
   assert.match(r.out, new RegExp(other.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
@@ -109,27 +109,27 @@ test('install refuses, changing nothing, when an atlas that is not ours is on th
 test('install refuses when the command location, the engine folder or the skill folder holds something that is not ours', () => {
   const remote = makeRemote();
   let { h, env } = home();
-  write(path.join(h, '.local/bin/atlas'), 'not a link');
-  let r = install({ ...env, ATLAS_REPO_URL: remote.url });
+  write(path.join(h, '.local/bin/aik'), 'not a link');
+  let r = install({ ...env, AIK_REPO_URL: remote.url });
   assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /not the atlas command/);
-  assert.equal(fs.readFileSync(path.join(h, '.local/bin/atlas'), 'utf8'), 'not a link');
-  assert.ok(!fs.existsSync(path.join(h, '.atlas')) && !fs.existsSync(path.join(h, '.cursor')));
+  assert.match(r.out, /not the aik command/);
+  assert.equal(fs.readFileSync(path.join(h, '.local/bin/aik'), 'utf8'), 'not a link');
+  assert.ok(!fs.existsSync(path.join(h, '.aik')) && !fs.existsSync(path.join(h, '.cursor')));
 
   ({ h, env } = home());
-  write(path.join(h, '.cursor/skills/atlas/SKILL.md'), '---\nname: atlas\n---\nsomeone else\'s skill\n');
-  r = install({ ...env, ATLAS_REPO_URL: remote.url });
+  write(path.join(h, '.cursor/skills/aik/SKILL.md'), '---\nname: aik\n---\nsomeone else\'s skill\n');
+  r = install({ ...env, AIK_REPO_URL: remote.url });
   assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /not the atlas skill/);
-  assert.match(fs.readFileSync(path.join(h, '.cursor/skills/atlas/SKILL.md'), 'utf8'), /someone else/);
-  assert.ok(!fs.existsSync(path.join(h, '.atlas')) && !fs.existsSync(path.join(h, '.local')));
+  assert.match(r.out, /not the aik skill/);
+  assert.match(fs.readFileSync(path.join(h, '.cursor/skills/aik/SKILL.md'), 'utf8'), /someone else/);
+  assert.ok(!fs.existsSync(path.join(h, '.aik')) && !fs.existsSync(path.join(h, '.local')));
 
   ({ h, env } = home());
-  write(path.join(h, '.atlas/engine/readme.txt'), 'mine');
-  r = install({ ...env, ATLAS_REPO_URL: remote.url });
+  write(path.join(h, '.aik/engine/readme.txt'), 'mine');
+  r = install({ ...env, AIK_REPO_URL: remote.url });
   assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /not an atlas engine/);
-  assert.equal(fs.readFileSync(path.join(h, '.atlas/engine/readme.txt'), 'utf8'), 'mine');
+  assert.match(r.out, /not an aik engine/);
+  assert.equal(fs.readFileSync(path.join(h, '.aik/engine/readme.txt'), 'utf8'), 'mine');
   assert.ok(!fs.existsSync(path.join(h, '.local')));
 });
 
@@ -155,12 +155,12 @@ test('install says what is missing: git, then Node; and names native Windows as 
 test('install validates what comes from outside before using it', () => {
   const { h, env } = home();
   for (const [k, v, msg] of [
-    ['ATLAS_VERSION', '--upload-pack=touch x', /invalid version/],
-    ['ATLAS_VERSION', 'v1/../x', /invalid version/],
-    ['ATLAS_VERSION', 'v1.0.0; rm -rf', /invalid version/],
-    ['ATLAS_REPO', 'a/b;touch x', /invalid ATLAS_REPO/],
-    ['ATLAS_REPO', 'nope', /invalid ATLAS_REPO/],
-    ['ATLAS_HOME', 'relative/dir', /absolute/],
+    ['AIK_VERSION', '--upload-pack=touch x', /invalid version/],
+    ['AIK_VERSION', 'v1/../x', /invalid version/],
+    ['AIK_VERSION', 'v1.0.0; rm -rf', /invalid version/],
+    ['AIK_REPO', 'a/b;touch x', /invalid AIK_REPO/],
+    ['AIK_REPO', 'nope', /invalid AIK_REPO/],
+    ['AIK_HOME', 'relative/dir', /absolute/],
   ]) {
     const r = install({ ...env, [k]: v });
     assert.equal(r.status, 1, `${k}=${v}: ${r.out}`);
@@ -172,42 +172,42 @@ test('install validates what comes from outside before using it', () => {
 test('install pins a release, takes another when asked, and does not step back from a newer one by itself', () => {
   const { h, env } = home();
   const remote = makeRemote(['9.9.9']);
-  let r = install({ ...env, ATLAS_REPO_URL: remote.url });
+  let r = install({ ...env, AIK_REPO_URL: remote.url });
   assert.equal(r.status, 0, r.out);
   assert.equal(run(h, ['--version']).stdout.trim(), PKG.version);
-  r = install({ ...env, ATLAS_REPO_URL: remote.url }, ['--version', 'v9.9.9']);
+  r = install({ ...env, AIK_REPO_URL: remote.url }, ['--version', 'v9.9.9']);
   assert.equal(r.status, 0, r.out);
   assert.equal(run(h, ['--version']).stdout.trim(), '9.9.9');
-  r = install({ ...env, ATLAS_REPO_URL: remote.url });
+  r = install({ ...env, AIK_REPO_URL: remote.url });
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, /is newer than v/);
   assert.equal(run(h, ['--version']).stdout.trim(), '9.9.9', 'still the newer one');
-  r = install({ ...env, ATLAS_REPO_URL: remote.url, ATLAS_VERSION: 'v0.0.404' });
+  r = install({ ...env, AIK_REPO_URL: remote.url, AIK_VERSION: 'v0.0.404' });
   assert.equal(r.status, 1);
   assert.match(r.out, /no release v0\.0\.404/);
 });
 
 test('install stops when the fetch fails, leaving nothing half-installed', () => {
   const { h, env } = home();
-  const r = install({ ...env, ATLAS_REPO_URL: `file://${tmp('nothing-')}/missing` });
+  const r = install({ ...env, AIK_REPO_URL: `file://${tmp('nothing-')}/missing` });
   assert.equal(r.status, 1);
   assert.match(r.out, /could not fetch/);
-  assert.ok(!fs.existsSync(path.join(h, '.atlas', 'engine')));
+  assert.ok(!fs.existsSync(path.join(h, '.aik', 'engine')));
   assert.ok(!fs.existsSync(path.join(h, '.local', 'bin')));
 });
 
 test('from the installed command: init a workspace, doctor it, list it, self-update, and the skill follows', () => {
   const { h, env } = home();
   const remote = makeRemote();
-  assert.equal(install({ ...env, ATLAS_REPO_URL: remote.url }).status, 0);
-  let r = run(h, ['init', 'fjord-atlas', '--team', 'Fjord Freight']);
+  assert.equal(install({ ...env, AIK_REPO_URL: remote.url }).status, 0);
+  let r = run(h, ['init', 'fjord-aik', '--team', 'Fjord Freight']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  const ws = fs.realpathSync(path.join(h, 'fjord-atlas'));
+  const ws = fs.realpathSync(path.join(h, 'fjord-aik'));
   assert.equal(run(h, ['doctor', ws]).status, 0);
   r = run(h, ['list']);
-  assert.match(r.stdout, /fjord-atlas {2}\(Fjord Freight\)/);
+  assert.match(r.stdout, /fjord-aik {2}\(Fjord Freight\)/);
   assert.match(r.stdout, new RegExp(`engine ${PKG.version.replace(/\./g, '\\.')}`));
-  const rec = JSON.parse(fs.readFileSync(path.join(h, '.atlas', 'workspaces.json'), 'utf8'));
+  const rec = JSON.parse(fs.readFileSync(path.join(h, '.aik', 'workspaces.json'), 'utf8'));
   assert.deepEqual(Object.keys(rec.workspaces[0]).sort(), ['added', 'name', 'path', 'team'], 'the record holds nothing else');
 
   assert.match(run(h, ['self-update']).stdout, /already at/);
@@ -215,7 +215,7 @@ test('from the installed command: init a workspace, doctor it, list it, self-upd
   const pj = JSON.parse(fs.readFileSync(path.join(remote.dir, 'package.json'), 'utf8'));
   pj.version = '9.9.9';
   fs.writeFileSync(path.join(remote.dir, 'package.json'), JSON.stringify(pj, null, 2) + '\n');
-  write(path.join(remote.dir, 'global/skills/atlas/SKILL.md'), fs.readFileSync(path.join(remote.dir, 'global/skills/atlas/SKILL.md'), 'utf8') + '\nA line from a later release.\n');
+  write(path.join(remote.dir, 'global/skills/aik/SKILL.md'), fs.readFileSync(path.join(remote.dir, 'global/skills/aik/SKILL.md'), 'utf8') + '\nA line from a later release.\n');
   gitc(remote.dir, 'commit', '-q', '-am', 'later');
   gitc(remote.dir, 'tag', 'v9.9.9');
   gitc(remote.dir, 'tag', 'v10.0.0-rc1');
@@ -226,11 +226,11 @@ test('from the installed command: init a workspace, doctor it, list it, self-upd
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, new RegExp(`${PKG.version.replace(/\./g, '\\.')} -> 9\\.9\\.9`));
   assert.match(r.stdout, /Workspaces on this machine that are on an older engine/);
-  assert.match(r.stdout, /fjord-atlas/);
+  assert.match(r.stdout, /fjord-aik/);
   assert.equal(run(h, ['--version']).stdout.trim(), '9.9.9', 'the pre-release tag is not picked');
-  assert.match(fs.readFileSync(path.join(h, '.cursor/skills/atlas/SKILL.md'), 'utf8'), /A line from a later release/);
+  assert.match(fs.readFileSync(path.join(h, '.cursor/skills/aik/SKILL.md'), 'utf8'), /A line from a later release/);
   r = run(h, ['list']);
-  assert.match(r.stdout, /older: atlas upgrade/);
+  assert.match(r.stdout, /older: aik upgrade/);
   // upgrade then works from the installed engine, as it does from any checkout
   r = run(h, ['upgrade', ws]);
   assert.equal(r.status, 0, r.stderr + r.stdout);
@@ -244,30 +244,30 @@ test('from the installed command: init a workspace, doctor it, list it, self-upd
 
 test('self-update refuses local changes, odd arguments and an engine it does not manage', () => {
   const { h, env } = home();
-  assert.equal(install({ ...env, ATLAS_REPO_URL: makeRemote().url }).status, 0);
-  write(path.join(h, '.atlas/engine/src/extra.mjs'), '// local edit\n');
+  assert.equal(install({ ...env, AIK_REPO_URL: makeRemote().url }).status, 0);
+  write(path.join(h, '.aik/engine/src/extra.mjs'), '// local edit\n');
   let r = run(h, ['self-update']);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /local changes/);
-  fs.rmSync(path.join(h, '.atlas/engine/src/extra.mjs'));
+  fs.rmSync(path.join(h, '.aik/engine/src/extra.mjs'));
   r = run(h, ['self-update', '--to', '../../etc']);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /release tag like v0\.4\.0/);
   r = run(h, ['self-update', '--to', 'v0.0.404']);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /No release v0\.0\.404/);
-  // this checkout is not in the atlas home: self-update leaves it alone
-  r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'atlas'), 'self-update'], { encoding: 'utf8', env: { ...process.env, HOME: h, ATLAS_HOME: path.join(h, '.atlas') } });
+  // this checkout is not in the aik home: self-update leaves it alone
+  r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'aik'), 'self-update'], { encoding: 'utf8', env: { ...process.env, HOME: h, AIK_HOME: path.join(h, '.aik') } });
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /not in the atlas home/);
+  assert.match(r.stderr, /not in the aik home/);
 });
 
 test('self-update leaves a skill folder that is not ours alone', () => {
   const { h, env } = home();
   const remote = makeRemote();
-  assert.equal(install({ ...env, ATLAS_REPO_URL: remote.url }).status, 0);
-  fs.rmSync(path.join(h, '.cursor/skills/atlas'), { recursive: true });
-  write(path.join(h, '.cursor/skills/atlas/SKILL.md'), 'someone else\n');
+  assert.equal(install({ ...env, AIK_REPO_URL: remote.url }).status, 0);
+  fs.rmSync(path.join(h, '.cursor/skills/aik'), { recursive: true });
+  write(path.join(h, '.cursor/skills/aik/SKILL.md'), 'someone else\n');
   const pj = JSON.parse(fs.readFileSync(path.join(remote.dir, 'package.json'), 'utf8'));
   pj.version = '9.9.9';
   fs.writeFileSync(path.join(remote.dir, 'package.json'), JSON.stringify(pj));
@@ -275,46 +275,46 @@ test('self-update leaves a skill folder that is not ours alone', () => {
   gitc(remote.dir, 'tag', 'v9.9.9');
   const r = run(h, ['self-update']);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /is not the atlas skill/);
-  assert.equal(fs.readFileSync(path.join(h, '.cursor/skills/atlas/SKILL.md'), 'utf8'), 'someone else\n');
+  assert.match(r.stdout, /is not the aik skill/);
+  assert.equal(fs.readFileSync(path.join(h, '.cursor/skills/aik/SKILL.md'), 'utf8'), 'someone else\n');
 });
 
-test('atlas list and add: only what init or add recorded; a moved folder is reported, not dropped; add rejects non-workspaces', () => {
+test('aik list and add: only what init or add recorded; a moved folder is reported, not dropped; add rejects non-workspaces', () => {
   const ah = tmp('ah-');
-  const env = { ATLAS_HOME: ah };
-  assert.match(atlas(['list'], { env }).stdout, /No workspaces recorded/);
+  const env = { AIK_HOME: ah };
+  assert.match(aik(['list'], { env }).stdout, /No workspaces recorded/);
   const base = tmp();
-  assert.equal(atlas(['init', 'alpha-atlas', path.join(base, 'alpha'), '--team', 'Alpha'], { env }).status, 0);
+  assert.equal(aik(['init', 'alpha-aik', path.join(base, 'alpha'), '--team', 'Alpha'], { env }).status, 0);
   const cloned = path.join(base, 'cloned');
   fs.cpSync(path.join(base, 'alpha'), cloned, { recursive: true });
-  assert.equal(atlas(['add', cloned], { env }).status, 0);
-  assert.equal(atlas(['add', cloned], { env }).status, 0);
-  let list = atlas(['list'], { env }).stdout;
-  assert.equal((list.match(/alpha-atlas/g) ?? []).length, 2, 'added once per folder, not twice');
+  assert.equal(aik(['add', cloned], { env }).status, 0);
+  assert.equal(aik(['add', cloned], { env }).status, 0);
+  let list = aik(['list'], { env }).stdout;
+  assert.equal((list.match(/alpha-aik/g) ?? []).length, 2, 'added once per folder, not twice');
   fs.rmSync(cloned, { recursive: true });
-  list = atlas(['list'], { env }).stdout;
+  list = aik(['list'], { env }).stdout;
   assert.match(list, /folder not found/);
   const notWs = path.join(base, 'plain');
   fs.mkdirSync(notWs);
-  const r = atlas(['add', notWs], { env });
+  const r = aik(['add', notWs], { env });
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /not an atlas workspace/);
+  assert.match(r.stderr, /not an aik workspace/);
   const rec = fs.readFileSync(path.join(ah, 'workspaces.json'), 'utf8');
   assert.ok(!rec.includes(notWs));
 });
 
-test('the global /atlas skill is valid, owned by a marker, and only uses commands that exist', () => {
-  const file = path.join(ROOT, 'global/skills/atlas/SKILL.md');
+test('the global /aik skill is valid, owned by a marker, and only uses commands that exist', () => {
+  const file = path.join(ROOT, 'global/skills/aik/SKILL.md');
   const text = fs.readFileSync(file, 'utf8');
   const { data } = splitFrontmatter(text);
-  assert.equal(data.name, 'atlas');
+  assert.equal(data.name, 'aik');
   assert.ok(data.description.length > 40 && data.description.length < 1024);
   assert.doesNotThrow(() => parse(text.split('---')[1], { numbers: false }));
-  assert.match(text, /atlas-global-skill/);
+  assert.match(text, /aik-global-skill/);
   assert.ok(!/\bsudo\b/.test(text));
-  const cmds = new Set([...text.matchAll(/`atlas ([a-z][a-z-]*)/g)].map((m) => m[1]));
+  const cmds = new Set([...text.matchAll(/`aik ([a-z][a-z-]*)/g)].map((m) => m[1]));
   const known = new Set(['init', 'add', 'list', 'upgrade', 'self-update', 'doctor', 'status']);
-  for (const c of cmds) assert.ok(known.has(c), `the skill mentions \`atlas ${c}\`, which is not a command`);
+  for (const c of cmds) assert.ok(known.has(c), `the skill mentions \`aik ${c}\`, which is not a command`);
   // it must not shadow or duplicate a workspace skill
-  assert.ok(!fs.existsSync(path.join(ROOT, 'engine/skills/atlas')));
+  assert.ok(!fs.existsSync(path.join(ROOT, 'engine/skills/aik')));
 });

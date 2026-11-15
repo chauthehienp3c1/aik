@@ -4,7 +4,7 @@ Five file formats are versioned together by `schema_version` (see `version.json`
 
 | File | Format | Owned by |
 |---|---|---|
-| `config.schema.json` | `atlas.config.yaml` | the team (engine rewrites only `engine_version`, `schema_version` and the `sources` block) |
+| `config.schema.json` | `aik.config.yaml` | the team (engine rewrites only `engine_version`, `schema_version` and the `sources` block) |
 | `manifest.schema.json` | `sources/manifest.yaml` | written by `scripts/ingest.mjs`; committed |
 | `frontmatter.schema.json` | the block at the top of every `kb/` page | the team and the agent |
 | `work.schema.json` | the block at the top of every `work/<ID>/<kind>.md` artifact | the team and the agent; `approval`, `verification` and `completeness_check` are written only by scripts |
@@ -55,12 +55,12 @@ tier: medium                              # optional: small | medium | high
 paths: [src/notifications/]               # a brief's expected scope, compared by scope-check
 ```
 
-The sections each kind must have, its word budget and its grounding rules are the `lifecycle` block of `atlas.config.yaml` (engine defaults if absent; see `docs/lifecycle.md`).
+The sections each kind must have, its word budget and its grounding rules are the `lifecycle` block of `aik.config.yaml` (engine defaults if absent; see `docs/lifecycle.md`).
 A finding is a few lines: `id`, `title`, `date`, `raised_by`, `affects`, `status` (`open` or `decided`), and, once a person has decided, `decision` (who, when, `resolution`, and a hash of the finding as it was then).
 
 ## Migrations
 
 When a release changes a format, bump `schema_version` and add
 `migrations/NNNN-from-A-to-B.mjs` exporting `async function migrate({ workspace })`
-(returns an array of human-readable strings describing what it did). `atlas upgrade` runs
+(returns an array of human-readable strings describing what it did). `aik upgrade` runs
 the chain from the workspace's `schema_version` to the engine's. Migrations so far: `0001-from-1-to-2.mjs` and `0002-from-2-to-3.mjs` (see `migrations/README.md`).

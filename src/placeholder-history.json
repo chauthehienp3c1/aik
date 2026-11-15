@@ -1,5 +1,5 @@
 {
-  "_note": "sha256 of every placeholder page that earlier engine releases (v0.1.0, v0.2.0) shipped under kb/, line endings normalised to LF. atlas upgrade refreshes a placeholder page only if the workspace copy matches one of these (or the hash recorded in its lock file) AND says status: placeholder. Workspaces created from 0.3.0 on record the hashes themselves in .atlas/engine.lock.json, so this file is not extended for later releases.",
+  "_note": "sha256 of every placeholder page that earlier engine releases (v0.1.0, v0.2.0) shipped under kb/, line endings normalised to LF. aik upgrade refreshes a placeholder page only if the workspace copy matches one of these (or the hash recorded in its lock file) AND says status: placeholder. Workspaces created from 0.3.0 on record the hashes themselves in .aik/engine.lock.json, so this file is not extended for later releases.",
   "kb/current/overview.md": [
     "4419faf579df5d6a96dec90051698b3ffdba6ca34e2d14dd5918b2a9efbddd9a",
     "1629f0cc865fe9a9d376356123376373f383011015b710048fa83f912bbb10b2"

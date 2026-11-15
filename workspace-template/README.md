@@ -9,9 +9,9 @@ Four terms:
 - A **page** is a short Markdown file under `kb/`.
 - A **finding** is a place where two sources disagree, left for a person to decide.
 
-The terminal brings material in. **Cursor is required for the catch-up part**: the `/atlas-...` commands are typed in Cursor chat.
+The terminal brings material in. **Cursor is required for the catch-up part**: the `/aik-...` commands are typed in Cursor chat.
 
-[What is and is not built](.atlas/docs/status.md)
+[What is and is not built](.aik/docs/status.md)
 
 ## Catch up
 
@@ -24,10 +24,10 @@ The terminal brings material in. **Cursor is required for the catch-up part**: t
 
    Open the folder in [Cursor](https://cursor.com): File > Open Folder.
 
-2. **Install atlas, once**, from [team-atlas](https://github.com/chauthehienp3c1/team-atlas). Then, in the folder:
+2. **Install aik, once**, from [team-aik](https://github.com/chauthehienp3c1/team-aik). Then, in the folder:
 
    ```bash
-   atlas status
+   aik status
    ```
 
    It shows where the workspace stands and the one next thing to do.
@@ -35,13 +35,13 @@ The terminal brings material in. **Cursor is required for the catch-up part**: t
 3. **Link your code clone.** Clone the team's code anywhere, then:
 
    ```bash
-   atlas ingest locate <repo id from sources/manifest.yaml> <your clone>
+   aik ingest locate <repo id from sources/manifest.yaml> <your clone>
    ```
 
 4. **Onboard, in Cursor.** In Cursor chat (not the terminal):
 
    ```text
-   /atlas-onboard
+   /aik-onboard
    ```
 
    Answer its five questions in one message (role, background, first task, time, where your clone is). Say "continue" after each stage.
@@ -49,18 +49,18 @@ The terminal brings material in. **Cursor is required for the catch-up part**: t
 5. **Read and ask.** Your path is a file in `roles/`: developer, tech-lead, solution-designer, ba-product, designer or qa. Then, in Cursor chat (not the terminal):
 
    ```text
-   /atlas-ask
+   /aik-ask
    ```
 
    Not sure what to ask? In Cursor chat (not the terminal):
 
    ```text
-   /atlas-explore
+   /aik-explore
    ```
 
-   It plays a new joiner in your role and walks you through the answers. [How it works](.atlas/docs/explore.md)
+   It plays a new joiner in your role and walks you through the answers. [How it works](.aik/docs/explore.md)
 
-No `atlas` command? Every `atlas <verb>` here is also `node scripts/<script>.mjs`. Three names differ: `atlas sync` is `sync-sources`, `atlas stale` is `check-stale`, `atlas lint` is `lint-kb`. The rest share their name.
+No `aik` command? Every `aik <verb>` here is also `node scripts/<script>.mjs`. Three names differ: `aik sync` is `sync-sources`, `aik stale` is `check-stale`, `aik lint` is `lint-kb`. The rest share their name.
 
 ## Add sources
 
@@ -70,55 +70,55 @@ No `atlas` command? Every `atlas <verb>` here is also `node scripts/<script>.mjs
 2. **Import the code:**
 
    ```bash
-   atlas ingest repo ~/code/my-repo --id my-repo
+   aik ingest repo ~/code/my-repo --id my-repo
    ```
 
 3. **Import everything else:**
 
    ```bash
-   atlas ingest folder
+   aik ingest folder
    ```
 
-   Or name a folder: `atlas ingest folder <folder>`.
+   Or name a folder: `aik ingest folder <folder>`.
 
 4. **Read the report.** It names what it skipped. A file it refuses (it holds a password) stays out until you remove the password from your original and add it again.
 
-[Confluence, OneDrive, PRs, recorded meetings](.atlas/docs/sources.md)
+[Confluence, OneDrive, PRs, recorded meetings](.aik/docs/sources.md)
 
 ## Connect sources automatically (optional)
 
 > Make this repository private before fetching automatically: what is fetched becomes text in git.
 
-Manual is the default: you export, then `atlas ingest folder`. Nothing is switched on or installed unless you say yes to that one connector.
+Manual is the default: you export, then `aik ingest folder`. Nothing is switched on or installed unless you say yes to that one connector.
 
 1. **See what is chosen:**
 
    ```bash
-   atlas adapters
+   aik adapters
    ```
 
    Each source shows its provider and who chose it: default, team or personal.
 
-2. **Add a connector, one at a time.** Atlas shows its package, version, source, licence, what it reads and where it connects, then asks `[y/N]`. Skip it and nothing changes. `ATLAS_INSTALL_POLICY=never` removes the questions.
+2. **Add a connector, one at a time.** Aik shows its package, version, source, licence, what it reads and where it connects, then asks `[y/N]`. Skip it and nothing changes. `AIK_INSTALL_POLICY=never` removes the questions.
 
    ```bash
-   atlas adapters set confluence connector:atlassian-remote
+   aik adapters set confluence connector:atlassian-remote
    ```
 
-3. **Or write your team's own.** Put a skill in `adapters/<name>/` (never inside `.atlas/`) whose `SKILL.md` says `provides: docs.fetch`. Then run it and open a pull request, because the team's choice is committed:
+3. **Or write your team's own.** Put a skill in `adapters/<name>/` (never inside `.aik/`) whose `SKILL.md` says `provides: docs.fetch`. Then run it and open a pull request, because the team's choice is committed:
 
    ```bash
-   atlas adapters set confluence skill:<name>
+   aik adapters set confluence skill:<name>
    ```
 
 4. **Protect the team's choice.** Put your team in `.github/CODEOWNERS`, then turn on "Require review from Code Owners" for the default branch.
-5. **Keep a choice to yourself.** Add `--personal`: it goes in `.atlas/local.yaml`, which is git-ignored. To go back to manual:
+5. **Keep a choice to yourself.** Add `--personal`: it goes in `.aik/local.yaml`, which is git-ignored. To go back to manual:
 
    ```bash
-   atlas adapters remove confluence
+   aik adapters remove confluence
    ```
 
-[The contract, the pinned connectors, safety](.atlas/adapters/README.md)
+[The contract, the pinned connectors, safety](.aik/adapters/README.md)
 
 ## Refresh
 
@@ -131,24 +131,24 @@ Manual is the default: you export, then `atlas ingest folder`. Nothing is switch
 2. **Sync:**
 
    ```bash
-   atlas sync
+   aik sync
    ```
 
 3. **Export again** anything it lists as `cannot`, then:
 
    ```bash
-   atlas ingest folder
+   aik ingest folder
    ```
 
 4. **Check the pages.** In Cursor chat (not the terminal):
 
    ```text
-   /atlas-refresh
+   /aik-refresh
    ```
 
    Open a pull request for a teammate to review.
 
-[Refresh in detail](.atlas/docs/refresh.md)
+[Refresh in detail](.aik/docs/refresh.md)
 
 ## Publish
 
@@ -157,27 +157,27 @@ Manual is the default: you export, then `atlas ingest folder`. Nothing is switch
 1. **Markdown files**, written to `_markdown/`:
 
    ```bash
-   atlas publish markdown
+   aik publish markdown
    ```
 
 2. **A website**, written to `_site/`:
 
    ```bash
-   atlas publish pages
+   aik publish pages
    ```
 
 3. **Confluence.** This shows a plan; add `--apply` to send it:
 
    ```bash
-   atlas publish confluence
+   aik publish confluence
    ```
 
-[Templates, Confluence setup, safety](.atlas/docs/publishing.md)
+[Templates, Confluence setup, safety](.aik/docs/publishing.md)
 
 ## Everyday
 
 ```bash
-atlas help
+aik help
 ```
 
-`atlas help` lists every command. More: [commands, the checks and what they cannot tell you, how the workspace is laid out, privacy](.atlas/docs/workspace.md)
+`aik help` lists every command. More: [commands, the checks and what they cannot tell you, how the workspace is laid out, privacy](.aik/docs/workspace.md)

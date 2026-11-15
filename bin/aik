@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { engineInfo, managedHashes, compareVersions } from '../src/managed.mjs';
+import { initWorkspace } from '../src/init.mjs';
+import { upgradeWorkspace } from '../src/upgrade.mjs';
+import { runDoctor, printDoctor } from '../engine/scripts/doctor.mjs';
+import { resolveWorkspace } from '../engine/scripts/lib/workspace.mjs';
+import { registerWorkspace, describeWorkspaces, aikHome } from '../src/home.mjs';
+import { selfUpdate } from '../src/selfupdate.mjs';
+import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript } from '../src/run.mjs';
+import { checkAdapterFlags, runAdapterStep } from '../src/adapters-step.mjs';
+
+const USAGE = `aik - catch up on a team's code, docs and meetings; every claim cites its source
+
+Verbs run inside a workspace (a team's knowledge-base folder; any subfolder works).
+"Cursor:" lines are typed in Cursor chat, not in this terminal.
+
+SET UP
+  init <name> [--team "Team"]  new workspace (else: git clone the team's, then add <dir>)
+  status                       where you are, and the one next thing to do
+  doctor [--require-sources]   check the workspace and the tools it needs
+BRING MATERIAL IN
+  ingest folder [dir]          import every .md .pdf .vtt .txt (default: sources/exports)
+  ingest repo <clone> --id <x> register the team's code        (more kinds: ingest --help)
+  adapters [set|remove]        how each source is brought in; manual unless you choose
+  Cursor: /aik-ingest        the same, plus a spot-check of what came in
+CATCH UP
+  Cursor: /aik-onboard       guided catch-up for your role; writes your reading path
+  Cursor: /aik-ask           ask a question; the answer cites its sources
+  Cursor: /aik-explore       not sure what to ask? it asks as a newcomer would  explore  progress
+  findings list                where documents and code disagree        cite  find a line to cite
+KEEP CURRENT
+  sync [--pull]                re-read the sources, then list pages that went stale
+  stale                        list out-of-date pages                   lint  check citations, links
+  Cursor: /aik-refresh       re-check stale pages     /aik-verify  a second agent checks a page
+SHARE
+  publish markdown|pages|confluence   one-way copies of the pages; nothing is pushed
+  review <page>  findings decide  work approve   a person confirms; needs a real terminal
+MORE
+  work  index  banners  run <script>   the workspace's other tools     <verb> --help for details
+  list  add  upgrade  self-update  --version   workspaces on this machine, and the engine itself
+Each workspace runs its own pinned copy of these tools. Reference: docs/ in team-aik.`;
+
+/** The folder named on the command line, else the workspace the current folder is in (it may be a subfolder). */
+function workspaceArg(cmd, given) {
+  if (given) return path.resolve(given);
+  const ws = findWorkspace();
+  if (!ws) { console.error(notInWorkspace(cmd)); process.exit(1); }
+  return ws;
+}
+
+async function main() {
+  const [cmd, ...rest] = process.argv.slice(2);
+  if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') { console.log(USAGE); return; }
+  if (cmd === '--version' || cmd === '-v') { console.log(engineInfo().version); return; }
+  // Workspace verbs run the workspace's own script; arguments go through untouched (including --help).
+  if (cmd === 'run' || Object.hasOwn(VERBS, cmd)) {
+    let script = VERBS[cmd];
+    let args = rest;
+    if (cmd === 'run') {
+      if (!rest.length || rest[0].startsWith('-')) { console.error('aik run <script> [arguments]: runs scripts/<script>.mjs of this workspace (see its scripts/ folder).'); process.exit(1); }
+      [script, ...args] = rest;
+    }
+    try { process.exit(runWorkspaceScript(script, args, { verb: cmd })); } catch (e) { console.error(e.message.startsWith('aik:') ? e.message : `aik ${cmd}: ${e.message}`); process.exit(1); }
+  }
+  const spec = {
+    init: { team: { type: 'string' }, 'no-git': { type: 'boolean' }, adapters: { type: 'string' }, 'yes-install': { type: 'string', multiple: true } },
+    upgrade: { check: { type: 'boolean' } },
+    doctor: { 'skip-tools': { type: 'boolean' }, 'require-sources': { type: 'boolean' } },
+    list: {},
+    add: {},
+    'self-update': { to: { type: 'string' }, check: { type: 'boolean' } },
+  }[cmd];
+  if (!spec) { console.error(`aik: unknown command "${cmd}". \`aik help\` lists them.`); process.exit(1); }
+  let parsed;
+  try { parsed = parseArgs({ args: rest, options: spec, allowPositionals: true, strict: true }); } catch (e) { console.error(`${e.message}\n\n${USAGE}`); process.exit(1); }
+  const { values, positionals } = parsed;
+
+  if (cmd === 'init') {
+    if (positionals.length < 1 || positionals.length > 2) { console.error(`init takes <name> and an optional [path].\n\n${USAGE}`); process.exit(1); }
+    let wanted;
+    try { wanted = checkAdapterFlags({ adapters: values.adapters, yesInstall: values['yes-install'] }); } catch (e) { console.error(`aik init: ${e.message}`); process.exit(1); }
+    const r = initWorkspace(positionals[0], positionals[1], { team: values.team, git: !values['no-git'] });
+    console.log(`Created workspace ${positionals[0]} at ${r.target}`);
+    console.log(`  engine ${r.version}, ${r.files} engine-managed files installed`);
+    printDoctor(r.doctor);
+    try { await runAdapterStep(r.target, { mode: values.adapters, yesInstall: wanted }); } catch (e) { console.error(`aik init: the workspace was created, but the adapter step stopped: ${e.message}\n  Sources stay manual; change that any time with: aik adapters`); process.exitCode = 1; }
+    try { registerWorkspace(r.target); } catch (e) { console.error(`note: could not record this workspace in ${aikHome()}: ${e.message}`); }
+    console.log(`\nNext:\n  1. cd ${r.target} and run: aik status    (it says what to do next, each time)\n  2. bring material in: aik ingest repo <your clone of the code> --id <name>, then aik ingest folder <folder of documents>; then open the folder in Cursor and type /aik-onboard in chat\n  3. when it is ready: git add -A && git commit, and push it to a repository your team can reach.`);
+    if (r.doctor.failed) process.exit(1);
+    return;
+  }
+  if (cmd === 'upgrade') {
+    if (positionals.length > 1) { console.error(USAGE); process.exit(1); }
+    const r = await upgradeWorkspace(workspaceArg('upgrade', positionals[0]), { check: values.check });
+    if (values.check && r.changes > 0) process.exit(1);
+    return;
+  }
+  if (cmd === 'list') {
+    if (positionals.length) { console.error(USAGE); process.exit(1); }
+    const list = describeWorkspaces();
+    if (!list.length) { console.log('No workspaces recorded on this machine yet.\n  New team:       aik init <team>-aik --team "<Team>"\n  Cloned already: aik add <folder>'); return; }
+    const mine = engineInfo().version;
+    console.log(`Workspaces recorded on this machine (installed engine ${mine}):`);
+    for (const w of list) {
+      const note = w.state === 'ok' ? (compareVersions(w.pinned, mine) < 0 ? `engine ${w.pinned}, older: aik upgrade "${w.path}"` : `engine ${w.pinned}`) : w.state === 'missing' ? 'folder not found' : w.state === 'no-lock' ? 'no engine lock (not created by aik init?)' : w.state;
+      console.log(`  ${w.name}  (${w.team})  ${w.path}  [${note}]`);
+    }
+    return;
+  }
+  if (cmd === 'add') {
+    if (positionals.length > 1) { console.error(USAGE); process.exit(1); }
+    const ws = resolveWorkspace(workspaceArg(cmd, positionals[0]));
+    const e = registerWorkspace(ws);
+    console.log(`Recorded ${e.name} (${e.team}) at ${e.path}`);
+    return;
+  }
+  if (cmd === 'self-update') {
+    if (positionals.length) { console.error(USAGE); process.exit(1); }
+    selfUpdate({ to: values.to, check: values.check });
+    return;
+  }
+  if (cmd === 'doctor') {
+    if (positionals.length > 1) { console.error(USAGE); process.exit(1); }
+    const ws = resolveWorkspace(workspaceArg(cmd, positionals[0]));
+    const info = engineInfo();
+    const r = runDoctor(ws, { version: info.version, hashes: managedHashes() }, { skipTools: values['skip-tools'], requireSources: values['require-sources'] });
+    printDoctor(r);
+    process.exit(r.failed ? 1 : 0);
+  }
+}
+
+main().catch((e) => { console.error(`error: ${e.message}`); process.exit(1); });

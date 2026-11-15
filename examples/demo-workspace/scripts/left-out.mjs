@@ -20,7 +20,7 @@ work/<ID>/left-out-<artifact>.md in three piles:
   - repeats wording that is cited
   - other
 The piles come from word patterns and overlap counts, not from understanding: a rule can sit in the "other"
-pile if it is phrased without a cue word, so the completeness check (atlas-verify, second agent) reads every block.
+pile if it is phrased without a cue word, so the completeness check (aik-verify, second agent) reads every block.
   --check   do not write; exit 1 if the list is missing or out of date`);
 
 function main() {

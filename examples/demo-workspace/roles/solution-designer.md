@@ -11,4 +11,4 @@
 7. [order lifecycle](../kb/domain/order-lifecycle.md) - the statuses and which moves are allowed
 8. [open questions](../kb/open-questions.md) - what to ask the team in your first week
 
-Still placeholders for this team: [integrations](../kb/system/integrations.md) and [current work](../kb/current/overview.md). Run `/atlas-onboard` as a solution designer to fill them from the code.
+Still placeholders for this team: [integrations](../kb/system/integrations.md) and [current work](../kb/current/overview.md). Run `/aik-onboard` as a solution designer to fill them from the code.

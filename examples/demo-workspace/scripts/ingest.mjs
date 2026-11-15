@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Register a source: run its adapter, write sources/normalized/<id>.md, update the manifest.
 // Every adapter has the same contract: markdown + metadata in, a normalized file and a
-// manifest entry out. See .atlas/adapters/ for what each adapter does and relies on.
+// manifest entry out. See .aik/adapters/ for what each adapter does and relies on.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -27,7 +27,7 @@ const USAGE = cliUsage(`Usage:
 
 Common options: --workspace DIR, --trust ${TRUST_TIERS.join('|')}, --ai-generated, --note TEXT
 Re-running with an existing id refreshes that source. Not implemented: confluence, onedrive, rally
-(export to sources/exports/ and ingest as markdown or pdf; see .atlas/adapters/).`);
+(export to sources/exports/ and ingest as markdown or pdf; see .aik/adapters/).`);
 
 const OPTIONS = {
   workspace: { type: 'string' }, id: { type: 'string' }, trust: { type: 'string' }, 'ai-generated': { type: 'boolean' },
@@ -41,7 +41,7 @@ export function slugify(s) {
 }
 
 function updateConfigSources(ws, entry) {
-  const file = path.join(ws, 'atlas.config.yaml');
+  const file = path.join(ws, 'aik.config.yaml');
   const text = fs.readFileSync(file, 'utf8');
   const cfg = readYamlFile(file);
   const sources = (cfg.sources ?? []).filter((s) => s.id !== entry.id);
@@ -54,7 +54,7 @@ function updateConfigSources(ws, entry) {
 export async function ingestSource(ws, type, input, opts) {
   if (!SOURCE_TYPES.includes(type)) throw new Error(`Unknown source type "${type}". Types: ${SOURCE_TYPES.join(', ')}`);
   if (!IMPLEMENTED_TYPES.includes(type)) {
-    throw new Error(`The ${type} adapter is not implemented in this engine version. Export the content into sources/exports/ and ingest it as markdown or pdf. See .atlas/adapters/${type}.md`);
+    throw new Error(`The ${type} adapter is not implemented in this engine version. Export the content into sources/exports/ and ingest it as markdown or pdf. See .aik/adapters/${type}.md`);
   }
   const trust = opts.trust ?? (opts['ai-generated'] ? 'ai-or-undated' : DEFAULT_TRUST[type]);
   if (!TRUST_TIERS.includes(trust)) throw new Error(`--trust must be one of ${TRUST_TIERS.join(', ')}`);
@@ -163,12 +163,12 @@ async function main() {
     console.log(`Ingesting ${input ?? 'sources/exports'} ...`);
     const { rows, counts } = await ingestFolder(ws, dir, { ingestSource, trust: values.trust, date: values.date, note: values.note });
     console.log(renderFolderReport(rows, counts));
-    if (counts.added + counts.updated) console.log(`\nThe new sources are "unverified". Next: ${inCursor('/atlas-ingest')} to spot-check them against the code (/atlas-onboard does that as its first stage if you are new). Read each normalized file for private content before committing.`);
+    if (counts.added + counts.updated) console.log(`\nThe new sources are "unverified". Next: ${inCursor('/aik-ingest')} to spot-check them against the code (/aik-onboard does that as its first stage if you are new). Read each normalized file for private content before committing.`);
     return;
   }
   if (type === 'locate') {
     const r = locate(ws, input, positionals[2]);
-    console.log(`Recorded ${r.root} as the clone of "${input}" on this machine (.atlas/local.yaml, not committed).`);
+    console.log(`Recorded ${r.root} as the clone of "${input}" on this machine (.aik/local.yaml, not committed).`);
     for (const n of r.notes) console.log(`  note: ${n}`);
     return;
   }

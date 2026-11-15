@@ -144,7 +144,7 @@ export function createResolver(ws, manifest, local) {
 
   function repoShow(id, commit, relPath) {
     const root = local.repo_paths?.[id];
-    if (!root || !fs.existsSync(root)) return { unchecked: `no local clone of "${id}" is registered in .atlas/local.yaml` };
+    if (!root || !fs.existsSync(root)) return { unchecked: `no local clone of "${id}" is registered in .aik/local.yaml` };
     const key = `${id}@${commit}:${relPath}`;
     if (repoCache.has(key)) return repoCache.get(key);
     let result;

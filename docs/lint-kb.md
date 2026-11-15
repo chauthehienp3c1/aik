@@ -10,7 +10,7 @@
 |---|---|
 | Every `kb/` page has frontmatter that parses (the YAML subset in `engine/schema/README.md`) and matches `frontmatter.schema.json` (types, enums, required fields; placeholders need only title, summary, roles, status) | error |
 | `verified` evidence requires at least one `repo` source; a page citing a repo source needs `verified_at.commit` | error |
-| Roles are listed in `atlas.config.yaml` (or are `all`); source ids exist in `sources/manifest.yaml` and have the matching type; `verified_at.date` is a real date | error |
+| Roles are listed in `aik.config.yaml` (or are `all`); source ids exist in `sources/manifest.yaml` and have the matching type; `verified_at.date` is a real date | error |
 | Internal Markdown links resolve to existing files inside the workspace (`kb/` and `roles/` pages, and the index) | error |
 | `#anchor` fragments match a heading in the target file | warning |
 | Mermaid blocks: closed; first line is a known diagram type; the type is allowed for the page kind (`flowchart` for overview, system map and components; `sequenceDiagram` for flows; `stateDiagram`/`stateDiagram-v2` for lifecycles; `erDiagram` for data; the page kind comes from `kind:` or the folder); brackets, `subgraph`/`end`, `alt`/`end` and `{}` balance | error |
@@ -44,7 +44,7 @@ These apply to every filled-in page (not placeholders). A "unit" is one paragrap
 
 ## It does not verify
 
-- **That a quote supports the sentence it is attached to.** The linter proves the quote exists where the citation says; it cannot tell that a number was changed, an arrow reversed, a cause added or "can" turned into "does". The second-agent check (`/atlas-verify`) exists for exactly this, and it is itself a language model. The diagram check likewise proves each box and arrow is *named* in a cited statement, not that the statement says they connect that way.
+- **That a quote supports the sentence it is attached to.** The linter proves the quote exists where the citation says; it cannot tell that a number was changed, an arrow reversed, a cause added or "can" turned into "does". The second-agent check (`/aik-verify`) exists for exactly this, and it is itself a language model. The diagram check likewise proves each box and arrow is *named* in a cited statement, not that the statement says they connect that way.
 - **Headings, table header rows, diagram edge labels and short link text.** They are not units, so a claim placed there is not caught (link text over ten words is treated as a statement).
 - **That a citation is the best one, or that nothing important is missing.** Absence is the hard case: a page can cite the top-level file listing for "there is no docs folder", and the script will confirm the listing, not the conclusion.
 - **That code citations are real, in CI.** The code is not checked out there; they are reported as unchecked. Run with `--require-checked` on a machine with the clones registered.

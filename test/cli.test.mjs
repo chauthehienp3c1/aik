@@ -2,23 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { atlas, node, tmp, write, ROOT, DEMO } from './helpers.mjs';
+import { aik, node, tmp, write, ROOT, DEMO } from './helpers.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 
 function initWs(name = 'team-x') {
   const dir = path.join(tmp(), name);
-  const r = atlas(['init', name, dir]);
+  const r = aik(['init', name, dir]);
   return { dir, ...r };
 }
 
 test('init creates a workspace that passes doctor, build-index --check and lint', () => {
   const { dir, status, stdout } = initWs();
   assert.equal(status, 0, stdout);
-  for (const f of ['atlas.config.yaml', 'AGENTS.md', '.cursor/skills/atlas-onboard/SKILL.md', 'kb/index.md', 'sources/manifest.yaml', '.atlas/engine.lock.json', '.gitignore', 'roles/developer.md']) {
+  for (const f of ['aik.config.yaml', 'AGENTS.md', '.cursor/skills/aik-onboard/SKILL.md', 'kb/index.md', 'sources/manifest.yaml', '.aik/engine.lock.json', '.gitignore', 'roles/developer.md']) {
     assert.ok(fs.existsSync(path.join(dir, f)), f);
   }
-  assert.match(fs.readFileSync(path.join(dir, 'atlas.config.yaml'), 'utf8'), new RegExp(`engine_version: "${JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version.replace(/\./g, '\\.')}"`));
-  assert.equal(atlas(['doctor', dir]).status, 0);
+  assert.match(fs.readFileSync(path.join(dir, 'aik.config.yaml'), 'utf8'), new RegExp(`engine_version: "${JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version.replace(/\./g, '\\.')}"`));
+  assert.equal(aik(['doctor', dir]).status, 0);
   assert.equal(node([path.join(dir, 'scripts', 'lint-kb.mjs'), '--workspace', dir]).status, 0);
   assert.equal(node([path.join(dir, 'scripts', 'build-index.mjs'), '--workspace', dir, '--check']).status, 0);
   assert.ok(fs.existsSync(path.join(dir, '.git')));
@@ -27,22 +27,22 @@ test('init creates a workspace that passes doctor, build-index --check and lint'
 test('init rejects crafted names and non-empty targets, and writes nothing outside the target', () => {
   const base = tmp();
   for (const bad of ['../evil', 'a/b', 'UPPER', '-x', '', 'a b', 'x;rm']) {
-    const r = atlas(['init', bad, path.join(base, 'out')]);
+    const r = aik(['init', bad, path.join(base, 'out')]);
     assert.notEqual(r.status, 0, `name "${bad}" should be rejected`);
   }
   assert.ok(!fs.existsSync(path.join(base, 'out')));
   const dir = path.join(base, 'occupied');
   write(path.join(dir, 'keep.txt'), 'x');
-  const r = atlas(['init', 'ok-name', dir]);
+  const r = aik(['init', 'ok-name', dir]);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /not empty/);
   assert.equal(fs.readFileSync(path.join(dir, 'keep.txt'), 'utf8'), 'x');
   // a hostile --team cannot inject YAML
-  const r2 = atlas(['init', 'team-y', path.join(base, 'y'), '--team', 'Evil"\nengine_version: 9.9.9']);
+  const r2 = aik(['init', 'team-y', path.join(base, 'y'), '--team', 'Evil"\nengine_version: 9.9.9']);
   assert.notEqual(r2.status, 0);
-  const r3 = atlas(['init', 'team-z', path.join(base, 'z'), '--team', 'Quote "Inc": a # b']);
+  const r3 = aik(['init', 'team-z', path.join(base, 'z'), '--team', 'Quote "Inc": a # b']);
   assert.equal(r3.status, 0, r3.stderr);
-  assert.match(fs.readFileSync(path.join(base, 'z', 'atlas.config.yaml'), 'utf8'), /team: "Quote \\"Inc\\": a # b"/);
+  assert.match(fs.readFileSync(path.join(base, 'z', 'aik.config.yaml'), 'utf8'), /team: "Quote \\"Inc\\": a # b"/);
 });
 
 test('upgrade: up to date reports nothing; never touches team content; backs up hand-edited engine files', async () => {
@@ -57,21 +57,21 @@ test('upgrade: up to date reports nothing; never touches team content; backs up 
   fs.appendFileSync(kb, '\nTEAM EDIT\n');
   fs.appendFileSync(path.join(dir, 'roles', 'developer.md'), '\nTEAM ROLE EDIT\n');
   fs.appendFileSync(path.join(dir, 'AGENTS.md'), '\nHAND EDIT\n');
-  fs.writeFileSync(path.join(dir, 'atlas.config.yaml'), fs.readFileSync(path.join(dir, 'atlas.config.yaml'), 'utf8').replace('max_age_days: 90', 'max_age_days: 30'));
+  fs.writeFileSync(path.join(dir, 'aik.config.yaml'), fs.readFileSync(path.join(dir, 'aik.config.yaml'), 'utf8').replace('max_age_days: 90', 'max_age_days: 30'));
   const r1 = await upgradeWorkspace(dir, { log });
   assert.equal(r1.applied, true);
   assert.match(fs.readFileSync(kb, 'utf8'), /TEAM EDIT/);
   assert.match(fs.readFileSync(path.join(dir, 'roles', 'developer.md'), 'utf8'), /TEAM ROLE EDIT/);
-  assert.match(fs.readFileSync(path.join(dir, 'atlas.config.yaml'), 'utf8'), /max_age_days: 30/);
+  assert.match(fs.readFileSync(path.join(dir, 'aik.config.yaml'), 'utf8'), /max_age_days: 30/);
   assert.doesNotMatch(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), /HAND EDIT/);
-  const backups = fs.readdirSync(path.join(dir, '.atlas', 'backup'));
+  const backups = fs.readdirSync(path.join(dir, '.aik', 'backup'));
   assert.equal(backups.length, 1);
-  assert.match(fs.readFileSync(path.join(dir, '.atlas', 'backup', backups[0], 'AGENTS.md'), 'utf8'), /HAND EDIT/);
+  assert.match(fs.readFileSync(path.join(dir, '.aik', 'backup', backups[0], 'AGENTS.md'), 'utf8'), /HAND EDIT/);
 });
 
 test('upgrade ignores lock entries that point at team content or outside the workspace', async () => {
   const { dir } = initWs();
-  const lockFile = path.join(dir, '.atlas', 'engine.lock.json');
+  const lockFile = path.join(dir, '.aik', 'engine.lock.json');
   const lock = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
   const victim = path.join(dir, 'kb', 'orientation.md');
   const outside = path.join(tmp(), 'outside.txt');
@@ -112,10 +112,10 @@ test('upgrade removes engine files the new engine no longer ships, and runs sche
   assert.equal(r.applied, true);
   assert.ok(!fs.existsSync(path.join(dir, 'templates', 'decision.md')));
   assert.match(fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'), /migrated to schema 4/);
-  const cfg = fs.readFileSync(path.join(dir, 'atlas.config.yaml'), 'utf8');
+  const cfg = fs.readFileSync(path.join(dir, 'aik.config.yaml'), 'utf8');
   assert.match(cfg, /engine_version: "9\.0\.0"/);
   assert.match(cfg, /schema_version: 4/);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, '.atlas', 'engine.lock.json'), 'utf8')).engine_version, '9.0.0');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, '.aik', 'engine.lock.json'), 'utf8')).engine_version, '9.0.0');
   // and an older engine refuses to downgrade
   await assert.rejects(() => upgradeWorkspace(dir, { log() {} }), /downgrades are not supported/);
 });
@@ -124,18 +124,18 @@ test('doctor flags a missing engine file, a version mismatch and an unignored ex
   const { dir } = initWs();
   fs.rmSync(path.join(dir, 'scripts', 'check-stale.mjs'));
   fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules/\n');
-  const r = atlas(['doctor', dir]);
+  const r = aik(['doctor', dir]);
   assert.equal(r.status, 1);
   assert.match(r.stdout, /engine file missing: scripts\/check-stale\.mjs/);
   assert.match(r.stdout, /does not exclude sources\/exports/);
   const dir2 = initWs('team-w').dir;
-  fs.writeFileSync(path.join(dir2, 'atlas.config.yaml'), fs.readFileSync(path.join(dir2, 'atlas.config.yaml'), 'utf8').replace(/engine_version: "[^"]+"/, 'engine_version: "0.0.9"'));
-  const r2 = atlas(['doctor', dir2]);
+  fs.writeFileSync(path.join(dir2, 'aik.config.yaml'), fs.readFileSync(path.join(dir2, 'aik.config.yaml'), 'utf8').replace(/engine_version: "[^"]+"/, 'engine_version: "0.0.9"'));
+  const r2 = aik(['doctor', dir2]);
   assert.equal(r2.status, 1);
   assert.match(r2.stdout, /pins engine 0\.0\.9/);
 });
 
 test('the committed demo workspace is in step with the engine', () => {
-  const r = atlas(['upgrade', DEMO, '--check']);
+  const r = aik(['upgrade', DEMO, '--check']);
   assert.equal(r.status, 0, `run \`npm run demo:sync\`:\n${r.stdout}`);
 });

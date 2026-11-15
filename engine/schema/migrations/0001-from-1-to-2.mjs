@@ -1,9 +1,9 @@
 // Schema 1 -> 2 (engine 0.2.0): grounding.
-//   1. atlas.config.yaml gets a `grounding:` block (inference: forbid, the strict default).
+//   1. aik.config.yaml gets a `grounding:` block (inference: forbid, the strict default).
 //   2. sources/manifest.yaml gets schema_version 2 and a normalized_hash per source, so quotes in citations are
 //      checked against a normalized file that is known not to have been edited since ingest. For sources ingested
 //      before this version the hash is taken from the file as it is now (trust on first use): say so in review.
-//   3. .gitignore ignores .atlas/verify/ (verification packets and reports; regenerated, never committed).
+//   3. .gitignore ignores .aik/verify/ (verification packets and reports; regenerated, never committed).
 // It reports, but does not change, pages that will now fail lint-kb: statements with no citation, and inferred
 // pages under strict mode. Citing sources is judgement work that a script must not invent.
 import fs from 'node:fs';
@@ -23,11 +23,11 @@ grounding:
 export async function migrate({ workspace }) {
   const actions = [];
 
-  const cfgFile = safeJoin(workspace, 'atlas.config.yaml');
+  const cfgFile = safeJoin(workspace, 'aik.config.yaml');
   const cfg = fs.readFileSync(cfgFile, 'utf8');
   if (!/^grounding:/m.test(cfg)) {
     fs.writeFileSync(cfgFile, cfg.replace(/\n*$/, '\n') + GROUNDING_BLOCK);
-    actions.push('atlas.config.yaml: added grounding.inference: forbid (strict mode on)');
+    actions.push('aik.config.yaml: added grounding.inference: forbid (strict mode on)');
   }
 
   const manifest = loadManifest(workspace, { check: false });
@@ -51,9 +51,9 @@ export async function migrate({ workspace }) {
 
   const giFile = path.join(workspace, '.gitignore');
   const gi = fs.existsSync(giFile) ? fs.readFileSync(giFile, 'utf8') : '';
-  if (!/^\/?\.atlas\/verify\/?\s*$/m.test(gi)) {
-    fs.writeFileSync(giFile, `${gi.replace(/\n*$/, '\n')}\n# Verification packets and reports (atlas-verify): regenerated, not committed.\n.atlas/verify/\n`);
-    actions.push('.gitignore: added .atlas/verify/');
+  if (!/^\/?\.aik\/verify\/?\s*$/m.test(gi)) {
+    fs.writeFileSync(giFile, `${gi.replace(/\n*$/, '\n')}\n# Verification packets and reports (aik-verify): regenerated, not committed.\n.aik/verify/\n`);
+    actions.push('.gitignore: added .aik/verify/');
   }
 
   const needCitations = [];
@@ -63,7 +63,7 @@ export async function migrate({ workspace }) {
     if (parseFootnotes(page.body).defs.length === 0) needCitations.push(page.rel);
     if (page.data.evidence === 'inferred') inferred.push(page.rel);
   }
-  if (needCitations.length) actions.push(`NEEDS ATTENTION: ${needCitations.length} filled-in page(s) have no citations and will fail lint-kb until each statement cites a source (run /atlas-refresh): ${needCitations.join(', ')}`);
+  if (needCitations.length) actions.push(`NEEDS ATTENTION: ${needCitations.length} filled-in page(s) have no citations and will fail lint-kb until each statement cites a source (run /aik-refresh): ${needCitations.join(', ')}`);
   if (inferred.length) actions.push(`NEEDS ATTENTION: ${inferred.length} page(s) are marked evidence: inferred, which strict mode does not allow: ${inferred.join(', ')}. Turn the inferences into questions in kb/open-questions.md (or set grounding.inference: label)`);
   if (!needCitations.length && !inferred.length) actions.push('kb/: no filled-in pages needed changes');
   return actions;

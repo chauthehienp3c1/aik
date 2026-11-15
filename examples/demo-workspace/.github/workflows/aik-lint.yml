@@ -1,0 +1,24 @@
+# Lints the knowledge base on every pull request: engine files and config are healthy, every page's
+# frontmatter and links are valid, diagrams are structurally sound, kb/index.md is up to date.
+# It does NOT prove diagrams render or that any claim is true; a reviewer does that.
+name: Aik lint
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Workspace health
+        run: node scripts/doctor.mjs --skip-tools
+      - name: Lint the knowledge base
+        run: node scripts/lint-kb.mjs

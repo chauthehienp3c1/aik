@@ -31,7 +31,7 @@ Options
   --overwrite        confluence: replace a page someone edited in Confluence
   --workspace <dir>  workspace root (default: the current folder)
 
-Settings live in the "publish:" list of atlas.config.yaml (include, exclude, template, out, and for
+Settings live in the "publish:" list of aik.config.yaml (include, exclude, template, out, and for
 Confluence base_url, space, parent, title_prefix). With none, the cautious defaults below apply.
 By default ${DEFAULT_EXCLUDE.join(' and ')} are left out.`);
 
@@ -41,7 +41,7 @@ function printLeft(left) {
   const excluded = left.filter((l) => l.why === 'excluded').map((l) => l.rel);
   const placeholders = left.filter((l) => l.why.startsWith('placeholder')).length;
   const other = left.filter((l) => l.why !== 'excluded' && !l.why.startsWith('placeholder'));
-  if (excluded.length) console.log(`Left out on purpose: ${excluded.join(', ')}. By default these are not published because they name colleagues and hold disagreements nobody has settled. To include one, change "include"/"exclude" under publish: in atlas.config.yaml (see .atlas/docs/publishing.md).`);
+  if (excluded.length) console.log(`Left out on purpose: ${excluded.join(', ')}. By default these are not published because they name colleagues and hold disagreements nobody has settled. To include one, change "include"/"exclude" under publish: in aik.config.yaml (see .aik/docs/publishing.md).`);
   if (placeholders) console.log(`Left out: ${placeholders} page(s) not filled in yet.`);
   for (const o of other) console.log(`Left out: ${o.rel} (${o.why})`);
 }
@@ -70,7 +70,7 @@ export async function runPublish(argv, { out = (s) => console.log(s), fetchImpl 
   if (target === 'template') {
     if (!extra) throw new Error('Give the template a name: node scripts/publish.mjs template <name>');
     const dir = startTemplate(ws, extra);
-    out(`Created ${dir.slice(ws.length + 1)}/ from the default template. Edit template.html, style.css and settings.yaml, then set "template: ${extra}" on the pages entry under publish: in atlas.config.yaml. Commit the folder: it is yours and "atlas upgrade" never touches it.`);
+    out(`Created ${dir.slice(ws.length + 1)}/ from the default template. Edit template.html, style.css and settings.yaml, then set "template: ${extra}" on the pages entry under publish: in aik.config.yaml. Commit the folder: it is yours and "aik upgrade" never touches it.`);
     return 0;
   }
 
@@ -107,12 +107,12 @@ export async function runPublish(argv, { out = (s) => console.log(s), fetchImpl 
     printLeft(left);
     printLinks(r.unresolved);
     out(PUBLIC_NOTE);
-    out(`Nothing was pushed, and no repository setting was changed. To put the site online see .atlas/docs/publishing.md (an optional workflow is in .atlas/publishers/pages-workflow.yml).`);
+    out(`Nothing was pushed, and no repository setting was changed. To put the site online see .aik/docs/publishing.md (an optional workflow is in .aik/publishers/pages-workflow.yml).`);
     return 0;
   }
 
   // confluence
-  if (!entry.base_url || !entry.space) throw new Error('Confluence needs base_url and space. Add them to the confluence entry under publish: in atlas.config.yaml (see .atlas/docs/publishing.md).');
+  if (!entry.base_url || !entry.space) throw new Error('Confluence needs base_url and space. Add them to the confluence entry under publish: in aik.config.yaml (see .aik/docs/publishing.md).');
   const base = checkBaseUrl(entry.base_url);
   const state = loadState(ws);
   if (state.base_url && (state.base_url !== base || state.space !== entry.space) && Object.keys(state.pages).length) {

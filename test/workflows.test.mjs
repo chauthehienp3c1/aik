@@ -6,8 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { ROOT } from './helpers.mjs';
 
 const WORKFLOWS = [
-  ['workspace-template/.github/workflows/atlas-lint.yml', 'engine/scripts'],
-  ['workspace-template/.github/workflows/atlas-stale-check.yml', 'engine/scripts'],
+  ['workspace-template/.github/workflows/aik-lint.yml', 'engine/scripts'],
+  ['workspace-template/.github/workflows/aik-stale-check.yml', 'engine/scripts'],
   ['.github/workflows/ci.yml', null],
 ];
 

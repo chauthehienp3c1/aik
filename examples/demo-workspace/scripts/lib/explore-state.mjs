@@ -1,6 +1,6 @@
-// Where one person is in /atlas-explore: their role, the agenda, and which questions are covered, skipped or still open.
+// Where one person is in /aik-explore: their role, the agenda, and which questions are covered, skipped or still open.
 //
-// This is PER PERSON, so it is not committed: it lives in .atlas/explore/ (git-ignored, like .atlas/local.yaml), never in kb/.
+// This is PER PERSON, so it is not committed: it lives in .aik/explore/ (git-ignored, like .aik/local.yaml), never in kb/.
 // Teammates should not see each other's progress, or what each of them did not yet understand, and what a newcomer asked
 // is not a statement about the team. What the person LEARNED is in kb/ pages, cited, where everyone can read it; this file
 // holds only pointers to those pages. Delete the folder to start over.
@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { parse, stringify } from './yaml-lite.mjs';
 import { safeJoin, writeFileEnsured, today } from './fs-safe.mjs';
 
-export const EXPLORE_DIR = '.atlas/explore';
+export const EXPLORE_DIR = '.aik/explore';
 export const STATE_FILE = `${EXPLORE_DIR}/state.yaml`;
 export const DIGEST_FILE = `${EXPLORE_DIR}/digest.md`;
 export const STATUSES = ['planned', 'covered', 'unanswered', 'skipped'];
@@ -29,7 +29,7 @@ export const LIMITS = {
   firstTask: 200,
   digestWords: 350,
 };
-const HEADER = '# Where you are in /atlas-explore. Yours alone: machine-local and git-ignored, never committed. Delete this folder to start over.\n';
+const HEADER = '# Where you are in /aik-explore. Yours alone: machine-local and git-ignored, never committed. Delete this folder to start over.\n';
 const ID_RE = /^q\d{1,3}$/;
 const ROLE_RE = /^[a-z][a-z0-9-]{0,40}$/;
 
@@ -88,7 +88,7 @@ export const nextQuestion = (s) => s.questions.find((q) => q.status === 'planned
 const gitIn = (ws, args) => spawnSync('git', ['-c', 'core.fsmonitor=false', '-C', ws, ...args], { encoding: 'utf8' });
 
 /**
- * New workspaces list .atlas/explore/ in .gitignore. A workspace made before 0.7.0 does not, and `atlas upgrade` leaves .gitignore
+ * New workspaces list .aik/explore/ in .gitignore. A workspace made before 0.7.0 does not, and `aik upgrade` leaves .gitignore
  * to the team, so before the first write this checks whether git would ignore the file and, if not, asks THIS clone to ignore it
  * (.git/info/exclude: local to the clone, never committed). It will not write a progress file that git would offer for commit.
  * Not a git repository (init --no-git): nothing to guard. Returns a note to show, or null.
@@ -107,7 +107,7 @@ export function ensureIgnored(ws) {
   const file = path.resolve(ws, exclude);
   const line = `/${prefix}${EXPLORE_DIR}/`;
   const have = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  if (!have.split('\n').includes(line)) writeFileEnsured(file, `${have.replace(/\n*$/, have ? '\n' : '')}# atlas explore progress is per person (added by atlas)\n${line}\n`);
+  if (!have.split('\n').includes(line)) writeFileEnsured(file, `${have.replace(/\n*$/, have ? '\n' : '')}# aik explore progress is per person (added by aik)\n${line}\n`);
   if (gitIn(ws, ['check-ignore', '-q', '--', STATE_FILE]).status !== 0) throw new Error(`git still does not ignore ${EXPLORE_DIR}/ (a tracked file there?); add it to .gitignore and run again`);
   return `note: your .gitignore does not list ${EXPLORE_DIR}/, so this clone now ignores it (.git/info/exclude). To do it for everyone, add the line ${EXPLORE_DIR}/ to .gitignore.`;
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "work/<ID>/<kind>.md frontmatter",
-  "description": "Every artifact in work/ starts with this block. The kind-specific rules (sections, budgets, grounding) come from the lifecycle block of atlas.config.yaml and are checked by scripts/lint-work.mjs. approval, verification and completeness_check are records written only by scripts.",
+  "description": "Every artifact in work/ starts with this block. The kind-specific rules (sections, budgets, grounding) come from the lifecycle block of aik.config.yaml and are checked by scripts/lint-work.mjs. approval, verification and completeness_check are records written only by scripts.",
   "type": "object",
   "required": ["title", "kind", "owner", "origin"],
   "additionalProperties": false,
