@@ -3,6 +3,10 @@
 Engine releases, following [semver](https://semver.org). A workspace pins the release it was initialised or upgraded from (`engine_version` in `aik.config.yaml`).
 While the engine is 0.x, minor releases may change behaviour; each entry says what a workspace maintainer needs to do.
 
+## 0.9.1 - 2026-11-15
+
+The repository is renamed `team-aik` to `aik` (https://github.com/chauthehienp3c1/aik); install URLs, `engine_source` and links now point there. No behaviour or schema change, no migration: run `aik self-update`, then `aik upgrade` in each workspace.
+
 ## 0.9.0 - 2026-11-15
 
 Renamed from aik to aik: the command, skills, `.aik/`, `aik.config.yaml`, `AIK_*` variables and repositories. No schema change, no migration.

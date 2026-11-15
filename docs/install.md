@@ -1,12 +1,12 @@
 # Installing aik
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/team-aik/v0.9.0/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.9.1/install.sh | bash
 ```
 
 Run it once per machine. It works on macOS, Linux and WSL. **Native Windows is not covered**: use WSL. It needs Node.js 18.17 or newer and git, and says plainly which is missing.
 
-The release is in the URL (`v0.9.0`), so what you run is exactly the file at that tag, and it installs that same release. To read it first: `curl -fsSL <url> | less`. To see what it would do without doing it: `curl -fsSL <url> | bash -s -- --dry-run`.
+The release is in the URL (`v0.9.1`), so what you run is exactly the file at that tag, and it installs that same release. To read it first: `curl -fsSL <url> | less`. To see what it would do without doing it: `curl -fsSL <url> | bash -s -- --dry-run`.
 
 ## What it does
 
@@ -14,7 +14,7 @@ It prints this before doing anything:
 
 ```text
 aik installer
-  release:   v0.9.0  (from https://github.com/chauthehienp3c1/team-aik.git)
+  release:   v0.9.1  (from https://github.com/chauthehienp3c1/aik.git)
 
 This will, and nothing else:
   1. put the engine in              ~/.aik/engine   (a git checkout; no sudo)
@@ -34,7 +34,7 @@ It stops before changing anything, saying why, if:
 - Node.js (18.17+) or git is missing, or the system is native Windows;
 - an `aik` command that is not this tool is already on the PATH (another tool that uses the name), or `~/.local/bin/aik` exists and is not a link to this engine. Set `AIK_BIN_DIR` to another folder that comes earlier on your PATH, or remove the other one;
 - `~/.cursor/skills/aik` exists and is not the aik skill (it is ours only if it holds just a `SKILL.md` carrying the `aik-global-skill` marker);
-- `~/.aik/engine` exists and is not a team-aik checkout, or has local changes;
+- `~/.aik/engine` exists and is not an aik checkout, or has local changes;
 - the version, repository or a path it was given looks wrong.
 
 ## Choices
@@ -82,7 +82,7 @@ Workspaces are ordinary folders and keep working: they carry everything they nee
 Clone the engine yourself and run the script from the clone; it still fetches its own copy into `~/.aik/engine`:
 
 ```bash
-git clone https://github.com/chauthehienp3c1/team-aik.git && bash team-aik/install.sh
+git clone https://github.com/chauthehienp3c1/aik.git && bash aik/install.sh
 ```
 
-For a private fork, use your fork's URL (`AIK_REPO=owner/name bash team-aik/install.sh`), with `gh auth login` done first or git credentials configured.
+For a private fork, use your fork's URL (`AIK_REPO=owner/name bash aik/install.sh`), with `gh auth login` done first or git credentials configured.

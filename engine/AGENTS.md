@@ -1,4 +1,4 @@
-<!-- ENGINE-MANAGED by team-aik. Do not edit: `aik upgrade` replaces this file (edits are backed up to .aik/backup/).
+<!-- ENGINE-MANAGED by aik. Do not edit: `aik upgrade` replaces this file (edits are backed up to .aik/backup/).
      Team-specific agent guidance belongs in .cursor/rules/ instead. -->
 # Working rules for the team knowledge base and way of working
 

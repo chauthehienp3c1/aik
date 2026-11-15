@@ -1,7 +1,7 @@
 #!/bin/sh
-# team-aik installer: run once per machine.
+# aik installer: run once per machine.
 #
-#   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/team-aik/v0.9.0/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.9.1/install.sh | bash
 #
 # What it does (it prints this before doing it, and --dry-run prints it and stops):
 #   1. puts the engine (a git checkout of a release) in   $AIK_HOME/engine      default ~/.aik/engine
@@ -20,7 +20,7 @@
 main() {
   set -eu
 
-  DEFAULT_VERSION="v0.9.0"
+  DEFAULT_VERSION="v0.9.1"
   DRY_RUN=0
   VERSION="${AIK_VERSION:-}"
   EXPLICIT=0
@@ -48,7 +48,7 @@ main() {
   printf '%s' "$VERSION" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,60}$' || die "invalid version: it must look like v0.9.0"
   case "$VERSION" in *..*|*/|*//*) die "invalid version: $VERSION" ;; esac
 
-  REPO="${AIK_REPO:-chauthehienp3c1/team-aik}"
+  REPO="${AIK_REPO:-chauthehienp3c1/aik}"
   printf '%s' "$REPO" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$' || die "invalid AIK_REPO: it must look like owner/name"
   REPO_URL="${AIK_REPO_URL:-https://github.com/$REPO.git}"
   case "$REPO_URL" in -*) die "invalid AIK_REPO_URL" ;; esac
@@ -147,7 +147,7 @@ main() {
     rm -rf "$TMP"
     [ -d "$ENGINE" ] && rmdir "$ENGINE" 2>/dev/null || true
     git_clone "$TMP" || die "could not fetch $VERSION from $REPO_URL. If the repository is private, install and log in to the GitHub CLI (gh auth login) and run this again."
-    is_our_engine "$TMP" || die "$REPO_URL at $VERSION does not look like team-aik; nothing was installed."
+    is_our_engine "$TMP" || die "$REPO_URL at $VERSION does not look like aik; nothing was installed."
     mv "$TMP" "$ENGINE"
     trap - EXIT
     say "  ok  engine at $VERSION ($ENGINE)"
@@ -190,9 +190,9 @@ main() {
 say() { printf '%s\n' "$*"; }
 die() { printf 'aik install: %s\n' "$*" >&2; exit 1; }
 
-# A directory is ours if it is a team-aik checkout.
+# A directory is ours if it is an aik checkout.
 is_our_engine() {
-  [ -f "$1/package.json" ] && [ -f "$1/bin/aik" ] && grep -q '"name": "team-aik"' "$1/package.json"
+  [ -f "$1/package.json" ] && [ -f "$1/bin/aik" ] && grep -q '"name": "aik"' "$1/package.json"
 }
 
 real_path() {

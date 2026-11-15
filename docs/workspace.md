@@ -64,7 +64,7 @@ CHANGELOG.md               what changed in this team's knowledge                
 AGENTS.md  .cursor/skills/aik-*  templates/  scripts/  .aik/      ENGINE-MANAGED: replaced by `aik upgrade`; do not edit
 ```
 
-**Engine-managed files** are exactly those listed in `.aik/engine.lock.json`. If you edit one by hand, `aik upgrade` saves your version under `.aik/backup/` (git-ignored) and replaces it. Team-specific agent guidance goes in `.cursor/rules/` (not managed). The engine version this workspace is on is `engine_version` in `aik.config.yaml`. To move to a newer one, someone with the `aik` command (install it once per machine, see [team-aik](https://github.com/chauthehienp3c1/team-aik)) runs `aik self-update`, then `aik upgrade .` in this folder, and sends the diff as a pull request.
+**Engine-managed files** are exactly those listed in `.aik/engine.lock.json`. If you edit one by hand, `aik upgrade` saves your version under `.aik/backup/` (git-ignored) and replaces it. Team-specific agent guidance goes in `.cursor/rules/` (not managed). The engine version this workspace is on is `engine_version` in `aik.config.yaml`. To move to a newer one, someone with the `aik` command (install it once per machine, see [aik](https://github.com/chauthehienp3c1/aik)) runs `aik self-update`, then `aik upgrade .` in this folder, and sends the diff as a pull request.
 
 ## Privacy and isolation
 

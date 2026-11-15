@@ -1,11 +1,11 @@
 {
-  "name": "team-aik",
-  "version": "0.9.0",
+  "name": "aik",
+  "version": "0.9.1",
   "description": "Engine for team knowledge bases: Cursor skills, scripts, templates and a small CLI. Contains no company content.",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "homepage": "https://github.com/chauthehienp3c1/team-aik",
+  "homepage": "https://github.com/chauthehienp3c1/aik",
   "bin": { "aik": "bin/aik" },
   "engines": { "node": ">=18.17" },
   "scripts": {

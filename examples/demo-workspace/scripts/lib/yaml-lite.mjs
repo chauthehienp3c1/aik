@@ -1,5 +1,5 @@
 // yaml-lite: a small, dependency-free parser and writer for the YAML subset that
-// team-aik files use (frontmatter, aik.config.yaml, sources/manifest.yaml).
+// aik files use (frontmatter, aik.config.yaml, sources/manifest.yaml).
 //
 // Why not a full YAML library? A workspace must run with nothing to install, and
 // every file we parse is one we define. Anything outside the subset below throws

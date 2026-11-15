@@ -3,7 +3,7 @@ name: aik
 description: Front door for aik, the team knowledge-base tool. Explains what aik is, helps create a workspace for a team or find the one you already have, and says which folder to open in Cursor. Use when someone types /aik, asks how to get started with aik, or wants to onboard to a team and has no aik workspace open.
 disable-model-invocation: true
 ---
-<!-- aik-global-skill: installed by team-aik install.sh and refreshed by `aik self-update`. Do not edit; changes are overwritten. -->
+<!-- aik-global-skill: installed by aik install.sh and refreshed by `aik self-update`. Do not edit; changes are overwritten. -->
 
 # aik (front door)
 
@@ -40,7 +40,7 @@ Then find out which of these applies, by asking, and act on only that one:
    ```
 
    Tell them to open the new folder in Cursor, add sources with `/aik-ingest` (the code repository first), run `/aik-onboard`, and push the folder to a repository their team can reach (a private one on the company's git host).
-3. **Just curious.** Point at the README at https://github.com/chauthehienp3c1/team-aik and stop.
+3. **Just curious.** Point at the README at https://github.com/chauthehienp3c1/aik and stop.
 
 ## Rules
 

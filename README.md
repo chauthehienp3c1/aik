@@ -1,4 +1,4 @@
-# team-aik
+# aik
 
 You have joined a team with a lot of code, documents, pull requests and recordings. aik reads them and writes a short knowledge base you can check: an orientation, a system map, a glossary, a reading path for your role, and a list of where documents and code disagree. Every statement cites the line it came from. What nobody could find out is a question, not a guess.
 
@@ -24,7 +24,7 @@ You need:
 - [Cursor](https://cursor.com)
 - Mac, Linux or WSL
 
-Status: working draft, v0.9.0. [What is and is not built](docs/status.md)
+Status: working draft, v0.9.1. [What is and is not built](docs/status.md)
 
 ## You have just joined Pebble Pizza as a solution designer
 
@@ -35,7 +35,7 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
 1. **Install, once**
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/team-aik/v0.9.0/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.9.1/install.sh | bash
    aik --version
    ```
 

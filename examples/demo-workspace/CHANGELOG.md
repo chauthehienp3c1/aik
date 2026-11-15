@@ -5,7 +5,7 @@ changes made between refreshes (by `/aik-ask`, `/aik-onboard`, or by hand) colle
 
 ## Unreleased
 
-- Upgraded to team-aik 0.2.0 and rewrote every filled-in page with a citation on each statement (code at `2d462c2`, quotes from the registered documents and transcript). Statements that no source stated were removed or became questions: the "customer app" box and the unhandled-queue-outage remark (now questions), the glossary's "Friday rush" is attributed to the speaker, and the decision page no longer says "inferred". No page has a second-agent check or a human review yet.
+- Upgraded to aik 0.2.0 and rewrote every filled-in page with a citation on each statement (code at `2d462c2`, quotes from the registered documents and transcript). Statements that no source stated were removed or became questions: the "customer app" box and the unhandled-queue-outage remark (now questions), the glossary's "Friday rush" is attributed to the speaker, and the decision page no longer says "inferred". No page has a second-agent check or a human review yet.
 - Still to do: re-verify `kb/flows/place-order.md` (payments changed in `2d462c2`), then fill in `kb/delivery/overview.md` and `kb/risks-and-debt.md`.
 
 ## 2026-11-15 - first onboarding pass (pebble-api 2d462c2, ordering-design, kitchen-sync-2026-09-03)
@@ -16,4 +16,4 @@ changes made between refreshes (by `/aik-ask`, `/aik-onboard`, or by hand) colle
 
 ## 2026-11-15 - workspace created
 
-- Created with team-aik 0.1.0 (`aik init`).
+- Created with aik 0.1.0 (`aik init`).

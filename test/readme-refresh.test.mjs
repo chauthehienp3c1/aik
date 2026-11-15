@@ -24,13 +24,13 @@ const upgrade = async (dir, check = false) => {
   return { ...r, lines: lines.join('\n') };
 };
 /** The README an earlier release's init would have written. */
-const oldReadme = (version, name, team) => renderTemplate(HIST[version], { name, team, engine_version: version.slice(1), engine_source: 'https://github.com/chauthehienp3c1/team-aik', schema_version: '1', date: '2026-11-15' });
+const oldReadme = (version, name, team) => renderTemplate(HIST[version], { name, team, engine_version: version.slice(1), engine_source: 'https://github.com/chauthehienp3c1/aik', schema_version: '1', date: '2026-11-15' });
 
 test('init writes a README with no version or date in it, and records what it wrote', () => {
   const dir = ws();
   const text = readmeOf(dir);
   assert.ok(!/\{\{/.test(text));
-  assert.ok(!/created with team-aik|Engine version here/.test(text), 'nothing in it goes stale at a release');
+  assert.ok(!/created with aik|Engine version here/.test(text), 'nothing in it goes stale at a release');
   assert.match(text, /^## Catch up/m);
   assert.equal(lockOf(dir).rendered['README.md'], readmeHash(text));
 });

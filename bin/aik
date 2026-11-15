@@ -40,7 +40,7 @@ SHARE
 MORE
   work  index  banners  run <script>   the workspace's other tools     <verb> --help for details
   list  add  upgrade  self-update  --version   workspaces on this machine, and the engine itself
-Each workspace runs its own pinned copy of these tools. Reference: docs/ in team-aik.`;
+Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.`;
 
 /** The folder named on the command line, else the workspace the current folder is in (it may be a subfolder). */
 function workspaceArg(cmd, given) {

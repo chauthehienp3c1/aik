@@ -1,7 +1,7 @@
 # Pebble Pizza demo workspace
 
 > **FICTIONAL.** Pebble Pizza, the `pebble-api` repository, the people named here (Ada Example, Ben Sample, Cleo Placeholder), the design draft and the meeting do not exist.
-> Everything in this folder was invented to show what a filled-in team-aik workspace looks like and to give the engine's scripts something to run against.
+> Everything in this folder was invented to show what a filled-in aik workspace looks like and to give the engine's scripts something to run against.
 > Never copy anything from here into a real knowledge base.
 
 This is a complete workspace, created with `aik init` and then filled in by hand: a few pages are real examples of good practice, the rest are placeholders, as they would be in a new workspace.
@@ -72,4 +72,4 @@ The change itself is on branch `feature/quiet-hours` of the fictional repository
 
 ## Keeping the demo in step with the engine
 
-The engine files in here (`scripts/`, `.cursor/skills/`, ...) are copies, like in any workspace. After changing the engine, run `npm run demo:sync` in the `team-aik` repository to refresh them; the engine's tests fail if they drift.
+The engine files in here (`scripts/`, `.cursor/skills/`, ...) are copies, like in any workspace. After changing the engine, run `npm run demo:sync` in the `aik` repository to refresh them; the engine's tests fail if they drift.

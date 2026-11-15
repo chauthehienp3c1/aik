@@ -24,7 +24,7 @@ The terminal brings material in. **Cursor is required for the catch-up part**: t
 
    Open the folder in [Cursor](https://cursor.com): File > Open Folder.
 
-2. **Install aik, once**, from [team-aik](https://github.com/chauthehienp3c1/team-aik). Then, in the folder:
+2. **Install aik, once**, from [aik](https://github.com/chauthehienp3c1/aik). Then, in the folder:
 
    ```bash
    aik status

@@ -16,7 +16,7 @@ const gitc = (cwd, ...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'use
 
 /** A local git repository standing in for the GitHub one: the current engine tagged TAG, plus optional later releases. */
 function makeRemote(extraVersions = []) {
-  const dir = path.join(tmp('aik-remote-'), 'team-aik');
+  const dir = path.join(tmp('aik-remote-'), 'aik');
   fs.mkdirSync(dir, { recursive: true });
   for (const p of ['package.json', 'install.sh', 'bin', 'src', 'engine', 'global', 'workspace-template', 'docs']) {
     fs.cpSync(path.join(ROOT, p), path.join(dir, p), { recursive: true, filter: (s) => !s.includes('node_modules') });
