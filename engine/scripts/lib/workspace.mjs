@@ -79,13 +79,14 @@ export function saveManifest(ws, manifest) {
 
 /**
  * Machine-local, git-ignored: where this checkout keeps each repo source and each exported file, this person's own `adapters:`
- * choices, and `connectors:` (the MCP servers `aik` wrote into .cursor/mcp.json for them, so `adapters remove` can take them out).
+ * choices, `connectors:` (the MCP servers `aik` wrote into .cursor/mcp.json for them, so `adapters remove` can take them out),
+ * and `ownership:` (where this person keeps ownership notes for each repo: `ownership.place.<source-id>` is `repo` or `workspace`).
  */
 export function loadLocal(ws) {
   const file = path.join(ws, '.aik', 'local.yaml');
-  if (!fs.existsSync(file)) return { repo_paths: {}, export_paths: {}, adapters: {}, connectors: {} };
+  if (!fs.existsSync(file)) return { repo_paths: {}, export_paths: {}, adapters: {}, connectors: {}, ownership: {} };
   const v = readYamlFile(file, { numbers: false }) ?? {};
-  return { repo_paths: v.repo_paths ?? {}, export_paths: v.export_paths ?? {}, adapters: v.adapters ?? {}, connectors: v.connectors ?? {} };
+  return { repo_paths: v.repo_paths ?? {}, export_paths: v.export_paths ?? {}, adapters: v.adapters ?? {}, connectors: v.connectors ?? {}, ownership: v.ownership ?? {} };
 }
 
 export function saveLocal(ws, local) {
@@ -98,6 +99,7 @@ export function saveLocal(ws, local) {
         ...(Object.keys(local.export_paths ?? {}).length ? { export_paths: local.export_paths } : {}),
         ...(Object.keys(local.adapters ?? {}).length ? { adapters: local.adapters } : {}),
         ...(Object.keys(local.connectors ?? {}).length ? { connectors: local.connectors } : {}),
+        ...(Object.keys(local.ownership ?? {}).length ? { ownership: local.ownership } : {}),
       }),
   );
 }

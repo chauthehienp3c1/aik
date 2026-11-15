@@ -19,6 +19,7 @@ export const VERBS = {
   publish: 'publish',
   explore: 'explore',
   adapters: 'adapters',
+  own: 'own',
 };
 
 const VERB_OF = Object.fromEntries(Object.entries(VERBS).map(([verb, script]) => [script, verb]));

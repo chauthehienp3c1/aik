@@ -56,6 +56,16 @@ refresh:
 #     release-note:
 #       enabled: false               # switch a default kind off
 
+# Ownership notes (optional). When someone hands over an artifact, a pull request or an ingested document, /aik-own asks its owner a
+# few questions about it and records the answers with the lines they rest on; the owner signs at a terminal. It only ever warns.
+# These are the defaults; uncomment and edit to change them. See docs/lifecycle.md in the engine ("Ownership notes").
+#
+# ownership:
+#   mode: suggest                  # off | suggest (expected for expect_tiers) | expect (expected for every approved artifact)
+#   questions: 3                   # 2 to 5
+#   expect_tiers: [high]
+#   place_default: ask             # ask | repo | workspace: where notes for a document in another repo go
+
 # Connecting sources automatically (optional, engine 0.8.0). Every source type is brought in by hand unless you choose
 # otherwise: export it, then `aik ingest folder`. Nothing here installs anything. `aik adapters` shows what is chosen;
 # `aik adapters set <type> <value>` edits this block (comments elsewhere stay). To use it, uncomment and edit:
