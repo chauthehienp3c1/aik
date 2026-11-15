@@ -91,6 +91,40 @@ Note that a block the artifact cites is counted as covered even if the artifact 
 `status` is `open` or `decided`. Only `node scripts/findings.mjs decide F-0001 --resolution ...` at a terminal records a decision (`document-is-wrong`, `code-is-wrong`, `intentional`, `not-a-mismatch`); it asks you to type the finding's id, and the record carries a hash of the finding, so editing the finding afterwards shows the decision as out of date (`decision-outdated`).
 Open findings appear in the weekly freshness job and in `check-stale` output. They are counted, not blocking.
 
+## Ownership notes: the owner can explain what they hand over
+
+AI drafts most of an epic, feature, story, PRP, design note or pull request, so "approved" can mean "I read it" or "I pressed the button". An ownership note is the owner's answers to two or three questions about the material, each answer tied to a line of it. The owner types `/aik-own` in Cursor chat; the skill asks one card of multiple-choice questions (wrong options come from the material itself, and every question has "Not sure") and one question in the owner's own words, compares the answers with the quoted lines, and records the note. The owner then signs it at a terminal.
+
+| Target | What you type after `/aik-own` | Where the note is |
+|---|---|---|
+| A work artifact | `work/PEB-42/story.md`, or the file path | `ownership/work/PEB-42/story.md` in the workspace |
+| A file in a registered repo (a squad's `sdlc/epics/E-12/features/F-3/prp.md`), at any depth | the file path, or its GitHub file URL | the repo's own `ownership/` (same pull request as the document) or the workspace, as each person chose once with `aik own place` |
+| A document ingested without a repo behind it | `source:<id>`, or the URL it was ingested from | `ownership/source/<id>.md` in the workspace |
+| A code pull request | `pr:<source-id>#<number>`, or its GitHub URL | `ownership/pr/<source-id>/<number>.md` in the workspace; `aik own show <target> --paste` prints a block for the pull request description |
+| The change on a branch | the folder of a registered repo that is on a feature branch | placed like a repo file, under `ownership/change/` |
+| A folder | its path | one note per document (the owner picks one, or "all"); at most 20 are listed |
+
+- **Answers, not scores.** A note records each answer, the quoted line it rests on and an outcome (`matches`, `re-read and agreed`, `disputed`, `not sure`, `answered`). The script works the outcome out from the answer; the agent cannot record a match that is not one. There is no score, no pass mark and no per-person total. When an answer differs, the owner says whether they misread it or the artifact is wrong or unclear; the second becomes an edit by the owner, an open question or a finding.
+- **A person signs.** `aik own sign <target>` (or `aik work approve`, which signs a current unsigned note in the same confirmation) needs a real terminal and the owner's name, and records a hash of the note's text, so a later edit shows as `ownership-signature-invalid`.
+- **It warns and never blocks.** `lint-work` warns about a missing note where one is expected, an unsigned note, and an outdated one. Only a malformed note, a note about something that no longer exists, a hand-forged signature or a stale `ownership/index.md` is an error. A note goes out of date only when a line it quotes disappears from the material, so fixing a typo elsewhere does not ask the owner again. Pull request and branch notes are snapshots at a commit and never go out of date.
+- **The index.** `ownership/index.md` is generated (`aik own index`): one row per note, grouped by repo and folder, and a list of the topics people answered "not sure" or disputed, grouped by kind of artifact, so unclear documents and prompts get fixed. The part about notes kept in other repos is read from the clones on the machine that generated it, so `lint-work` checks only the rest; a repo with no clone on a machine is listed as "not scanned on this machine". Such repos do not run aik's lint, so their notes' problems (a forged signature, a moved target, an outdated quote) show in the index's State column instead.
+- **Only registered material, no network.** A file must be in a repo registered with `aik ingest repo`, or in `work/`; a URL is matched to a clone or an ingested source, and aik never fetches a page or a branch for `/aik-own`. A note for a page that was not ingested needs `/aik-ingest` first. Nothing is ever written to GitHub, and nothing is committed or pushed in another repo.
+- **Reviewers** see the note in the same pull request as the document, and one sentence in the artifact's status banner. `/aik-own review <target>` shows the note and the quoted lines and suggests follow-up questions to ask the owner in person; it writes nothing.
+
+The block is optional; these are the defaults (all comments in `aik.config.yaml`, uncomment to change):
+
+```yaml
+ownership:
+  mode: suggest          # off | suggest (a note is expected for expect_tiers) | expect (for every approved person-owned artifact)
+  questions: 3           # 2 to 5
+  expect_tiers: [high]
+  place_default: ask     # ask | repo | workspace: where notes for a file of another repo go
+```
+
+A personal choice in `.aik/local.yaml` (written by `aik own place`, git-ignored) wins over `place_default`. `aik own due` lists the artifacts you own whose note is missing, unsigned or outdated.
+
+A note cannot prove understanding: an owner can ask a model for the answers. The deterrent is the signature, the quoted line next to each answer, and a reviewer who asks one follow-up question in person.
+
 ## Authority: who decides what
 
 | Question | Authority |
@@ -114,16 +148,19 @@ This replaces "the code wins". The code is the evidence for what exists; it is n
 | `scope-check.mjs` | Changed files outside a brief's declared `paths`; declared paths nothing touched; `kb/` pages resting on touched files | Whether an out-of-scope file matters; whether a change is correct |
 | `/aik-check` | A cited verdict per criterion, from reading the change and its tests | It does not run the code or the tests unless it says it did; "met" means the cited lines show it, not that it works |
 | Approval (`work.mjs approve`, a person at a terminal) | Records who approved which text, with a hash | Nothing about whether the artifact is right: the person stands behind it |
+| Ownership note (`own.mjs record`, signed by a person at a terminal; `lint-work` warns) | That each quote is word for word in the material, that outcomes follow from the answers, that the signature matches the note's text, that a quoted line is still there, that the index is current | That the owner understood the material, that they answered without help, or that the answers are right: it records what they answered |
 
 Things nothing here checks: whether the original documents were right; whether a person reviewed carefully; anything that exists only in people's heads (those become open questions); whether a decision recorded in a finding was the right one.
 
 ## What agents may not do
 
-Never write or edit `approval`, `verification`, `completeness_check`, `decision` or a status banner; never run `work.mjs approve` or `findings.mjs decide`; never edit an approved artifact (say what should change and let the owner edit and re-approve it); never copy a brief's proposals into `kb/` (`lint-kb` rejects a link from a `kb/` page to a section marked as proposals); never state an outcome that no ingested report shows.
+Never write or edit `approval`, `verification`, `completeness_check`, `decision` or a status banner; never run `work.mjs approve`, `findings.mjs decide` or `own.mjs sign`; never write or edit `signed` in an ownership note or answer for an owner; never edit an approved artifact (say what should change and let the owner edit and re-approve it); never copy a brief's proposals into `kb/` (`lint-kb` rejects a link from a `kb/` page to a section marked as proposals); never state an outcome that no ingested report shows.
 
 ## Security notes for the new scripts
 
 Work item ids and artifact kinds are validated so they cannot name a path outside `work/`; findings are created exclusively (never overwrite). `scope-check` runs `gh` and `git` with argument arrays only, validates the repository, range and numbers it is given, and uses read-only calls (`gh pr view`, `git diff --name-only`); it never comments on, approves or merges a pull request. Nothing in an artifact is copied from outside the sources the team registered, and `lint-work` flags secret-shaped strings.
+
+`own.mjs` validates every id, path, branch, commit and URL it is given (letters, digits and a few separators; no `..`; https only), writes only `.md` files under `ownership/` through the same path guard as every other writer (a symlink that leaves the clone is refused), and runs `git` with argument arrays only (a commit is passed as a validated hash, a path after `<commit>:`). It makes no network call and never writes to a pull request.
 
 ## How the new skills were tested
 

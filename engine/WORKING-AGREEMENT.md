@@ -12,6 +12,7 @@ People own intent and decisions. Agents produce detail and check it. The test of
 4. **Mismatches are findings.** When the code, an approved artifact, its parent, or two documents disagree, someone raises a finding with both sides cited. Nobody quietly picks a side.
 5. **People decide.** Only a person approves an artifact, confirms a tier, or closes a finding. Agents draft, check and flag.
 6. **Check against what exists.** Before work is called done, it is compared with the story, its brief and the code, and the result is written down.
+7. **The owner can explain it.** Whoever hands over an artifact, a document or a pull request answers a few questions about it in their own words and choices, each tied to a line of the material, and signs the note at a terminal (`/aik-own`). It records answers, not scores, and it asks for a note without ever blocking the work.
 
 ## Stages
 
