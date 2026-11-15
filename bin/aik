@@ -2,7 +2,8 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { engineInfo, managedHashes, compareVersions, ENGINE_ROOT } from '../src/managed.mjs';
-import { initWorkspace } from '../src/init.mjs';
+import { initWorkspace, printScaffoldSummary } from '../src/init.mjs';
+import { classifyWorkspaceFolder, errorMissingWorkspaceDir, errorNotStarterForAdd } from '../src/starter-workspace.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { runDoctor, printDoctor } from '../engine/scripts/doctor.mjs';
 import { resolveWorkspace } from '../engine/scripts/lib/workspace.mjs';
@@ -70,7 +71,7 @@ async function main() {
     upgrade: { check: { type: 'boolean' } },
     doctor: { 'skip-tools': { type: 'boolean' }, 'require-sources': { type: 'boolean' } },
     list: {},
-    add: {},
+    add: { team: { type: 'string' } },
     'self-update': { to: { type: 'string' }, check: { type: 'boolean' } },
   }[cmd];
   if (!spec) { console.error(`aik: unknown command "${cmd}". \`aik help\` lists them.`); process.exit(1); }
@@ -83,8 +84,7 @@ async function main() {
     let wanted;
     try { wanted = checkAdapterFlags({ adapters: values.adapters, yesInstall: values['yes-install'] }); } catch (e) { console.error(`aik init: ${e.message}`); process.exit(1); }
     const r = initWorkspace(positionals[0], positionals[1], { team: values.team, git: !values['no-git'] });
-    console.log(`Created workspace ${positionals[0]} at ${r.target}`);
-    console.log(`  engine ${r.version}, ${r.files} engine-managed files installed`);
+    printScaffoldSummary(r);
     printDoctor(r.doctor);
     try { await runAdapterStep(r.target, { mode: values.adapters, yesInstall: wanted }); } catch (e) { console.error(`aik init: the workspace was created, but the adapter step stopped: ${e.message}\n  Sources stay manual; change that any time with: aik adapters`); process.exitCode = 1; }
     try { registerWorkspace(r.target); } catch (e) { console.error(`note: could not record this workspace in ${aikHome()}: ${e.message}`); }
@@ -111,10 +111,31 @@ async function main() {
     return;
   }
   if (cmd === 'add') {
-    if (positionals.length > 1) { console.error(USAGE); process.exit(1); }
-    const ws = resolveWorkspace(workspaceArg(cmd, positionals[0]));
+    if (positionals.length > 1) { console.error(`add takes an optional <dir> (default: the workspace you are in).\n\n${USAGE}`); process.exit(1); }
+    let dir;
+    if (positionals.length === 0) {
+      const here = findWorkspace();
+      if (!here) { console.error(notInWorkspace('add')); process.exit(1); }
+      dir = here;
+    } else {
+      dir = path.resolve(positionals[0]);
+    }
+    const kind = classifyWorkspaceFolder(dir);
+    if (kind === 'missing') { console.error(errorMissingWorkspaceDir(dir)); process.exit(1); }
+    if (kind === 'not-dir') { console.error(`${dir} is not a directory.`); process.exit(1); }
+    if (kind === 'other') { console.error(errorNotStarterForAdd(dir)); process.exit(1); }
+    let ws = dir;
+    if (kind === 'starter-only') {
+      const name = path.basename(dir);
+      const r = initWorkspace(name, dir, { team: values.team, git: false });
+      printScaffoldSummary(r, { createdLabel: 'Set up workspace' });
+      printDoctor(r.doctor);
+      ws = r.target;
+      if (r.doctor.failed) process.exitCode = 1;
+    }
     const e = registerWorkspace(ws);
     console.log(`Recorded ${e.name} (${e.team}) at ${e.path}`);
+    if (kind === 'starter-only') console.log(`\nNext: cd ${e.path} && aik status`);
     return;
   }
   if (cmd === 'self-update') {

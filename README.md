@@ -32,19 +32,7 @@ Status: working draft, v0.9.2. [What is and is not built](docs/status.md)
 |---|---|
 | **A** Team `<team>-aik` on GitHub | `git clone <url> <dir>` then `aik add <dir>` |
 | **B** No workspace yet | `aik init <team>-aik --team "Team"` |
-| **C** | [Empty GitHub repo](#empty-github-repo) — init beside it, move `.git` in |
-
-`aik add` + `no aik.config.yaml` → **B**, not `add`.
-
-### Empty GitHub repo
-
-Parent of the clone:
-
-```bash
-aik init pebble-aik-ws --team "Pebble Pizza"
-mv pebble-aik/.git pebble-aik-ws/ && rm -rf pebble-aik && mv pebble-aik-ws pebble-aik
-cd pebble-aik && aik status
-```
+| **C** Empty GitHub repo | `git clone <url> <dir>` then `aik add <dir>` (`aik` scaffolds in place) |
 
 ## You have just joined Pebble Pizza as a solution designer
 
