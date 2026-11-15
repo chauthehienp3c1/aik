@@ -27,9 +27,9 @@ const USAGE = cliUsage(`Usage: node scripts/lint-kb.mjs [--workspace <dir>] [--s
 Checks every page under kb/ (and links/diagrams in roles/*.md).
   errors    frontmatter that does not match the schema; evidence rules (a "verified" page needs a code or
             history citation on every statement; a repo source needs verified_at.commit); roles not in
-            atlas.config.yaml; sources not in sources/manifest.yaml; broken internal links;
+            aik.config.yaml; sources not in sources/manifest.yaml; broken internal links;
             Mermaid blocks that are unclosed, of the wrong type for the page kind, unbalanced, or over
-            ${DIAGRAM_NODES_ERROR} nodes; secret-shaped strings (also in the adapters block of atlas.config.yaml and in .cursor/mcp.json); a stale kb/index.md; a stale review-status banner.
+            ${DIAGRAM_NODES_ERROR} nodes; secret-shaped strings (also in the adapters block of aik.config.yaml and in .cursor/mcp.json); a stale kb/index.md; a stale review-status banner.
             GROUNDING: a paragraph, list item, table row or code block with no footnote citation; a footnote
             that is malformed or cites a source the page does not list; a citation whose source file is
             missing or was edited after ingest, whose line range is out of bounds, whose pull request or
@@ -48,15 +48,15 @@ Checks every page under kb/ (and links/diagrams in roles/*.md).
 Citations that cannot be resolved here (code citations when the repo is not cloned: always the case in CI)
 are reported as UNCHECKED in the summary, never counted as passed.
 
-NOT verified: that a citation SUPPORTS the statement it is attached to (that is atlas-verify, a second agent),
+NOT verified: that a citation SUPPORTS the statement it is attached to (that is aik-verify, a second agent),
 that a diagram renders (only the Mermaid CLI check does that), that a source is itself correct, that nothing
 relevant was omitted, or that nothing sensitive is in the text (secret detection knows common token shapes).
 Exit status: 0 clean, 1 errors (or warnings with --strict, or unchecked citations with --require-checked).`);
 
-/** Words that show a statement reports what a person said (the check is a heuristic; atlas-verify judges whether it is faithful). */
+/** Words that show a statement reports what a person said (the check is a heuristic; aik-verify judges whether it is faithful). */
 const ATTRIBUTED = /\b(said|says|asked|answered|stated|mentioned|described|explained|according to|heard)\b/i;
-const BANNER_START_RE = '<!-- atlas:status';
-const BANNER_END_RE = '<!-- /atlas:status -->';
+const BANNER_START_RE = '<!-- aik:status';
+const BANNER_END_RE = '<!-- /aik:status -->';
 
 function stripCode(text) {
   return text.replace(/^(\s*)```[\s\S]*?^\s*```\s*$/gm, (m) => m.replace(/[^\n]/g, ' ')).replace(/`[^`\n]*`/g, (m) => ' '.repeat(m.length));
@@ -233,7 +233,7 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
         if (d.evidence === 'verified' && u.refs.length && !cits.some(verifiedGrade)) add(file, u.line, 'error', 'evidence-verified-claim', `page is marked "verified" but this statement has no citation to code or git history; mark the page documented-only (or move the statement to its own page)`);
       }
     }
-    if (d.evidence === 'inferred' && inference === 'forbid') add(file, 1, 'error', 'inference-forbidden', 'evidence: inferred is not allowed in strict mode (grounding.inference: forbid in atlas.config.yaml). Turn the inference into a question in open-questions.md and label the page documented-only or verified');
+    if (d.evidence === 'inferred' && inference === 'forbid') add(file, 1, 'error', 'inference-forbidden', 'evidence: inferred is not allowed in strict mode (grounding.inference: forbid in aik.config.yaml). Turn the inference into a question in open-questions.md and label the page documented-only or verified');
 
     // diagrams: every box and arrow must be mentioned in a cited statement
     for (const dg of seg.diagrams) {
@@ -253,7 +253,7 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
     const m = new RegExp(`${BANNER_START_RE}[\\s\\S]*?${BANNER_END_RE}`).exec(page.body);
     if (!m) add(file, page.bodyStartLine, 'error', 'status-banner-missing', `the review-status banner is missing; run ${hint('sync-status')}`);
     else if (m[0] !== expected) add(file, page.bodyStartLine, 'error', 'status-banner-stale', `the review-status banner does not match the page review records; run ${hint('sync-status')} (never edit the banner by hand)`);
-    if (st.agent === 'outdated') add(file, 1, 'warning', 'verification-outdated', 'the page changed after the second-agent check passed, so that check no longer counts; run atlas-verify again');
+    if (st.agent === 'outdated') add(file, 1, 'warning', 'verification-outdated', 'the page changed after the second-agent check passed, so that check no longer counts; run aik-verify again');
     if (st.human === 'outdated') add(file, 1, 'warning', 'review-outdated', 'the page changed after a human reviewed it; ask a teammate to review it again');
     for (const f of ['verification', 'human_review']) {
       const date = d[f]?.date;
@@ -273,7 +273,7 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
     const d = page.data;
     for (const msg of validate(d, fmSchema)) add(file, 1, 'error', 'frontmatter-schema', msg);
     for (const r of Array.isArray(d.roles) ? d.roles : []) {
-      if (typeof r === 'string' && !allowedRoles.has(r)) add(file, 1, 'error', 'role-unknown', `role "${r}" is not listed in atlas.config.yaml (known: ${[...allowedRoles].join(', ')})`);
+      if (typeof r === 'string' && !allowedRoles.has(r)) add(file, 1, 'error', 'role-unknown', `role "${r}" is not listed in aik.config.yaml (known: ${[...allowedRoles].join(', ')})`);
     }
     if (typeof d.summary === 'string' && d.summary.includes('\n')) add(file, 1, 'error', 'summary-multiline', 'summary must be one line');
     for (const f of ['verified_at']) {
@@ -366,7 +366,7 @@ function main() {
     if (w.artifacts || w.findingsOpen || w.findingsDecided) console.log(`Work: ${w.artifacts} artifact(s) (${w.approved} approved by their owner), ${w.findingsOpen} open finding(s), ${w.findingsDecided} decided (also checked by lint-work).`);
     const c = r.citations;
     const unchecked = Object.entries(c.uncheckedBy).map(([id, n]) => `${n} in "${id}"`).join(', ');
-    console.log(`Citations: ${c.total} found, ${c.checked} resolved against their sources, ${c.unchecked} UNCHECKED${c.unchecked ? ` (code in a repo with no local clone registered: ${unchecked}; register clones in .atlas/local.yaml and use --require-checked to enforce them)` : ''}.`);
+    console.log(`Citations: ${c.total} found, ${c.checked} resolved against their sources, ${c.unchecked} UNCHECKED${c.unchecked ? ` (code in a repo with no local clone registered: ${unchecked}; register clones in .aik/local.yaml and use --require-checked to enforce them)` : ''}.`);
     const v = r.review;
     console.log(`Review status of ${v.filled} filled-in page(s): ${v.human} human-reviewed, ${v.agentOnly} second-agent checked only, ${v.neither} neither.`);
     if (!args.values['mermaid-cli']) console.log('Note: diagrams were checked structurally only; pass --mermaid-cli to parse them with the Mermaid CLI.');

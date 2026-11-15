@@ -1,7 +1,7 @@
 // The product lifecycle as configuration: stages, artifact kinds, tiers and word budgets.
 //
 // The defaults below are what a workspace gets if it never opens the `lifecycle` block of
-// atlas.config.yaml. A team changes the lifecycle by adding or overriding entries there
+// aik.config.yaml. A team changes the lifecycle by adding or overriding entries there
 // (see docs/lifecycle.md); no script needs editing, because every check reads this resolved view.
 //
 // Overrides merge per kind and per field: a team's `kinds.story.sections` replaces the default
@@ -89,7 +89,7 @@ export function resolveLifecycle(config) {
     if (k.grounding === 'sections' && !(k.cited_sections ?? []).length) problems.push(`${at}.cited_sections: grounding "sections" needs the list of sections that must cite`);
     for (const s of [...(k.cited_sections ?? []), ...(k.proposal_sections ?? [])]) if (!(k.sections ?? []).includes(s)) problems.push(`${at}: "${s}" is named as a cited or proposal section but is not in sections`);
     // owner_role is guidance, so a team that renamed roles is not told off about the engine's defaults, only about its own choices
-    if (team.kinds?.[name]?.owner_role && roles.size && !roles.has(k.owner_role)) problems.push(`${at}.owner_role: "${k.owner_role}" is not a role in atlas.config.yaml (known: ${[...roles].join(', ')})`);
+    if (team.kinds?.[name]?.owner_role && roles.size && !roles.has(k.owner_role)) problems.push(`${at}.owner_role: "${k.owner_role}" is not a role in aik.config.yaml (known: ${[...roles].join(', ')})`);
     if (typeof k.template === 'string' && (/(^|\/)\.\.(\/|$)/.test(k.template) || path.isAbsolute(k.template) || !k.template.startsWith('templates/'))) problems.push(`${at}.template: must be a path under templates/`);
   }
   return { stages, tiers, budgets, kinds, problems };

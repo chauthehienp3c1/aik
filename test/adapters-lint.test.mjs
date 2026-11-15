@@ -1,23 +1,23 @@
-// `atlas lint` refuses secret-looking values in the adapters block and in .cursor/mcp.json, and a skill path the upgrade would overwrite.
+// `aik lint` refuses secret-looking values in the adapters block and in .cursor/mcp.json, and a skill path the upgrade would overwrite.
 // Also: the engine stays free of any other toolkit.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { atlas, tmp, write, readFile, ROOT } from './helpers.mjs';
+import { aik, tmp, write, readFile, ROOT } from './helpers.mjs';
 import { walk } from '../engine/scripts/lib/fs-safe.mjs';
 import { secretReason, findSecrets } from '../engine/scripts/lib/adapters.mjs';
 import { CONNECTORS } from '../engine/scripts/lib/connectors.mjs';
 
 function initWs(name = 'team-x') {
   const dir = path.join(tmp(), name);
-  assert.equal(atlas(['init', name, dir]).status, 0);
+  assert.equal(aik(['init', name, dir]).status, 0);
   return dir;
 }
-const lint = (ws) => atlas(['lint'], { cwd: ws });
+const lint = (ws) => aik(['lint'], { cwd: ws });
 const codes = (r) => [...r.stdout.matchAll(/\[([a-z-]+)\]/g)].map((m) => m[1]);
-const addBlock = (ws, text) => fs.appendFileSync(path.join(ws, 'atlas.config.yaml'), `\nadapters:\n${text}`);
+const addBlock = (ws, text) => fs.appendFileSync(path.join(ws, 'aik.config.yaml'), `\nadapters:\n${text}`);
 const GH = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCD';
 
 test('a clean adapters block and an MCP file made of ${env:...} references pass lint', () => {
@@ -44,7 +44,7 @@ test('lint rejects a secret-looking value in the adapters block, whatever it is 
     assert.equal(r.status, 1, block);
     assert.ok(codes(r).includes('adapter-secret'), `${block}\n${r.stdout}`);
     assert.match(r.stdout, why, block);
-    assert.match(r.stdout, /atlas\.config\.yaml:\d+ error \[adapter-secret\]/);
+    assert.match(r.stdout, /aik\.config\.yaml:\d+ error \[adapter-secret\]/);
     assert.doesNotMatch(r.stdout, new RegExp(GH), 'the secret itself is not echoed');
   }
 });
@@ -96,16 +96,16 @@ test('lint rejects a skill whose path the upgrade would overwrite, or that is no
   assert.equal(r.status, 0, 'a missing skill is a warning: a clone without it still lints');
   write(path.join(ws, 'adapters', 'x', 'SKILL.md'), '---\nname: x\nprovides: [tickets.get]\n---\n');
   assert.match(lint(ws).stdout, /does not declare "provides: docs\.fetch"/);
-  // a path under .atlas is refused by the schema, so the whole config is refused
+  // a path under .aik is refused by the schema, so the whole config is refused
   ws = initWs('team-z');
-  addBlock(ws, '  confluence: { kind: skill, name: x, path: .atlas/adapters/x }\n');
+  addBlock(ws, '  confluence: { kind: skill, name: x, path: .aik/adapters/x }\n');
   r = lint(ws);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /never under \.atlas\//);
+  assert.match(r.stderr, /never under \.aik\//);
 });
 
-test('atlas lint --help mentions where secrets are looked for', () => {
-  assert.match(atlas(['lint', '--help'], { cwd: initWs() }).stdout, /adapters block of atlas\.config\.yaml and in \.cursor\/mcp\.json/);
+test('aik lint --help mentions where secrets are looked for', () => {
+  assert.match(aik(['lint', '--help'], { cwd: initWs() }).stdout, /adapters block of aik\.config\.yaml and in \.cursor\/mcp\.json/);
 });
 
 // ---- the engine depends on no other toolkit --------------------------------------------------------------------------------------
@@ -124,7 +124,7 @@ test('nothing the engine ships mentions another toolkit (no references to it, an
   }
   assert.deepEqual(hits, [], 'files that mention another toolkit');
   // what this feature added reaches only into the workspace: no ../ path in its docs, template or scripts
-  const mine = ['engine/adapters/README.md', 'engine/scripts/adapters.mjs', 'engine/scripts/lib/adapters.mjs', 'engine/scripts/lib/connectors.mjs', 'workspace-template/atlas.config.yaml', 'workspace-template/README.md'];
+  const mine = ['engine/adapters/README.md', 'engine/scripts/adapters.mjs', 'engine/scripts/lib/adapters.mjs', 'engine/scripts/lib/connectors.mjs', 'workspace-template/aik.config.yaml', 'workspace-template/README.md'];
   for (const f of mine) assert.doesNotMatch(readFile(path.join(ROOT, f)), /(^|[\s"'`(])\.\.\//, `${f} reaches outside the workspace`);
   // and git agrees (a file that is not tracked yet is caught by the walk above)
   const tracked = spawnSync('git', ['grep', '-l', '-i', ['dev', 'kit'].join(''), '--', '.', ':!test'], { cwd: ROOT, encoding: 'utf8' });

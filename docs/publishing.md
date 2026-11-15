@@ -9,7 +9,7 @@ Publishing makes a one-way copy of the pages. The workspace in git stays the onl
 1. **Publish:**
 
    ```bash
-   atlas publish markdown
+   aik publish markdown
    ```
 2. Open `_markdown/`: the pages, each with its review banner, and a README saying it is a copy.
 
@@ -18,12 +18,12 @@ Publishing makes a one-way copy of the pages. The workspace in git stays the onl
 1. **Build the site:**
 
    ```bash
-   atlas publish pages
+   aik publish pages
    ```
 2. **Look at it:** open `_site/index.html` in a browser.
 3. **Decide who may see it** (see the warning above). The command builds the site and stops: it never pushes, never switches on GitHub Pages and never changes a repository setting.
 4. **Put it online.** Upload `_site/` to any web host, or have a person with admin rights:
-   - copy `.atlas/publishers/pages-workflow.yml` to `.github/workflows/`
+   - copy `.aik/publishers/pages-workflow.yml` to `.github/workflows/`
    - switch on Pages (Settings > Pages > Source: GitHub Actions)
    - run the workflow by hand
 
@@ -31,18 +31,18 @@ Add `_site/` and `_markdown/` to `.gitignore` unless you mean to commit them.
 
 ### Your own look
 
-A team that has its own site template keeps it in its workspace, and `atlas upgrade` never touches it.
+A team that has its own site template keeps it in its workspace, and `aik upgrade` never touches it.
 
-1. `atlas publish template acme` copies the default into `publish/acme/`. Or put your own files there.
+1. `aik publish template acme` copies the default into `publish/acme/`. Or put your own files there.
 2. Edit them.
-3. In `atlas.config.yaml`, under `publish:` add
+3. In `aik.config.yaml`, under `publish:` add
 
    ```yaml
    publish:
      - target: pages
        template: acme
    ```
-4. `atlas publish pages`, then commit `publish/acme/`.
+4. `aik publish pages`, then commit `publish/acme/`.
 
 A template is a folder of data, never code to run:
 
@@ -57,7 +57,7 @@ The site keeps each page's review banner, evidence label and check date, footnot
 
 Pages are created in a space you name. Nothing is sent until you add `--apply`.
 
-1. In `atlas.config.yaml`:
+1. In `aik.config.yaml`:
 
    ```yaml
    publish:
@@ -65,14 +65,14 @@ Pages are created in a space you name. Nothing is sent until you add `--apply`.
        base_url: https://yourteam.atlassian.net/wiki
        space: PAY
    ```
-2. `atlas publish confluence` shows the plan (what it would create or update) and sends nothing.
+2. `aik publish confluence` shows the plan (what it would create or update) and sends nothing.
 3. Create an API token (Atlassian account > Security > API tokens), then in your shell:
 
    ```bash
    export CONFLUENCE_EMAIL=you@yourteam.example
    export CONFLUENCE_API_TOKEN=...
    ```
-4. `atlas publish confluence --apply`
+4. `aik publish confluence --apply`
 
 Good to know:
 
@@ -95,11 +95,11 @@ publish:
     exclude: [kb/open-questions.md]
 ```
 
-`work/` and `findings/` can be added to `include`. `sources/` and `.atlas/` never can be.
+`work/` and `findings/` can be added to `include`. `sources/` and `.aik/` never can be.
 
 ## Safety checks
 
-- It refuses to run unless `atlas lint` is clean, which includes the secrets check, and it scans what it is about to send again.
+- It refuses to run unless `aik lint` is clean, which includes the secrets check, and it scans what it is about to send again.
 - Output goes into a folder inside the workspace that is not part of the workspace itself (`--out` to choose), and an existing folder is only emptied if an earlier publish made it.
 - Raw HTML, HTML comments and links such as `javascript:` in a page are dropped or shown as plain text.
 - A link to a page that is not published shows as plain text, and the command says how many.

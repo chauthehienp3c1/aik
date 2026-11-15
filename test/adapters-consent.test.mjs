@@ -4,23 +4,23 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { atlas, tmp, write, readFile, ROOT, TEST_CURSOR_HOME } from './helpers.mjs';
+import { aik, tmp, write, readFile, ROOT, TEST_CURSOR_HOME } from './helpers.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { runAdapterStep, parseYesInstall, checkAdapterFlags } from '../src/adapters-step.mjs';
 import { setAdapter, removeAdapter } from '../engine/scripts/adapters.mjs';
 import { CONNECTORS, connectorById, connectorsFor, disclosure, parseAnswer, confirmConnector, installConnector, uninstallConnector, installPolicyNever } from '../engine/scripts/lib/connectors.mjs';
 import { findSecrets, resolveAdapter } from '../engine/scripts/lib/adapters.mjs';
 
-const ENV = { ATLAS_CURSOR_HOME: TEST_CURSOR_HOME, PATH: process.env.PATH };
+const ENV = { AIK_CURSOR_HOME: TEST_CURSOR_HOME, PATH: process.env.PATH };
 const GIT = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid' };
 const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...GIT } });
 
 function initWs(name = 'team-x', extra = [], env) {
   const dir = path.join(tmp(), name);
-  const r = atlas(['init', name, dir, ...extra], env ? { env } : {});
+  const r = aik(['init', name, dir, ...extra], env ? { env } : {});
   return { dir, ...r };
 }
-const cfg = (ws) => readFile(path.join(ws, 'atlas.config.yaml'));
+const cfg = (ws) => readFile(path.join(ws, 'aik.config.yaml'));
 const mcpFile = (ws) => path.join(ws, '.cursor', 'mcp.json');
 const hasAdaptersBlock = (ws) => /^adapters:/m.test(cfg(ws));
 /** An asker that answers by what the question is about, and remembers every question. */
@@ -32,7 +32,7 @@ function asker(answers, fallback = '') {
 
 // ---- the catalog and what a person is shown --------------------------------------------------------------------------------
 
-test('every built-in connector is pinned, read-only by setting where atlas can set it, holds no secret, and shows every fact before the question', () => {
+test('every built-in connector is pinned, read-only by setting where aik can set it, holds no secret, and shows every fact before the question', () => {
   assert.deepEqual(CONNECTORS.map((c) => c.id), ['atlassian-remote', 'mcp-atlassian', 'ms-365', 'github-mcp-server']);
   assert.deepEqual(CONNECTORS.filter((c) => c.preferred).map((c) => c.id), ['atlassian-remote', 'ms-365', 'github-mcp-server']);
   assert.equal(connectorsFor('confluence')[0].id, 'atlassian-remote', 'the hosted Atlassian server is offered first');
@@ -55,7 +55,7 @@ test('every built-in connector is pinned, read-only by setting where atlas can s
     if (c.id === 'ms-365') assert.ok(entry.args.includes('--read-only'));
     if (c.id === 'github-mcp-server') assert.equal(entry.env.GITHUB_READ_ONLY, '1');
   }
-  // the hosted one is honest that atlas cannot make it read-only
+  // the hosted one is honest that aik cannot make it read-only
   assert.match(connectorById('atlassian-remote').access, /cannot switch it to read-only/);
 });
 
@@ -76,23 +76,23 @@ test('there is no way to name "all": --yes-install takes one type with a connect
   assert.throws(() => checkAdapterFlags({ yesInstall: ['confluence', 'confluence'] }), /twice/);
   assert.throws(() => checkAdapterFlags({ adapters: 'all' }), /--adapters is manual/);
   assert.throws(() => checkAdapterFlags({ adapters: 'manual', yesInstall: ['confluence'] }), /contradict/);
-  assert.throws(() => checkAdapterFlags({ yesInstall: ['confluence'] }, { ATLAS_INSTALL_POLICY: 'never' }), /ATLAS_INSTALL_POLICY=never/);
+  assert.throws(() => checkAdapterFlags({ yesInstall: ['confluence'] }, { AIK_INSTALL_POLICY: 'never' }), /AIK_INSTALL_POLICY=never/);
   assert.deepEqual(checkAdapterFlags({ adapters: 'detect' }), []);
 });
 
-// ---- the gate on `atlas adapters set` ------------------------------------------------------------------------------------------
+// ---- the gate on `aik adapters set` ------------------------------------------------------------------------------------------
 
 test('set connector: without a terminal and without --yes-install nothing is set up; a config file cannot say yes', async () => {
   const { dir: ws } = initWs();
   await assert.rejects(() => setAdapter(ws, 'confluence', 'connector:atlassian-remote', { env: ENV, interactive: false }), /needs your confirmation/);
   assert.ok(!fs.existsSync(mcpFile(ws)));
   assert.ok(!hasAdaptersBlock(ws));
-  const r = atlas(['adapters', 'set', 'confluence', 'connector:atlassian-remote'], { cwd: ws });
+  const r = aik(['adapters', 'set', 'confluence', 'connector:atlassian-remote'], { cwd: ws });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /--yes-install confluence/);
   assert.ok(!fs.existsSync(mcpFile(ws)));
   // --yes-install must name THIS type
-  const r2 = atlas(['adapters', 'set', 'confluence', 'connector:atlassian-remote', '--yes-install', 'onedrive'], { cwd: ws });
+  const r2 = aik(['adapters', 'set', 'confluence', 'connector:atlassian-remote', '--yes-install', 'onedrive'], { cwd: ws });
   assert.equal(r2.status, 1);
   assert.ok(!fs.existsSync(mcpFile(ws)));
 });
@@ -121,31 +121,31 @@ test('set connector, interactive: Enter does nothing; n does nothing; y sets up 
   assert.equal(resolveAdapter(ws, 'github-pr', { env: ENV }).origin, 'default', 'a yes for one connector does not touch another');
 });
 
-test('ATLAS_INSTALL_POLICY=never: no question is asked, nothing is set up, even with --yes-install; existing providers still work', async () => {
-  assert.equal(installPolicyNever({ ATLAS_INSTALL_POLICY: 'never' }), true);
-  assert.equal(installPolicyNever({ ATLAS_INSTALL_POLICY: ' NEVER ' }), true);
-  assert.equal(installPolicyNever({ ATLAS_INSTALL_POLICY: 'ask' }), false);
+test('AIK_INSTALL_POLICY=never: no question is asked, nothing is set up, even with --yes-install; existing providers still work', async () => {
+  assert.equal(installPolicyNever({ AIK_INSTALL_POLICY: 'never' }), true);
+  assert.equal(installPolicyNever({ AIK_INSTALL_POLICY: ' NEVER ' }), true);
+  assert.equal(installPolicyNever({ AIK_INSTALL_POLICY: 'ask' }), false);
   assert.equal(installPolicyNever({}), false);
   const { dir: ws } = initWs();
-  const never = { ...ENV, ATLAS_INSTALL_POLICY: 'never' };
+  const never = { ...ENV, AIK_INSTALL_POLICY: 'never' };
   const { ask, asked } = asker({}, 'y');
-  await assert.rejects(() => setAdapter(ws, 'confluence', 'connector:atlassian-remote', { env: never, interactive: true, ask, yesInstall: ['confluence'] }), /ATLAS_INSTALL_POLICY=never/);
+  await assert.rejects(() => setAdapter(ws, 'confluence', 'connector:atlassian-remote', { env: never, interactive: true, ask, yesInstall: ['confluence'] }), /AIK_INSTALL_POLICY=never/);
   assert.equal(asked.length, 0);
-  assert.throws(() => installConnector(ws, connectorById('ms-365'), { env: never }), /ATLAS_INSTALL_POLICY=never/);
+  assert.throws(() => installConnector(ws, connectorById('ms-365'), { env: never }), /AIK_INSTALL_POLICY=never/);
   assert.ok(!fs.existsSync(mcpFile(ws)));
-  const cli = atlas(['adapters', 'set', 'onedrive', 'connector:ms-365', '--yes-install', 'onedrive'], { cwd: ws, env: { ATLAS_INSTALL_POLICY: 'never' } });
+  const cli = aik(['adapters', 'set', 'onedrive', 'connector:ms-365', '--yes-install', 'onedrive'], { cwd: ws, env: { AIK_INSTALL_POLICY: 'never' } });
   assert.equal(cli.status, 1);
-  assert.match(cli.stderr, /ATLAS_INSTALL_POLICY=never/);
+  assert.match(cli.stderr, /AIK_INSTALL_POLICY=never/);
   assert.ok(!fs.existsSync(mcpFile(ws)));
   // the table says so instead of offering
-  assert.match(atlas(['adapters'], { cwd: ws, env: { ATLAS_INSTALL_POLICY: 'never' } }).stdout, /ATLAS_INSTALL_POLICY=never is set/);
-  assert.doesNotMatch(atlas(['adapters'], { cwd: ws, env: { ATLAS_INSTALL_POLICY: 'never' } }).stdout, /Can be connected automatically/);
+  assert.match(aik(['adapters'], { cwd: ws, env: { AIK_INSTALL_POLICY: 'never' } }).stdout, /AIK_INSTALL_POLICY=never is set/);
+  assert.doesNotMatch(aik(['adapters'], { cwd: ws, env: { AIK_INSTALL_POLICY: 'never' } }).stdout, /Can be connected automatically/);
   // using something that exists is not an install, so it still works
   await setAdapter(ws, 'onedrive', 'mcp:ms-365', { env: never });
   assert.match(cfg(ws), /onedrive: \{ kind: mcp, server: ms-365 \}/);
 });
 
-// ---- atlas init -----------------------------------------------------------------------------------------------------------------
+// ---- aik init -----------------------------------------------------------------------------------------------------------------
 
 test('init refuses contradictory or batch flags before it creates anything', () => {
   const base = tmp();
@@ -155,10 +155,10 @@ test('init refuses contradictory or batch flags before it creates anything', () 
     [['--yes-install', 'confluence', '--yes-install', 'confluence'], undefined, /twice/],
     [['--adapters', 'manual', '--yes-install', 'confluence'], undefined, /contradict/],
     [['--yes-install', 'rally'], undefined, /built-in connector/],
-    [['--yes-install', 'confluence'], { ATLAS_INSTALL_POLICY: 'never' }, /ATLAS_INSTALL_POLICY=never/],
+    [['--yes-install', 'confluence'], { AIK_INSTALL_POLICY: 'never' }, /AIK_INSTALL_POLICY=never/],
   ]) {
     const dir = path.join(base, `w${Math.random().toString(36).slice(2, 8)}`);
-    const r = atlas(['init', 'team-x', dir, ...args], env ? { env } : {});
+    const r = aik(['init', 'team-x', dir, ...args], env ? { env } : {});
     assert.equal(r.status, 1, args.join(' '));
     assert.match(r.stderr, re);
     assert.ok(!fs.existsSync(dir), `nothing was created for ${args.join(' ')}`);
@@ -168,14 +168,14 @@ test('init refuses contradictory or batch flags before it creates anything', () 
 test('init without a terminal and without flags changes nothing about sources: manual, no adapters block, no MCP file', () => {
   const home = tmp('cursor-home-');
   write(path.join(home, 'mcp.json'), JSON.stringify({ mcpServers: { atlassian: { url: 'https://mcp.atlassian.com/v2/mcp' } } }));
-  const { dir, status, stdout } = initWs('team-x', [], { ATLAS_CURSOR_HOME: home });
+  const { dir, status, stdout } = initWs('team-x', [], { AIK_CURSOR_HOME: home });
   assert.equal(status, 0, stdout);
   assert.match(stdout, /Sources: manual \(the default\)/);
   assert.ok(!hasAdaptersBlock(dir));
   assert.ok(!fs.existsSync(mcpFile(dir)));
-  assert.ok(!fs.existsSync(path.join(dir, '.atlas', 'local.yaml')));
+  assert.ok(!fs.existsSync(path.join(dir, '.aik', 'local.yaml')));
   assert.equal(git(dir, 'check-ignore', '-q', '.cursor/mcp.json').status, 0, 'the template .gitignore covers the MCP file');
-  const manual = initWs('team-y', ['--adapters', 'manual'], { ATLAS_CURSOR_HOME: home });
+  const manual = initWs('team-y', ['--adapters', 'manual'], { AIK_CURSOR_HOME: home });
   assert.equal(manual.status, 0);
   assert.ok(!hasAdaptersBlock(manual.dir));
 });
@@ -183,14 +183,14 @@ test('init without a terminal and without flags changes nothing about sources: m
 test('init --adapters detect uses what is already on the machine and installs nothing', () => {
   const home = tmp('cursor-home-');
   write(path.join(home, 'mcp.json'), JSON.stringify({ mcpServers: { atlassian: { url: 'https://mcp.atlassian.com/v2/mcp' }, github: { command: 'docker', args: ['run', 'ghcr.io/github/github-mcp-server'] }, other: { command: 'x' } } }));
-  const { dir, status, stdout } = initWs('team-x', ['--adapters', 'detect'], { ATLAS_CURSOR_HOME: home });
+  const { dir, status, stdout } = initWs('team-x', ['--adapters', 'detect'], { AIK_CURSOR_HOME: home });
   assert.equal(status, 0, stdout);
   assert.match(cfg(dir), /\nadapters:\n {2}confluence: \{ kind: mcp, server: atlassian \}\n {2}github-pr: \{ kind: mcp, server: github \}\n/);
   assert.doesNotMatch(cfg(dir), /^ {2}(other|onedrive|rally):/m);
   assert.ok(!fs.existsSync(mcpFile(dir)), 'detect never writes an MCP file');
-  assert.ok(!fs.existsSync(path.join(dir, '.atlas', 'local.yaml')) || !/connectors/.test(readFile(path.join(dir, '.atlas', 'local.yaml'))));
-  assert.match(stdout, /Saved in atlas\.config\.yaml/);
-  assert.equal(atlas(['doctor', dir]).status, 0);
+  assert.ok(!fs.existsSync(path.join(dir, '.aik', 'local.yaml')) || !/connectors/.test(readFile(path.join(dir, '.aik', 'local.yaml'))));
+  assert.match(stdout, /Saved in aik\.config\.yaml/);
+  assert.equal(aik(['doctor', dir]).status, 0);
 });
 
 test('init --yes-install sets up exactly the named type, once, workspace-locally, with no secret', () => {
@@ -205,14 +205,14 @@ test('init --yes-install sets up exactly the named type, once, workspace-locally
   assert.equal(git(dir, 'check-ignore', '-q', '.cursor/mcp.json').status, 0);
   assert.equal(git(dir, 'status', '--porcelain', '--', '.cursor/mcp.json').stdout.trim(), '', 'nothing for git to commit');
   assert.deepEqual(findSecrets(mcp), []);
-  assert.match(readFile(path.join(dir, '.atlas', 'local.yaml')), /connectors:\n {2}onedrive:\n {4}id: ms-365/);
-  assert.equal(atlas(['doctor', dir]).status, 0);
-  assert.equal(atlas(['lint'], { cwd: dir }).status, 0);
+  assert.match(readFile(path.join(dir, '.aik', 'local.yaml')), /connectors:\n {2}onedrive:\n {4}id: ms-365/);
+  assert.equal(aik(['doctor', dir]).status, 0);
+  assert.equal(aik(['lint'], { cwd: dir }).status, 0);
 });
 
 test('init step, interactive: Enter at every question changes nothing; one yes sets up one connector; there is one question per connector', async () => {
   const base = tmp();
-  const make = (name) => { const d = path.join(base, name); assert.equal(atlas(['init', name, d, '--adapters', 'manual']).status, 0); return d; };
+  const make = (name) => { const d = path.join(base, name); assert.equal(aik(['init', name, d, '--adapters', 'manual']).status, 0); return d; };
 
   const a = make('team-a');
   const enter = asker({}, '');
@@ -221,7 +221,7 @@ test('init step, interactive: Enter at every question changes nothing; one yes s
   assert.equal(enter.asked.length, 4, 'one question for each of the four connectors, none for "all"');
   assert.ok(!hasAdaptersBlock(a));
   assert.ok(!fs.existsSync(mcpFile(a)));
-  assert.ok(!fs.existsSync(path.join(a, '.atlas', 'local.yaml')));
+  assert.ok(!fs.existsSync(path.join(a, '.aik', 'local.yaml')));
 
   const b = make('team-b');
   const all = asker({}, 'all');
@@ -243,9 +243,9 @@ test('init step, interactive: Enter at every question changes nothing; one yes s
 test('init step, interactive: an existing server is offered for USE (default No), and is never installed over', async () => {
   const home = tmp('cursor-home-');
   write(path.join(home, 'mcp.json'), JSON.stringify({ mcpServers: { atlassian: { url: 'https://mcp.atlassian.com/v2/mcp' } } }));
-  const env = { ...ENV, ATLAS_CURSOR_HOME: home };
+  const env = { ...ENV, AIK_CURSOR_HOME: home };
   const d = path.join(tmp(), 'team-a');
-  assert.equal(atlas(['init', 'team-a', d, '--adapters', 'manual']).status, 0);
+  assert.equal(aik(['init', 'team-a', d, '--adapters', 'manual']).status, 0);
   const q = asker({ 'Found MCP server "atlassian"': '' });
   await runAdapterStep(d, { interactive: true, ask: q.ask, out: () => {}, env });
   assert.match(q.asked[0], /Found MCP server "atlassian" .*Nothing is installed\. \[y\/N\]/);
@@ -258,27 +258,27 @@ test('init step, interactive: an existing server is offered for USE (default No)
   assert.equal(yes.asked.filter((x) => /Atlassian Remote|mcp-atlassian/.test(x)).length, 0, 'a used provider is not followed by an offer of another');
 });
 
-test('init step with ATLAS_INSTALL_POLICY=never asks no install question at all', async () => {
+test('init step with AIK_INSTALL_POLICY=never asks no install question at all', async () => {
   const d = path.join(tmp(), 'team-a');
-  assert.equal(atlas(['init', 'team-a', d, '--adapters', 'manual']).status, 0);
+  assert.equal(aik(['init', 'team-a', d, '--adapters', 'manual']).status, 0);
   const q = asker({}, 'y');
-  const res = await runAdapterStep(d, { interactive: true, ask: q.ask, out: () => {}, env: { ...ENV, ATLAS_INSTALL_POLICY: 'never' } });
+  const res = await runAdapterStep(d, { interactive: true, ask: q.ask, out: () => {}, env: { ...ENV, AIK_INSTALL_POLICY: 'never' } });
   assert.equal(q.asked.length, 0);
   assert.deepEqual(res.chosen, []);
   assert.ok(!fs.existsSync(mcpFile(d)));
-  await assert.rejects(() => runAdapterStep(d, { yesInstall: [{ key: 'confluence', id: 'atlassian-remote' }], env: { ...ENV, ATLAS_INSTALL_POLICY: 'never' } }), /ATLAS_INSTALL_POLICY=never/);
+  await assert.rejects(() => runAdapterStep(d, { yesInstall: [{ key: 'confluence', id: 'atlassian-remote' }], env: { ...ENV, AIK_INSTALL_POLICY: 'never' } }), /AIK_INSTALL_POLICY=never/);
 });
 
 // ---- config, environment and upgrade cannot install --------------------------------------------------------------------------
 
 test('a config file, an environment variable and every read-only command can name a connector but never set one up', async () => {
   const { dir: ws } = initWs();
-  fs.appendFileSync(path.join(ws, 'atlas.config.yaml'), '\nadapters:\n  confluence: { kind: mcp, server: atlassian-remote, approved_by: "Ada Example" }\n  onedrive: { kind: mcp, server: ms-365 }\n  github-pr: { kind: mcp, server: github, write: false }\n');
-  const env = { ATLAS_ADAPTER_CONFLUENCE: 'mcp:mcp-atlassian', ATLAS_ADAPTER_ONEDRIVE: 'mcp:ms-365', ATLAS_INSTALL_POLICY: '' };
-  for (const args of [['status'], ['adapters'], ['lint'], ['doctor'], ['upgrade', '--check'], ['sync'], ['stale'], ['index']]) atlas(args, { cwd: ws, env });
+  fs.appendFileSync(path.join(ws, 'aik.config.yaml'), '\nadapters:\n  confluence: { kind: mcp, server: atlassian-remote, approved_by: "Ada Example" }\n  onedrive: { kind: mcp, server: ms-365 }\n  github-pr: { kind: mcp, server: github, write: false }\n');
+  const env = { AIK_ADAPTER_CONFLUENCE: 'mcp:mcp-atlassian', AIK_ADAPTER_ONEDRIVE: 'mcp:ms-365', AIK_INSTALL_POLICY: '' };
+  for (const args of [['status'], ['adapters'], ['lint'], ['doctor'], ['upgrade', '--check'], ['sync'], ['stale'], ['index']]) aik(args, { cwd: ws, env });
   assert.ok(!fs.existsSync(mcpFile(ws)), 'no .cursor/mcp.json was created');
-  assert.ok(!fs.existsSync(path.join(ws, '.atlas', 'local.yaml')) || !/connectors/.test(readFile(path.join(ws, '.atlas', 'local.yaml'))));
-  const s = atlas(['adapters'], { cwd: ws, env: {} }).stdout;
+  assert.ok(!fs.existsSync(path.join(ws, '.aik', 'local.yaml')) || !/connectors/.test(readFile(path.join(ws, '.aik', 'local.yaml'))));
+  const s = aik(['adapters'], { cwd: ws, env: {} }).stdout;
   assert.match(s, /^confluence +mcp:atlassian-remote +team +MCP server "atlassian-remote" is not in \.cursor\/mcp\.json/m, 'the team chose it; this machine has not, and says so');
   // a clone of the same workspace on another machine gets the same: a nudge, not a server
   const clone = path.join(tmp(), 'clone');
@@ -298,7 +298,7 @@ test('upgrade leaves adapters:, adapters/ and .cursor/mcp.json exactly as they w
   await setAdapter(dir, 'transcript.zoom', 'off', { env: ENV, personal: true });
   const snap = () => ({
     adapters: cfg(dir).slice(cfg(dir).indexOf('\nadapters:')),
-    local: readFile(path.join(dir, '.atlas', 'local.yaml')),
+    local: readFile(path.join(dir, '.aik', 'local.yaml')),
     mcp: readFile(mcpFile(dir)),
     skill: readFile(path.join(skillDir, 'SKILL.md')) + readFile(path.join(skillDir, 'fetch.mjs')),
   });
@@ -316,42 +316,42 @@ test('upgrade leaves adapters:, adapters/ and .cursor/mcp.json exactly as they w
   const logs = [];
   const r = await upgradeWorkspace(dir, { engineRoot, log: (m) => logs.push(m) });
   assert.equal(r.applied, true);
-  assert.match(readFile(path.join(dir, '.atlas', 'adapters', 'README.md')), /NEW ENGINE TEXT/, 'engine-owned adapter docs were updated');
+  assert.match(readFile(path.join(dir, '.aik', 'adapters', 'README.md')), /NEW ENGINE TEXT/, 'engine-owned adapter docs were updated');
   assert.match(readFile(path.join(dir, 'scripts', 'lib', 'adapters.mjs')), /new engine code/);
   assert.deepEqual(snap(), before, 'the team\'s and the person\'s adapter choices, the team skill and the MCP file are byte-for-byte the same');
   assert.match(cfg(dir), /engine_version: "9\.0\.0"/);
-  assert.equal(JSON.parse(readFile(path.join(dir, '.atlas', 'engine.lock.json'))).files['adapters/conf-export/SKILL.md'], undefined, 'a team skill is never listed as engine-owned');
+  assert.equal(JSON.parse(readFile(path.join(dir, '.aik', 'engine.lock.json'))).files['adapters/conf-export/SKILL.md'], undefined, 'a team skill is never listed as engine-owned');
   assert.equal(resolveAdapter(dir, 'confluence', { env: ENV }).provider.name, 'conf-export');
-  assert.equal(atlas(['lint'], { cwd: dir }).status, 0);
+  assert.equal(aik(['lint'], { cwd: dir }).status, 0);
 });
 
 test('upgrade from before 0.8.0 says a connector exists, once, and changes nothing about adapters', async () => {
   const { dir } = initWs();
-  const lockFile = path.join(dir, '.atlas', 'engine.lock.json');
+  const lockFile = path.join(dir, '.aik', 'engine.lock.json');
   const lock = JSON.parse(readFile(lockFile));
   lock.engine_version = '0.7.0';
   fs.writeFileSync(lockFile, JSON.stringify(lock));
-  fs.writeFileSync(path.join(dir, 'atlas.config.yaml'), cfg(dir).replace(/engine_version: "[^"]+"/, 'engine_version: "0.7.0"'));
+  fs.writeFileSync(path.join(dir, 'aik.config.yaml'), cfg(dir).replace(/engine_version: "[^"]+"/, 'engine_version: "0.7.0"'));
   const logs = [];
   await upgradeWorkspace(dir, { log: (m) => logs.push(m) });
-  assert.match(logs.join('\n'), /new in this release \(optional, off, nothing was enabled or installed\): confluence, onedrive, github-pr can be connected automatically\. See: atlas adapters/);
+  assert.match(logs.join('\n'), /new in this release \(optional, off, nothing was enabled or installed\): confluence, onedrive, github-pr can be connected automatically\. See: aik adapters/);
   assert.ok(!hasAdaptersBlock(dir));
   assert.ok(!fs.existsSync(mcpFile(dir)));
-  assert.ok(!fs.existsSync(path.join(dir, '.atlas', 'local.yaml')));
+  assert.ok(!fs.existsSync(path.join(dir, '.aik', 'local.yaml')));
   const again = [];
   await upgradeWorkspace(dir, { log: (m) => again.push(m) });
   assert.doesNotMatch(again.join('\n'), /new in this release/, 'already on this version: nothing new to mention');
 });
 
-// ---- the one file atlas writes, and taking it back ------------------------------------------------------------------------------
+// ---- the one file aik writes, and taking it back ------------------------------------------------------------------------------
 
-test('installConnector never overwrites an entry that is there, and uninstall removes only what atlas wrote and nobody changed', async () => {
+test('installConnector never overwrites an entry that is there, and uninstall removes only what aik wrote and nobody changed', async () => {
   const { dir: ws } = initWs();
   write(mcpFile(ws), JSON.stringify({ mcpServers: { mine: { command: 'x' }, 'ms-365': { command: 'hand-written' } } }, null, 2));
   const c = connectorById('ms-365');
   assert.equal(installConnector(ws, c, { env: ENV }).status, 'present');
   assert.equal(JSON.parse(readFile(mcpFile(ws))).mcpServers['ms-365'].command, 'hand-written');
-  assert.ok(!fs.existsSync(path.join(ws, '.atlas', 'local.yaml')), 'nothing recorded: atlas wrote nothing');
+  assert.ok(!fs.existsSync(path.join(ws, '.aik', 'local.yaml')), 'nothing recorded: aik wrote nothing');
   assert.deepEqual(uninstallConnector(ws, 'onedrive'), { removed: false });
   assert.equal(JSON.parse(readFile(mcpFile(ws))).mcpServers['ms-365'].command, 'hand-written');
 
@@ -361,18 +361,18 @@ test('installConnector never overwrites an entry that is there, and uninstall re
   written.mcpServers.mine = { command: 'x' };
   fs.writeFileSync(mcpFile(ws), JSON.stringify(written));
   const rm = removeAdapter(ws, 'onedrive', { env: ENV });
-  assert.match(rm.lines.join('\n'), /Removed the "ms-365" entry atlas had added/);
+  assert.match(rm.lines.join('\n'), /Removed the "ms-365" entry aik had added/);
   assert.deepEqual(Object.keys(JSON.parse(readFile(mcpFile(ws))).mcpServers), ['mine'], 'the person\'s own server stays');
-  assert.doesNotMatch(readFile(path.join(ws, '.atlas', 'local.yaml')), /connectors/);
-  // an entry somebody edited after atlas wrote it is theirs now
+  assert.doesNotMatch(readFile(path.join(ws, '.aik', 'local.yaml')), /connectors/);
+  // an entry somebody edited after aik wrote it is theirs now
   await setAdapter(ws, 'onedrive', 'connector:ms-365', { env: ENV, yesInstall: ['onedrive'], out: () => {} });
   const edited = JSON.parse(readFile(mcpFile(ws)));
   edited.mcpServers['ms-365'].args.push('--org-mode');
   fs.writeFileSync(mcpFile(ws), JSON.stringify(edited));
   const rm2 = removeAdapter(ws, 'onedrive', { env: ENV });
-  assert.match(rm2.lines.join('\n'), /was changed after atlas wrote it, so it was left alone/);
+  assert.match(rm2.lines.join('\n'), /was changed after aik wrote it, so it was left alone/);
   assert.ok(JSON.parse(readFile(mcpFile(ws))).mcpServers['ms-365']);
-  // a file that held only what atlas wrote is removed with it
+  // a file that held only what aik wrote is removed with it
   const { dir: ws2 } = initWs('team-y');
   await setAdapter(ws2, 'github-pr', 'connector:github-mcp-server', { env: ENV, yesInstall: ['github-pr'], out: () => {} });
   assert.ok(fs.existsSync(mcpFile(ws2)));
@@ -387,11 +387,11 @@ test('a still-used connector stays: remove only takes out an entry nothing else 
   await setAdapter(ws, 'onedrive', 'mcp:ms-365', { env: ENV, personal: true });
   const r = removeAdapter(ws, 'onedrive', { env: ENV });
   assert.match(r.lines.join('\n'), /still ms-365|still mcp:ms-365/);
-  assert.match(r.lines.join('\n'), /stays in \.cursor\/mcp\.json because .atlas\/local\.yaml still uses it/);
+  assert.match(r.lines.join('\n'), /stays in \.cursor\/mcp\.json because .aik\/local\.yaml still uses it/);
   assert.ok(JSON.parse(readFile(mcpFile(ws))).mcpServers['ms-365']);
 });
 
-test('atlas will not edit an MCP file git tracks, will not write through invalid JSON, and ignores an unignored one in this clone only', async () => {
+test('aik will not edit an MCP file git tracks, will not write through invalid JSON, and ignores an unignored one in this clone only', async () => {
   const { dir: ws } = initWs();
   // tracked: a team file
   write(mcpFile(ws), JSON.stringify({ mcpServers: {} }));
@@ -421,15 +421,15 @@ test('a new workspace has a CODEOWNERS that covers the adapter files with a plac
   const { dir } = initWs();
   const file = path.join(dir, '.github', 'CODEOWNERS');
   const rules = readFile(file).split('\n').filter((l) => l.trim() && !l.startsWith('#'));
-  assert.deepEqual(rules.map((l) => l.split(/\s+/)[0]), ['/adapters/', '/atlas.config.yaml', '/.cursor/mcp.json']);
-  for (const l of rules) assert.match(l, / @<team>\/atlas-owners$/);
+  assert.deepEqual(rules.map((l) => l.split(/\s+/)[0]), ['/adapters/', '/aik.config.yaml', '/.cursor/mcp.json']);
+  for (const l of rules) assert.match(l, / @<team>\/aik-owners$/);
   assert.match(readFile(file), /Require review from Code Owners/);
-  assert.match(atlas(['status'], { cwd: dir }).stdout, /Warning: \.github\/CODEOWNERS still has the placeholder owner @<team>\/atlas-owners/);
-  fs.writeFileSync(file, readFile(file).replace(/@<team>\/atlas-owners/g, '@acme/atlas-owners'));
-  assert.doesNotMatch(atlas(['status'], { cwd: dir }).stdout, /CODEOWNERS/);
+  assert.match(aik(['status'], { cwd: dir }).stdout, /Warning: \.github\/CODEOWNERS still has the placeholder owner @<team>\/aik-owners/);
+  fs.writeFileSync(file, readFile(file).replace(/@<team>\/aik-owners/g, '@acme/aik-owners'));
+  assert.doesNotMatch(aik(['status'], { cwd: dir }).stdout, /CODEOWNERS/);
   // an older workspace with no CODEOWNERS is the team's business: no warning
   fs.rmSync(file);
-  assert.doesNotMatch(atlas(['status'], { cwd: dir }).stdout, /CODEOWNERS/);
+  assert.doesNotMatch(aik(['status'], { cwd: dir }).stdout, /CODEOWNERS/);
 });
 
 test('upgrade leaves a team\'s CODEOWNERS alone', async () => {

@@ -100,7 +100,7 @@ const snip = (b, n = 150, cues = false) => {
 };
 const where = (b) => (b.start === b.end ? `L${b.start}` : `L${b.start}-${b.end}`);
 
-export const LEFT_OUT_MARK = '<!-- atlas:left-out';
+export const LEFT_OUT_MARK = '<!-- aik:left-out';
 
 export function renderLeftOut(artifact, r) {
   const t = r.totals;
@@ -120,7 +120,7 @@ export function leftOutState(ws, artifact) {
   const file = path.join(ws, 'work', artifact.id, leftOutFile(artifact.file));
   if (!fs.existsSync(file)) return { state: 'missing' };
   const text = fs.readFileSync(file, 'utf8');
-  const m = /<!-- atlas:left-out artifact=([0-9a-f]{64}) original=([0-9a-f]{64})/.exec(text);
+  const m = /<!-- aik:left-out artifact=([0-9a-f]{64}) original=([0-9a-f]{64})/.exec(text);
   if (!m) return { state: 'stale', why: 'the list has no generator header' };
   const r = computeLeftOut(ws, artifact);
   if (r.problems.length) return { state: 'stale', why: r.problems[0] };

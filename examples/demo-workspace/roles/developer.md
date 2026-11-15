@@ -11,4 +11,4 @@
 7. [doc vs code](../kb/doc-vs-code.md) - which claims in the design draft not to repeat
 8. [open questions](../kb/open-questions.md) - what to ask the team in your first week
 
-Still placeholders for this team: [delivery](../kb/delivery/overview.md) (local setup, release) and [risks and debt](../kb/risks-and-debt.md). Run `/atlas-onboard` as a developer to fill them from the code.
+Still placeholders for this team: [delivery](../kb/delivery/overview.md) (local setup, release) and [risks and debt](../kb/risks-and-debt.md). Run `/aik-onboard` as a developer to fill them from the code.

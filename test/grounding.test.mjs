@@ -94,7 +94,7 @@ test('strict mode forbids inferred pages; label mode allows them (and still dema
   edit(ws, MAP, '## Open questions', '**Inferred:** the provider is probably a third party. [^1]\n\n## Open questions');
   script(ws, 'sync-status.mjs');
   assert.ok(codesOf(lint(ws)).includes('inference-forbidden'));
-  edit(ws, 'atlas.config.yaml', 'grounding:\n  inference: forbid', 'grounding:\n  inference: label');
+  edit(ws, 'aik.config.yaml', 'grounding:\n  inference: forbid', 'grounding:\n  inference: label');
   const r = lint(ws);
   assert.ok(!codesOf(r).includes('inference-forbidden'), r.stdout);
   // an uncited inferred statement is still an uncited statement
@@ -156,7 +156,7 @@ test('parseFootnotes ignores code fences and inline code', () => {
 });
 
 test('segmentBody finds the units that need a citation, skipping the banner, comments, links-only lines and questions', () => {
-  const body = ['# T', '', '<!-- atlas:status - x -->', '> **Review status.** x', '<!-- /atlas:status -->', '', '> One line.', '', '[Glossary](g.md)', '', 'A claim. [^1]', '', 'A bare claim.', '', '## Open questions', '', '- Is it so?', '- It is so.', '', '## Evidence', '', '[^1]: [a] L1-1 "x"'].join('\n');
+  const body = ['# T', '', '<!-- aik:status - x -->', '> **Review status.** x', '<!-- /aik:status -->', '', '> One line.', '', '[Glossary](g.md)', '', 'A claim. [^1]', '', 'A bare claim.', '', '## Open questions', '', '- Is it so?', '- It is so.', '', '## Evidence', '', '[^1]: [a] L1-1 "x"'].join('\n');
   const { units } = segmentBody(body, 1);
   const sneaky = segmentBody('[The service retries every failed payment three times before giving up](glossary.md)\n\n[Glossary](glossary.md)', 1).units;
   assert.deepEqual(sneaky.filter((u) => needsCitation(u, {})).length, 1, 'a long sentence inside link text is a claim; a short link is navigation');
@@ -187,8 +187,8 @@ test('the CLI never lets an agent write a human review: review.mjs needs an inte
 });
 
 test('the demo workspace has no machine-local state committed', () => {
-  assert.ok(!fs.existsSync(path.join(DEMO, '.atlas', 'local.yaml')));
-  assert.ok(!fs.existsSync(path.join(DEMO, '.atlas', 'verify')));
-  assert.match(readFile(path.join(DEMO, '.gitignore')), /\.atlas\/verify\//);
+  assert.ok(!fs.existsSync(path.join(DEMO, '.aik', 'local.yaml')));
+  assert.ok(!fs.existsSync(path.join(DEMO, '.aik', 'verify')));
+  assert.match(readFile(path.join(DEMO, '.gitignore')), /\.aik\/verify\//);
   void write; void node;
 });

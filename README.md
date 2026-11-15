@@ -1,6 +1,6 @@
-# team-atlas
+# team-aik
 
-You have joined a team with a lot of code, documents, pull requests and recordings. atlas reads them and writes a short knowledge base you can check: an orientation, a system map, a glossary, a reading path for your role, and a list of where documents and code disagree. Every statement cites the line it came from. What nobody could find out is a question, not a guess.
+You have joined a team with a lot of code, documents, pull requests and recordings. aik reads them and writes a short knowledge base you can check: an orientation, a system map, a glossary, a reading path for your role, and a list of where documents and code disagree. Every statement cites the line it came from. What nobody could find out is a question, not a guess.
 
 Four terms:
 
@@ -11,12 +11,12 @@ Four terms:
 
 ```mermaid
 flowchart LR
-  M[Code, docs, transcripts] -->|atlas ingest| W[(Workspace)]
-  W -->|/atlas-onboard in Cursor| P[Pages and findings]
+  M[Code, docs, transcripts] -->|aik ingest| W[(Workspace)]
+  W -->|/aik-onboard in Cursor| P[Pages and findings]
   P --> R[Read, ask, publish]
 ```
 
-The terminal sets up and imports. **Cursor is required for the catch-up part**: writing pages and answering questions are `/atlas-...` commands you type in Cursor chat.
+The terminal sets up and imports. **Cursor is required for the catch-up part**: writing pages and answering questions are `/aik-...` commands you type in Cursor chat.
 
 You need:
 
@@ -24,7 +24,7 @@ You need:
 - [Cursor](https://cursor.com)
 - Mac, Linux or WSL
 
-Status: working draft, v0.8.0. [What is and is not built](docs/status.md)
+Status: working draft, v0.9.0. [What is and is not built](docs/status.md)
 
 ## You have just joined Pebble Pizza as a solution designer
 
@@ -35,8 +35,8 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
 1. **Install, once**
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/team-atlas/v0.8.0/install.sh | bash
-   atlas --version
+   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/team-aik/v0.9.0/install.sh | bash
+   aik --version
    ```
 
 2. **Get the workspace**
@@ -44,24 +44,24 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
    The team has one:
 
    ```bash
-   git clone <its URL> pebble-atlas
-   atlas add pebble-atlas
+   git clone <its URL> pebble-aik
+   aik add pebble-aik
    ```
 
    Nobody does:
 
    ```bash
-   atlas init pebble-atlas --team "Pebble Pizza"
+   aik init pebble-aik --team "Pebble Pizza"
    ```
 
    Then, either way:
 
    ```bash
-   cd pebble-atlas
-   atlas status
+   cd pebble-aik
+   aik status
    ```
 
-   `atlas status` says what to type next. If the team has already imported its sources, skip steps 3 and 4.
+   `aik status` says what to type next. If the team has already imported its sources, skip steps 3 and 4.
 
 3. **Gather the material**
 
@@ -84,8 +84,8 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
 4. **Import**
 
    ```bash
-   atlas ingest repo ~/code/pebble-api --id pebble-api
-   atlas ingest folder ~/pebble-material
+   aik ingest repo ~/code/pebble-api --id pebble-api
+   aik ingest folder ~/pebble-material
    ```
 
    You get one line per file: `added`, or `skipped` with the reason. Each source is now text under `sources/normalized/`. Nothing is summarised yet.
@@ -98,10 +98,10 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
 
 5. **Onboard, in Cursor**
 
-   File > Open Folder, choose `pebble-atlas`. Then, in Cursor chat (not the terminal):
+   File > Open Folder, choose `pebble-aik`. Then, in Cursor chat (not the terminal):
 
    ```text
-   /atlas-onboard
+   /aik-onboard
    ```
 
    Answer its five questions in one message (role: solution designer). Say "continue" after each stage.
@@ -132,7 +132,7 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
    In Cursor chat (not the terminal):
 
    ```text
-   /atlas-ask
+   /aik-ask
    how does a kitchen ticket reach the display?
    ```
 
@@ -141,7 +141,7 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
    Not sure what to ask? In Cursor chat (not the terminal):
 
    ```text
-   /atlas-explore
+   /aik-explore
    ```
 
    It plays a new joiner in your role, asks about this system, and answers from the sources. [Details](docs/explore.md)
@@ -149,11 +149,11 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
 8. **Lost?**
 
    ```bash
-   atlas status
-   atlas help
+   aik status
+   aik help
    ```
 
-   `atlas status` says what to do next. `atlas help` lists every command.
+   `aik status` says what to do next. `aik help` lists every command.
 
 ## Later
 
@@ -161,13 +161,13 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
 
    ```bash
    git -C ~/code/pebble-api pull
-   atlas sync
+   aik sync
    ```
 
    Then, in Cursor chat (not the terminal):
 
    ```text
-   /atlas-refresh
+   /aik-refresh
    ```
 
    [Details](docs/refresh.md)
@@ -177,13 +177,13 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
    Markdown files:
 
    ```bash
-   atlas publish markdown
+   aik publish markdown
    ```
 
    A website:
 
    ```bash
-   atlas publish pages
+   aik publish pages
    ```
 
    > A GitHub Pages site is public on most plans, even for a private repository.
@@ -191,34 +191,34 @@ They have a code repo, a Confluence space, a shared drive and recorded meetings.
 3. **New release**
 
    ```bash
-   atlas self-update
+   aik self-update
    ```
 
    Then, in each workspace:
 
    ```bash
-   atlas upgrade
+   aik upgrade
    ```
 
    [Details](docs/upgrading.md)
 
 ## Connect sources automatically (optional)
 
-> Make the `<team>-atlas` repository private before fetching automatically: what is fetched becomes text in git.
+> Make the `<team>-aik` repository private before fetching automatically: what is fetched becomes text in git.
 
-Everything above brings sources in by hand. That is the default and it always works. A team can instead let atlas fetch some: Confluence, OneDrive, GitHub pull requests, or its own skill for Rally and recorded meetings.
+Everything above brings sources in by hand. That is the default and it always works. A team can instead let aik fetch some: Confluence, OneDrive, GitHub pull requests, or its own skill for Rally and recorded meetings.
 
-1. **Nothing switches on for you.** `atlas init` asks; the default is no. To skip, press Enter or pass `--adapters manual`. `ATLAS_INSTALL_POLICY=never` removes the questions.
-2. **Every connector is its own yes.** Atlas shows its package, version, source, licence, what it reads and where it connects, then asks `[y/N]`. A yes adds one entry to `.cursor/mcp.json`, which is not committed. Nothing installs globally. There is no "all".
+1. **Nothing switches on for you.** `aik init` asks; the default is no. To skip, press Enter or pass `--adapters manual`. `AIK_INSTALL_POLICY=never` removes the questions.
+2. **Every connector is its own yes.** Aik shows its package, version, source, licence, what it reads and where it connects, then asks `[y/N]`. A yes adds one entry to `.cursor/mcp.json`, which is not committed. Nothing installs globally. There is no "all".
 3. **Look, or change your mind**
 
    ```bash
-   atlas adapters
-   atlas adapters remove confluence
+   aik adapters
+   aik adapters remove confluence
    ```
 
-4. **Add your team's own.** Put a skill in `adapters/<name>/` whose `SKILL.md` says `provides: docs.fetch` (never inside `.atlas/`). Then run `atlas adapters set confluence skill:<name>` and open a pull request: the choice is committed.
-5. **Keep a choice to yourself.** Add `--personal`, or set `ATLAS_ADAPTER_CONFLUENCE`. It stays on your machine in `.atlas/local.yaml`, which is git-ignored.
+4. **Add your team's own.** Put a skill in `adapters/<name>/` whose `SKILL.md` says `provides: docs.fetch` (never inside `.aik/`). Then run `aik adapters set confluence skill:<name>` and open a pull request: the choice is committed.
+5. **Keep a choice to yourself.** Add `--personal`, or set `AIK_ADAPTER_CONFLUENCE`. It stays on your machine in `.aik/local.yaml`, which is git-ignored.
 6. **Protect the choice.** Put your team in `.github/CODEOWNERS` and turn on "Require review from Code Owners" for the default branch.
 
 [What each provider must offer, the pinned connectors, the safety rules](engine/adapters/README.md)

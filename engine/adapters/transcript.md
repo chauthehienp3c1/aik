@@ -17,4 +17,4 @@ Trust tier `transcript`: fourth in the trust order in `AGENTS.md` (below code, h
 
 ## Optional: your own provider
 
-Atlas ships no live Zoom or Teams connector. The default is a downloaded `.vtt`, as above. A team that wants one writes its own skill in `adapters/<name>/` whose `SKILL.md` says `provides: transcripts.get` and which returns the speakers, timestamped text, meeting date and source URL, then runs `atlas adapters set transcript.zoom skill:<name>` (or `transcript.teams`) and opens a pull request. See [Connecting sources automatically](README.md#connecting-sources-automatically-optional).
+Aik ships no live Zoom or Teams connector. The default is a downloaded `.vtt`, as above. A team that wants one writes its own skill in `adapters/<name>/` whose `SKILL.md` says `provides: transcripts.get` and which returns the speakers, timestamped text, meeting date and source URL, then runs `aik adapters set transcript.zoom skill:<name>` (or `transcript.teams`) and opens a pull request. See [Connecting sources automatically](README.md#connecting-sources-automatically-optional).

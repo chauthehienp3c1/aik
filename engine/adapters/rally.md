@@ -17,4 +17,4 @@ Query the Rally WSAPI with an API key held outside the workspace, normalise work
 
 ## Optional: your own provider
 
-Atlas ships no live Rally connector. The default is the manual route above. A team that wants one writes its own skill in `adapters/<name>/` (its `SKILL.md` says `provides: tickets.get`), then runs `atlas adapters set rally skill:<name>` and opens a pull request; until then `atlas adapters set rally own` keeps a reminder visible. See [Connecting sources automatically](README.md#connecting-sources-automatically-optional).
+Aik ships no live Rally connector. The default is the manual route above. A team that wants one writes its own skill in `adapters/<name>/` (its `SKILL.md` says `provides: tickets.get`), then runs `aik adapters set rally skill:<name>` and opens a pull request; until then `aik adapters set rally own` keeps a reminder visible. See [Connecting sources automatically](README.md#connecting-sources-automatically-optional).

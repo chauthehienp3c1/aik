@@ -7,8 +7,8 @@
 // One citation anywhere in a unit covers the unit, so keep units short.
 import { normWs } from './citations.mjs';
 
-export const BANNER_START = '<!-- atlas:status';
-export const BANNER_END = '<!-- /atlas:status -->';
+export const BANNER_START = '<!-- aik:status';
+export const BANNER_END = '<!-- /aik:status -->';
 
 const FOOTNOTE_REF = /\[\^[A-Za-z0-9_-]+\](?!:)/g;
 const FOOTNOTE_DEF = /^\s*\[\^[A-Za-z0-9_-]+\]:/;

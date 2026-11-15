@@ -4,4 +4,4 @@
 
 - Pages are copied as Markdown with their frontmatter and review banner. Raw HTML outside code is made inert (`<` becomes `&lt;`), HTML comments are removed, code is untouched.
 - Links between pages stay relative, so a link to a page that was not selected is dangling in the copy.
-- Settings (`publish:` in `atlas.config.yaml`): `include`, `exclude`, `out`. Defaults: include `kb/**` and `roles/**`; exclude `kb/open-questions.md` and `kb/doc-vs-code.md`.
+- Settings (`publish:` in `aik.config.yaml`): `include`, `exclude`, `out`. Defaults: include `kb/**` and `roles/**`; exclude `kb/open-questions.md` and `kb/doc-vs-code.md`.

@@ -3,7 +3,7 @@
 // so you can register it and watch check-stale give confirmed answers:
 //
 //   node examples/make-pebble-api.mjs /tmp/pebble-api
-//   # in a copy of examples/demo-workspace, put the clone path in .atlas/local.yaml:
+//   # in a copy of examples/demo-workspace, put the clone path in .aik/local.yaml:
 //   #   repo_paths:
 //   #     pebble-api: /tmp/pebble-api
 //   node scripts/check-stale.mjs

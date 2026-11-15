@@ -1,21 +1,21 @@
-// `atlas upgrade` refreshes a placeholder page only when it is provably an untouched placeholder, and never replaces a page a team has written in.
+// `aik upgrade` refreshes a placeholder page only when it is provably an untouched placeholder, and never replaces a page a team has written in.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { atlas, tmp, ROOT, readFile, write } from './helpers.mjs';
+import { aik, tmp, ROOT, readFile, write } from './helpers.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { textHash, templateKbPages } from '../src/placeholders.mjs';
 
 function initWs() {
   const dir = path.join(tmp(), 'ws');
-  const r = atlas(['init', 'ws', dir]);
+  const r = aik(['init', 'ws', dir]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return dir;
 }
-const lockOf = (ws) => JSON.parse(readFile(path.join(ws, '.atlas/engine.lock.json')));
-const setLock = (ws, fn) => { const l = lockOf(ws); fn(l); fs.writeFileSync(path.join(ws, '.atlas/engine.lock.json'), JSON.stringify(l, null, 2) + '\n'); };
+const lockOf = (ws) => JSON.parse(readFile(path.join(ws, '.aik/engine.lock.json')));
+const setLock = (ws, fn) => { const l = lockOf(ws); fn(l); fs.writeFileSync(path.join(ws, '.aik/engine.lock.json'), JSON.stringify(l, null, 2) + '\n'); };
 const upgrade = async (ws) => { const logs = []; const r = await upgradeWorkspace(ws, { log: (m) => logs.push(m) }); return { ...r, out: logs.join('\n') }; };
 
 const PAGE = 'kb/delivery/overview.md';
@@ -35,14 +35,14 @@ test('an untouched placeholder is refreshed when the engine rewords it', async (
   const old = `${readFile(abs).trimEnd()}\n\nOld wording from an earlier release.\n`;
   fs.writeFileSync(abs, old);
   setLock(ws, (l) => { l.placeholders[PAGE] = textHash(old); }); // as init or upgrade of that earlier release recorded it
-  assert.equal(atlas(['upgrade', ws, '--check']).status, 1); // --check reports it
-  assert.match(atlas(['upgrade', ws, '--check']).stdout, /placeholder pages to refresh.*delivery\/overview\.md/);
+  assert.equal(aik(['upgrade', ws, '--check']).status, 1); // --check reports it
+  assert.match(aik(['upgrade', ws, '--check']).stdout, /placeholder pages to refresh.*delivery\/overview\.md/);
   const r = await upgrade(ws);
   assert.equal(r.applied, true);
   assert.match(r.out, /placeholder pages to refresh/);
   assert.equal(readFile(abs), tpl().get(PAGE).text);
   assert.equal(lockOf(ws).placeholders[PAGE], textHash(tpl().get(PAGE).text));
-  assert.equal(atlas(['upgrade', ws, '--check']).status, 0); // and nothing is left to do
+  assert.equal(aik(['upgrade', ws, '--check']).status, 0); // and nothing is left to do
 });
 
 test('a placeholder with CRLF line endings but the same text still counts as untouched', async () => {

@@ -18,12 +18,12 @@ const MAPPING = [
   ['skills', '.cursor/skills'],
   ['templates', 'templates'],
   ['scripts', 'scripts'],
-  ['adapters', '.atlas/adapters'],
-  ['publishers', '.atlas/publishers'],
-  ['schema', '.atlas/schema'],
+  ['adapters', '.aik/adapters'],
+  ['publishers', '.aik/publishers'],
+  ['schema', '.aik/schema'],
 ];
 
-// Task guides from the engine's docs/ that every workspace carries (as .atlas/docs/<name>), so the
+// Task guides from the engine's docs/ that every workspace carries (as .aik/docs/<name>), so the
 // workspace README can link to them and they match the engine version the workspace is on.
 export const SHIPPED_DOCS = ['sources.md', 'refresh.md', 'publishing.md', 'explore.md', 'status.md', 'workspace.md'];
 
@@ -42,7 +42,7 @@ export function managedFileMap(root = ENGINE_ROOT) {
   for (const name of SHIPPED_DOCS) {
     const file = path.join(root, 'docs', name);
     if (!fs.existsSync(file)) throw new Error(`Engine bug: docs/${name} is listed in SHIPPED_DOCS but missing`);
-    map.set(`.atlas/docs/${name}`, file);
+    map.set(`.aik/docs/${name}`, file);
   }
   for (const rel of map.keys()) {
     if (!isManagedPath(rel)) throw new Error(`Engine bug: ${rel} is outside the managed prefixes in lock.mjs`);

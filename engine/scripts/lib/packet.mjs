@@ -58,7 +58,7 @@ export function buildPacket(ws, pageRel) {
     const r = parseCitation(def.text);
     if (r.error) { problems.push(`[^${def.id}] is malformed: ${r.error}`); continue; }
     const res = resolver.resolve(r.cit, { pageCommit: data.verified_at?.commit });
-    if (res.status === 'unchecked') problems.push(`[^${def.id}] cannot be read here: ${res.reason}. Verification needs the cited text, so register a clone in .atlas/local.yaml`);
+    if (res.status === 'unchecked') problems.push(`[^${def.id}] cannot be read here: ${res.reason}. Verification needs the cited text, so register a clone in .aik/local.yaml`);
     else if (res.status === 'error') problems.push(`[^${def.id}] ${res.msg}. Fix it (run node scripts/lint-kb.mjs) before verifying`);
     else cits.set(def.id, { cit: r.cit, res });
   }
@@ -175,7 +175,7 @@ export function buildCompletenessPacket(ws, rel) {
     '- missing: the block states something that changes what is built, who it is for, what is out of scope, or when it is done, and the artifact does not say it',
     'When unsure between "not relevant" and "missing", choose "missing": the owner can dismiss it, but cannot recover what nobody flagged.',
     'Do not add requirements of your own, do not judge whether the original is right, and do not edit anything.', '',
-    '## The artifact', '', '```markdown', body.replace(/<!-- atlas:status[\s\S]*?<!-- \/atlas:status -->\n?/, '').trim(), '```', '',
+    '## The artifact', '', '```markdown', body.replace(/<!-- aik:status[\s\S]*?<!-- \/aik:status -->\n?/, '').trim(), '```', '',
   ];
   for (const b of r.uncited) {
     lines.push(`## B${b.n} - original lines ${b.start === b.end ? b.start : `${b.start}-${b.end}`}${b.section ? `, under "${b.section}"` : ''}`, '', ...b.text.split('\n').map((l) => `    ${l}`), '');

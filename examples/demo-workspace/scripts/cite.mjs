@@ -42,7 +42,7 @@ function main() {
     if (!third) throw new Error('give a path inside the repo');
     if (/(^|\/)\.\.(\/|$)/.test(third) || third.startsWith('/')) throw new Error('path must be relative, without ".."');
     const root = loadLocal(ws).repo_paths[id];
-    if (!root || !fs.existsSync(root)) throw new Error(`no local clone of "${id}" in .atlas/local.yaml`);
+    if (!root || !fs.existsSync(root)) throw new Error(`no local clone of "${id}" in .aik/local.yaml`);
     const commit = args.values.commit ?? git(['rev-parse', '--short=7', 'HEAD'], { cwd: root }).trim();
     if (!/^[0-9a-f]{7,64}$/.test(commit)) throw new Error('--commit must be a hex commit hash');
     const lines = git(['show', `${commit}:${third}`], { cwd: root }).replace(/\n$/, '').split('\n');

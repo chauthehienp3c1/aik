@@ -4,17 +4,17 @@ sources/exports/*
 !sources/exports/.gitkeep
 
 # Machine-local: where this checkout keeps the team's code repos, this person's own adapter choices, and backups of hand-edited engine files.
-.atlas/local.yaml
-.atlas/backup/
+.aik/local.yaml
+.aik/backup/
 
-# One person's MCP servers (atlas adapters can add one, after a yes). Never committed: it can name credentials, and a teammate must say yes to their own.
+# One person's MCP servers (aik adapters can add one, after a yes). Never committed: it can name credentials, and a teammate must say yes to their own.
 .cursor/mcp.json
 
-# Where one person is in /atlas-explore (their role, agenda, progress): per person, so not shared.
-.atlas/explore/
+# Where one person is in /aik-explore (their role, agenda, progress): per person, so not shared.
+.aik/explore/
 
-# Verification packets and reports (atlas-verify): regenerated, not committed.
-.atlas/verify/
+# Verification packets and reports (aik-verify): regenerated, not committed.
+.aik/verify/
 
 # Generated copies made by scripts/publish.mjs (commit one only if you mean to).
 _site/

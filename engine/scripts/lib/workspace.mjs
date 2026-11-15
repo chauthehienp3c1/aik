@@ -8,12 +8,12 @@ import { safeJoin, writeFileEnsured } from './fs-safe.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-/** Engine-side layout: <engine>/scripts/lib -> <engine>/schema. Workspace: scripts/lib -> .atlas/schema. */
+/** Engine-side layout: <engine>/scripts/lib -> <engine>/schema. Workspace: scripts/lib -> .aik/schema. */
 export function schemaDir() {
-  for (const c of [path.join(HERE, '..', '..', '.atlas', 'schema'), path.join(HERE, '..', '..', 'schema')]) {
+  for (const c of [path.join(HERE, '..', '..', '.aik', 'schema'), path.join(HERE, '..', '..', 'schema')]) {
     if (fs.existsSync(path.join(c, 'config.schema.json'))) return c;
   }
-  throw new Error('Cannot find the schema directory next to these scripts (expected .atlas/schema or ../schema).');
+  throw new Error('Cannot find the schema directory next to these scripts (expected .aik/schema or ../schema).');
 }
 
 export function loadSchema(name) {
@@ -26,8 +26,8 @@ export function engineSchemaVersion() {
 
 export function resolveWorkspace(arg) {
   const ws = path.resolve(arg ?? process.cwd());
-  if (!fs.existsSync(path.join(ws, 'atlas.config.yaml'))) {
-    throw new Error(`${ws} is not an atlas workspace (no atlas.config.yaml). Run from the workspace root or pass --workspace <dir>.`);
+  if (!fs.existsSync(path.join(ws, 'aik.config.yaml'))) {
+    throw new Error(`${ws} is not an aik workspace (no aik.config.yaml). Run from the workspace root or pass --workspace <dir>.`);
   }
   return ws;
 }
@@ -42,10 +42,10 @@ export function readYamlFile(file, opts) {
 }
 
 export function loadConfig(ws, { check = true } = {}) {
-  const cfg = readYamlFile(path.join(ws, 'atlas.config.yaml'));
+  const cfg = readYamlFile(path.join(ws, 'aik.config.yaml'));
   if (check) {
     const errs = validate(cfg, loadSchema('config'));
-    if (errs.length) throw new Error(`atlas.config.yaml is invalid:\n  ${errs.join('\n  ')}`);
+    if (errs.length) throw new Error(`aik.config.yaml is invalid:\n  ${errs.join('\n  ')}`);
   }
   return cfg;
 }
@@ -79,17 +79,17 @@ export function saveManifest(ws, manifest) {
 
 /**
  * Machine-local, git-ignored: where this checkout keeps each repo source and each exported file, this person's own `adapters:`
- * choices, and `connectors:` (the MCP servers `atlas` wrote into .cursor/mcp.json for them, so `adapters remove` can take them out).
+ * choices, and `connectors:` (the MCP servers `aik` wrote into .cursor/mcp.json for them, so `adapters remove` can take them out).
  */
 export function loadLocal(ws) {
-  const file = path.join(ws, '.atlas', 'local.yaml');
+  const file = path.join(ws, '.aik', 'local.yaml');
   if (!fs.existsSync(file)) return { repo_paths: {}, export_paths: {}, adapters: {}, connectors: {} };
   const v = readYamlFile(file, { numbers: false }) ?? {};
   return { repo_paths: v.repo_paths ?? {}, export_paths: v.export_paths ?? {}, adapters: v.adapters ?? {}, connectors: v.connectors ?? {} };
 }
 
 export function saveLocal(ws, local) {
-  const file = safeJoin(ws, '.atlas', 'local.yaml');
+  const file = safeJoin(ws, '.aik', 'local.yaml');
   writeFileEnsured(
     file,
     '# Machine-local (git-ignored): where this checkout keeps the code repos and the exported files named in the manifest, and this person\'s own adapter choices.\n' +
@@ -121,7 +121,7 @@ export function replaceTopLevelBlock(text, key, newBlockText) {
 export function setTopLevelScalar(text, key, value) {
   const re = new RegExp(`^${key}:.*$`, 'm');
   const line = `${key}: ${typeof value === 'number' ? value : JSON.stringify(String(value))}`;
-  if (!re.test(text)) throw new Error(`atlas.config.yaml has no "${key}:" line to update`);
+  if (!re.test(text)) throw new Error(`aik.config.yaml has no "${key}:" line to update`);
   return text.replace(re, line);
 }
 

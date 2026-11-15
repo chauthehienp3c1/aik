@@ -1,10 +1,10 @@
 // Source adapters: which provider brings each source type in, who chose it, and whether it can be used.
 //
-// The default for every type is `manual`: export, then `atlas ingest folder`. Anything else is a choice somebody made,
+// The default for every type is `manual`: export, then `aik ingest folder`. Anything else is a choice somebody made,
 // in one of three places (first match wins):
-//   1. the environment            ATLAS_ADAPTER_<TYPE>=skill:<name> | mcp:<server> | cli:<command> | own | off | manual
-//   2. .atlas/local.yaml          `adapters:`  (this machine, git-ignored)
-//   3. atlas.config.yaml          `adapters:`  (the team's, committed)
+//   1. the environment            AIK_ADAPTER_<TYPE>=skill:<name> | mcp:<server> | cli:<command> | own | off | manual
+//   2. .aik/local.yaml          `adapters:`  (this machine, git-ignored)
+//   3. aik.config.yaml          `adapters:`  (the team's, committed)
 //   4. the engine's default       manual
 // This file only reads, validates, describes and edits that block. It never installs or runs a provider, and nothing in a
 // config file or an environment variable can cause an install (see connectors.mjs: only a person confirming does).
@@ -20,8 +20,8 @@ import { SECRET_PATTERNS } from './secrets.mjs';
 import { hint } from './cli-hint.mjs';
 
 /**
- * The adapter keys. `capability` is what a provider must offer (see .atlas/adapters/README.md); `nudge` says whether
- * `atlas status` points out a detected provider for it. `transcript` on its own means both providers.
+ * The adapter keys. `capability` is what a provider must offer (see .aik/adapters/README.md); `nudge` says whether
+ * `aik status` points out a detected provider for it. `transcript` on its own means both providers.
  */
 export const ADAPTER_KEYS = {
   confluence: { capability: 'docs.fetch', label: 'Confluence', nudge: true },
@@ -34,7 +34,7 @@ export const ADAPTER_KEYS = {
   pdf: { capability: 'files.fetch', label: 'PDF files', nudge: false },
   repo: { capability: null, label: 'Code repositories', nudge: false },
 };
-/** What `atlas adapters` always lists; the others appear when somebody has set them. */
+/** What `aik adapters` always lists; the others appear when somebody has set them. */
 export const LISTED_KEYS = ['confluence', 'onedrive', 'rally', 'transcript.teams', 'transcript.zoom', 'github-pr'];
 export const CAPABILITIES = ['docs.fetch', 'docs.search', 'files.fetch', 'transcripts.get', 'tickets.get', 'code.prs'];
 /** Detectable key -> what `set` is told. Both transcript providers share one provider when detected. */
@@ -43,7 +43,7 @@ const DETECT_KEYS = ['confluence', 'onedrive', 'rally', 'transcript', 'github-pr
 const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const WORD = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
-export const envName = (key) => `ATLAS_ADAPTER_${key.toUpperCase().replace(/[.-]/g, '_')}`;
+export const envName = (key) => `AIK_ADAPTER_${key.toUpperCase().replace(/[.-]/g, '_')}`;
 
 /** Accepts a key as typed (`transcript.zoom`, `github-pr`) or `transcript`; returns it or throws. */
 export function assertKey(key) {
@@ -121,7 +121,7 @@ export function readProvides(skillText) {
 export function checkSkill(ws, rel, capability) {
   if (typeof rel !== 'string' || !rel || path.isAbsolute(rel) || rel.split(/[\\/]/).includes('..')) return { ok: false, problem: `skill path "${rel}" must be a folder inside the workspace` };
   const norm = rel.replace(/\\/g, '/').replace(/\/+$/, '');
-  if (norm === '.atlas' || norm.startsWith('.atlas/') || isManagedPath(`${norm}/`)) return { ok: false, problem: `skill path "${rel}" is engine-owned (upgrade overwrites it): put the skill in adapters/<name>/ instead` };
+  if (norm === '.aik' || norm.startsWith('.aik/') || isManagedPath(`${norm}/`)) return { ok: false, problem: `skill path "${rel}" is engine-owned (upgrade overwrites it): put the skill in adapters/<name>/ instead` };
   const abs = path.resolve(ws, norm);
   if (!isInside(ws, abs)) return { ok: false, problem: `skill path "${rel}" leaves the workspace` };
   const file = path.join(abs, 'SKILL.md');
@@ -135,7 +135,7 @@ export function checkSkill(ws, rel, capability) {
 }
 
 /** The directory where this person keeps their own Cursor settings (default ~/.cursor). */
-export const cursorHome = (env = process.env) => env.ATLAS_CURSOR_HOME || path.join(os.homedir(), '.cursor');
+export const cursorHome = (env = process.env) => env.AIK_CURSOR_HOME || path.join(os.homedir(), '.cursor');
 
 /** MCP servers declared in the workspace's .cursor/mcp.json and in the person's own (read only; never written here). */
 export function listMcpServers(ws, { env = process.env } = {}) {
@@ -158,7 +158,7 @@ const MCP_HINTS = [
 ];
 const CAPABILITY_KEYS = { 'docs.fetch': 'confluence', 'files.fetch': 'onedrive', 'tickets.get': 'rally', 'transcripts.get': 'transcript', 'code.prs': 'github-pr' };
 
-/** Providers that already exist: [{ key, kind: 'mcp'|'skill', name, where }]. A suggestion only; choosing one is `atlas adapters set`. */
+/** Providers that already exist: [{ key, kind: 'mcp'|'skill', name, where }]. A suggestion only; choosing one is `aik adapters set`. */
 export function detectAvailable(ws, { env = process.env } = {}) {
   const found = [];
   for (const s of listMcpServers(ws, { env })) {
@@ -170,7 +170,7 @@ export function detectAvailable(ws, { env = process.env } = {}) {
     let names = [];
     try { names = fs.readdirSync(base); } catch { continue; }
     for (const name of names.sort()) {
-      if (dir === '.cursor/skills' && name.startsWith('atlas-')) continue;
+      if (dir === '.cursor/skills' && name.startsWith('aik-')) continue;
       if (!SKILL_NAME.test(name)) continue;
       const rel = `${dir}/${name}`;
       for (const cap of readProvidesSafe(path.join(base, name, 'SKILL.md'))) {
@@ -198,7 +198,7 @@ function lookup(block, key) {
 }
 
 /**
- * Who provides `key`, and where that was decided. Order: environment > .atlas/local.yaml > atlas.config.yaml > engine default.
+ * Who provides `key`, and where that was decided. Order: environment > .aik/local.yaml > aik.config.yaml > engine default.
  * A value that does not validate is skipped (with a warning), so a typo cannot silently turn into something else.
  * -> { key, provider: { kind, ... }, origin: 'default'|'team'|'personal', from, warnings[] }
  */
@@ -215,9 +215,9 @@ export function resolveAdapter(ws, key, { env = process.env, config, local } = {
   local ??= loadLocalSafe(ws, warnings);
   config ??= loadConfigAdaptersSafe(ws, warnings);
   const lv = lookup(local.adapters, key);
-  if (lv !== undefined) layers.push({ raw: lv, origin: 'personal', from: '.atlas/local.yaml' });
+  if (lv !== undefined) layers.push({ raw: lv, origin: 'personal', from: '.aik/local.yaml' });
   const cv = lookup(config, key);
-  if (cv !== undefined) layers.push({ raw: cv, origin: 'team', from: 'atlas.config.yaml' });
+  if (cv !== undefined) layers.push({ raw: cv, origin: 'team', from: 'aik.config.yaml' });
   for (const l of layers) {
     const errs = entryErrors(l.raw);
     if (errs.length) { warnings.push(`${l.from}: ${key} ignored: ${errs[0].replace(/^adapter: /, '')}`); continue; }
@@ -227,11 +227,11 @@ export function resolveAdapter(ws, key, { env = process.env, config, local } = {
 }
 
 function loadLocalSafe(ws, warnings) {
-  try { return loadLocal(ws); } catch (e) { warnings.push(`.atlas/local.yaml: ${e.message}`); return { adapters: {} }; }
+  try { return loadLocal(ws); } catch (e) { warnings.push(`.aik/local.yaml: ${e.message}`); return { adapters: {} }; }
 }
 
 function loadConfigAdaptersSafe(ws, warnings) {
-  try { return readYamlFile(path.join(ws, 'atlas.config.yaml'))?.adapters ?? {}; } catch (e) { warnings.push(`atlas.config.yaml: ${e.message}`); return {}; }
+  try { return readYamlFile(path.join(ws, 'aik.config.yaml'))?.adapters ?? {}; } catch (e) { warnings.push(`aik.config.yaml: ${e.message}`); return {}; }
 }
 
 /** Is a command on PATH? (no shell: PATH is searched directly) */
@@ -247,7 +247,7 @@ export function onPath(command, env = process.env) {
 export function providerStatus(ws, key, provider, { env = process.env } = {}) {
   const cap = capabilityOf(key);
   switch (provider.kind) {
-    case 'manual': return { level: 'info', text: 'export the files, then atlas ingest folder' };
+    case 'manual': return { level: 'info', text: 'export the files, then aik ingest folder' };
     case 'off': return { level: 'info', text: 'switched off' };
     case 'own': return provider.todo
       ? { level: 'todo', text: `TODO: your team plans its own adapter (skill under adapters/, then ${hint('adapters', 'set <type> skill:<name>')}); until then, manual` }
@@ -266,7 +266,7 @@ export function providerStatus(ws, key, provider, { env = process.env } = {}) {
 }
 
 /**
- * Everything `atlas adapters` and `atlas status` show: one row per listed key (and any other that has been set), plus nudges
+ * Everything `aik adapters` and `aik status` show: one row per listed key (and any other that has been set), plus nudges
  * for a detected provider the person has not chosen. A nudge never changes anything.
  */
 export function describeAdapters(ws, { env = process.env } = {}) {
@@ -356,7 +356,7 @@ function withKey(top, key, entry) {
 }
 
 /**
- * Set (entry) or delete (null) one key in the `adapters:` block of atlas.config.yaml text. Every other line, comments included,
+ * Set (entry) or delete (null) one key in the `adapters:` block of aik.config.yaml text. Every other line, comments included,
  * is returned as it was. Throws when the block is written in a form this does not rewrite safely (flow style).
  */
 export function editAdaptersBlock(text, key, entry) {
@@ -371,7 +371,7 @@ export function editAdaptersBlock(text, key, entry) {
   }
   const [start, end] = range;
   const head = lines[start].replace(/\s+#.*$/, '');
-  if (!/^adapters\s*:\s*(\{\s*\})?\s*$/.test(head)) throw new Error('the adapters: block in atlas.config.yaml is not written one entry per line; rewrite it that way (or delete it) and run this again');
+  if (!/^adapters\s*:\s*(\{\s*\})?\s*$/.test(head)) throw new Error('the adapters: block in aik.config.yaml is not written one entry per line; rewrite it that way (or delete it) and run this again');
   const body = lines.slice(start + 1, end);
   // find the entry for `top`
   const at = body.findIndex((l) => new RegExp(`^  ${top.replace(/-/g, '\\-')}\\s*:`).test(l));
@@ -399,7 +399,7 @@ export function editAdaptersBlock(text, key, entry) {
   return [...lines.slice(0, start), ...newBlock, ...lines.slice(end)].join('\n');
 }
 
-/** The same edit for a plain object (the `adapters` map of .atlas/local.yaml). */
+/** The same edit for a plain object (the `adapters` map of .aik/local.yaml). */
 export function editAdaptersObject(obj, key, entry) {
   const next = { ...(obj ?? {}) };
   const top = key.startsWith('transcript') ? 'transcript' : key;
@@ -408,29 +408,29 @@ export function editAdaptersObject(obj, key, entry) {
   return next;
 }
 
-// ---- what `atlas lint` checks -----------------------------------------------------------------------------------------------
+// ---- what `aik lint` checks -----------------------------------------------------------------------------------------------
 
 /**
- * Findings for lint-kb: secret-looking values in the adapters block of atlas.config.yaml and anywhere in .cursor/mcp.json
+ * Findings for lint-kb: secret-looking values in the adapters block of aik.config.yaml and anywhere in .cursor/mcp.json
  * (both can be committed), and a team skill whose path is engine-owned, outside the workspace, missing or without `provides:`.
  * -> [{ file, line, level, code, msg }]
  */
 export function adapterFindings(ws, config) {
   const out = [];
   const add = (file, line, level, code, msg) => out.push({ file, line, level, code, msg });
-  const cfgText = fs.readFileSync(path.join(ws, 'atlas.config.yaml'), 'utf8');
+  const cfgText = fs.readFileSync(path.join(ws, 'aik.config.yaml'), 'utf8');
   const lines = cfgText.split('\n');
   const range = blockRange(lines);
   const seen = new Set();
   if (range) {
     for (let i = range[0]; i < range[1]; i++) {
-      for (const [re, why] of SECRET_PATTERNS) if (re.test(lines[i])) { add('atlas.config.yaml', i + 1, 'error', 'adapter-secret', `the adapters block holds a secret-looking value (${why}). Config is committed: keep credentials in your environment and name them with \${env:NAME} in .cursor/mcp.json`); seen.add(i); }
+      for (const [re, why] of SECRET_PATTERNS) if (re.test(lines[i])) { add('aik.config.yaml', i + 1, 'error', 'adapter-secret', `the adapters block holds a secret-looking value (${why}). Config is committed: keep credentials in your environment and name them with \${env:NAME} in .cursor/mcp.json`); seen.add(i); }
     }
     for (const { at, why } of findSecrets(config.adapters ?? {}, 'adapters')) {
       if (seen.size && PATTERN_LABELS.has(why)) continue; // the line scan above already named it
       const leaf = at.split('.').pop();
       const i = lines.findIndex((l, n) => n >= range[0] && n < range[1] && !seen.has(n) && new RegExp(`\\b${leaf.replace(/\[\d+\]$/, '').replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}\\b`).test(l));
-      add('atlas.config.yaml', (i === -1 ? range[0] : i) + 1, 'error', 'adapter-secret', `${at}: ${why}. Config is committed: keep credentials in your environment, never in the adapters block`);
+      add('aik.config.yaml', (i === -1 ? range[0] : i) + 1, 'error', 'adapter-secret', `${at}: ${why}. Config is committed: keep credentials in your environment, never in the adapters block`);
     }
   }
   const mcp = path.join(ws, '.cursor', 'mcp.json');
@@ -453,7 +453,7 @@ export function adapterFindings(ws, config) {
     const r = checkSkill(ws, v.path, capabilityOf(key));
     if (r.ok) continue;
     const engineOwned = /engine-owned|leaves the workspace|inside the workspace/.test(r.problem);
-    add('atlas.config.yaml', (range?.[0] ?? 0) + 1, engineOwned ? 'error' : 'warning', engineOwned ? 'adapter-skill-path' : 'adapter-skill', `adapters.${key}: ${r.problem}`);
+    add('aik.config.yaml', (range?.[0] ?? 0) + 1, engineOwned ? 'error' : 'warning', engineOwned ? 'adapter-skill-path' : 'adapter-skill', `adapters.${key}: ${r.problem}`);
   }
   return out;
 }

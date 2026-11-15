@@ -23,10 +23,10 @@ flowchart LR
     D[Static site / GitHub Pages]
     MD[Markdown bundle]
   end
-  IN -->|atlas-ingest| N
-  N -->|atlas-onboard and atlas-ask| K
+  IN -->|aik-ingest| N
+  N -->|aik-onboard and aik-ask| K
   K --> RL
-  K -->|atlas-refresh| K
+  K -->|aik-refresh| K
   K -->|publish: one-way copy| OUT
 ```
 
@@ -36,38 +36,38 @@ flowchart LR
 
 ## Upgrade a workspace to a newer engine
 
-The workspace records the engine version it came from (`engine_version` in `atlas.config.yaml`) and carries a copy of the engine's skills, scripts and templates, so it works with nothing else installed. To take a new engine release:
+The workspace records the engine version it came from (`engine_version` in `aik.config.yaml`) and carries a copy of the engine's skills, scripts and templates, so it works with nothing else installed. To take a new engine release:
 
 ```bash
-atlas self-update                       # move the installed engine (~/.atlas/engine) to the latest release
-atlas upgrade ../my-team-atlas --check  # show what would change (exit 1 if anything would)
-atlas upgrade ../my-team-atlas          # apply, then review `git diff` and open a pull request
+aik self-update                       # move the installed engine (~/.aik/engine) to the latest release
+aik upgrade ../my-team-aik --check  # show what would change (exit 1 if anything would)
+aik upgrade ../my-team-aik          # apply, then review `git diff` and open a pull request
 ```
 
-If you manage an engine clone yourself instead of installing with `install.sh`: `git fetch --tags && git checkout vX.Y.Z` in it, then `bin/atlas upgrade <workspace>`. The engine is whichever checkout contains the `atlas` you run.
+If you manage an engine clone yourself instead of installing with `install.sh`: `git fetch --tags && git checkout vX.Y.Z` in it, then `bin/aik upgrade <workspace>`. The engine is whichever checkout contains the `aik` you run.
 
-`upgrade` replaces **only engine-managed files** (listed in the workspace's `.atlas/engine.lock.json`, and only under `AGENTS.md`, `WORKING-AGREEMENT.md`, `.cursor/skills/atlas-*`, `templates/`, `scripts/`, `.atlas/adapters|publishers|schema|docs/`), runs any schema migration, and restamps the version. It never touches `kb/` (apart from the placeholder refresh below), `sources/`, `roles/`, `work/`, `findings/`, `publish/` (a team's own site templates and Confluence record), `CHANGELOG.md`, workflows or the team's values in `atlas.config.yaml`.
+`upgrade` replaces **only engine-managed files** (listed in the workspace's `.aik/engine.lock.json`, and only under `AGENTS.md`, `WORKING-AGREEMENT.md`, `.cursor/skills/aik-*`, `templates/`, `scripts/`, `.aik/adapters|publishers|schema|docs/`), runs any schema migration, and restamps the version. It never touches `kb/` (apart from the placeholder refresh below), `sources/`, `roles/`, `work/`, `findings/`, `publish/` (a team's own site templates and Confluence record), `CHANGELOG.md`, workflows or the team's values in `aik.config.yaml`.
 
-**Placeholder pages are refreshed too, but only when they are provably untouched.** A `kb/` page is replaced with the new template version only if the template ships a page at that path, the workspace page still says `status: placeholder`, and its text is byte-for-byte (line endings aside) a placeholder this engine or an earlier release shipped (init records the hashes in the lock; the engine also knows the v0.1.0 and v0.2.0 ones). Anything else is left alone, and `upgrade` says which pages it left. A page a team has written in is never replaced. If someone edited an engine-managed file by hand, the edit is saved under `.atlas/backup/` before it is replaced. **An unedited `README.md` is refreshed the same way** (it must be exactly what an engine release wrote, or match an earlier release's template everywhere but its name, team, version and date); an edited one is the team's and is left alone. More in [docs/upgrading.md](docs/upgrading.md).
+**Placeholder pages are refreshed too, but only when they are provably untouched.** A `kb/` page is replaced with the new template version only if the template ships a page at that path, the workspace page still says `status: placeholder`, and its text is byte-for-byte (line endings aside) a placeholder this engine or an earlier release shipped (init records the hashes in the lock; the engine also knows the v0.1.0 and v0.2.0 ones). Anything else is left alone, and `upgrade` says which pages it left. A page a team has written in is never replaced. If someone edited an engine-managed file by hand, the edit is saved under `.aik/backup/` before it is replaced. **An unedited `README.md` is refreshed the same way** (it must be exactly what an engine release wrote, or match an earlier release's template everywhere but its name, team, version and date); an edited one is the team's and is left alone. More in [docs/upgrading.md](docs/upgrading.md).
 
 ## What is in this repository
 
 ```text
 README.md  CHANGELOG.md  package.json   no dependencies; "type": "module"
 install.sh                 the one-time installer (fetched at a release tag and piped to bash); docs/install.md says what it does
-bin/atlas                  CLI: init | upgrade | doctor | list | add | self-update, plus workspace verbs (status, ingest, sync, stale, lint, index, banners, cite, findings, work, review, publish, explore, adapters, run)
+bin/aik                  CLI: init | upgrade | doctor | list | add | self-update, plus workspace verbs (status, ingest, sync, stale, lint, index, banners, cite, findings, work, review, publish, explore, adapters, run)
 src/                       the CLI's implementation (init, upgrade, self-update, running a workspace's scripts, the per-machine home, README refresh, managed-file mapping)
-global/skills/atlas/       the one global Cursor skill (/atlas), installed into ~/.cursor/skills by install.sh; not copied into workspaces
+global/skills/aik/       the one global Cursor skill (/aik), installed into ~/.cursor/skills by install.sh; not copied into workspaces
 engine/                    copied into every workspace by init/upgrade
   AGENTS.md                always-on agent rules: trust order, grounding rules, page style
   WORKING-AGREEMENT.md     one page: stages, tiers, budgets, who decides what (role-neutral)
-  skills/                  atlas-onboard, atlas-ask, atlas-explore, atlas-ingest, atlas-refresh, atlas-verify, atlas-shape, atlas-brief, atlas-check, atlas-reconcile
+  skills/                  aik-onboard, aik-ask, aik-explore, aik-ingest, aik-refresh, aik-verify, aik-shape, aik-brief, aik-check, aik-reconcile
   adapters/                one doc per input type (the scripts are in scripts/adapters/)
   publishers/              the publishers' contract and docs, the default site template, an example Pages workflow
   templates/               page, flow, component, decision, and work/ (one per artifact kind)
   scripts/                 build-index, check-stale, lint-kb, lint-work, work, left-out, findings, scope-check, ingest, sync-sources, publish, explore, adapters, doctor, sync-status, cite, verify-packet, verify-stamp, review, adapters/, lib/
   schema/                  config, manifest, frontmatter, work and finding schemas, plus migrations/
-workspace-template/        the empty skeleton `atlas init` starts from
+workspace-template/        the empty skeleton `aik init` starts from
 examples/demo-workspace/   a FICTIONAL project (Pebble Pizza) for demos and for testing the engine
 examples/make-pebble-api.mjs  builds the fictional repo the demo refers to
 test/                      node:test suites (npm test)
@@ -80,24 +80,24 @@ The schemas live under `engine/schema/` (not at the repository top) because a wo
 
 | Skill | Who | What it does |
 |---|---|---|
-| `/atlas-onboard` | new member | Role intake, then a staged walk-through (map the sources, ten-minute orientation, depth for the role, the first task). Stops after each stage. Writes no page until a source is registered; cites every statement; runs `/atlas-verify` before proposing anything. If the kb already has content it reads and updates it instead of starting over. |
-| `/atlas-ask` | everyone | Answers a question only from the sources, with citations (kb first, sources second), says so when the sources do not contain the answer and records the question, then writes what it learned back into `kb/`. The main entry point for current members. |
-| `/atlas-explore` | new member who does not know what to ask | Plays a curious newcomer in the person's role: proposes about ten questions drawn from this system (findings, missing pages, recent activity, the first task), answers them one at a time from the sources with citations, raises follow-ups and concerns (a concern is a labelled question, never a statement), writes what was learned back through the cited route, and ends with a short recap. Guided (stops after each question) or unattended (one short digest, nothing committed). Progress is per person and git-ignored. [Explore](explore.md). |
-| `/atlas-ingest` | everyone | Registers a source through the right adapter, updates the manifest, spot-checks reliability. |
-| `/atlas-refresh` | maintainers | Uses `check-stale` to re-verify only affected pages (re-citing every statement), runs `/atlas-verify`, updates `verified_at`, regenerates the index, adds a changelog entry, and prepares a branch for review. |
-| `/atlas-verify` | the other skills, and anyone | A separate agent, given only a page and the text it cites, judges each statement and diagram element supported / partly / not supported. Unsupported statements are removed or become questions; the pass is recorded on the page. For a slimmed artifact it also runs a **completeness check**: did dropping the rest of the original lose a rule? |
-| `/atlas-shape` | product, business, anyone who owns an artifact | **Slim mode:** turns a long, repetitive original into a one-screen artifact in which every line quotes the original, lists mechanically what was left out, and files a finding when the original contradicts the code. **Gate mode:** reviews a draft for clear scope before approval. |
-| `/atlas-brief` | whoever picks the work up | Generates the detail one role needs: what exists today (cited and linted) and clearly labelled proposals that never flow into `kb/`. |
-| `/atlas-check` | QA, reviewers | Compares a change with the story's criteria and the brief's scope: a cited verdict per criterion (or "no evidence"), files outside the brief, `kb/` pages the change touches. |
-| `/atlas-reconcile` | the team | Lists where documents, artifacts and code disagree as findings, puts each decision to a person, and updates only what a decision says is wrong. |
+| `/aik-onboard` | new member | Role intake, then a staged walk-through (map the sources, ten-minute orientation, depth for the role, the first task). Stops after each stage. Writes no page until a source is registered; cites every statement; runs `/aik-verify` before proposing anything. If the kb already has content it reads and updates it instead of starting over. |
+| `/aik-ask` | everyone | Answers a question only from the sources, with citations (kb first, sources second), says so when the sources do not contain the answer and records the question, then writes what it learned back into `kb/`. The main entry point for current members. |
+| `/aik-explore` | new member who does not know what to ask | Plays a curious newcomer in the person's role: proposes about ten questions drawn from this system (findings, missing pages, recent activity, the first task), answers them one at a time from the sources with citations, raises follow-ups and concerns (a concern is a labelled question, never a statement), writes what was learned back through the cited route, and ends with a short recap. Guided (stops after each question) or unattended (one short digest, nothing committed). Progress is per person and git-ignored. [Explore](explore.md). |
+| `/aik-ingest` | everyone | Registers a source through the right adapter, updates the manifest, spot-checks reliability. |
+| `/aik-refresh` | maintainers | Uses `check-stale` to re-verify only affected pages (re-citing every statement), runs `/aik-verify`, updates `verified_at`, regenerates the index, adds a changelog entry, and prepares a branch for review. |
+| `/aik-verify` | the other skills, and anyone | A separate agent, given only a page and the text it cites, judges each statement and diagram element supported / partly / not supported. Unsupported statements are removed or become questions; the pass is recorded on the page. For a slimmed artifact it also runs a **completeness check**: did dropping the rest of the original lose a rule? |
+| `/aik-shape` | product, business, anyone who owns an artifact | **Slim mode:** turns a long, repetitive original into a one-screen artifact in which every line quotes the original, lists mechanically what was left out, and files a finding when the original contradicts the code. **Gate mode:** reviews a draft for clear scope before approval. |
+| `/aik-brief` | whoever picks the work up | Generates the detail one role needs: what exists today (cited and linted) and clearly labelled proposals that never flow into `kb/`. |
+| `/aik-check` | QA, reviewers | Compares a change with the story's criteria and the brief's scope: a cited verdict per criterion (or "no evidence"), files outside the brief, `kb/` pages the change touches. |
+| `/aik-reconcile` | the team | Lists where documents, artifacts and code disagree as findings, puts each decision to a person, and updates only what a decision says is wrong. |
 
 ### The scripts
 
-`atlas <verb>` runs the matching script of the workspace you are in (its own pinned copy, never the installed engine's), from any folder inside it: arguments, standard input and exit status pass through unchanged, and the scripts that need a person at a terminal still check for one. `node scripts/<script>.mjs` does the same without the `atlas` command. The verb is the script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `atlas run <script>` reaches the rest.
+`aik <verb>` runs the matching script of the workspace you are in (its own pinned copy, never the installed engine's), from any folder inside it: arguments, standard input and exit status pass through unchanged, and the scripts that need a person at a terminal still check for one. `node scripts/<script>.mjs` does the same without the `aik` command. The verb is the script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `aik run <script>` reaches the rest.
 
 | Script | What it does |
 |---|---|
-| `scripts/status.mjs` | `atlas status`: counts sources, pages, out-of-date pages and open findings from the files, and prints the one next thing to do (a terminal command, or the `/atlas-...` to type in Cursor chat). Read-only; no model. |
+| `scripts/status.mjs` | `aik status`: counts sources, pages, out-of-date pages and open findings from the files, and prints the one next thing to do (a terminal command, or the `/aik-...` to type in Cursor chat). Read-only; no model. |
 | `scripts/build-index.mjs` | Regenerates `kb/index.md` from page frontmatter, by topic and by role. `--check` for CI. |
 | `scripts/check-stale.mjs` | Reports pages out of date relative to their sources (see "Refresh" below). |
 | `scripts/lint-kb.mjs` | Checks that every statement has a citation that resolves (file, lines, quote word for word, commit), that diagrams are backed, plus frontmatter, evidence rules, links, Mermaid structure, secrets, index freshness. [What it does and does not check](docs/lint-kb.md). |
@@ -107,8 +107,8 @@ The schemas live under `engine/schema/` (not at the repository top) because a wo
 | `scripts/review.mjs` | A teammate records, at an interactive terminal, that they reviewed a page. |
 | `scripts/ingest.mjs` | Runs an adapter and registers the source. `folder` ingests a whole folder of mixed exports; `locate` records where a clone is. |
 | `scripts/sync-sources.mjs` | Brings each source up to date where it can, then prints the freshness report. [Refresh](refresh.md). |
-| `scripts/explore.mjs` | `status`, `candidates` (what questions can be drawn from: pages still placeholders, open findings, recent commits and pull requests, each with the line to cite), and the progress file `.atlas/explore/` that `/atlas-explore` keeps (role, agenda, covered / unanswered / skipped; limits on agenda size and digest length; refuses a question that names a finding, page or commit that does not exist). [Explore](explore.md). |
-| `scripts/adapters.mjs` | `atlas adapters`: which provider brings each source type in (manual unless someone chose otherwise), who chose it (default, team or personal) and what is wrong with it; `set` and `remove` edit only the `adapters:` block (or, with `--personal`, `.atlas/local.yaml`), and a built-in connector is set up only after a yes to that one connector. [Contract, pinned connectors, safety](../engine/adapters/README.md). |
+| `scripts/explore.mjs` | `status`, `candidates` (what questions can be drawn from: pages still placeholders, open findings, recent commits and pull requests, each with the line to cite), and the progress file `.aik/explore/` that `/aik-explore` keeps (role, agenda, covered / unanswered / skipped; limits on agenda size and digest length; refuses a question that names a finding, page or commit that does not exist). [Explore](explore.md). |
+| `scripts/adapters.mjs` | `aik adapters`: which provider brings each source type in (manual unless someone chose otherwise), who chose it (default, team or personal) and what is wrong with it; `set` and `remove` edit only the `adapters:` block (or, with `--personal`, `.aik/local.yaml`), and a built-in connector is set up only after a yes to that one connector. [Contract, pinned connectors, safety](../engine/adapters/README.md). |
 | `scripts/publish.mjs` | One-way copies of the pages: Markdown bundle, static site, Confluence. Refuses unless `lint-kb` is clean. [Publishing](publishing.md). |
 | `scripts/lint-work.mjs` | Checks work artifacts and findings: sections, size, parents, citations of slim artifacts, criteria and evidence, approvals and checks that went out of date. `lint-kb` runs it too. [What it does and does not check](docs/lifecycle.md). |
 | `scripts/work.mjs` | `new` scaffolds an artifact (validated id and kind), `list`, and `approve`, which records an owner's approval and only runs at a terminal. |
@@ -128,13 +128,13 @@ The schemas live under `engine/schema/` (not at the repository top) because a wo
 | github-pr | implemented | script | `gh`, logged in |
 | confluence, onedrive, rally | **not implemented** | a doc stating so, with the interim route (export to `sources/exports/`, then ingest the export; [sources.md](sources.md)) | - |
 
-A team can choose a provider that fetches a type's content into `sources/exports/` for it (a skill of its own, an MCP server or a program; `atlas adapters`). That is optional, off by default, and never changes what the adapters above do with the file. Zoom and Rally have no built-in connector.
+A team can choose a provider that fetches a type's content into `sources/exports/` for it (a skill of its own, an MCP server or a program; `aik adapters`). That is optional, off by default, and never changes what the adapters above do with the file. Zoom and Rally have no built-in connector.
 
 `ingest.mjs folder` picks the adapter by file type and says, per file, what it could not read or tell.
 
 ### Refresh and versioning
 
-Each page's frontmatter records what it was checked against (`verified_at: { date, commit }` and `sources[].paths`). `check-stale` uses it: for a repo source, a page is stale when files under its `paths` changed between its commit and the repo's HEAD; for other sources, when the source's recorded `modified` date is after the page's `verified_at.date`; pages not re-verified for `refresh.max_age_days` are listed as aging. `node scripts/sync-sources.mjs` first brings the sources up to date and prints this report; `/atlas-refresh` re-verifies the pages it lists, and only those, and the change goes through a pull request ([refresh.md](refresh.md)). The workspace `CHANGELOG.md` is "what changed since I last looked".
+Each page's frontmatter records what it was checked against (`verified_at: { date, commit }` and `sources[].paths`). `check-stale` uses it: for a repo source, a page is stale when files under its `paths` changed between its commit and the repo's HEAD; for other sources, when the source's recorded `modified` date is after the page's `verified_at.date`; pages not re-verified for `refresh.max_age_days` are listed as aging. `node scripts/sync-sources.mjs` first brings the sources up to date and prints this report; `/aik-refresh` re-verifies the pages it lists, and only those, and the change goes through a pull request ([refresh.md](refresh.md)). The workspace `CHANGELOG.md` is "what changed since I last looked".
 
 **What CI can honestly check.** The weekly GitHub workflow runs `check-stale` where the team's code repos are not checked out. It can report documents that changed after pages were verified, pages whose repo commit differs from the manifest's (as *possibly* stale, not confirmed), unknown sources and aging pages. It cannot see new commits in a code repo until someone runs `sync-sources` on a machine with a clone. A quiet report is not proof nothing changed.
 
@@ -144,7 +144,7 @@ Each page's frontmatter records what it was checked against (`verified_at: { dat
 
 ## Security notes
 
-Subprocesses always get argument arrays (never a shell string). `install.sh` validates its version, repository and paths before use, uses no sudo, edits no shell startup file, refuses to overwrite an `atlas` command, engine folder or Cursor skill that is not its own, and runs git without credentials (a logged-in `gh` is used only if that fails, for a private fork). Workspace names, source ids, repo names, URLs and dates are validated before use; `init`, `upgrade` and the adapters write only through a path-containment check that also refuses symlink escapes; `upgrade` refuses lock entries outside the engine-managed area. Credentials in remote URLs are stripped before anything is recorded; no tokens are read, logged or committed (`gh` keeps its own). The workspace template's `.gitignore` keeps `sources/exports/` and `.atlas/local.yaml` out of git, and `lint-kb` flags common token shapes. `publish.mjs` refuses to run unless `lint-kb` is clean (secrets check included) and scans what it is about to send again; it writes only into a folder inside the workspace that is not part of the workspace's own content (and only reuses one it made), escapes everything it writes into HTML, drops raw HTML, comments and unsafe links from pages, treats site templates as data (placeholders only; no scripts or SVG copied), builds the site and stops (no push, no Pages switch), and for Confluence reads the token from the environment only, never writes or prints it, and updates only pages it created. `ingest.mjs folder` refuses a file that looks like it holds a credential, and `sync-sources` never pulls or changes a code repository unless asked. None of this makes it safe to put secrets in the knowledge base.
+Subprocesses always get argument arrays (never a shell string). `install.sh` validates its version, repository and paths before use, uses no sudo, edits no shell startup file, refuses to overwrite an `aik` command, engine folder or Cursor skill that is not its own, and runs git without credentials (a logged-in `gh` is used only if that fails, for a private fork). Workspace names, source ids, repo names, URLs and dates are validated before use; `init`, `upgrade` and the adapters write only through a path-containment check that also refuses symlink escapes; `upgrade` refuses lock entries outside the engine-managed area. Credentials in remote URLs are stripped before anything is recorded; no tokens are read, logged or committed (`gh` keeps its own). The workspace template's `.gitignore` keeps `sources/exports/` and `.aik/local.yaml` out of git, and `lint-kb` flags common token shapes. `publish.mjs` refuses to run unless `lint-kb` is clean (secrets check included) and scans what it is about to send again; it writes only into a folder inside the workspace that is not part of the workspace's own content (and only reuses one it made), escapes everything it writes into HTML, drops raw HTML, comments and unsafe links from pages, treats site templates as data (placeholders only; no scripts or SVG copied), builds the site and stops (no push, no Pages switch), and for Confluence reads the token from the environment only, never writes or prints it, and updates only pages it created. `ingest.mjs folder` refuses a file that looks like it holds a credential, and `sync-sources` never pulls or changes a code repository unless asked. None of this makes it safe to put secrets in the knowledge base.
 
 ## Development
 

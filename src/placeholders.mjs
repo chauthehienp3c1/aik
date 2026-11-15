@@ -1,4 +1,4 @@
-// Refreshing placeholder pages during `atlas upgrade`.
+// Refreshing placeholder pages during `aik upgrade`.
 //
 // Each release may reword the placeholder pages under kb/ (or replace one with a generated view). Without this,
 // every upgrade would leave stale placeholder text behind in workspaces whose teams have not touched those pages.
@@ -6,7 +6,7 @@
 //   1. the template ships a page at that path under kb/, and the page exists in the workspace (nothing is ever created);
 //   2. the workspace copy says `status: placeholder` in its frontmatter;
 //   3. the workspace copy is byte-for-byte (line endings normalised) a version the engine is known to have shipped:
-//      the hash recorded in .atlas/engine.lock.json for that path when it was last written by init or upgrade, or a
+//      the hash recorded in .aik/engine.lock.json for that path when it was last written by init or upgrade, or a
 //      hash in src/placeholder-history.json (releases before the lock recorded them).
 // A page that differs in any way (one added word, a different status, a filled-in page) is left alone, and listed.
 // Template pages containing {{tokens}} are skipped: their text differs per team, so a hash cannot say "untouched".

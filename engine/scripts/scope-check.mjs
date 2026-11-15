@@ -19,9 +19,9 @@ const USAGE = cliUsage(`Usage: node scripts/scope-check.mjs <work/ID/brief-role.
 Reads the paths: a brief declares in its frontmatter, takes the files the change touched, and reports:
   - changed files outside the declared paths (scope creep, or a brief that was too narrow: either way, a person decides)
   - declared paths nothing in the change touched (planned work that did not happen, or a brief that was too wide)
-  - knowledge pages (kb/) whose sources.paths overlap the change: they may need atlas-refresh after it merges
+  - knowledge pages (kb/) whose sources.paths overlap the change: they may need aik-refresh after it merges
 --pr     reads the changed files with "gh pr view" (read-only; needs gh logged in)
---range  reads them with "git diff --name-only" in the local clone registered for --source in .atlas/local.yaml
+--range  reads them with "git diff --name-only" in the local clone registered for --source in .aik/local.yaml
 --files  a comma-separated list (for tests, or a change you describe by hand)
 Exit status: 0 nothing outside scope and no kb page touched, 2 something to look at, 1 error.
 Does NOT judge whether a change is correct, or whether an out-of-scope file matters: it only compares paths.`);
@@ -39,7 +39,7 @@ export function changedFilesFromPr(number, repo) {
 export function changedFilesFromRange(ws, sourceId, range) {
   if (!REF.test(range) || range.startsWith('-')) throw new Error('--range must be a git range like main..feature (no spaces or leading dash)');
   const clone = loadLocal(ws).repo_paths?.[sourceId];
-  if (!clone || !fs.existsSync(clone)) throw new Error(`no local clone of "${sourceId}" in .atlas/local.yaml`);
+  if (!clone || !fs.existsSync(clone)) throw new Error(`no local clone of "${sourceId}" in .aik/local.yaml`);
   const out = git(['-C', clone, 'diff', '--name-only', range, '--']);
   return { files: out.split('\n').filter(Boolean), label: `${range} in ${sourceId}` };
 }

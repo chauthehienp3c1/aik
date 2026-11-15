@@ -28,7 +28,7 @@ const USAGE = cliUsage(`Usage:
 Common: [--workspace <dir>]
 
 new      writes work/<ID>/<kind>.md from templates/work/<kind>.md, with the frontmatter filled in. The kinds, and the
-         sections each one needs, come from the lifecycle block of atlas.config.yaml (engine defaults if absent).
+         sections each one needs, come from the lifecycle block of aik.config.yaml (engine defaults if absent).
          <ID> names a folder under work/, so it is letters, digits, dots, hyphens and underscores only.
 approve  records that the owner has read the artifact and stands behind it, with a hash of its text, so editing it
          afterwards shows the approval as out of date. For a slim artifact it also requires an up-to-date left-out list.
@@ -43,7 +43,7 @@ export function newArtifact(ws, { kind, id, role, title, owner, origin, parent, 
   const config = loadConfig(ws);
   const lc = resolveLifecycle(config);
   if (!NAME_RE.test(kind ?? '') || !lc.kinds[kind]) throw new Error(`Unknown kind "${kind}". Known kinds: ${Object.keys(lc.kinds).filter((k) => lc.kinds[k].enabled !== false).join(', ')}`);
-  if (lc.kinds[kind].enabled === false) throw new Error(`Kind "${kind}" is disabled in the lifecycle block of atlas.config.yaml`);
+  if (lc.kinds[kind].enabled === false) throw new Error(`Kind "${kind}" is disabled in the lifecycle block of aik.config.yaml`);
   assertWorkId(id);
   const file = artifactPath(ws, lc, id, kind, role); // validates role and keeps the path under work/<ID>/
   if (role && !config.roles.includes(role)) throw new Error(`Unknown role "${role}" (known: ${config.roles.join(', ')})`);

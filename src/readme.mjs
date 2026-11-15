@@ -1,6 +1,6 @@
-// Refreshing the workspace README during `atlas upgrade`.
+// Refreshing the workspace README during `aik upgrade`.
 //
-// README.md is rendered from workspace-template/README.md once, by `atlas init`, and is the team's from then on.
+// README.md is rendered from workspace-template/README.md once, by `aik init`, and is the team's from then on.
 // Without this, an engine release that improves the README leaves every workspace with the old one. The risk is
 // overwriting a README a team has edited, so it is replaced only when it is PROVABLY untouched, meaning one of:
 //   1. its text (line endings aside) is byte-for-byte what init or a previous upgrade wrote, recorded in the lock

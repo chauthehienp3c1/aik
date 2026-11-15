@@ -16,7 +16,7 @@ Exit status: 0 healthy (warnings allowed), 1 at least one failure.`;
 
 /**
  * @param {string} ws workspace root
- * @param {{version:string, hashes:Map<string,string>}} [engine] supplied by bin/atlas when run from an engine checkout
+ * @param {{version:string, hashes:Map<string,string>}} [engine] supplied by bin/aik when run from an engine checkout
  */
 export function runDoctor(ws, engine, { skipTools = false, requireSources = false } = {}) {
   const checks = [];
@@ -25,7 +25,7 @@ export function runDoctor(ws, engine, { skipTools = false, requireSources = fals
   const fail = (m) => checks.push({ level: 'fail', msg: m });
 
   let config = null;
-  try { config = loadConfig(ws); ok('atlas.config.yaml is valid against the config schema'); } catch (e) { fail(e.message); }
+  try { config = loadConfig(ws); ok('aik.config.yaml is valid against the config schema'); } catch (e) { fail(e.message); }
 
   let manifest = null;
   try { manifest = loadManifest(ws); ok(`sources/manifest.yaml is valid (${manifest.sources.length} source(s))`); } catch (e) { fail(e.message); }
@@ -37,14 +37,14 @@ export function runDoctor(ws, engine, { skipTools = false, requireSources = fals
   // engine files
   let lock = null;
   try { lock = readLock(ws); } catch (e) { fail(e.message); }
-  if (!lock) fail('.atlas/engine.lock.json is missing: this does not look like a workspace created by `atlas init`');
+  if (!lock) fail('.aik/engine.lock.json is missing: this does not look like a workspace created by `aik init`');
   else {
     if (config && lock.engine_version !== config.engine_version) {
-      fail(`atlas.config.yaml pins engine ${config.engine_version} but the installed engine files are ${lock.engine_version}; run \`atlas upgrade\``);
+      fail(`aik.config.yaml pins engine ${config.engine_version} but the installed engine files are ${lock.engine_version}; run \`aik upgrade\``);
     } else ok(`engine files are version ${lock.engine_version}, matching the pin`);
     if (config) {
       const have = engineSchemaVersion();
-      if (config.schema_version !== have) fail(`config schema_version is ${config.schema_version} but the installed engine files use ${have}; run \`atlas upgrade\``);
+      if (config.schema_version !== have) fail(`config schema_version is ${config.schema_version} but the installed engine files use ${have}; run \`aik upgrade\``);
     }
     let missing = 0; let edited = 0; let unsafe = 0;
     for (const [rel, hash] of Object.entries(lock.files)) {
@@ -56,7 +56,7 @@ export function runDoctor(ws, engine, { skipTools = false, requireSources = fals
     if (!missing && !edited && !unsafe) ok(`all ${Object.keys(lock.files).length} engine-managed files are present and unmodified`);
     if (engine) {
       if (engine.version !== lock.engine_version) {
-        warn(`the engine you ran this from is ${engine.version}, workspace is pinned to ${lock.engine_version}. Run \`atlas upgrade\` to move the workspace forward`);
+        warn(`the engine you ran this from is ${engine.version}, workspace is pinned to ${lock.engine_version}. Run \`aik upgrade\` to move the workspace forward`);
       } else {
         let drift = 0;
         for (const [rel, h] of engine.hashes) if (lock.files[rel] !== h) drift++;
@@ -71,22 +71,22 @@ export function runDoctor(ws, engine, { skipTools = false, requireSources = fals
   const giText = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
   if (/^\/?sources\/exports\/?\*{0,2}\s*$/m.test(giText)) ok('.gitignore keeps sources/exports/ out of git');
   else fail('.gitignore does not exclude sources/exports/ - raw exports could be committed');
-  if (/^\/?\.atlas\/local\.yaml\s*$/m.test(giText)) ok('.gitignore keeps .atlas/local.yaml (machine-local paths) out of git');
-  else warn('.gitignore does not exclude .atlas/local.yaml');
+  if (/^\/?\.aik\/local\.yaml\s*$/m.test(giText)) ok('.gitignore keeps .aik/local.yaml (machine-local paths) out of git');
+  else warn('.gitignore does not exclude .aik/local.yaml');
 
   // config vs manifest
   if (config && manifest) {
     const declared = new Set(config.sources.map((s) => s.id));
     const ingested = new Set(manifest.sources.map((s) => s.id));
-    for (const id of declared) if (!ingested.has(id)) warn(`source "${id}" is declared in atlas.config.yaml but not ingested (no manifest entry)`);
-    for (const id of ingested) if (!declared.has(id)) warn(`source "${id}" is in the manifest but not declared in atlas.config.yaml`);
+    for (const id of declared) if (!ingested.has(id)) warn(`source "${id}" is declared in aik.config.yaml but not ingested (no manifest entry)`);
+    for (const id of ingested) if (!declared.has(id)) warn(`source "${id}" is in the manifest but not declared in aik.config.yaml`);
     for (const s of manifest.sources) {
       if (s.normalized && !fs.existsSync(path.join(ws, s.normalized))) warn(`normalized file for "${s.id}" is missing: ${s.normalized} (re-ingest it)`);
     }
     if (!declared.size && !ingested.size) ok('no sources registered yet (expected for a new workspace)');
   }
   if (requireSources && manifest && manifest.sources.length === 0) {
-    fail('no sources are registered, so there is nothing the knowledge base could be written from. Ingest sources first (the atlas-ingest skill): a code repo, documents, meeting transcripts or pull requests. Do not write knowledge pages without them.');
+    fail('no sources are registered, so there is nothing the knowledge base could be written from. Ingest sources first (the aik-ingest skill): a code repo, documents, meeting transcripts or pull requests. Do not write knowledge pages without them.');
   }
 
   // tools
@@ -110,7 +110,7 @@ export function runDoctor(ws, engine, { skipTools = false, requireSources = fals
   if (hasCommand('mmdc', ['--version'])) ok('mmdc (Mermaid CLI) is installed: lint-kb --mermaid-cli can fully parse diagrams');
   else checks.push({ level: 'info', msg: 'mmdc (Mermaid CLI) not installed: optional; lint-kb checks diagrams structurally only' });
 
-  for (const t of ['confluence', 'onedrive', 'rally']) if (used.has(t)) fail(`source type "${t}" is registered but its adapter is not implemented in this engine version (see .atlas/adapters/${t}.md)`);
+  for (const t of ['confluence', 'onedrive', 'rally']) if (used.has(t)) fail(`source type "${t}" is registered but its adapter is not implemented in this engine version (see .aik/adapters/${t}.md)`);
   return { checks, failed: checks.some((c) => c.level === 'fail') };
 }
 

@@ -1,10 +1,10 @@
-// The adapter step of `atlas init`: offer to USE what is already on this machine, and to set up a built-in connector only
+// The adapter step of `aik init`: offer to USE what is already on this machine, and to set up a built-in connector only
 // when a person says yes to that one connector. Everything here goes through the gate in connectors.mjs; this file adds no
 // way around it:
 //   - the default answer to every question is no, and so is anything that is not clearly yes (including "a" or "all");
 //   - a connector is asked about one at a time, with everything it will do shown first;
 //   - without a terminal nothing is asked, so nothing is set up, unless the type is named in --yes-install;
-//   - ATLAS_INSTALL_POLICY=never removes the questions and refuses --yes-install;
+//   - AIK_INSTALL_POLICY=never removes the questions and refuses --yes-install;
 //   - nothing is written for an answer of no, so the config keeps only choices that differ from the default (manual).
 import { detectAvailable, ADAPTER_KEYS } from '../engine/scripts/lib/adapters.mjs';
 import { setAdapter } from '../engine/scripts/adapters.mjs';
@@ -43,12 +43,12 @@ export async function runAdapterStep(ws, { mode, yesInstall = [], ask = askLine,
   const chosen = [];
   const asking = mode === undefined && interactive;
   if (mode === 'manual' || (!asking && mode !== 'detect' && !yesInstall.length)) {
-    out('Sources: manual (the default). To connect some automatically later: atlas adapters');
+    out('Sources: manual (the default). To connect some automatically later: aik adapters');
     return { chosen };
   }
   const never = installPolicyNever(env);
   if (never && yesInstall.length) throw new Error(POLICY_MESSAGE);
-  if (asking) out(`\nConnect sources automatically? (optional) Nothing is set up unless you answer y to a connector.${never ? '\n  ATLAS_INSTALL_POLICY=never is set: only what already exists can be used.' : ''}`);
+  if (asking) out(`\nConnect sources automatically? (optional) Nothing is set up unless you answer y to a connector.${never ? '\n  AIK_INSTALL_POLICY=never is set: only what already exists can be used.' : ''}`);
   const detected = detectAvailable(ws, { env });
   for (const key of ORDER) {
     const explicit = yesInstall.find((w) => w.key === key);
@@ -80,6 +80,6 @@ export async function runAdapterStep(ws, { mode, yesInstall = [], ask = askLine,
       break;
     }
   }
-  if (!chosen.length) out('Nothing chosen: sources stay manual. You can change that any time: atlas adapters');
+  if (!chosen.length) out('Nothing chosen: sources stay manual. You can change that any time: aik adapters');
   return { chosen };
 }

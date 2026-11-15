@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { copyDemoWithClone, copyDemo, script, atlas, codesOf, edit, readFile, write, tmp, ROOT, node } from './helpers.mjs';
+import { copyDemoWithClone, copyDemo, script, aik, codesOf, edit, readFile, write, tmp, ROOT, node } from './helpers.mjs';
 import { recordApproval } from '../engine/scripts/work.mjs';
 import { recordDecision } from '../engine/scripts/lib/findings.mjs';
 
@@ -24,11 +24,11 @@ test('the demo work item lints clean: no errors, and one warning that is the poi
 
 test('the lifecycle defaults work with no lifecycle block at all', () => {
   const ws = copyDemoWithClone();
-  assert.doesNotMatch(readFile(path.join(ws, 'atlas.config.yaml')), /^lifecycle:/m); // the block ships commented out
+  assert.doesNotMatch(readFile(path.join(ws, 'aik.config.yaml')), /^lifecycle:/m); // the block ships commented out
   assert.equal(lintWork(ws).status, 0);
   // and a freshly initialised workspace has none of this to complain about
   const dir = path.join(tmp(), 'fresh');
-  assert.equal(atlas(['init', 'fresh', dir]).status, 0);
+  assert.equal(aik(['init', 'fresh', dir]).status, 0);
   const r = node([path.join(dir, 'scripts', 'lint-work.mjs'), '--workspace', dir]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /0 artifact\(s\)/);
@@ -201,11 +201,11 @@ test('left-out: one list per slim artifact, so a work item with several does not
 function completenessReport(ws, rel, verdictFor) {
   const p = script(ws, 'verify-packet.mjs', [rel, '--completeness']);
   assert.equal(p.status, 0, p.stdout + p.stderr);
-  const file = path.join(ws, '.atlas/verify', `${rel.replace(/[^A-Za-z0-9]+/g, '-').replace(/-md$/, '')}.completeness.packet.md`);
+  const file = path.join(ws, '.aik/verify', `${rel.replace(/[^A-Za-z0-9]+/g, '-').replace(/-md$/, '')}.completeness.packet.md`);
   const packet = readFile(file);
   const sha = /packet_sha256: ([0-9a-f]{64})/.exec(packet)[1];
   const ids = [...packet.matchAll(/^## (B\d+) /gm)].map((m) => m[1]);
-  const report = path.join(ws, '.atlas/verify/report.json');
+  const report = path.join(ws, '.aik/verify/report.json');
   fs.writeFileSync(report, JSON.stringify({ page: rel, packet_sha256: sha, verifier: 'test', results: ids.map((id) => ({ id, verdict: verdictFor(id), note: 'because' })) }));
   return { report, ids };
 }
@@ -408,7 +408,7 @@ lifecycle:
 
 test('a custom artifact kind added purely through config and a template needs no code change', () => {
   const ws = copyDemoWithClone();
-  fs.appendFileSync(path.join(ws, 'atlas.config.yaml'), CONFIG_BLOCK);
+  fs.appendFileSync(path.join(ws, 'aik.config.yaml'), CONFIG_BLOCK);
   // without a template the scaffold says exactly what is missing
   let r = W(ws, 'new', 'experiment', 'PEB-42', '--owner', 'priya', '--parent', 'work/PEB-42/opportunity.md');
   assert.notEqual(r.status, 0);
@@ -426,25 +426,25 @@ test('a custom artifact kind added purely through config and a template needs no
   // a kind that may only hang under certain parents is enforced
   assert.notEqual(W(ws, 'new', 'experiment', 'PEB-43', '--owner', 'p', '--parent', 'work/PEB-42/story.md').status, 0);
   // and the team's engine upgrade never removes the team's template (it is not in the lock)
-  const lock = JSON.parse(readFile(path.join(ws, '.atlas/engine.lock.json')));
+  const lock = JSON.parse(readFile(path.join(ws, '.aik/engine.lock.json')));
   assert.ok(!Object.keys(lock.files).includes('templates/work/experiment.md'));
 });
 
 test('a kind switched off in config is reported when a file of that kind exists; a mistake in the block is named', () => {
   const ws = copyDemoWithClone();
-  fs.appendFileSync(path.join(ws, 'atlas.config.yaml'), CONFIG_BLOCK);
+  fs.appendFileSync(path.join(ws, 'aik.config.yaml'), CONFIG_BLOCK);
   write(path.join(ws, 'work/PEB-42/epic.md'), '---\ntitle: An epic\nkind: epic\nowner: a\norigin: b\n---\n\n# An epic\n\n## Objective\n\nx\n\n## In scope\n\nx\n\n## Out of scope\n\nx\n\n## Open questions\n\n- x?\n');
   let r = lintWork(ws);
   assert.ok(codesOf(r).includes('kind-disabled'), r.stdout);
   // a setting the engine does not know is refused when the config is read, naming the setting
   const ws2 = copyDemoWithClone();
-  fs.appendFileSync(path.join(ws2, 'atlas.config.yaml'), '\nlifecycle:\n  kinds:\n    story:\n      sectionz: [A]\n');
+  fs.appendFileSync(path.join(ws2, 'aik.config.yaml'), '\nlifecycle:\n  kinds:\n    story:\n      sectionz: [A]\n');
   r = lintWork(ws2);
   assert.equal(r.status, 1);
   assert.match(r.stderr + r.stdout, /sectionz/);
   // a new kind with no stage or sections is a lifecycle-config error from the linter
   const ws3 = copyDemoWithClone();
-  fs.appendFileSync(path.join(ws3, 'atlas.config.yaml'), '\nlifecycle:\n  kinds:\n    brand-new:\n      owner_role: qa\n');
+  fs.appendFileSync(path.join(ws3, 'aik.config.yaml'), '\nlifecycle:\n  kinds:\n    brand-new:\n      owner_role: qa\n');
   r = lintWork(ws3);
   assert.ok(codesOf(r).includes('lifecycle-config'), r.stdout);
   assert.match(r.stdout, /needs a stage/);
@@ -452,7 +452,7 @@ test('a kind switched off in config is reported when a file of that kind exists;
 
 test('team overrides to budgets and sections apply per kind and leave the other kinds alone', () => {
   const ws = copyDemoWithClone();
-  fs.appendFileSync(path.join(ws, 'atlas.config.yaml'), '\nlifecycle:\n  budgets:\n    human_words: 60\n');
+  fs.appendFileSync(path.join(ws, 'aik.config.yaml'), '\nlifecycle:\n  budgets:\n    human_words: 60\n');
   const r = lintWork(ws);
   const over = r.stdout.split('\n').filter((l) => l.includes('[over-budget]'));
   assert.ok(over.length >= 1, r.stdout);

@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { atlas, node, tmp, write, readFile, copyDemo, pebbleClone } from './helpers.mjs';
+import { aik, node, tmp, write, readFile, copyDemo, pebbleClone } from './helpers.mjs';
 import { dateFromName, looksLikeTranscript } from '../engine/scripts/lib/folder-ingest.mjs';
 
 function freshWs() {
   const dir = path.join(tmp(), 'w');
-  assert.equal(atlas(['init', 'src-ws', dir]).status, 0);
+  assert.equal(aik(['init', 'src-ws', dir]).status, 0);
   return dir;
 }
 const ingest = (ws, args, env) => node([path.join(ws, 'scripts', 'ingest.mjs'), '--workspace', ws, ...args], env ? { env: { ...process.env, ...env } } : {});
@@ -86,7 +86,7 @@ test('ingest folder: the file type picks the adapter; what it cannot tell, it sa
   assert.match(manifest.split('- id: ai-summary')[1].split('- id:')[0], /ai_generated: true/);
   assert.match(manifest, /id: 2026-11-10-planning[\s\S]*?modified: "?2026-11-10/);
   assert.match(out, /6 added, 0 updated, 0 unchanged, 6 skipped/);
-  assert.match(out, /Next: in Cursor chat \(not the terminal\), type \/atlas-ingest to spot-check.*\/atlas-onboard does that/);
+  assert.match(out, /Next: in Cursor chat \(not the terminal\), type \/aik-ingest to spot-check.*\/aik-onboard does that/);
   // the raw folder was only read
   assert.ok(fs.existsSync(path.join(dir, 'design-notes.md')));
   // and the workspace is still clean
@@ -151,7 +151,7 @@ function privateClone() {
 
 function demoWithClone(clone) {
   const ws = copyDemo();
-  write(path.join(ws, '.atlas', 'local.yaml'), `repo_paths:\n  pebble-api: ${clone}\n`);
+  write(path.join(ws, '.aik', 'local.yaml'), `repo_paths:\n  pebble-api: ${clone}\n`);
   return ws;
 }
 
@@ -179,7 +179,7 @@ test('sync: records the clone\'s new commit without pulling, says so, and lists 
   assert.match(r.stdout, /Step 1 of 2: bring the sources up to date\. Your code repositories are only read: nothing is pulled or changed\./);
   assert.match(r.stdout, /Step 2 of 2: which pages does that leave out of date\?/);
   assert.match(r.stdout, /\d+ of \d+ filled-in page\(s\) need re-checking\. Only those are re-checked; the other \d+ cite nothing that changed and are left alone\./);
-  assert.match(r.stdout, /Next: 1\. in Cursor chat \(not the terminal\), type \/atlas-refresh/);
+  assert.match(r.stdout, /Next: 1\. in Cursor chat \(not the terminal\), type \/aik-refresh/);
   assert.match(manifestOf(ws), new RegExp(`commit: ${gitIn(mine, ['rev-parse', 'HEAD']).trim()}`));
   // a second sync has nothing more to record
   const after = manifestOf(ws);
@@ -240,7 +240,7 @@ test('sync: a changed export file is re-ingested (and its reliability reset), an
   assert.match(m.split('- id: kickoff')[1].split('- id:')[0], /trust: transcript/);
 
   fs.rmSync(path.join(exp, 'prd.md'));
-  fs.rmSync(path.join(ws, '.atlas', 'local.yaml'));
+  fs.rmSync(path.join(ws, '.aik', 'local.yaml'));
   r = sync(ws);
   assert.match(r.stdout, /cannot\s+prd\s+markdown: the original file is not on this machine\. Export it again: exported from Confluence space PAY, page "PRD", 2026-11-01, save it in sources\/exports\/ under the same name \(prd\.md\), then run: node scripts\/ingest\.mjs folder/);
   assert.match(r.stdout, /Confluence and OneDrive content is only ever as new as the last export you saved/);
@@ -290,7 +290,7 @@ test('the weekly check points at the same steps', () => {
   const ws = copyDemo();
   const r = node([path.join(ws, 'scripts', 'check-stale.mjs'), '--workspace', ws, '--format', 'markdown']);
   assert.match(r.stdout, /node scripts\/sync-sources\.mjs/);
-  assert.match(r.stdout, /\/atlas-refresh/);
+  assert.match(r.stdout, /\/aik-refresh/);
   assert.match(r.stdout, /A teammate reviews/);
 });
 
@@ -300,8 +300,8 @@ test('locate: records where a repo source\'s clone is on this machine and change
   const clone = pebbleClone();
   const r = ingest(ws, ['locate', 'pebble-api', clone]);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /as the clone of "pebble-api" on this machine \(\.atlas\/local\.yaml, not committed\)/);
-  assert.match(readFile(path.join(ws, '.atlas', 'local.yaml')), new RegExp(`pebble-api: ${clone.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+  assert.match(r.stdout, /as the clone of "pebble-api" on this machine \(\.aik\/local\.yaml, not committed\)/);
+  assert.match(readFile(path.join(ws, '.aik', 'local.yaml')), new RegExp(`pebble-api: ${clone.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
   assert.equal(manifestOf(ws), before);
   assert.match(ingest(ws, ['locate', 'nope', clone]).stderr, /No source "nope"/);
   assert.match(ingest(ws, ['locate', 'pebble-api', tmp()]).stderr, /not inside a git repository/);

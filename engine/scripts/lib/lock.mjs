@@ -1,24 +1,24 @@
-// .atlas/engine.lock.json - the record of which files in a workspace are engine-managed.
+// .aik/engine.lock.json - the record of which files in a workspace are engine-managed.
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const LOCK_PATH = '.atlas/engine.lock.json';
+export const LOCK_PATH = '.aik/engine.lock.json';
 
 /**
- * Engine-managed files may only live under these workspace-relative prefixes. `atlas upgrade`
+ * Engine-managed files may only live under these workspace-relative prefixes. `aik upgrade`
  * refuses to write or delete anything else, even if a (hand-edited) lock file lists it,
  * so a crafted lock can never reach team content such as kb/, sources/ or roles/.
  */
 export const MANAGED_PREFIXES = [
   'AGENTS.md',
   'WORKING-AGREEMENT.md',
-  '.cursor/skills/atlas-',
+  '.cursor/skills/aik-',
   'templates/',
   'scripts/',
-  '.atlas/adapters/',
-  '.atlas/publishers/',
-  '.atlas/schema/',
-  '.atlas/docs/',
+  '.aik/adapters/',
+  '.aik/publishers/',
+  '.aik/schema/',
+  '.aik/docs/',
 ];
 
 export function isManagedPath(rel) {

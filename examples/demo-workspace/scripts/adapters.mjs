@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Which provider brings each source type in: show it, change it, or put it back to manual.
-// It edits only the `adapters:` block of atlas.config.yaml (or, with --personal, of .atlas/local.yaml) and, for a built-in
-// connector, the one entry atlas wrote into .cursor/mcp.json. It fetches nothing and runs no provider.
+// It edits only the `adapters:` block of aik.config.yaml (or, with --personal, of .aik/local.yaml) and, for a built-in
+// connector, the one entry aik wrote into .cursor/mcp.json. It fetches nothing and runs no provider.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -31,11 +31,11 @@ const USAGE = cliUsage(`Usage:
          connector:<id>       set up a built-in connector after you confirm it (ids: ${CONNECTORS.map((c) => c.id).join(', ')})
 
 list shows the provider of each type, who chose it (default, team or personal) and what is wrong with it, if anything.
-set and remove change the team's atlas.config.yaml (open a pull request); --personal changes only .atlas/local.yaml (this machine).
-Nothing is ever set up without a yes to that one connector; ATLAS_INSTALL_POLICY=never turns every set-up off.
-Details: .atlas/adapters/README.md. Exit status: 0 ok, 1 error or refused.`);
+set and remove change the team's aik.config.yaml (open a pull request); --personal changes only .aik/local.yaml (this machine).
+Nothing is ever set up without a yes to that one connector; AIK_INSTALL_POLICY=never turns every set-up off.
+Details: .aik/adapters/README.md. Exit status: 0 ok, 1 error or refused.`);
 
-/** The table `atlas adapters` prints. */
+/** The table `aik adapters` prints. */
 export function renderList(ws, { env = process.env } = {}) {
   const { rows, nudges, warnings } = describeAdapters(ws, { env });
   const w = (f) => Math.max(...rows.map((r) => f(r).length));
@@ -52,13 +52,13 @@ export function renderList(ws, { env = process.env } = {}) {
   return L.join('\n');
 }
 
-const configFile = (ws) => path.join(ws, 'atlas.config.yaml');
+const configFile = (ws) => path.join(ws, 'aik.config.yaml');
 
 function writeTeam(ws, key, entry) {
   const file = configFile(ws);
   const before = fs.readFileSync(file, 'utf8');
   fs.writeFileSync(file, editAdaptersBlock(before, key, entry));
-  try { loadConfig(ws); } catch (e) { fs.writeFileSync(file, before); throw new Error(`that edit would leave atlas.config.yaml invalid, so it was not made: ${e.message}`); }
+  try { loadConfig(ws); } catch (e) { fs.writeFileSync(file, before); throw new Error(`that edit would leave aik.config.yaml invalid, so it was not made: ${e.message}`); }
 }
 
 function writePersonal(ws, key, entry) {
@@ -91,7 +91,7 @@ export async function setAdapter(ws, keyArg, valueArg, { personal = false, skill
       const r = installConnector(ws, c, { env });
       lines.push(r.status === 'added' ? `Added "${c.server}" to .cursor/mcp.json (this workspace only, git-ignored).` : `"${c.server}" was already in .cursor/mcp.json; it was left as it is.`);
       if (r.note) lines.push(r.note);
-      if (c.entry().env && Object.values(c.entry().env).some((v) => v.startsWith('${env:'))) lines.push(`Set the variables named under "Secrets" yourself, in your own environment; atlas never writes them anywhere.`);
+      if (c.entry().env && Object.values(c.entry().env).some((v) => v.startsWith('${env:'))) lines.push(`Set the variables named under "Secrets" yourself, in your own environment; aik never writes them anywhere.`);
       entry = { kind: 'mcp', server: c.server };
     }
   } else entry = parseValue(valueArg, { skillPath });
@@ -105,29 +105,29 @@ export async function setAdapter(ws, keyArg, valueArg, { personal = false, skill
   if (typeof entry === 'object' && entry.kind && !cap) throw new Error(`${ADAPTER_KEYS[key].label} has no automatic provider: only manual, own or off.`);
   if (entry.kind === 'skill') {
     const r = checkSkill(ws, entry.path, cap);
-    if (!r.ok) throw new Error(`${r.problem}. A skill for ${key} must say "provides: ${cap}" in its SKILL.md frontmatter (see .atlas/adapters/README.md).`);
+    if (!r.ok) throw new Error(`${r.problem}. A skill for ${key} must say "provides: ${cap}" in its SKILL.md frontmatter (see .aik/adapters/README.md).`);
   }
   if (entry.kind === 'mcp' && !listMcpServers(ws, { env }).some((s) => s.name === entry.server)) lines.push(`note: "${entry.server}" is not in .cursor/mcp.json or ~/.cursor/mcp.json on this machine yet; the setting is saved, but it cannot be used until it is.`);
   if (entry.kind === 'cli' && !onPath(entry.command, env)) lines.push(`note: "${entry.command}" is not on PATH here.`);
   if (entry.write === true) lines.push('note: this provider is allowed to write. The contract is read-only unless write: true; keep it off unless you mean it.');
 
-  if (personal) { writePersonal(ws, key, entry); lines.push(`Saved for you only (.atlas/local.yaml, git-ignored): ${key} = ${providerLabel(normalizeEntry(entry))}.`); }
+  if (personal) { writePersonal(ws, key, entry); lines.push(`Saved for you only (.aik/local.yaml, git-ignored): ${key} = ${providerLabel(normalizeEntry(entry))}.`); }
   else {
     const teamEntry = entry === 'manual' ? null : entry; // the default is not written down
     writeTeam(ws, key, teamEntry);
-    lines.push(teamEntry === null ? `${key} is manual again: the entry was removed from atlas.config.yaml.` : `Saved in atlas.config.yaml (the team's file): ${key}. Open a pull request for it.`);
+    lines.push(teamEntry === null ? `${key} is manual again: the entry was removed from aik.config.yaml.` : `Saved in aik.config.yaml (the team's file): ${key}. Open a pull request for it.`);
     const mine = resolveAdapter(ws, key, { env });
     if (mine.origin === 'personal') lines.push(`note: your own setting (${mine.from}) still wins on this machine.`);
   }
   return { changed: true, lines };
 }
 
-/** Put one type back to manual (default) and take out the connector entry atlas wrote for it, if nothing else uses it. */
+/** Put one type back to manual (default) and take out the connector entry aik wrote for it, if nothing else uses it. */
 export function removeAdapter(ws, keyArg, { personal = false, env = process.env } = {}) {
   const key = assertKey(keyArg);
   const lines = [];
   if (personal) writePersonal(ws, key, null); else writeTeam(ws, key, null);
-  lines.push(personal ? `Removed your own setting for ${key} (.atlas/local.yaml).` : `Removed ${key} from atlas.config.yaml (it is manual again for the team). Open a pull request for it.`);
+  lines.push(personal ? `Removed your own setting for ${key} (.aik/local.yaml).` : `Removed ${key} from aik.config.yaml (it is manual again for the team). Open a pull request for it.`);
   const after = resolveAdapter(ws, key, { env });
   if (after.provider.kind !== 'manual') lines.push(`note: ${key} is still ${providerLabel(after.provider)} on this machine, from ${after.from}.`);
   const keys = key === 'transcript' ? [] : [key];
@@ -135,7 +135,7 @@ export function removeAdapter(ws, keyArg, { personal = false, env = process.env 
     const stillUsing = after.provider.kind === 'mcp' && loadLocal(ws).connectors?.[k]?.server === after.provider.server;
     if (stillUsing) { lines.push(`The "${after.provider.server}" connector stays in .cursor/mcp.json because ${after.from} still uses it.`); continue; }
     const u = uninstallConnector(ws, k);
-    if (u.removed) lines.push(`Removed the "${u.server}" entry atlas had added to .cursor/mcp.json.`);
+    if (u.removed) lines.push(`Removed the "${u.server}" entry aik had added to .cursor/mcp.json.`);
     if (u.note) lines.push(`note: ${u.note}`);
   }
   return { changed: true, lines };

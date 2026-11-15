@@ -1,4 +1,4 @@
-// `atlas <verb>`: run the matching script of the workspace you are in.
+// `aik <verb>`: run the matching script of the workspace you are in.
 //
 // The script that runs is the WORKSPACE's own copy (scripts/<name>.mjs), never the installed engine's, because a
 // workspace pins an engine version and its scripts, skills and checks have to behave as that version says.
@@ -17,11 +17,11 @@ export { VERBS };
 
 const SCRIPT_NAME = /^[a-z][a-z0-9-]{0,40}$/;
 
-/** The nearest folder at or above `start` that holds atlas.config.yaml, or null. */
+/** The nearest folder at or above `start` that holds aik.config.yaml, or null. */
 export function findWorkspace(start = process.cwd()) {
   let dir = path.resolve(start);
   for (;;) {
-    try { if (fs.statSync(path.join(dir, 'atlas.config.yaml')).isFile()) return dir; } catch { /* keep climbing */ }
+    try { if (fs.statSync(path.join(dir, 'aik.config.yaml')).isFile()) return dir; } catch { /* keep climbing */ }
     const parent = path.dirname(dir);
     if (parent === dir) return null;
     dir = parent;
@@ -29,7 +29,7 @@ export function findWorkspace(start = process.cwd()) {
 }
 
 export const notInWorkspace = (what) =>
-  `atlas: "${what}" runs inside a team workspace and this folder is not in one. Create one: atlas init <team>-atlas --team "<Team>". Or cd into your team's clone (atlas list shows the ones on this machine; after a git clone, atlas add <folder>).`;
+  `aik: "${what}" runs inside a team workspace and this folder is not in one. Create one: aik init <team>-aik --team "<Team>". Or cd into your team's clone (aik list shows the ones on this machine; after a git clone, aik add <folder>).`;
 
 /**
  * `--workspace <dir>` (or `--workspace=<dir>`) before a bare `--`: returns the arguments without it, or throws if it names a
@@ -46,7 +46,7 @@ function withoutOwnWorkspace(args, ws, cwd) {
     if (a === '--workspace' || a.startsWith('--workspace=')) {
       const value = a === '--workspace' ? args[++i] : a.slice('--workspace='.length);
       if (value !== undefined && same(value)) continue;
-      throw new Error(`atlas runs in the workspace you are in (${ws}); drop --workspace, or cd into the other one.`);
+      throw new Error(`aik runs in the workspace you are in (${ws}); drop --workspace, or cd into the other one.`);
     }
     kept.push(a);
   }
@@ -69,11 +69,11 @@ export function runWorkspaceScript(script, args, { cwd = process.cwd(), verb = s
   if (!real || !fs.statSync(real).isFile()) {
     let pinned = null;
     try { pinned = readLock(ws)?.engine_version ?? null; } catch { /* no lock */ }
-    throw new Error(`this workspace has no scripts/${script}.mjs${pinned ? ` (it is on engine ${pinned})` : ''}. If it is an older workspace, run: atlas upgrade "${ws}"`);
+    throw new Error(`this workspace has no scripts/${script}.mjs${pinned ? ` (it is on engine ${pinned})` : ''}. If it is an older workspace, run: aik upgrade "${ws}"`);
   }
   if (!isInside(path.join(fs.realpathSync(ws), 'scripts'), real)) throw new Error(`scripts/${script}.mjs points outside the workspace's scripts folder; refusing to run it`);
 
-  const r = spawnSync(process.execPath, [real, '--workspace', ws, ...args], { cwd, stdio, env: { ...env, ATLAS_CLI: '1' } });
+  const r = spawnSync(process.execPath, [real, '--workspace', ws, ...args], { cwd, stdio, env: { ...env, AIK_CLI: '1' } });
   if (r.error) throw new Error(`could not start ${script}: ${r.error.message}`);
   if (r.signal) return 128 + (os.constants.signals[r.signal] ?? 0);
   return r.status ?? 1;

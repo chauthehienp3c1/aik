@@ -10,7 +10,7 @@ const skillsDir = path.join(ROOT, 'engine', 'skills');
 const skills = fs.readdirSync(skillsDir);
 
 test('there are exactly the ten skills, each a valid Cursor skill', () => {
-  assert.deepEqual(skills.sort(), ['atlas-ask', 'atlas-brief', 'atlas-check', 'atlas-explore', 'atlas-ingest', 'atlas-onboard', 'atlas-reconcile', 'atlas-refresh', 'atlas-shape', 'atlas-verify']);
+  assert.deepEqual(skills.sort(), ['aik-ask', 'aik-brief', 'aik-check', 'aik-explore', 'aik-ingest', 'aik-onboard', 'aik-reconcile', 'aik-refresh', 'aik-shape', 'aik-verify']);
   for (const s of skills) {
     const text = fs.readFileSync(path.join(skillsDir, s, 'SKILL.md'), 'utf8');
     const m = /^---\n([\s\S]*?)\n---\n/.exec(text);

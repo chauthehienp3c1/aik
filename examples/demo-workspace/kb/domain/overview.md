@@ -11,6 +11,6 @@ status: placeholder
 
 This page will hold: business processes and rules as the system implements them.
 
-**Filled in by:** `/atlas-onboard` (BA/product guide) writes the first pages; `/atlas-ask` adds more.
+**Filled in by:** `/aik-onboard` (BA/product guide) writes the first pages; `/aik-ask` adds more.
 
-When you fill it in: replace this text, remove `status: placeholder` from the frontmatter, add `sources`, `verified_at` and `evidence`, and cite a source for every statement (see `templates/page.md`). No sources registered yet? Ingest them first (`/atlas-ingest`); do not write a page from general knowledge.
+When you fill it in: replace this text, remove `status: placeholder` from the frontmatter, add `sources`, `verified_at` and `evidence`, and cite a source for every statement (see `templates/page.md`). No sources registered yet? Ingest them first (`/aik-ingest`); do not write a page from general knowledge.

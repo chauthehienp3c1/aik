@@ -9,7 +9,7 @@
 3. Run `node scripts/ingest.mjs folder` (it picks Markdown or PDF by file type), or ingest a file yourself (`node scripts/ingest.mjs pdf ...`). Add `--note "exported from Confluence space <KEY>, page '<title>', <date>"` so it can be re-exported later, and `--ai-generated` if the page is machine-written or you cannot tell.
 4. Read the normalized file for secrets and personal data before committing.
 
-Confluence content usually sits at trust tier 5 or 6 (human-written or AI-generated docs): treat it as claims to check against code. The `atlas-ingest` skill's spot-check step applies as usual.
+Confluence content usually sits at trust tier 5 or 6 (human-written or AI-generated docs): treat it as claims to check against code. The `aik-ingest` skill's spot-check step applies as usual.
 
 ## What a real adapter would do (not built)
 
@@ -17,4 +17,4 @@ Fetch pages by space/page id through the Confluence API with a token held outsid
 
 ## Optional: fetch it for you
 
-Export-then-ingest stays the default. A team can choose a provider that provides `docs.fetch` (and `docs.search`), or set up a built-in one after confirming it: see [Connecting sources automatically](README.md#connecting-sources-automatically-optional). A provider saves the page into `sources/exports/`; the route above (`atlas ingest folder`) does the rest.
+Export-then-ingest stays the default. A team can choose a provider that provides `docs.fetch` (and `docs.search`), or set up a built-in one after confirming it: see [Connecting sources automatically](README.md#connecting-sources-automatically-optional). A provider saves the page into `sources/exports/`; the route above (`aik ingest folder`) does the rest.

@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { copyDemo, script, tmp, write, node, ROOT, atlas } from './helpers.mjs';
+import { copyDemo, script, tmp, write, node, ROOT, aik } from './helpers.mjs';
 import { pathsOverlap } from '../engine/scripts/check-stale.mjs';
 import { parseVtt } from '../engine/scripts/adapters/transcript.mjs';
 import { stripCredentials } from '../engine/scripts/lib/git.mjs';
 
 function freshWs() {
   const dir = path.join(tmp(), 'w');
-  assert.equal(atlas(['init', 'ing-ws', dir]).status, 0);
+  assert.equal(aik(['init', 'ing-ws', dir]).status, 0);
   return dir;
 }
 const ingest = (ws, args, env) => node([path.join(ws, 'scripts', 'ingest.mjs'), '--workspace', ws, ...args], env ? { env: { ...process.env, ...env } } : {});
@@ -30,7 +30,7 @@ test('check-stale: possibly stale without a clone, confirmed stale with one, cur
 
   const repo = path.join(tmp(), 'pebble-api');
   assert.equal(node([path.join(ROOT, 'examples', 'make-pebble-api.mjs'), repo]).status, 0);
-  write(path.join(ws, '.atlas', 'local.yaml'), `repo_paths:\n  pebble-api: ${JSON.stringify(repo)}\n`);
+  write(path.join(ws, '.aik', 'local.yaml'), `repo_paths:\n  pebble-api: ${JSON.stringify(repo)}\n`);
   const r = script(ws, 'check-stale.mjs', ['--format', 'json']);
   assert.equal(r.status, 2);
   const withClone = JSON.parse(r.stdout);
@@ -70,7 +70,7 @@ test('ingest: markdown and transcript register in the manifest and config, re-in
   const manifest = fs.readFileSync(path.join(ws, 'sources', 'manifest.yaml'), 'utf8');
   assert.match(manifest, /id: doc[\s\S]*trust: ai-or-undated/);
   assert.match(manifest, /id: sync[\s\S]*modified: 2026-09-03/);
-  assert.match(fs.readFileSync(path.join(ws, 'atlas.config.yaml'), 'utf8'), /sources:\n {2}- id: doc/);
+  assert.match(fs.readFileSync(path.join(ws, 'aik.config.yaml'), 'utf8'), /sources:\n {2}- id: doc/);
   assert.match(fs.readFileSync(path.join(ws, 'sources', 'normalized', 'doc.md'), 'utf8'), /original frontmatter/);
   assert.equal(script(ws, 'doctor.mjs', ['--skip-tools']).status, 0);
   const before = fs.readFileSync(path.join(ws, 'sources', 'manifest.yaml'), 'utf8').match(/id: sync[\s\S]*?modified: (\S+)/)[1];
@@ -107,7 +107,7 @@ test('ingest: repo adapter references the clone by commit and keeps the local pa
   const manifest = fs.readFileSync(path.join(ws, 'sources', 'manifest.yaml'), 'utf8');
   assert.match(manifest, /commit: 2d462c20c330caf79820d27bf6216a232fc830ab/);
   assert.ok(!manifest.includes(repo), 'local path must not be committed');
-  assert.match(fs.readFileSync(path.join(ws, '.atlas', 'local.yaml'), 'utf8'), /pebble-api:/);
+  assert.match(fs.readFileSync(path.join(ws, '.aik', 'local.yaml'), 'utf8'), /pebble-api:/);
   assert.match(fs.readFileSync(path.join(ws, 'sources', 'normalized', 'pebble-api.md'), 'utf8'), /Recent commits/);
   assert.ok(!fs.existsSync(path.join(ws, 'src')), 'code must not be copied into the workspace');
   assert.equal(stripCredentials('https://user:tok@github.com/a/b.git'), 'https://github.com/a/b.git');

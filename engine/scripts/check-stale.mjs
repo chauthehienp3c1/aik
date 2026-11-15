@@ -8,7 +8,7 @@
 //   age            pages not verified for more than refresh.max_age_days are "aging".
 //
 // What it can see depends on where it runs. With a local clone of each code repo (see
-// `repo_paths` in .atlas/local.yaml) it gives confirmed answers. Without one (for example in
+// `repo_paths` in .aik/local.yaml) it gives confirmed answers. Without one (for example in
 // CI) it can only compare against the commit recorded in the manifest, so a page whose
 // commit differs is reported as "possibly stale", not confirmed.
 import fs from 'node:fs';
@@ -20,12 +20,12 @@ import { listFindings, stateOf } from './lib/findings.mjs';
 import { git } from './lib/git.mjs';
 import { DEFAULT_MAX_AGE_DAYS } from './lib/constants.mjs';
 import { today, isMain } from './lib/fs-safe.mjs';
-import { hint, viaAtlas, cliUsage } from './lib/cli-hint.mjs';
+import { hint, viaAik, cliUsage } from './lib/cli-hint.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/check-stale.mjs [--workspace <dir>] [--format text|markdown|json] [--today YYYY-MM-DD]
 
 Exit status: 0 nothing needs attention, 2 findings (stale, possibly stale, unknown source or
-aging pages, or open findings in findings/), 1 error. Pass the findings to the atlas-refresh skill.`);
+aging pages, or open findings in findings/), 1 error. Pass the findings to the aik-refresh skill.`);
 
 const norm = (p) => p.replace(/\\/g, '/').replace(/^\.\//, '');
 
@@ -121,7 +121,7 @@ export function checkStale(ws, { now = today() } = {}) {
   const notes = [];
   for (const src of manifest.sources.filter((s) => s.type === 'repo')) {
     const st = repoCache.get(src.id) ?? repoState(ws, local, src);
-    if (!st.live) notes.push(`repo "${src.id}": no local clone registered in .atlas/local.yaml; used the manifest commit${src.commit ? ` (${src.commit.slice(0, 7)})` : ' (none recorded)'} instead, so results for this source are less certain.`);
+    if (!st.live) notes.push(`repo "${src.id}": no local clone registered in .aik/local.yaml; used the manifest commit${src.commit ? ` (${src.commit.slice(0, 7)})` : ' (none recorded)'} instead, so results for this source are less certain.`);
   }
   const count = (s) => results.filter((r) => r.status === s).length;
   const summary = {
@@ -179,10 +179,10 @@ export function render(report, format) {
     out.push('');
   }
   if (md) {
-    out.push('**To refresh** (details: `.atlas/docs/refresh.md`):');
+    out.push('**To refresh** (details: `.aik/docs/refresh.md`):');
     out.push('');
     out.push(`1. On a machine with the code clones, run \`${hint('sync-sources')}\` (brings the sources up to date and lists the pages again).`);
-    out.push(viaAtlas() ? '2. In Cursor chat (not the terminal), type `/atlas-refresh`. It re-checks only the pages listed above.' : '2. Ask the agent to run `/atlas-refresh` on the pages listed above. It re-checks only those.');
+    out.push(viaAik() ? '2. In Cursor chat (not the terminal), type `/aik-refresh`. It re-checks only the pages listed above.' : '2. Ask the agent to run `/aik-refresh` on the pages listed above. It re-checks only those.');
     out.push('3. A teammate reviews the resulting pull request.');
     out.push('');
     out.push('_This weekly check cannot see new code commits or re-exported documents by itself: it only compares what the manifest already records._');

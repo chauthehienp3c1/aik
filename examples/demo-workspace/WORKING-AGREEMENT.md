@@ -1,5 +1,5 @@
-<!-- ENGINE-MANAGED by team-atlas. Do not edit: `atlas upgrade` replaces this file (edits are backed up to .atlas/backup/).
-     To change stages, kinds, tiers or budgets, edit the `lifecycle` block of atlas.config.yaml instead. -->
+<!-- ENGINE-MANAGED by team-aik. Do not edit: `aik upgrade` replaces this file (edits are backed up to .aik/backup/).
+     To change stages, kinds, tiers or budgets, edit the `lifecycle` block of aik.config.yaml instead. -->
 # Working agreement
 
 People own intent and decisions. Agents produce detail and check it. The test of everything below: **a person's reading gets shorter and their decision clearer.**
@@ -25,7 +25,7 @@ People own intent and decisions. Agents produce detail and check it. The test of
 | Release | `release-note` (generated) | product | compare the note with what merged |
 | Learn | `outcome` | product | cite only ingested reports; otherwise ask |
 
-Then back to Discover. Teams add, rename or switch off kinds in the `lifecycle` block of `atlas.config.yaml`.
+Then back to Discover. Teams add, rename or switch off kinds in the `lifecycle` block of `aik.config.yaml`.
 
 ## Tiers: how much a change needs
 

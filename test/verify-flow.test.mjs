@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { copyDemoWithClone, copyDemo, script, edit, readFile, write, codesOf, atlas, tmp, DEMO, ROOT } from './helpers.mjs';
+import { copyDemoWithClone, copyDemo, script, edit, readFile, write, codesOf, aik, tmp, DEMO, ROOT } from './helpers.mjs';
 import { recordReview } from '../engine/scripts/review.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 
@@ -12,7 +12,7 @@ const PAGE = 'kb/domain/order-lifecycle.md';
 function packetFor(ws, page = PAGE) {
   const r = script(ws, 'verify-packet.mjs', [page]);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  const file = path.join(ws, '.atlas', 'verify', `${page.replace(/^kb\//, '').replace(/\.md$/, '').replace(/\//g, '-')}.packet.md`);
+  const file = path.join(ws, '.aik', 'verify', `${page.replace(/^kb\//, '').replace(/\.md$/, '').replace(/\//g, '-')}.packet.md`);
   const text = readFile(file);
   const sha = /packet_sha256: ([0-9a-f]{64})/.exec(text)[1];
   const ids = [...text.matchAll(/^#{2,3} ([A-Z]\d+(?:\.[a-z]\d+)?) - /gm)].map((m) => m[1]);
@@ -21,7 +21,7 @@ function packetFor(ws, page = PAGE) {
 
 function writeReport(ws, packet, { verdict = () => 'supported', page = PAGE, sha = packet.sha, verifier = 'test-verifier (model x)', drop = [] } = {}) {
   const results = packet.ids.filter((id) => !drop.includes(id)).map((id) => ({ id, verdict: verdict(id), note: verdict(id) === 'supported' ? '' : 'the text does not say this' }));
-  const file = path.join(ws, '.atlas', 'verify', 'report.json');
+  const file = path.join(ws, '.aik', 'verify', 'report.json');
   write(file, JSON.stringify({ page, packet_sha256: sha, verifier, results }));
   return file;
 }
@@ -61,7 +61,7 @@ test('editing a verified page makes the record stale: the banner and the linter 
   assert.match(readFile(path.join(ws, PAGE)), /Second-agent check passed on [^\n]*but the page has changed since/);
   assert.ok(codesOf(script(ws, 'lint-kb.mjs')).includes('verification-outdated'));
   // and the old report cannot be replayed on the edited page
-  const r = script(ws, 'verify-stamp.mjs', [PAGE, '--report', '.atlas/verify/report.json']);
+  const r = script(ws, 'verify-stamp.mjs', [PAGE, '--report', '.aik/verify/report.json']);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /different packet/);
 });
@@ -81,7 +81,7 @@ test('a human review is recorded with a hash, shows in the banner and the index,
 
 test('doctor --require-sources: an empty workspace has nothing to write pages from; the demo does', () => {
   const dir = path.join(tmp(), 'empty');
-  assert.equal(atlas(['init', 'team-e', dir]).status, 0);
+  assert.equal(aik(['init', 'team-e', dir]).status, 0);
   const r = script(dir, 'doctor.mjs', ['--skip-tools', '--require-sources']);
   assert.equal(r.status, 1);
   assert.match(r.stdout, /no sources are registered/i);
@@ -91,11 +91,11 @@ test('doctor --require-sources: an empty workspace has nothing to write pages fr
 
 test('migration 1 -> 2 on a v0.1-shaped workspace: adds the new config, hashes and ignore entry, and says which pages now need citations', async () => {
   const ws = copyDemo();
-  // make it look like a 0.1.0 workspace: schema 1, no grounding block, no normalized hashes, no .atlas/verify ignore, no citations
-  fs.writeFileSync(path.join(ws, 'atlas.config.yaml'), readFile(path.join(ws, 'atlas.config.yaml')).replace(/^schema_version: \d+/m, 'schema_version: 1').replace(/^engine_version: ".*"/m, 'engine_version: "0.1.0"'));
-  edit(ws, 'atlas.config.yaml', 'grounding:\n  inference: forbid\n', '');
+  // make it look like a 0.1.0 workspace: schema 1, no grounding block, no normalized hashes, no .aik/verify ignore, no citations
+  fs.writeFileSync(path.join(ws, 'aik.config.yaml'), readFile(path.join(ws, 'aik.config.yaml')).replace(/^schema_version: \d+/m, 'schema_version: 1').replace(/^engine_version: ".*"/m, 'engine_version: "0.1.0"'));
+  edit(ws, 'aik.config.yaml', 'grounding:\n  inference: forbid\n', '');
   fs.writeFileSync(path.join(ws, 'sources/manifest.yaml'), readFile(path.join(ws, 'sources/manifest.yaml')).replace('schema_version: 2', 'schema_version: 1').replace(/^ *normalized_hash: .*\n/gm, ''));
-  fs.writeFileSync(path.join(ws, '.gitignore'), readFile(path.join(ws, '.gitignore')).replace('.atlas/verify/\n', ''));
+  fs.writeFileSync(path.join(ws, '.gitignore'), readFile(path.join(ws, '.gitignore')).replace('.aik/verify/\n', ''));
   const old = readFile(path.join(ws, 'kb/glossary.md')).replace(/\n\[\^\d+\]: .*/g, '').replace(/ \[\^\d+\]/g, '');
   fs.writeFileSync(path.join(ws, 'kb/glossary.md'), old);
   edit(ws, 'kb/decisions/overview.md', 'evidence: documented-only', 'evidence: inferred');
@@ -104,11 +104,11 @@ test('migration 1 -> 2 on a v0.1-shaped workspace: adds the new config, hashes a
   const r = await upgradeWorkspace(ws, { log: (m) => logs.push(m) });
   assert.equal(r.applied, true);
   const out = logs.join('\n');
-  assert.match(readFile(path.join(ws, 'atlas.config.yaml')), /grounding:\n {2}inference: forbid/);
-  assert.match(readFile(path.join(ws, 'atlas.config.yaml')), /schema_version: 3/);
+  assert.match(readFile(path.join(ws, 'aik.config.yaml')), /grounding:\n {2}inference: forbid/);
+  assert.match(readFile(path.join(ws, 'aik.config.yaml')), /schema_version: 3/);
   const manifestText = readFile(path.join(ws, 'sources/manifest.yaml'));
   assert.equal([...manifestText.matchAll(/normalized_hash: [0-9a-f]{64}/g)].length, [...manifestText.matchAll(/^ {2}- id: /gm)].length);
-  assert.match(readFile(path.join(ws, '.gitignore')), /\.atlas\/verify\//);
+  assert.match(readFile(path.join(ws, '.gitignore')), /\.aik\/verify\//);
   assert.match(out, /NEEDS ATTENTION: \d+ filled-in page\(s\) have no citations.*kb\/glossary\.md/);
   assert.match(out, /evidence: inferred.*kb\/decisions\/overview\.md/);
   // team content is untouched except the generated banner; the migration did not invent citations
@@ -126,7 +126,7 @@ test('migration 1 -> 2 on a v0.1-shaped workspace: adds the new config, hashes a
 
 test('ingest records the hash of the normalized file; editing that file afterwards is caught, re-ingesting is the way to change it', () => {
   const dir = path.join(tmp(), 'ws');
-  assert.equal(atlas(['init', 'team-i', dir]).status, 0);
+  assert.equal(aik(['init', 'team-i', dir]).status, 0);
   const doc = path.join(tmp(), 'design.md');
   fs.writeFileSync(doc, '# Design\n\nThe service retries a failed call twice before giving up.\n');
   const ingest = () => script(dir, 'ingest.mjs', ['markdown', doc, '--id', 'design']);

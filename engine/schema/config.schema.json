@@ -1,23 +1,23 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "atlas.config.yaml",
-  "description": "Team-owned workspace configuration. The engine only ever rewrites the engine_version and schema_version lines (during init/upgrade) and the sources block (when atlas-ingest registers a source). `atlas adapters set|remove` edits only the adapters block.",
+  "title": "aik.config.yaml",
+  "description": "Team-owned workspace configuration. The engine only ever rewrites the engine_version and schema_version lines (during init/upgrade) and the sources block (when aik-ingest registers a source). `aik adapters set|remove` edits only the adapters block.",
   "type": "object",
   "required": ["schema_version", "workspace", "team", "engine_version", "engine_source", "roles", "sources", "publish"],
   "additionalProperties": false,
   "definitions": {
     "approved_by": { "type": "string", "pattern": "^[^\\u0000-\\u001f\\u007f]{1,80}$", "patternHint": "1-80 characters, no control characters" },
     "adapter": {
-      "description": "How one source type is brought in. manual (default): export, then atlas ingest folder. The object forms name a team's own adapter; nothing in config installs anything.",
+      "description": "How one source type is brought in. manual (default): export, then aik ingest folder. The object forms name a team's own adapter; nothing in config installs anything.",
       "oneOf": [
         { "type": "string", "enum": ["manual"] },
         { "type": "object", "additionalProperties": false, "required": ["use"], "properties": { "use": { "const": "own" }, "todo": { "type": "boolean" }, "approved_by": { "$ref": "#/definitions/approved_by" } } },
-        { "type": "object", "additionalProperties": false, "required": ["kind", "name", "path"], "properties": { "kind": { "const": "skill" }, "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$", "patternHint": "lowercase letters, digits and hyphens" }, "path": { "type": "string", "maxLength": 200, "pattern": "^(?!/)(?!\\.atlas(/|$))(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$", "patternHint": "a folder inside the workspace (for example adapters/<name>), never under .atlas/ and never containing .." }, "approved_by": { "$ref": "#/definitions/approved_by" }, "write": { "type": "boolean" } } },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "name", "path"], "properties": { "kind": { "const": "skill" }, "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$", "patternHint": "lowercase letters, digits and hyphens" }, "path": { "type": "string", "maxLength": 200, "pattern": "^(?!/)(?!\\.aik(/|$))(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$", "patternHint": "a folder inside the workspace (for example adapters/<name>), never under .aik/ and never containing .." }, "approved_by": { "$ref": "#/definitions/approved_by" }, "write": { "type": "boolean" } } },
         { "type": "object", "additionalProperties": false, "required": ["kind", "server"], "properties": { "kind": { "const": "mcp" }, "server": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", "patternHint": "one MCP server name from .cursor/mcp.json" }, "approved_by": { "$ref": "#/definitions/approved_by" }, "write": { "type": "boolean" } } },
         { "type": "object", "additionalProperties": false, "required": ["kind", "command"], "properties": { "kind": { "const": "cli" }, "command": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", "patternHint": "one program name found on PATH (no spaces, no arguments)" }, "approved_by": { "$ref": "#/definitions/approved_by" }, "write": { "type": "boolean" } } },
         { "type": "object", "additionalProperties": false, "required": ["enabled"], "properties": { "enabled": { "const": false }, "approved_by": { "$ref": "#/definitions/approved_by" } } }
       ],
-      "oneOfMessage": "must be manual, { use: own, todo: true }, { kind: skill, name, path }, { kind: mcp, server }, { kind: cli, command } or { enabled: false }, with no other fields (a skill path is a folder inside the workspace such as adapters/<name>, never under .atlas/ and never containing ..)"
+      "oneOfMessage": "must be manual, { use: own, todo: true }, { kind: skill, name, path }, { kind: mcp, server }, { kind: cli, command } or { enabled: false }, with no other fields (a skill path is a folder inside the workspace such as adapters/<name>, never under .aik/ and never containing ..)"
     }
   },
   "properties": {
@@ -77,7 +77,7 @@
     },
     "adapters": {
       "type": "object",
-      "description": "Optional. How each source type is brought in. Absent means manual for all. See .atlas/adapters/README.md.",
+      "description": "Optional. How each source type is brought in. Absent means manual for all. See .aik/adapters/README.md.",
       "additionalProperties": false,
       "properties": {
         "confluence": { "$ref": "#/definitions/adapter" },

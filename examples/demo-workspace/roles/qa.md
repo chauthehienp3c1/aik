@@ -10,4 +10,4 @@
 6. [doc-vs-code](../kb/doc-vs-code.md) - Where docs and code disagree
 7. [current](../kb/current/overview.md) - What is in flight
 
-> The pages above are placeholders until someone fills them in: run `/atlas-onboard` with the role "QA". This reading path is the team's to edit: reorder it, add links, and note what matters for this role on this team.
+> The pages above are placeholders until someone fills them in: run `/aik-onboard` with the role "QA". This reading path is the team's to edit: reorder it, add links, and note what matters for this role on this team.
