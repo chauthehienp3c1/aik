@@ -175,40 +175,44 @@ export function checkLearnPage(text) {
     const chk = checkBlock(block.text);
     if (chk.nodes > MAX_NODES) add(block.line, `mermaid diagram has ${chk.nodes} nodes; the limit is ${MAX_NODES}`);
 
-    const kinds = diagramArrowKinds(block.text);
-    const legendLines = legendAfterBlock(lines, blockEndLine(block) - 1);
-    const legendText = legendLines.join('\n');
-    const hasLegendLine = legendText.length > 0 && /solid|dotted|thick|arrow/i.test(legendText);
-    if (!hasLegendLine) add(block.line + 1, 'diagram has no legend under it (solid REST, dotted Kafka/MQ, thick database or cache)');
-    else {
-      for (const k of kinds) {
-        if (!legendLines.some((ln) => legendCoversStyle(ln, k))) {
-          add(block.line + 1, `legend under the diagram does not describe ${k === 'async' ? 'dotted Kafka/MQ' : k === 'store' ? 'thick database or cache' : 'solid REST'} arrows used in the diagram`);
+    const model = diagramModel(block.text);
+    const kinds = model?.kind === 'flowchart' ? diagramArrowKinds(block.text) : new Set();
+    if (kinds.size > 0) {
+      const legendLines = legendAfterBlock(lines, blockEndLine(block) - 1);
+      const legendText = legendLines.join('\n');
+      const hasLegendLine = legendText.length > 0 && /solid|dotted|thick|arrow/i.test(legendText);
+      if (!hasLegendLine) add(block.line + 1, 'diagram has no legend under it (solid REST, dotted Kafka/MQ, thick database or cache)');
+      else {
+        for (const k of kinds) {
+          if (!legendLines.some((ln) => legendCoversStyle(ln, k))) {
+            add(block.line + 1, `legend under the diagram does not describe ${k === 'async' ? 'dotted Kafka/MQ' : k === 'store' ? 'thick database or cache' : 'solid REST'} arrows used in the diagram`);
+          }
         }
       }
     }
 
-    const model = diagramModel(block.text);
     if (!model || model.kind !== 'flowchart') continue;
 
-    const citedTexts = table.map((r) => `${r.from} ${r.to} ${r.what}`);
-    for (const def of foot.defs) citedTexts.push(def.text);
-    const { edges: uncited } = uncoveredElements(model, citedTexts);
-    for (const e of uncited) {
-      add(block.line, `diagram arrow "${labelOf(model, e.from)}" -> "${labelOf(model, e.to)}" is not backed by a cited who-talks-to-whom row naming both ends`);
-    }
+    if (table.length > 0) {
+      const citedTexts = table.map((r) => `${r.from} ${r.to} ${r.what}`);
+      for (const def of foot.defs) citedTexts.push(def.text);
+      const { edges: uncited } = uncoveredElements(model, citedTexts);
+      for (const e of uncited) {
+        add(block.line, `diagram arrow "${labelOf(model, e.from)}" -> "${labelOf(model, e.to)}" is not backed by a cited who-talks-to-whom row naming both ends`);
+      }
 
-    const edgeOccurrence = new Map();
-    for (const edge of model.edges) {
-      if (!edge.label) add(block.line, `flowchart arrow "${labelOf(model, edge.from)}" -> "${labelOf(model, edge.to)}" has no type label (use -->|"label"|)`);
-      const row = table.find((r) => rowMatchesEdge(r, model, edge, table));
-      if (!row) add(block.line, `flowchart arrow "${labelOf(model, edge.from)}" -> "${labelOf(model, edge.to)}" has no matching row in the who-talks-to-whom table`);
-      else if (!row.footnote || !defIds.has(row.footnote)) add(row.line, `who-talks-to-whom row is missing a footnote in Evidence ([^id])`);
-      const pairKey = `${edge.from}|${edge.to}`;
-      const occ = edgeOccurrence.get(pairKey) ?? 0;
-      edgeOccurrence.set(pairKey, occ + 1);
-      const style = edgeStyleFromSource(block.text, edge.from, edge.to, occ);
-      if (row && style && !typeAgrees(row.type, style)) add(row.line, `who-talks-to-whom Type "${row.type}" does not match the arrow style in the diagram`);
+      const edgeOccurrence = new Map();
+      for (const edge of model.edges) {
+        if (!edge.label) add(block.line, `flowchart arrow "${labelOf(model, edge.from)}" -> "${labelOf(model, edge.to)}" has no type label (use -->|"label"|)`);
+        const row = table.find((r) => rowMatchesEdge(r, model, edge, table));
+        if (!row) add(block.line, `flowchart arrow "${labelOf(model, edge.from)}" -> "${labelOf(model, edge.to)}" has no matching row in the who-talks-to-whom table`);
+        else if (!row.footnote || !defIds.has(row.footnote)) add(row.line, `who-talks-to-whom row is missing a footnote in Evidence ([^id])`);
+        const pairKey = `${edge.from}|${edge.to}`;
+        const occ = edgeOccurrence.get(pairKey) ?? 0;
+        edgeOccurrence.set(pairKey, occ + 1);
+        const style = edgeStyleFromSource(block.text, edge.from, edge.to, occ);
+        if (row && style && !typeAgrees(row.type, style)) add(row.line, `who-talks-to-whom Type "${row.type}" does not match the arrow style in the diagram`);
+      }
     }
   }
 

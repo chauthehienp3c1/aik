@@ -15,7 +15,7 @@ The commands work from any folder: an umbrella folder holding many repositories,
 
 Look at the input after `/aik`. Only the first word of the input can name a workspace (`@pebble`, `pebble:`, or `--ws pebble` as the first two words), and only as a bare name of letters, digits, `-` and `_`; it matches a registered name, that name without `-aik`, or the team name, whole and in any case, never a prefix. Ignore such a leading token when you look for the verb. Everything else is the request, untouched: a git or web address (`git@github.com:org/name.git`), a Cursor mention such as `@api-gateway/README.md`, an opening word like `Note:`.
 
-The verbs are `ask`, `brief`, `check`, `explore`, `ingest`, `onboard`, `own`, `publish`, `reconcile`, `refresh`, `shape` and `verify`.
+The verbs are `ask`, `brief`, `check`, `explore`, `ingest`, `learn`, `onboard`, `own`, `publish`, `reconcile`, `refresh`, `shape` and `verify`.
 
 - **First word is a verb** (`/aik @pebble ask how does ordering work?`): this is a dispatch. Read `~/.cursor/skills/aik-<verb>/SKILL.md` and follow it exactly, with everything after the verb as the input and the workspace token (if any) kept in front of it, as if the person had typed `/aik-<verb> @pebble how does ordering work?`. If that file does not exist, the machine-wide commands are not installed yet: tell the person to run `aik update` or to run the installer again, and stop.
 - **No verb, or the first word is not one**: go on to step 1.
@@ -42,7 +42,7 @@ Read `status`:
 Read `workspace` and `how`. Say in a few lines: which team this is (`using_line` when it is not null), the engine version, and that its commands work from here. `aik status` in the terminal (read-only; add `--ws <name>` when there are several) says where the workspace stands and the one next thing to do. Then hand over, without doing their work:
 
 - nothing ingested yet (`sources/manifest.yaml` in the workspace lists no sources, `kb/` pages say "placeholder") -> `/aik-ingest` with the team's code repository first, then `/aik-onboard`
-- a new member -> `/aik-onboard`
+- a new member -> `/aik-onboard`; service pages from static code -> `/aik-learn`
 - a question -> `/aik-ask`
 - read the orientation but unsure what to ask -> `/aik-explore` (it acts as a curious newcomer in their role and proposes the questions this system raises)
 - stale pages -> `/aik-refresh`; put the knowledge base on a website to look at -> `/aik-publish` (it builds a preview; deploying is the person's own step); a long requirement or story -> `/aik-shape`; documents and code that disagree -> `/aik-reconcile`

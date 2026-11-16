@@ -254,26 +254,26 @@ test('the site answer is recorded once (built, later or already) so a re-run doe
 
 // ---- 3. /aik-publish ----------------------------------------------------------------------------------------------------------------------
 
-test('publish is the twelfth verb: a skill the workspace carries, a router generated from the same template, in every list that names the verbs', () => {
-  assert.ok(skillVerbs().includes('publish') && AIK_VERBS.includes('publish'));
-  assert.equal(skillVerbs().length, 12);
+test('learn is the thirteenth verb: a skill the workspace carries, a router generated from the same template, in every list that names the verbs', () => {
+  assert.ok(skillVerbs().includes('learn') && AIK_VERBS.includes('learn'));
+  assert.equal(skillVerbs().length, 13);
   assert.deepEqual([...AIK_VERBS].sort(), skillVerbs());
-  const router = renderRouter('publish');
-  assert.match(router, /^---\nname: aik-publish\ndescription: Publishes the team knowledge base as a Docusaurus website/);
+  const router = renderRouter('learn');
+  assert.match(router, /^---\nname: aik-learn\ndescription:/);
   assert.match(router, /disable-model-invocation: true/);
-  assert.match(router, /aik resolve --json --verb publish/);
+  assert.match(router, /aik resolve --json --verb learn/);
   assert.match(router, /Only its \*\*first word\*\* can name a workspace/, 'the same workspace pick as every router');
   assert.match(router, /aik-global-skill/);
-  const skill = readFile(path.join(ROOT, 'engine/skills/aik-publish/SKILL.md'));
-  assert.match(skill, /Never run `--deploy`/);
-  assert.match(readFile(path.join(ROOT, 'engine/AGENTS.md')), /\| `publish` \| `\.aik\/skills\/publish\/SKILL\.md` \|/);
+  const skill = readFile(path.join(ROOT, 'engine/skills/aik-learn/SKILL.md'));
+  assert.match(skill, /learn\.mjs facts/);
+  assert.match(readFile(path.join(ROOT, 'engine/AGENTS.md')), /\| `learn` \| `\.aik\/skills\/learn\/SKILL\.md` \|/);
   const ws = copyDemo();
-  assert.ok(fs.existsSync(path.join(ws, '.aik', 'skills', 'publish', 'SKILL.md')), 'a workspace carries the skill');
-  assert.ok(JSON.parse(readFile(path.join(ws, '.aik', 'engine.lock.json'))).files['.aik/skills/publish/SKILL.md'], 'and it is an engine-managed file');
+  assert.ok(fs.existsSync(path.join(ws, '.aik', 'skills', 'learn', 'SKILL.md')), 'a workspace carries the skill');
+  assert.ok(JSON.parse(readFile(path.join(ws, '.aik', 'engine.lock.json'))).files['.aik/skills/learn/SKILL.md'], 'and it is an engine-managed file');
   const dir = tmp('skills-');
   const rows = installGlobalSkills({ skillsDir: dir });
-  assert.equal(rows.length, 13);
-  assert.ok(fs.existsSync(path.join(dir, 'aik-publish', 'SKILL.md')));
+  assert.equal(rows.length, 14);
+  assert.ok(fs.existsSync(path.join(dir, 'aik-learn', 'SKILL.md')));
 });
 
 test('`aik resolve --verb publish` returns the workspace\'s skill; a workspace whose engine has none is told to run aik update, and nothing is done', () => {
@@ -301,7 +301,7 @@ test('the docs and README list /aik-publish, and the front door points at it', (
   assert.match(readme, /\| `\/aik-publish` \|/);
   const door = readFile(path.join(ROOT, 'global/skills/aik/SKILL.md'));
   assert.match(door, /put the knowledge base on a website to look at -> `\/aik-publish` \(it builds a preview; deploying is the person's own step\)/);
-  assert.match(readFile(path.join(ROOT, 'docs/install.md')), /\| `~\/\.cursor\/skills\/aik-<verb>\/SKILL\.md` \(12\) \|/);
+  assert.match(readFile(path.join(ROOT, 'docs/install.md')), /\| `~\/\.cursor\/skills\/aik-<verb>\/SKILL\.md` \(13\) \|/);
   assert.match(readFile(path.join(ROOT, 'docs/reference.md')), /\| `\/aik-publish` \|/);
   assert.match(readFile(path.join(ROOT, 'docs/publishing.md')), /`\/aik-publish`/);
 });

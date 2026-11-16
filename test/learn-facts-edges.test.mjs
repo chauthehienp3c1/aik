@@ -20,7 +20,7 @@ const edgeProject = (e) => {
 const FIXTURE_EDGES = [
   { type: 'cache', what: 'order:cache', status: 'matched', from: 'order-service', to: 'payment-service' },
   { type: 'db', what: 'payments', status: 'matched', from: 'order-service', to: 'payment-service' },
-  { type: 'kafka', what: '"${app.dynamic-topic}"', status: 'unresolved', from: null, to: 'payment-service' },
+  { type: 'kafka', what: '${app.dynamic-topic}', status: 'unresolved', from: null, to: 'payment-service' },
   { type: 'kafka', what: 'billing.invoice', status: 'matched', from: 'order-service', to: 'payment-service' },
   { type: 'kafka', what: 'catalog.updated', status: 'unmatched', from: null, to: 'payment-service' },
   { type: 'kafka', what: 'KafkaTopics.MISSING_TOPIC', status: 'unresolved', from: 'order-service', to: null },
@@ -30,9 +30,12 @@ const FIXTURE_EDGES = [
   { type: 'mq', what: 'orphan.key', status: 'unresolved', from: 'order-service', to: null, reason: 'no @QueueBinding listener for exchange and routing key' },
   { type: 'mq', what: 'payment.paid', status: 'matched', from: 'order-service', to: 'payment-service', basis: 'default-exchange routing key equals queue' },
   { type: 'mq', what: 'reconciliation.backlog', status: 'unmatched', from: null, to: 'payment-service' },
+  { type: 'rest', what: '/billing/ping', status: 'unmatched', from: 'order-service', to: null },
   { type: 'rest', what: '/catalog/ping', status: 'unmatched', from: 'order-service', to: null },
   { type: 'rest', what: '/nope', status: 'unmatched', from: 'order-service', to: null },
-  { type: 'rest', what: '/payments/charge', status: 'ambiguous', from: 'order-service', to: null },
+  { type: 'rest', what: '/payments/charge-ambiguous', status: 'ambiguous', from: 'order-service', to: null },
+  { type: 'rest', what: '/payments/charge', status: 'matched', from: 'order-service', to: 'payment-service' },
+  { type: 'rest', what: 'HTTP client', status: 'unresolved', from: 'order-service', to: null },
 ];
 
 function fixtureFacts() {
@@ -74,12 +77,41 @@ test('same REST path with different HTTP method does not match', () => {
   assert.equal(bad, undefined);
 });
 
-test('duplicate inbound REST handlers yield ambiguous edge with to null', () => {
+test('Feign POST /payments/charge matches one inbound handler', () => {
   const edges = joinEdges(fixtureFacts(), ['order-service', 'payment-service']);
-  const amb = edges.find((e) => e.type === 'rest' && e.status === 'ambiguous' && e.what === '/payments/charge');
+  const m = edges.find((e) => e.type === 'rest' && e.status === 'matched' && e.what === '/payments/charge');
+  assert.ok(m);
+  assert.equal(m.from?.file, 'src/main/java/com/fictionmart/order/PaymentClient.java');
+  assert.equal(m.to?.file, 'src/main/java/com/fictionmart/payment/PaymentController.java');
+  assert.equal(m.from?.first, 8);
+  assert.equal(m.to?.first, 9);
+});
+
+test('duplicate inbound REST handlers on another path yield ambiguous edge', () => {
+  const edges = joinEdges(fixtureFacts(), ['order-service', 'payment-service']);
+  const amb = edges.find((e) => e.type === 'rest' && e.status === 'ambiguous' && e.what === '/payments/charge-ambiguous');
   assert.ok(amb);
   assert.equal(amb.to, null);
   assert.ok(amb.candidates?.length >= 2);
+});
+
+test('WebClient multiline chain emits POST with exact first and last lines', () => {
+  const { order } = getLearnFixtureRepos();
+  const facts = extractSpringFacts('order-service', 'c1', order);
+  const ping = facts.find((f) => f.path === '/billing/ping' && f.method === 'POST');
+  assert.ok(ping);
+  assert.equal(ping.file, 'src/main/java/com/fictionmart/order/WebClientOutbound.java');
+  assert.equal(ping.first, 15);
+  assert.equal(ping.last, 17);
+  assert.equal(ping.resolved, true);
+});
+
+test('WebClient non-literal uri stays unresolved on outbound fact', () => {
+  const { order } = getLearnFixtureRepos();
+  const facts = extractSpringFacts('order-service', 'c1', order);
+  const bad = facts.find((f) => f.file === 'src/main/java/com/fictionmart/order/WebClientOutbound.java' && f.resolved === false && f.first === 22);
+  assert.ok(bad);
+  assert.equal(bad.reason, 'non-literal uri');
 });
 
 test('outbound REST with no target is unmatched', () => {

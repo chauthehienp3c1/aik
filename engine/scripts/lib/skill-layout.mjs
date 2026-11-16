@@ -17,7 +17,7 @@ export const skillFile = (verb) => `${SKILLS_DIR}/${verb}/SKILL.md`;
 export const legacySkillFile = (verb) => `${LEGACY_SKILLS_DIR}/aik-${verb}/SKILL.md`;
 
 /** The verbs that have a machine-wide `/aik-<verb>` command (one per folder of engine/skills; a test keeps this list in step). */
-export const AIK_VERBS = ['ask', 'brief', 'check', 'explore', 'ingest', 'onboard', 'own', 'publish', 'reconcile', 'refresh', 'shape', 'verify'];
+export const AIK_VERBS = ['ask', 'brief', 'check', 'explore', 'ingest', 'learn', 'onboard', 'own', 'publish', 'reconcile', 'refresh', 'shape', 'verify'];
 
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 

@@ -255,6 +255,7 @@ function extractJava(rel, repoId, commit, text, facts, globalConsts) {
   const webFields = new Set();
   for (const m of text.matchAll(/(?:private|final|protected)\s+(?:\w+[^;\n]*)?\bWebClient\b[^;\n]*\b(\w+)\s*;/g)) webFields.add(m[1]);
   for (const m of text.matchAll(/\((?:\w+[^)]*)?\bWebClient\s+(\w+)\)/g)) webFields.add(m[1]);
+  const webChains = new Set();
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -387,28 +388,43 @@ function extractJava(rel, repoId, commit, text, facts, globalConsts) {
       extractRestCall(facts, { repo: repoId, commit, file: rel, first: ln, last: ln }, line);
     }
 
-    if ([...webFields].some((f) => new RegExp(`\\b${f}\\b`).test(line)) && /\.(get|post|put|patch|delete)\s*\(\s*\)/.test(line)) {
-      let method = /\.get\s*\(\s*\)/.test(line) ? 'GET' : /\.post\s*\(\s*\)/.test(line) ? 'POST'
-        : /\.put\s*\(\s*\)/.test(line) ? 'PUT' : /\.patch\s*\(\s*\)/.test(line) ? 'PATCH' : /\.delete\s*\(\s*\)/.test(line) ? 'DELETE' : null;
+    if (webFields.size && (/\.(get|post|put|patch|delete)\s*\(\s*\)/.test(line) || /\.uri\s*\(/.test(line))) {
+      let fieldIdx = -1;
+      for (let j = Math.max(0, i - 4); j <= i; j++) {
+        if ([...webFields].some((f) => new RegExp(`\\b${f}\\b`).test(lines[j]))) { fieldIdx = j; break; }
+      }
+      if (fieldIdx < 0) continue;
+      const chainKey = `${fieldIdx}`;
+      if (webChains.has(chainKey)) continue;
+      webChains.add(chainKey);
+      let method = null;
       let pathStr = null;
-      let last = ln;
-      for (let j = i; j < Math.min(lines.length, i + 5); j++) {
+      let last = fieldIdx + 1;
+      let dynamicUri = false;
+      for (let j = fieldIdx; j < Math.min(lines.length, fieldIdx + 6); j++) {
         last = j + 1;
         const chunk = lines[j];
         if (!method) {
-          const hm = /HttpMethod\.(\w+)/.exec(chunk)?.[1];
-          if (hm) method = hm.toUpperCase();
+          const vm = chunk.match(/\.(get|post|put|patch|delete)\s*\(\s*\)/);
+          if (vm) method = vm[1].toUpperCase();
+          else {
+            const hm = /HttpMethod\.(\w+)/.exec(chunk)?.[1];
+            if (hm) method = hm.toUpperCase();
+          }
         }
-        if (/\$\{|\+\s*"/.test(chunk)) break;
+        if (/\.uri\s*\(/.test(chunk) && (/\$\{/.test(chunk) || /\+\s*"/.test(chunk))) {
+          dynamicUri = true;
+          break;
+        }
         const lit = chunk.match(/\.uri\s*\(\s*"([^"]+)"/)?.[1];
         if (lit) {
           pathStr = lit.startsWith('http') ? (() => { try { return new URL(lit).pathname; } catch { return null; } })() : (lit.startsWith('/') ? lit : `/${lit}`);
           break;
         }
       }
-      const base = { repo: repoId, commit, file: rel, first: ln, last };
-      if (method && pathStr) emitRest(facts, { ...base, method, path: joinPath('', pathStr), feignTarget: null, resolved: true }, false, false);
-      else push(facts, { ...base, kind: 'out', subkind: 'rest', name: 'HTTP client', resolved: false });
+      const base = { repo: repoId, commit, file: rel, first: fieldIdx + 1, last };
+      if (method && pathStr) emitRest(facts, { ...base, last, method, path: joinPath('', pathStr), feignTarget: null, resolved: true }, false, false);
+      else push(facts, { ...base, last, kind: 'out', subkind: 'rest', name: 'HTTP client', resolved: false, ...(dynamicUri ? { reason: 'non-literal uri' } : {}) });
     }
 
     if (/@Entity\b/.test(line)) push(facts, { repo: repoId, commit, kind: 'store', subkind: 'jpa', file: rel, first: ln, last: ln, name: '@Entity' });

@@ -52,6 +52,7 @@ Skills. Each verb's instructions are a file in this workspace, `.aik/skills/<ver
 | `check` | `.aik/skills/check/SKILL.md` | compare a story with its parent, a change with its story and brief, a release note with what merged |
 | `reconcile` | `.aik/skills/reconcile/SKILL.md` | compare any two layers and file findings |
 | `explore` | `.aik/skills/explore/SKILL.md` | a newcomer who does not know what to ask: you play a curious newcomer in their role, they get questions and cited answers |
+| `learn` | `.aik/skills/learn/SKILL.md` | cited per-service pages and a service map from registered code clones (Spring profile first) |
 | `publish` | `.aik/skills/publish/SKILL.md` | build the website to preview it on the person's machine (or a Markdown or Confluence copy); you never deploy, the person does, at a terminal |
 | `own` | `.aik/skills/own/SKILL.md` | the owner of an artifact, a document or a pull request answers a few evidence-backed questions about it; you record the note, they sign it |
 

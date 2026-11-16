@@ -13,6 +13,13 @@ function edgeKey(type, what, from, to, status) {
   return `${type}|${what}|${from?.repo}|${to?.repo ?? ''}|${status}`;
 }
 
+/** Channel edge labels: drop spurious quote wrappers around property placeholders. */
+export function edgeWhat(name) {
+  if (name == null) return name;
+  const m = /^"(\$\{[^"]+\})"$/.exec(String(name));
+  return m ? m[1] : name;
+}
+
 function joinChannel(facts, subkind, edgeType, scopeRepos, mqOpts = {}) {
   const edges = [];
   const seen = new Set();
@@ -29,7 +36,7 @@ function joinChannel(facts, subkind, edgeType, scopeRepos, mqOpts = {}) {
   const outsByName = new Map();
 
   for (const f of ins) {
-    if (!f.resolved) add(edgeType, f.name, null, factLoc(f), 'unresolved');
+    if (!f.resolved) add(edgeType, edgeWhat(f.name), null, factLoc(f), 'unresolved');
     else (insByName.get(f.name) ?? insByName.set(f.name, []).get(f.name)).push(f);
   }
   for (const f of outs) {
