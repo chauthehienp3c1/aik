@@ -8,7 +8,7 @@ Open-source engine for team knowledge-base workspaces (Cursor skills, scripts, t
 |---|---|
 | `bin/aik`, `src/` | Installed CLI (`init`, `upgrade`, `doctor`, `list`, `add`, `use`, `resolve`, `update`, workspace verbs). Workspace scripts include `index` / `search` (`aik index` regenerates `kb/index.md` and `.aik/index.db` FTS over `sources/normalized/` and `kb/`; `aik search`). `src/update.mjs` moves the engine, hands over to the NEW `bin/aik` (`update --after-move`, hidden) for the commands and the workspace pass; `src/resolve.mjs` picks the workspace (`--ws`, `AIK_WORKSPACE`, context, folder, `aik use` default, the only one); `src/globalskills.mjs` installs the machine-wide skills |
 | `engine/` | Shipped into workspaces on `init` / `upgrade` / `update` (skills land at `.aik/skills/<verb>/`, scripts, schema, templates) |
-| `global/skills/aik/`, `global/router.template.md` | Machine-wide `/aik` front door and the one template the twelve `/aik-<verb>` routers are generated from (installed by `install.sh` and `aik update`) |
+| `global/skills/aik/`, `global/router.template.md` | Machine-wide `/aik` front door and the one template the thirteen `/aik-<verb>` routers are generated from (installed by `install.sh` and `aik update`) |
 | `test/` | `node:test` suites; see **Test budget** below |
 | `install.sh` | One-time machine install |
 | `docs/` | Maintainer and workspace-shipped guides |

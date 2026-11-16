@@ -211,8 +211,12 @@ export function createResolver(ws, manifest, local) {
       if (src.type !== 'repo') return fail('citation-locator', `"${cit.source}" is a ${src.type} source; a path:lines locator is for repo sources. Use L<a>-<b> with a quote`);
       if (!cit.commit) return fail('citation-commit-missing', `a code citation needs the commit: [${cit.source}@<commit>]`);
       if (/(^|\/)\.\.(\/|$)/.test(cit.path) || cit.path.startsWith('/')) return fail('citation-path-invalid', `path "${cit.path}" must be relative and must not contain ".."`);
-      if (pageCommit && !(pageCommit.startsWith(cit.commit) || cit.commit.startsWith(pageCommit))) {
-        return fail('citation-commit-mismatch', `cites commit ${cit.commit} but the page is stamped verified_at.commit ${pageCommit}; cite the commit the page was checked at`);
+      const snap = byId.get(cit.source)?.commit?.slice(0, 7);
+      const commitOk = !pageCommit
+        || pageCommit.startsWith(cit.commit) || cit.commit.startsWith(pageCommit)
+        || (snap && (snap.startsWith(cit.commit) || cit.commit.startsWith(snap)));
+      if (!commitOk) {
+        return fail('citation-commit-mismatch', `cites commit ${cit.commit} but the page is stamped verified_at.commit ${pageCommit} (and not the manifest snapshot for "${cit.source}"); cite the commit the page was checked at`);
       }
       const shown = repoShow(cit.source, cit.commit, cit.path);
       if (shown.unchecked) return { status: 'unchecked', reason: shown.unchecked };

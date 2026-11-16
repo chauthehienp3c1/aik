@@ -52,6 +52,7 @@ Skills. Each verb's instructions are a file in this workspace, `.aik/skills/<ver
 | `check` | `.aik/skills/check/SKILL.md` | compare a story with its parent, a change with its story and brief, a release note with what merged |
 | `reconcile` | `.aik/skills/reconcile/SKILL.md` | compare any two layers and file findings |
 | `explore` | `.aik/skills/explore/SKILL.md` | a newcomer who does not know what to ask: you play a curious newcomer in their role, they get questions and cited answers |
+| `learn` | `.aik/skills/learn/SKILL.md` | cited per-service pages and a service map from registered code clones (Spring profile first) |
 | `publish` | `.aik/skills/publish/SKILL.md` | build the website to preview it on the person's machine (or a Markdown or Confluence copy); you never deploy, the person does, at a terminal |
 | `own` | `.aik/skills/own/SKILL.md` | the owner of an artifact, a document or a pull request answers a few evidence-backed questions about it; you record the note, they sign it |
 
@@ -124,8 +125,8 @@ unit, so keep units short, one claim per bullet or row. The definitions go in th
 [^4]: [pebble-api-prs] #123 "Retry the card charge once on transient provider errors"
 ```
 
-- **Code**: `[source-id@commit] path:first-last`, a path and line range in the repo at a commit. The commit must be the page's
-  `verified_at.commit`, and the path must fall under that source's `paths` in the page frontmatter (so `check-stale` notices when it changes).
+- **Code**: `[source-id@commit] path:first-last`, a path and line range in the repo at a commit. The commit must match the page's
+  `verified_at.commit` or that source's snapshot commit in `sources/manifest.yaml` (on multi-repo pages, pick one `verified_at.commit`, usually the repo you re-checked last). The path must fall under that source's `paths` in the page frontmatter (so `check-stale` notices when it changes).
 - **Anything else** (docs, PDFs, transcripts, PRs, and the repo snapshot, which is a normalized file too): `L<first>-<last>` is a line range of
   `sources/normalized/<id>.md`; `#<number>` a pull request; `@HH:MM:SS` a transcript turn. These **must carry a short verbatim quote** (at least 20 characters,
   at most 400; join separate fragments with `...`). The quote must appear in the cited place, character for character, ignoring only whitespace.

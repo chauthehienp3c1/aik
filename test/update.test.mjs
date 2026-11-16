@@ -54,7 +54,7 @@ function tree(dir, { skipGit = false } = {}) {
 
 const pinOf = (ws) => /^engine_version:\s*"?([\d.]+)"?/m.exec(fs.readFileSync(path.join(ws, 'aik.config.yaml'), 'utf8'))?.[1];
 
-test('one run is enough: from an engine that has `update` to a newer one, all thirteen global skills come from the NEW code, and a second run changes nothing', () => {
+test('one run is enough: from an engine that has `update` to a newer one, all fourteen global skills come from the NEW code, and a second run changes nothing', () => {
   const m = machine();
   release(m.remote, LATER, { routerLine: 'A line only the later release has.' });
   fs.rmSync(m.skills, { recursive: true });
@@ -63,7 +63,7 @@ test('one run is enough: from an engine that has `update` to a newer one, all th
   assert.match(r.stdout, new RegExp(`aik ${esc(PKG.version)} -> ${esc(LATER)}`));
   assert.match(r.stdout, /Cursor commands \(\/aik and \/aik-<verb>, from any folder\): installed: \/aik \/aik-ask /);
   const names = fs.readdirSync(m.skills).sort();
-  assert.equal(names.length, 13, names.join(' '));
+  assert.equal(names.length, 14, names.join(' '));
   for (const n of names.filter((x) => x !== 'aik')) {
     assert.match(fs.readFileSync(path.join(m.skills, n, 'SKILL.md'), 'utf8'), /A line only the later release has\./, `${n} was written by the new engine's code`);
   }
@@ -74,7 +74,7 @@ test('one run is enough: from an engine that has `update` to a newer one, all th
   r = run(m.h, ['update']);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, new RegExp(`already at ${esc(LATER)}`));
-  assert.match(r.stdout, /: 13 already current\./);
+  assert.match(r.stdout, /: 14 already current\./);
   assert.deepEqual(tree(m.skills), before, 'a second run changes nothing');
 });
 
@@ -161,7 +161,7 @@ test('with every workspace in order the exit is 0; an engine that is already cur
   r = run(m.h, ['update']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.match(r.stdout, new RegExp(`already at ${esc(LATER)}`));
-  assert.match(r.stdout, /installed: \/aik-ask; 12 already current/);
+  assert.match(r.stdout, /installed: \/aik-ask; 13 already current/);
   assert.match(r.stdout, new RegExp(`alpha-aik {2}${esc(m.wss['alpha-aik'])}: upgraded from ${esc(PKG.version)} to ${esc(LATER)}`));
   assert.equal(pinOf(m.wss['alpha-aik']), LATER);
   assert.equal(run(m.h, ['doctor', m.wss['alpha-aik'], '--skip-tools']).status, 0);

@@ -56,6 +56,11 @@ export const FULL_ONLY_FILES = [
   'test/verify-flow.test.mjs',
   'test/work.test.mjs',
   'test/corpus-index.test.mjs',
+  'test/grounding-citations.test.mjs',
+  'test/learn-check.test.mjs',
+  'test/learn-facts-edges.test.mjs',
+  'test/learn-scope.test.mjs',
+  'test/learn-template.test.mjs',
 ];
 
 export const FULL_FILES = [...GATE_FILES, ...FULL_ONLY_FILES];

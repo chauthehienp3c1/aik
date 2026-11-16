@@ -513,7 +513,7 @@ test('aik doctor warns about Node and npm only when a site is configured', () =>
 
 test('/aik publish dispatches to the publish verb (one source of truth), and that skill builds and previews but never deploys', () => {
   const door = readFile(path.join(ROOT, 'global', 'skills', 'aik', 'SKILL.md'));
-  assert.match(door, /The verbs are `ask`, `brief`, `check`, `explore`, `ingest`, `onboard`, `own`, `publish`, `reconcile`, `refresh`, `shape` and `verify`\./);
+  assert.match(door, /The verbs are `ask`, `brief`, `check`, `explore`, `ingest`, `learn`, `onboard`, `own`, `publish`, `reconcile`, `refresh`, `shape` and `verify`\./);
   assert.doesNotMatch(door, /First word is `publish`|Never run `--deploy`/, 'the front door no longer carries its own publish logic');
   assert.doesNotMatch(door, /`aik publish site` \(never with `--deploy`\)/);
   const skill = readFile(path.join(ROOT, 'engine', 'skills', 'aik-publish', 'SKILL.md'));
