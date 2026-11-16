@@ -17,6 +17,7 @@ import { scanSources } from './lib/source-scan.mjs';
 import { SOURCE_TYPES, IMPLEMENTED_TYPES, TRUST_TIERS, DEFAULT_TRUST } from './lib/constants.mjs';
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 import { lockOrExit } from './lib/workspace-lock.mjs';
+import { maybeUpdateCorpusIndex } from './lib/corpus-index.mjs';
 import { archiveRevision } from './lib/source-history.mjs';
 
 const USAGE = cliUsage(`Usage:
@@ -42,7 +43,7 @@ const OPTIONS = {
   workspace: { type: 'string' }, id: { type: 'string' }, trust: { type: 'string' }, 'ai-generated': { type: 'boolean' },
   note: { type: 'string' }, url: { type: 'string' }, commit: { type: 'string' }, date: { type: 'string' },
   limit: { type: 'string' }, state: { type: 'string' }, since: { type: 'string' },
-  reliability: { type: 'string' }, help: { type: 'boolean' },
+  reliability: { type: 'string' }, 'no-index': { type: 'boolean' }, help: { type: 'boolean' },
 };
 
 export function slugify(s) {
@@ -185,6 +186,10 @@ function mark(ws, id, { reliability, note }) {
   return entry;
 }
 
+async function afterIngest(ws, values) {
+  await maybeUpdateCorpusIndex(ws, { noIndex: values['no-index'], notice: (m) => console.error(m) });
+}
+
 async function main() {
   let args;
   try { args = parseArgs({ options: OPTIONS, allowPositionals: true, strict: true }); } catch (e) { console.error(`${e.message}\n\n${USAGE}`); process.exit(1); }
@@ -200,6 +205,7 @@ async function main() {
     const { rows, counts } = await ingestFolder(ws, dir, { ingestSource, trust: values.trust, date: values.date, note: values.note });
     console.log(renderFolderReport(rows, counts));
     if (counts.added + counts.updated) console.log(`\nThe new sources are "unverified". Next: ${inCursor('/aik-ingest')} to spot-check them against the code (/aik-onboard does that as its first stage if you are new). Read each normalized file for private content before committing.`);
+    await afterIngest(ws, values);
     return;
   }
   if (type === 'repo' && positionals.length > 1 && !values.url) {
@@ -207,6 +213,7 @@ async function main() {
     console.log(renderRepoReport(rows));
     if (rows.some((r) => r.status === 'ingested')) console.log(`\nThe code is the reference the other sources are checked against. Next, in Cursor chat (not the terminal): /aik-ingest for the other kinds of source, or /aik-onboard if you are new.`);
     if (failed) process.exitCode = 1;
+    await afterIngest(ws, values);
     return;
   }
   if (type === 'repo' && positionals.length > 2) throw new Error('--url names one remote: give one repo with it');
@@ -238,6 +245,7 @@ async function main() {
   const rel = r.entry.reliability;
   console.log(`  manifest:   sources/manifest.yaml${rel ? ` (reliability: ${rel}${rel === 'unverified' ? ` - spot-check it, then run: ${hint('ingest', `mark ${r.id} --reliability <verdict> --note "<why>"`)}` : ''})` : ''}`);
   for (const n of r.notes) console.log(`  note: ${n}`);
+  await afterIngest(ws, values);
 }
 
 if (isMain(import.meta.url)) {

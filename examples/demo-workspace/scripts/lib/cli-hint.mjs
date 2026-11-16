@@ -10,7 +10,8 @@ export const VERBS = {
   sync: 'sync-sources',
   stale: 'check-stale',
   lint: 'lint-kb',
-  index: 'build-index',
+  index: 'index',
+  search: 'search',
   banners: 'sync-status',
   cite: 'cite',
   findings: 'findings',
@@ -25,7 +26,10 @@ export const VERBS = {
   own: 'own',
 };
 
-const VERB_OF = Object.fromEntries(Object.entries(VERBS).map(([verb, script]) => [script, verb]));
+const VERB_OF = Object.fromEntries([
+  ...Object.entries(VERBS).map(([verb, script]) => [script, verb]),
+  ['build-index', 'index'], // library script; hints say aik index
+]);
 
 export const viaAik = (env = process.env) => env.AIK_CLI === '1';
 

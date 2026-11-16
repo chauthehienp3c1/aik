@@ -55,6 +55,7 @@ export const FULL_ONLY_FILES = [
   'test/upgrade-placeholders.test.mjs',
   'test/verify-flow.test.mjs',
   'test/work.test.mjs',
+  'test/corpus-index.test.mjs',
 ];
 
 export const FULL_FILES = [...GATE_FILES, ...FULL_ONLY_FILES];
