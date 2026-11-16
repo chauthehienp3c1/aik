@@ -24,6 +24,8 @@ everything below. The reasoning behind the main rules, so you can handle cases t
 
 ## Step 0: Read the workspace before doing anything
 
+Before you write, check whether another agent is working in this workspace: if a script refuses with "another aik command is writing to this workspace", stop and tell the person, do not retry in a loop (two writers overwrite each other's marks and findings).
+
 1. Read `aik.config.yaml` (roles, declared sources), `sources/manifest.yaml` and `kb/index.md`.
 2. Decide which situation you are in:
    - **Empty knowledge base**: every page under `kb/` has `status: placeholder`, and the manifest has no sources. You are the first
@@ -63,7 +65,9 @@ Inventory what exists: code repos, doc sets, tickets, transcripts, PRs. Then jud
 - Compare the doc's last-modified date against how much the code it describes has changed since (`git log --since=<date> -- <path>`).
 - Docs that sound authoritative but are undated or machine-written are tier 6 in the trust order: treat their claims as claims to check.
 
-Report which docs are worth reading, which are stale, which to ignore, and what could not be accessed. Record each verdict with
+**A claim that can only be checked against a repository that is not registered** (a README that points at `config-repo/config/api-gateway/`, a sibling repository holding the real configuration) is **not checked, and the repository is not registered for you**: the person chose which repositories to bring in, and this is not yours to widen. Do not register it, do not mark the claim as checked, and do not use it as evidence for a verdict or a finding. Record it as "cannot verify: needs `<repo>`". In the report below, list each such repository with the claims that depend on it, and ask once, in one Cursor question card with the same pattern as the intake (a numbered list in chat if the card is unavailable): one option per repository to **register now**, and **leave for later**. For the ones they pick, ONE `node scripts/ingest.mjs repo <repo> <repo> ...` call (follow `aik-ingest`), then check those claims.
+
+Report which docs are worth reading, which are stale, which to ignore, and what could not be accessed, with the "cannot verify: needs `<repo>`" claims and the repositories they point at. Record each verdict with
 `node scripts/ingest.mjs mark <source-id> --reliability reliable|mixed|stale|unverified --note "<what you checked>"`, and
 file every contradiction you found as a finding (`node scripts/findings.mjs new ...`: what the doc says and what the code does, each side cited with a citation from `node scripts/cite.mjs`, never a line number typed from memory; `kb/doc-vs-code.md` is generated from these and never edited by hand). A person decides whether the doc is stale or the code is unfinished.
 

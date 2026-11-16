@@ -20,6 +20,7 @@ import { lintWork } from './lint-work.mjs';
 import { syncStatus } from './sync-status.mjs';
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 import { ownershipPolicy, isExpected, noteState, signNote, workNoteFile, OUTCOME } from './lib/own.mjs';
+import { lockOrExit } from './lib/workspace-lock.mjs';
 
 const USAGE = cliUsage(`Usage:
   node scripts/work.mjs new <kind> <ID> [--role <role>] [--title "..."] [--owner "Name"] [--origin "..."]
@@ -107,6 +108,7 @@ async function main() {
   const ws = resolveWorkspace(args.values.workspace);
   const v = args.values;
   if (cmd === 'list') { list(ws); return; }
+  if (cmd === 'new' || cmd === 'approve') lockOrExit(ws, `work ${cmd}`);
   if (cmd === 'new') {
     if (rest.length !== 2) { console.error(USAGE); process.exit(1); }
     const rel = newArtifact(ws, { kind: rest[0], id: rest[1], role: v.role, title: v.title, owner: v.owner ?? whoAmI(ws), origin: v.origin, parent: v.parent, derivedFrom: v['derived-from'], tier: v.tier });

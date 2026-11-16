@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util';
 import { loadConfig, loadLocal, saveLocal, resolveWorkspace } from './lib/workspace.mjs';
 import { isMain } from './lib/fs-safe.mjs';
 import { cliUsage, hint } from './lib/cli-hint.mjs';
+import { lockOrExit } from './lib/workspace-lock.mjs';
 import {
   ADAPTER_KEYS, assertKey, capabilityOf, entryErrors, normalizeEntry, parseValue, providerLabel, checkSkill, listMcpServers, onPath,
   describeAdapters, resolveAdapter, editAdaptersBlock, editAdaptersObject,
@@ -150,6 +151,7 @@ async function main() {
   if (values.help) { console.log(USAGE); return; }
   const ws = resolveWorkspace(values.workspace);
   const [cmd = 'list', ...rest] = positionals;
+  if (cmd === 'set' || cmd === 'remove') lockOrExit(ws, `adapters ${cmd}`);
   if (cmd === 'list') {
     if (rest.length) { console.error(USAGE); process.exit(1); }
     if (values.json) { console.log(JSON.stringify(describeAdapters(ws), null, 2)); return; }

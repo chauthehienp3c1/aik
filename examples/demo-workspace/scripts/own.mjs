@@ -18,6 +18,7 @@ import { listWork, isArtifact, workState } from './lib/work.mjs';
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 import { syncStatus } from './sync-status.mjs';
 import { whoAmI } from './work.mjs';
+import { lockOrExit } from './lib/workspace-lock.mjs';
 import {
   OwnError, OUTCOME, ownershipPolicy, isExpected, placement, setPlacement, resolveInput, recordNote, locateNote,
   noteState, signNote, listNotes, writeIndex, stateWords, bannerInput, LETTERS,
@@ -207,6 +208,7 @@ async function main() {
   const ws = resolveWorkspace(v.workspace);
   const usage = () => { console.error(USAGE); process.exit(1); };
   try {
+    if (['place', 'record', 'sign'].includes(cmd) || (cmd === 'index' && !v.check)) lockOrExit(ws, `own ${cmd}`);
     if (cmd === 'due') { if (rest.length) usage(); due(ws, { by: v.by, json: v.json }); return; }
     if (cmd === 'resolve') {
       if (rest.length !== 1) usage();

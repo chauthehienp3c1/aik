@@ -21,6 +21,7 @@ import { checkStale, render } from './check-stale.mjs';
 import { ingestSource } from './ingest.mjs';
 import { SKIP_ADVICE } from './lib/folder-ingest.mjs';
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
+import { lockOrExit } from './lib/workspace-lock.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/sync-sources.mjs [--workspace <dir>] [--pull]
 
@@ -135,6 +136,7 @@ async function main() {
   } catch (e) { console.error(`${e.message}\n\n${USAGE}`); process.exit(1); }
   if (args.values.help) { console.log(USAGE); return; }
   const ws = resolveWorkspace(args.values.workspace);
+  lockOrExit(ws, 'sync-sources');
   const pull = Boolean(args.values.pull);
 
   console.log(`Step 1 of 2: bring the sources up to date. ${pull ? 'Registered clones are pulled (fast-forward only).' : 'Your code repositories are only read: nothing is pulled or changed.'}`);

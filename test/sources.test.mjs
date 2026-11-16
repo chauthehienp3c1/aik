@@ -272,7 +272,7 @@ test('sync: pull requests are fetched again with the settings they were register
   let r = sync(ws, [], env);
   assert.match(r.stdout, /unchanged\s+r-prs\s+github-pr: same pull requests/);
   assert.match(readFile(log), /pr list --repo o\/r --state all --limit 5/);
-  assert.match(readFile(log), /updated:>=2026-10-01/);
+  assert.doesNotMatch(readFile(log), /--search|updated:>=/, '--since is applied to updatedAt here, not by GitHub search');
   const before = manifestOf(ws);
   const list = JSON.parse(readFile(prs));
   list.push({ ...list[0], number: 8, title: 'Add refunds' });

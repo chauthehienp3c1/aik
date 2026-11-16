@@ -20,6 +20,7 @@ import { listPages, isPlaceholder } from './lib/kb.mjs';
 import { listFindings, stateOf } from './lib/findings.mjs';
 import { safeJoin, isMain, walk } from './lib/fs-safe.mjs';
 import { cliUsage, hint } from './lib/cli-hint.mjs';
+import { lockOrExit } from './lib/workspace-lock.mjs';
 import {
   STATE_FILE, DIGEST_FILE, LIMITS, STATUSES, emptyState, loadExplore, saveExplore, summarize, nextQuestion,
   setRole, setMode, addQuestion, moveQuestion, markQuestion,
@@ -210,6 +211,7 @@ function main() {
   if (v.help) { console.log(USAGE); return; }
   const [cmd = 'status', ...pos] = args.positionals;
   const ws = resolveWorkspace(v.workspace);
+  if (['role', 'mode', 'add', 'move', 'mark', 'reset'].includes(cmd)) lockOrExit(ws, `explore ${cmd}`);
   const state = loadExplore(ws) ?? emptyState();
   const save = () => { const note = saveExplore(ws, state); if (note) console.error(note); };
   const needSources = (what) => { if (loadManifest(ws).sources.length === 0) throw new Error(`no sources are registered, so there is nothing about this team to ${what}. Bring material in first: ${hint('ingest', 'folder')}`); };

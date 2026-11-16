@@ -13,6 +13,7 @@ import { createFinding, recordDecision, listFindings, stateOf, sideOf, writeGene
 import { writeIndex } from './build-index.mjs';
 import { lintWork } from './lint-work.mjs';
 import { hint, cliUsage } from './lib/cli-hint.mjs';
+import { lockOrExit } from './lib/workspace-lock.mjs';
 
 const USAGE = cliUsage(`Usage:
   node scripts/findings.mjs new --title "..." --expected "..." --expected-cite "<citation>" [--expected-cite ...]
@@ -39,6 +40,7 @@ function main() {
   if (args.values.help || !cmd) { console.log(USAGE); process.exit(args.values.help ? 0 : 1); }
   const ws = resolveWorkspace(args.values.workspace);
   const v = args.values;
+  if (cmd === 'new' || cmd === 'index') lockOrExit(ws, `findings ${cmd}`);
   const refresh = () => { const r = writeGeneratedViews(ws); writeIndex(ws); return r; };
 
   if (cmd === 'new') {
@@ -81,6 +83,7 @@ function main() {
       const answer = await rl.question(`Record "${v.resolution}" as ${by}'s decision? Type the finding id (${id}) to confirm: `);
       rl.close();
       if (answer.trim() !== id) { console.error('Id did not match; nothing recorded.'); process.exit(1); }
+      lockOrExit(ws, 'findings decide'); // after the person confirmed: the prompt itself writes nothing
       recordDecision(ws, id, { by, resolution: v.resolution, note: v.note });
       refresh();
       console.log(`Recorded: ${id} decided (${v.resolution}) by ${by} on ${today()}. Acting on it (fixing the document or the code) is a separate change.`);

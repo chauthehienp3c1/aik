@@ -16,6 +16,7 @@ import { noteUnreleased } from './lib/changelog.mjs';
 import { scanSources } from './lib/source-scan.mjs';
 import { SOURCE_TYPES, IMPLEMENTED_TYPES, TRUST_TIERS, DEFAULT_TRUST } from './lib/constants.mjs';
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
+import { lockOrExit } from './lib/workspace-lock.mjs';
 
 const USAGE = cliUsage(`Usage:
   node scripts/ingest.mjs repo <repo> [<repo> ...] [--id ID]                    code repos: each a local clone or a git URL; the id is the repo's name
@@ -165,6 +166,7 @@ async function main() {
   if (values.help || positionals.length === 0) { console.log(USAGE); return; }
   const [type, input] = positionals;
   const ws = resolveWorkspace(values.workspace);
+  if (type !== 'scan') lockOrExit(ws, `ingest ${type}`); // scan only reads
   if (type === 'folder') {
     if (values.trust && !TRUST_TIERS.includes(values.trust)) throw new Error(`--trust must be one of ${TRUST_TIERS.join(', ')}`);
     const dir = input ?? path.join(ws, 'sources', 'exports');
