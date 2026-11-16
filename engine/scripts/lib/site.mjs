@@ -376,7 +376,7 @@ export function assembleSite(workdir, templateDir, { docs, sidebar, settings }) 
 const installKey = (workdir) => crypto.createHash('sha256').update(['package.json', 'package-lock.json'].map((f) => (fs.existsSync(path.join(workdir, f)) ? fs.readFileSync(path.join(workdir, f), 'utf8') : '')).join('\0')).digest('hex');
 
 /** npm install (only when package.json changed or node_modules is missing), then npm run build. Returns { installed, output } and throws with the tail of npm's output on failure. */
-export function buildSite(workdir, { run = defaultRun, log = () => {} } = {}) {
+export function buildSite(workdir, { run = defaultRun, log = () => {}, buildEnv = {} } = {}) {
   const key = installKey(workdir);
   const marker = path.join(workdir, '.aik-install');
   const installed = !(fs.existsSync(path.join(workdir, 'node_modules')) && fs.existsSync(marker) && fs.readFileSync(marker, 'utf8') === key);
@@ -386,10 +386,10 @@ export function buildSite(workdir, { run = defaultRun, log = () => {} } = {}) {
     fs.writeFileSync(marker, key);
   }
   log('Building the site...');
-  const r = run('npm', ['run', 'build'], { cwd: workdir, env: { CI: 'true' } });
+  const r = run('npm', ['run', 'build'], { cwd: workdir, env: { ...buildEnv, CI: 'true' } });
   if (r.error?.code === 'ENOENT') throw new Error('npm is not installed or not on PATH (install Node.js 20 or newer: https://nodejs.org)');
   const output = `${r.stdout}\n${r.stderr}`;
-  if (r.status !== 0) throw new Error(`the site build failed (npm run build):\n${output.trim().split('\n').slice(-30).join('\n')}`);
+  if (r.status !== 0) throw new Error(`the site build failed (npm run build); the site was not published:\n${output.trim().split('\n').slice(-30).join('\n')}`);
   if (!fs.existsSync(path.join(workdir, 'build', 'index.html'))) throw new Error('the build finished without build/index.html: the template must build into build/ (Docusaurus does)');
   return { installed, output };
 }

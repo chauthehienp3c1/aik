@@ -61,6 +61,17 @@ A team can use its own Docusaurus template instead of the bundled one. **A templ
        template: { repo: acme/our-site-template, commit: 3f2a9c1 }
    ```
 4. If something required to build is missing (no docs plugin, no `build` script, and so on), aik stops with a specific list of what to add and why. To move to a newer version of a template repository, choose it again with `--template`.
+5. **Template environment variables.** Some custom configs read `process.env` (for example `GITHUB_ORGANISATION` for `path.join`). aik discovers those names, tries your shell, `publish.site.env`, and sensible defaults from the workspace git remote or `gh`, then passes them only to `npm run build`. If it cannot set every name confidently, it exits with code **12** (`aik publish site --json` prints what is missing). Record answers in `aik.config.yaml`:
+
+   ```yaml
+   publish:
+     - target: site
+       env:
+         GITHUB_ORGANISATION: your-org
+         GITHUB_REPO: your-repo
+   ```
+
+   A failed build does not publish anything; fix the template or env and run again.
 
 ## Confluence
 

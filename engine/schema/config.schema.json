@@ -73,7 +73,12 @@
           "base_url": { "type": "string" },
           "space": { "type": "string", "pattern": "^[A-Za-z0-9~_-]{1,255}$" },
           "parent": { "type": ["string", "integer"] },
-          "title_prefix": { "type": "string", "maxLength": 80 }
+          "title_prefix": { "type": "string", "maxLength": 80 },
+          "env": {
+            "type": "object",
+            "description": "Optional. Environment variables passed to npm run build for a custom Docusaurus template (names the template reads in docusaurus.config).",
+            "additionalProperties": { "type": "string" }
+          }
         }
       }
     },
