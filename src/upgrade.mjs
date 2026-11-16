@@ -71,6 +71,8 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
   const changes = plan.add.length + plan.update.length + plan.remove.length + migrations.length + skipped.length + placeholders.refresh.length + (readme.action === 'refresh' ? 1 : 0) + (versionChange ? 1 : 0);
   log(`Engine ${info.version} (workspace pinned to ${pinned}, schema ${wsSchema} -> ${info.schemaVersion})`);
   log(`  engine files: ${plan.add.length} to add, ${plan.update.length} to update, ${plan.remove.length} to remove, ${plan.same.length} unchanged`);
+  const movesSkills = plan.remove.some((r) => r.startsWith('.cursor/skills/aik-')) && plan.add.some((r) => r.startsWith('.aik/skills/'));
+  if (movesSkills) log('  skills move from .cursor/skills/aik-* to .aik/skills/ (Cursor does not scan it): the /aik-<verb> commands are the machine-wide ones, installed by `aik self-update`; other skills in .cursor/skills/ are not touched');
   for (const rel of plan.edited) log(`  edited by hand (will be backed up to .aik/backup/ first): ${rel}`);
   for (const rel of skipped) log(`  ignoring lock entry outside the managed area: ${rel}`);
   if (placeholders.refresh.length) log(`  placeholder pages to refresh (unedited since the engine shipped them): ${placeholders.refresh.map((p) => p.rel).join(', ')}`);

@@ -26,7 +26,7 @@ You need:
 - [Cursor](https://cursor.com)
 - Mac, Linux or WSL
 
-Status: working draft, v0.9.3. [What is and is not built](docs/status.md)
+Status: working draft, v0.10.0. [What is and is not built](docs/status.md)
 
 ## Get started
 
@@ -34,7 +34,7 @@ A workspace does not need to hold any knowledge before you start. `aik init` or 
 
 | Your situation | Command |
 |---|---|
-| **A** Your team already has a `<team>-aik` repository | `git clone <url> <dir>` then `aik add <dir>`. If it already has pages, read them; you may not need to import anything. |
+| **A** Your team already has a `<team>-aik` repository | `git clone <url> <dir>` (anywhere, even beside your other repositories) then `aik add <dir>`. If it already has pages, read them; you may not need to import anything. |
 | **B** Your team has no workspace yet | `aik init <team>-aik --team "Team"`, then import and onboard (steps 3 to 5 below). |
 | **C** You created an empty GitHub repository for it | `git clone <url> <dir>` then `aik add <dir>` (`aik` scaffolds in place), then steps 3 to 5 below. |
 
@@ -47,20 +47,21 @@ Pebble Pizza below is a made-up team; replace `pebble` with your team's name.
 1. **Install, once**
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.9.3/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.10.0/install.sh | bash
    aik --version
    ```
+
+   This also installs `/aik` and one `/aik-<verb>` command per verb for Cursor, which work from any folder.
 
 2. **Get the workspace**
 
    ```bash
    git clone <pebble-aik URL> pebble-aik
    aik add pebble-aik
-   cd pebble-aik
    aik status
    ```
 
-   Skip steps 3 and 4 if sources are already imported.
+   No need to `cd` into it or open it in Cursor: aik finds it from any folder ([how](#work-from-any-folder)). Skip steps 3 and 4 if sources are already imported.
 
 3. **Gather the material**
 
@@ -95,13 +96,13 @@ Pebble Pizza below is a made-up team; replace `pebble` with your team's name.
 
 5. **Onboard, in Cursor**
 
-   File > Open Folder, choose `pebble-aik`. Then, in Cursor chat (not the terminal):
+   Open any folder in Cursor (your folder of repositories is fine). Then, in Cursor chat (not the terminal):
 
    ```text
    /aik-onboard
    ```
 
-   Answer its five questions in one message (role: solution designer). Say "continue" after each stage.
+   Answer its five questions in one message (role: solution designer). Say "continue" after each stage. With several workspaces on this machine, add the name: `/aik-onboard @pebble`.
 
 6. **What you get**
 
@@ -194,6 +195,24 @@ Pebble Pizza below is a made-up team; replace `pebble` with your team's name.
    ```
 
    [Details](docs/upgrading.md)
+
+## Work from any folder
+
+Open the folder that holds all your repositories, or use the Agents Window: the workspace is one repository among them, and every `/aik-...` command and `aik <verb>` finds it. The installer and `aik self-update` put one `/aik-<verb>` command per verb in `~/.cursor/skills/`; each finds your workspace and follows its own `.aik/skills/<verb>/SKILL.md`.
+
+The workspace is picked in this order, stopping at the first step that gives exactly one:
+
+1. **Named:** `--ws <name>`, `AIK_WORKSPACE=<name>`, or `@pebble` or `pebble:` first in a chat command (the name, without `-aik`, or the team; any case)
+2. **Where you are:** the folder or open file is inside a workspace
+3. **Under this folder:** exactly one registered workspace is below it
+4. **Your default:** saved with `aik use <name>`; it applies below that folder
+5. **The only one** on this machine
+
+Otherwise Cursor shows a question card; a terminal asks, or lists the choices and stops. [Details](docs/reference.md#choosing-a-workspace)
+
+**Limits.** Remote and cloud agents get no machine-wide skills; they read `AGENTS.md`, which names each verb's file under `.aik/skills/`.
+
+**Existing workspaces** keep working until `aik upgrade` moves their skills to `.aik/skills/`; `aik status` and `aik doctor` flag the old copies. Updating from 0.9.x: run `aik self-update` twice. [Details](docs/upgrading.md)
 
 ## Connect sources automatically (optional)
 

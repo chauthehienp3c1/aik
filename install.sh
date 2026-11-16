@@ -1,7 +1,7 @@
 #!/bin/sh
 # aik installer: run once per machine.
 #
-#   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.9.3/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.10.0/install.sh | bash
 #
 # What it does (it prints this before doing it, and --dry-run prints it and stops):
 #   1. puts the engine (a git checkout of a release) in   $AIK_HOME/engine      default ~/.aik/engine
@@ -10,11 +10,13 @@
 #      If none does it uses ~/.local/bin and adds one marked line (`# added by aik installer`) to your shell's startup
 #      file (~/.zshrc, ~/.bash_profile / ~/.bashrc, ~/.config/fish/conf.d/aik.fish, ~/.profile), once; then it tells you
 #      the one command that makes the current terminal pick it up.
-#   3. installs the Cursor skill that provides /aik at    ~/.cursor/skills/aik/SKILL.md
+#   3. installs the Cursor skills that provide /aik at    ~/.cursor/skills/aik/SKILL.md
+#      and one thin /aik-<verb> command per verb at        ~/.cursor/skills/aik-<verb>/SKILL.md
+#      (so the commands work from any folder; each finds the team workspace and follows its own instructions)
 # It never uses sudo, never edits a startup file unless it had to fall back to a folder that is not on your PATH (and
 # never with AIK_NO_MODIFY_PATH=1: then it prints the line to add), and stops without changing anything if an `aik` that
-# is not ours, or a ~/.cursor/skills/aik that is not ours, already exists. Running it again is safe: it checks and
-# updates what it put there.
+# is not ours, or a ~/.cursor/skills/aik that is not ours, already exists. A ~/.cursor/skills/aik-<verb> that is not
+# ours is left alone (that one command is then unavailable). Running it again is safe: it checks and updates what it put there.
 #
 # Options (after `bash -s --` when piped):  --dry-run   --version <tag>   --help
 # Environment:  AIK_VERSION (a release tag, default: the one this script came with)   AIK_HOME   AIK_BIN_DIR (use exactly
@@ -27,7 +29,7 @@
 main() {
   set -eu
 
-  DEFAULT_VERSION="v0.9.3"
+  DEFAULT_VERSION="v0.10.0"
   DRY_RUN=0
   VERSION="${AIK_VERSION:-}"
   EXPLICIT=0
@@ -40,7 +42,7 @@ main() {
         [ $# -ge 2 ] || die "--version needs a value, for example --version v0.9.0"
         VERSION="$2"; EXPLICIT=1; shift ;;
       -h|--help)
-        say "aik installer. Puts the engine in ~/.aik/engine, links the aik command in a folder already on your PATH (else ~/.local/bin and a marked line in your shell startup file), installs the /aik Cursor skill."
+        say "aik installer. Puts the engine in ~/.aik/engine, links the aik command in a folder already on your PATH (else ~/.local/bin and a marked line in your shell startup file), installs the /aik Cursor skill and one /aik-<verb> Cursor command per verb (they work from any folder)."
         say "Options: --dry-run (say what would happen, change nothing)   --version <tag> (default $DEFAULT_VERSION)"
         say "Environment: AIK_VERSION  AIK_HOME  AIK_BIN_DIR  AIK_BIN_CANDIDATES  AIK_NO_MODIFY_PATH=1  AIK_REPO (owner/name)  AIK_REPO_URL"
         return 0 ;;
@@ -151,6 +153,7 @@ main() {
   say "     ($BIN_DIR: $BIN_WHY)"
   if [ -n "$OLD_LINK" ]; then say "     and remove the older link $OLD_LINK (that folder is not on your PATH)"; fi
   if [ "$SKILL_STATE" = "ours" ]; then say "  3. refresh the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; else say "  3. install the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; fi
+  say "     and one Cursor command per verb $SKILLS_DIR/aik-<verb>/SKILL.md   (/aik-ask, /aik-onboard, ...; only folders that are ours)"
   if [ "$BIN_ON_PATH" = "1" ]; then
     say "$BIN_DIR is already on your PATH, so no shell startup file is edited. Nothing uses sudo."
   elif [ "$NO_MODIFY" = "1" ]; then
@@ -198,6 +201,17 @@ main() {
   cp "$ENGINE/global/skills/aik/SKILL.md" "$SKILL_DIR/SKILL.md.new.$$"
   mv "$SKILL_DIR/SKILL.md.new.$$" "$SKILL_DIR/SKILL.md"
   say "  ok  Cursor skill: $SKILL_DIR/SKILL.md"
+  if [ -f "$ENGINE/src/globalskills.mjs" ]; then
+    if SK_OUT="$(node "$ENGINE/src/globalskills.mjs" apply 2>/dev/null)"; then
+      SK_N="$(printf '%s\n' "$SK_OUT" | grep -c 'skill=aik-[a-z0-9-]* action=\(installed\|updated\|unchanged\)' || true)"
+      printf '%s\n' "$SK_OUT" | sed -n 's/^skill=\(aik-[a-z0-9-]*\) action=foreign$/\1/p' | while IFS= read -r _s; do
+        say "  note: $SKILLS_DIR/$_s exists and is not an aik skill, so it was left alone (/$_s will not be available)"
+      done
+      say "  ok  Cursor commands: $SK_N /aik-<verb> commands in $SKILLS_DIR (they work from any folder)"
+    else
+      say "  note: the per-verb Cursor commands could not be installed; run: aik self-update"
+    fi
+  fi
 
   # ---- check it works, and that the shell will find it ----------------------------------------------------------
   INSTALLED="$(node "$ENGINE/bin/aik" --version 2>/dev/null)" || die "installed, but \`aik --version\` failed"
@@ -253,10 +267,10 @@ main() {
   fi
   say ""
   say "Next, for a team:"
-  say "  aik init <team>-aik --team \"<Team>\"   create the team's workspace (skip if the team already has one: git clone it)"
-  say "  then cd into it and run: aik status   (it says what to do next, each time)"
-  say "Bringing material in is done here with aik ingest; the catch-up (/aik-onboard) is typed in Cursor chat."
-  say "In Cursor, /aik explains this and finds the folder for you. Update later with: aik self-update"
+  say "  aik init <team>-aik --team \"<Team>\"   create the team's workspace (skip if the team already has one: git clone it, then aik add <folder>)"
+  say "  then run: aik status   (it says what to do next, each time; it works from any folder once the workspace is added)"
+  say "Bringing material in is done here with aik ingest; the catch-up (/aik-onboard) is typed in Cursor chat, from any folder."
+  say "In Cursor, /aik explains this and finds the workspace for you. Update later with: aik self-update"
 }
 
 say() { printf '%s\n' "$*"; }

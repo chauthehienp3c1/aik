@@ -15,7 +15,7 @@ export function engineInfo(root = ENGINE_ROOT) {
 
 // engine/<dir> -> workspace-relative destination
 const MAPPING = [
-  ['skills', '.cursor/skills'],
+  ['skills', '.aik/skills'],
   ['templates', 'templates'],
   ['scripts', 'scripts'],
   ['adapters', '.aik/adapters'],
@@ -36,7 +36,9 @@ export function managedFileMap(root = ENGINE_ROOT) {
   for (const [src, dest] of MAPPING) {
     for (const rel of walk(path.join(engine, src))) {
       if (src === 'schema' && rel.startsWith('migrations/')) continue; // migrations run from the engine, not the workspace
-      map.set(`${dest}/${rel}`, path.join(engine, src, rel));
+      // engine/skills/aik-ask/SKILL.md ships as .aik/skills/ask/SKILL.md: Cursor does not scan .aik/, so the global /aik-ask router is the only skill of that name
+      const shipped = src === 'skills' ? rel.replace(/^aik-/, '') : rel;
+      map.set(`${dest}/${shipped}`, path.join(engine, src, rel));
     }
   }
   for (const name of SHIPPED_DOCS) {

@@ -34,6 +34,33 @@ flowchart LR
 - **Markdown and Mermaid in git are the single source of truth.** Publishers (Markdown bundle, static site, Confluence) make one-way copies; nothing published is read back. See [publishing.md](publishing.md).
 - **Teams are isolated.** A skill reads and writes only inside the workspace it runs in. Raw exports stay out of git. Nothing flows from a workspace back into this repository.
 
+## Choosing a workspace
+
+A team has one workspace (a git repository named like `<team>-aik`), and one machine can hold several. Every workspace verb (`aik status`, `aik ingest`, `aik lint`, ..., `aik run`, `aik doctor`, `aik upgrade`) and every `/aik-<verb>` skill picks the one to act on with the same rule, implemented once in `src/resolve.mjs`. It takes the first step that yields exactly one workspace:
+
+| Step | Rule |
+|---|---|
+| 1. Named | `--ws <name>`, else the `AIK_WORKSPACE` environment variable; in chat `@pebble`, `@pebble-aik` or `pebble:` first in the command. A name is the registered workspace name, that name without a trailing `-aik`, or the `team` value, in any case; the folder of a workspace also works. An unknown or ambiguous name is an error that lists the choices. |
+| 2. Context | The current folder (in chat, a file you have open or mention) is inside a workspace, at any depth. |
+| 3. Under the folder | Exactly one workspace recorded in `~/.aik/workspaces.json` is located below the current folder. |
+| 4. Saved default | The default saved for this folder with `aik use`, or for the nearest folder above it. |
+| 5. The only one | Exactly one workspace is recorded on this machine. |
+| 6. Ask | A terminal asks (a number or a name, then whether to remember it for this folder); with no terminal, aik prints every workspace (team, folder, engine version), the exact `--ws <name>` and `aik use <name>` to use, and exits 1. A skill shows one question card with a "remember for this folder" choice, and on that choice runs `aik use`. |
+
+Whenever the workspace was not simply the one the current folder is in, aik prints `Using workspace: <name> (<Team>)`: to standard error in the terminal, so piped output stays clean. A workspace folder that no longer exists is ignored by steps 3 to 5.
+
+`--ws <name>` is aik's own flag: it is removed before the workspace's script runs, and everything else (arguments, standard input, the working directory, the exit status) passes through unchanged. After a bare `--` the words belong to the script, even `--ws`. A script's own `--workspace <dir>` is accepted when it names the workspace that was chosen, and refused otherwise.
+
+| Command | What it does |
+|---|---|
+| `aik use <name> [--folder <dir>]` | Saves a default workspace for the folder (and everything below it) in `<aik home>/defaults.json`, next to `workspaces.json`: machine-local, mode 0600, never in a repository. |
+| `aik use` | Shows the default that applies to the current folder, and the folder it was saved for. |
+| `aik use --clear [--folder <dir>]` | Removes the default saved for exactly that folder; if the one that applies comes from an ancestor, says where to clear it. |
+| `aik list` | Marks the workspace that is the default for the current folder. |
+| `aik resolve [--ws <name>] [--from <file or folder>] [--verb <verb>] [--json]` | Read-only. Reports the workspace that would be used and how it was chosen. With `--verb` it also reports which skill file to follow (`.aik/skills/<verb>/SKILL.md`, or the pre-0.10.0 `.cursor/skills/aik-<verb>/SKILL.md` with an upgrade notice, or none). Exit status: 0 chosen, 3 a choice is needed (`candidates`), 4 the name is unknown or ambiguous, 5 no workspace is known, 1 error. The skills read the JSON. |
+
+The three commands that need a person at a terminal (`aik review`, `aik findings decide`, `aik work approve`) are reached the same way and still refuse without one.
+
 ## Upgrade a workspace to a newer engine
 
 The workspace records the engine version it came from (`engine_version` in `aik.config.yaml`) and carries a copy of the engine's skills, scripts and templates, so it works with nothing else installed. To take a new engine release:
@@ -46,7 +73,7 @@ aik upgrade ../my-team-aik          # apply, then review `git diff` and open a p
 
 If you manage an engine clone yourself instead of installing with `install.sh`: `git fetch --tags && git checkout vX.Y.Z` in it, then `bin/aik upgrade <workspace>`. The engine is whichever checkout contains the `aik` you run.
 
-`upgrade` replaces **only engine-managed files** (listed in the workspace's `.aik/engine.lock.json`, and only under `AGENTS.md`, `WORKING-AGREEMENT.md`, `.cursor/skills/aik-*`, `templates/`, `scripts/`, `.aik/adapters|publishers|schema|docs/`), runs any schema migration, and restamps the version. It never touches `kb/` (apart from the placeholder refresh below), `sources/`, `roles/`, `work/`, `findings/`, `ownership/`, `publish/` (a team's own site templates and Confluence record), `CHANGELOG.md`, workflows or the team's values in `aik.config.yaml`.
+`upgrade` replaces **only engine-managed files** (listed in the workspace's `.aik/engine.lock.json`, and only under `AGENTS.md`, `WORKING-AGREEMENT.md`, `.aik/skills/`, `templates/`, `scripts/`, `.aik/adapters|publishers|schema|docs/`), runs any schema migration, and restamps the version. It never touches `kb/` (apart from the placeholder refresh below), `sources/`, `roles/`, `work/`, `findings/`, `ownership/`, `publish/` (a team's own site templates and Confluence record), `CHANGELOG.md`, workflows or the team's values in `aik.config.yaml`.
 
 **Placeholder pages are refreshed too, but only when they are provably untouched.** A `kb/` page is replaced with the new template version only if the template ships a page at that path, the workspace page still says `status: placeholder`, and its text is byte-for-byte (line endings aside) a placeholder this engine or an earlier release shipped (init records the hashes in the lock; the engine also knows the v0.1.0 and v0.2.0 ones). Anything else is left alone, and `upgrade` says which pages it left. A page a team has written in is never replaced. If someone edited an engine-managed file by hand, the edit is saved under `.aik/backup/` before it is replaced. **An unedited `README.md` is refreshed the same way** (it must be exactly what an engine release wrote, or match an earlier release's template everywhere but its name, team, version and date); an edited one is the team's and is left alone. More in [docs/upgrading.md](docs/upgrading.md).
 
@@ -55,13 +82,14 @@ If you manage an engine clone yourself instead of installing with `install.sh`: 
 ```text
 README.md  CHANGELOG.md  package.json   no dependencies; "type": "module"
 install.sh                 the one-time installer (fetched at a release tag and piped to bash); docs/install.md says what it does
-bin/aik                  CLI: init | upgrade | doctor | list | add | self-update, plus workspace verbs (status, ingest, sync, stale, lint, index, banners, cite, findings, work, review, publish, explore, adapters, own, run)
-src/                       the CLI's implementation (init, upgrade, self-update, running a workspace's scripts, the per-machine home, README refresh, managed-file mapping)
-global/skills/aik/       the one global Cursor skill (/aik), installed into ~/.cursor/skills by install.sh; not copied into workspaces
+bin/aik                  CLI: init | upgrade | doctor | list | add | use | resolve | self-update, plus workspace verbs (status, ingest, sync, stale, lint, index, banners, cite, findings, work, review, publish, explore, adapters, own, run)
+src/                       the CLI's implementation (init, upgrade, self-update, running a workspace's scripts, choosing a workspace (resolve.mjs), the per-machine home, the global skills (globalskills.mjs), README refresh, managed-file mapping)
+global/skills/aik/       the front-door and router skill (/aik), installed into ~/.cursor/skills by install.sh and self-update; not copied into workspaces
+global/router.template.md  the one template the eleven /aik-<verb> router skills are generated from (with each real skill's description), installed the same way
 engine/                    copied into every workspace by init/upgrade
   AGENTS.md                always-on agent rules: trust order, grounding rules, page style
   WORKING-AGREEMENT.md     one page: stages, tiers, budgets, who decides what (role-neutral)
-  skills/                  aik-onboard, aik-ask, aik-explore, aik-ingest, aik-refresh, aik-verify, aik-shape, aik-brief, aik-check, aik-reconcile, aik-own
+  skills/                  shipped into each workspace as .aik/skills/<verb>/: aik-onboard, aik-ask, aik-explore, aik-ingest, aik-refresh, aik-verify, aik-shape, aik-brief, aik-check, aik-reconcile, aik-own
   adapters/                one doc per input type (the scripts are in scripts/adapters/)
   publishers/              the publishers' contract and docs, the default site template, an example Pages workflow
   templates/               page, flow, component, decision, and work/ (one per artifact kind)
@@ -77,6 +105,8 @@ docs/                      task guides (sources, refresh, publishing, status, wo
 The schemas live under `engine/schema/` (not at the repository top) because a workspace's scripts need them to run offline, so they are shipped into the workspace like everything else under `engine/`.
 
 ### The skills
+
+Each skill is a set of instructions (`SKILL.md`, some with companion files). The text lives in the workspace at `.aik/skills/<verb>/`, pinned to the workspace's engine version, and is engine-managed. Cursor does not scan `.aik/`, so the commands it shows are the machine-wide routers (`~/.cursor/skills/aik-<verb>/SKILL.md`, one per verb, generated from `global/router.template.md`), which resolve the workspace and read that file. Two skills with the same folder name hide each other in Cursor's `/` list, which is why a workspace must not keep a nested `.cursor/skills/aik-<verb>/`. An agent without the routers (a cloud or remote agent, a teammate without aik) reads the verb's file through the table in the workspace's `AGENTS.md`.
 
 | Skill | Who | What it does |
 |---|---|---|
@@ -94,7 +124,7 @@ The schemas live under `engine/schema/` (not at the repository top) because a wo
 
 ### The scripts
 
-`aik <verb>` runs the matching script of the workspace you are in (its own pinned copy, never the installed engine's), from any folder inside it: arguments, standard input and exit status pass through unchanged, and the scripts that need a person at a terminal still check for one. `node scripts/<script>.mjs` does the same without the `aik` command. The verb is the script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `aik run <script>` reaches the rest.
+`aik <verb>` runs the matching script of the workspace it acts on ([how it is chosen](#choosing-a-workspace); its own pinned copy, never the installed engine's), from any folder: arguments, standard input and exit status pass through unchanged, and the scripts that need a person at a terminal still check for one. `node scripts/<script>.mjs` does the same without the `aik` command. The verb is the script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `aik run <script>` reaches the rest.
 
 | Script | What it does |
 |---|---|

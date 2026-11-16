@@ -102,6 +102,7 @@ test('--dry-run says what it would do and changes nothing', () => {
   const r = install({ ...env, AIK_REPO_URL: makeRemote().url, PATH: minimalPath(path.join(h, '.local', 'bin')) }, ['--dry-run']);
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, /This will, and nothing else/);
+  assert.match(r.out, /one Cursor command per verb .*\/aik-<verb>\/SKILL\.md/);
   assert.match(r.out, /already on your PATH, so no shell startup file is edited\. Nothing uses sudo/);
   assert.equal(fs.readdirSync(h).length, 0, 'the home directory is untouched');
 });
@@ -115,6 +116,12 @@ test('install: engine, command link and Cursor skill; the command works; with no
   assert.ok(fs.lstatSync(path.join(h, '.local/bin/aik')).isSymbolicLink());
   assert.equal(fs.readlinkSync(path.join(h, '.local/bin/aik')), path.join(h, '.aik/engine/bin/aik'));
   assert.match(fs.readFileSync(path.join(h, '.cursor/skills/aik/SKILL.md'), 'utf8'), /aik-global-skill/);
+  // one thin router per verb next to it, so /aik-<verb> works from any folder
+  const verbs = fs.readdirSync(path.join(ROOT, 'engine/skills')).map((n) => n.replace(/^aik-/, '')).sort();
+  assert.equal(verbs.length, 11);
+  for (const v of verbs) assert.match(fs.readFileSync(path.join(h, `.cursor/skills/aik-${v}/SKILL.md`), 'utf8'), new RegExp(`^---\\nname: aik-${v}\\n[\\s\\S]*aik-global-skill`), v);
+  assert.deepEqual(fs.readdirSync(path.join(h, '.cursor/skills')).sort(), ['aik', ...verbs.map((v) => `aik-${v}`)].sort());
+  assert.match(r.out, /Cursor commands: 11 \/aik-<verb> commands/);
   assert.equal(run(h, ['--version']).stdout.trim(), PKG.version);
   const rc = path.join(h, process.platform === 'darwin' ? '.bash_profile' : '.bashrc');
   const text = fs.readFileSync(rc, 'utf8');
@@ -422,6 +429,61 @@ test('self-update leaves a skill folder that is not ours alone', () => {
   assert.equal(fs.readFileSync(path.join(h, '.cursor/skills/aik/SKILL.md'), 'utf8'), 'someone else\n');
 });
 
+test('the installer leaves a /aik-<verb> folder that is not ours alone and says so; the rest is installed', () => {
+  const { h, env } = home();
+  write(path.join(h, '.cursor/skills/aik-ask/SKILL.md'), '---\nname: aik-ask\n---\nsomeone else\'s\n');
+  write(path.join(h, '.cursor/skills/my-skill/SKILL.md'), 'unrelated\n');
+  const r = install({ ...env, AIK_REPO_URL: makeRemote().url });
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /note: .*aik-ask exists and is not an aik skill, so it was left alone \(\/aik-ask will not be available\)/);
+  assert.equal(fs.readFileSync(path.join(h, '.cursor/skills/aik-ask/SKILL.md'), 'utf8'), '---\nname: aik-ask\n---\nsomeone else\'s\n');
+  assert.equal(fs.readFileSync(path.join(h, '.cursor/skills/my-skill/SKILL.md'), 'utf8'), 'unrelated\n');
+  assert.ok(fs.existsSync(path.join(h, '.cursor/skills/aik-onboard/SKILL.md')));
+  assert.match(r.out, /Cursor commands: 10 \/aik-<verb> commands/);
+});
+
+test('self-update installs and refreshes the twelve global skills, removes only its own, and a second run restores routers a machine from an older engine never got', () => {
+  const { h, env } = home();
+  const remote = makeRemote();
+  assert.equal(install({ ...env, AIK_REPO_URL: remote.url }).status, 0);
+  const dir = path.join(h, '.cursor/skills');
+  const own = fs.readdirSync(dir).sort();
+  assert.equal(own.length, 12);
+  // an older machine: no routers yet, a router of ours for a verb that no longer exists, and other people's folders
+  for (const n of own.filter((x) => x !== 'aik')) fs.rmSync(path.join(dir, n), { recursive: true });
+  write(path.join(dir, 'aik-ghost/SKILL.md'), '<!-- aik-global-skill: installed by aik -->\nold router\n');
+  write(path.join(dir, 'aik-notours/SKILL.md'), 'someone else\n');
+  write(path.join(dir, 'my-skill/SKILL.md'), 'unrelated\n');
+  let r = run(h, ['self-update', '--check']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!fs.existsSync(path.join(dir, 'aik-ask')), '--check writes nothing');
+  r = run(h, ['self-update']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /already at/);
+  assert.match(r.stdout, /Cursor commands \(\/aik and \/aik-<verb>, from any folder\): installed: \/aik-ask .*removed: \/aik-ghost; 1 already current/);
+  assert.deepEqual(fs.readdirSync(dir).sort(), [...own, 'aik-notours', 'my-skill'].sort());
+  assert.equal(fs.readFileSync(path.join(dir, 'aik-notours/SKILL.md'), 'utf8'), 'someone else\n');
+  assert.equal(fs.readFileSync(path.join(dir, 'my-skill/SKILL.md'), 'utf8'), 'unrelated\n');
+  // a later release refreshes a router whose template changed
+  const tpl = path.join(remote.dir, 'global/router.template.md');
+  write(tpl, fs.readFileSync(tpl, 'utf8') + '\nA line from a later release.\n');
+  const pj = JSON.parse(fs.readFileSync(path.join(remote.dir, 'package.json'), 'utf8'));
+  pj.version = '9.9.9';
+  fs.writeFileSync(path.join(remote.dir, 'package.json'), JSON.stringify(pj, null, 2) + '\n');
+  gitc(remote.dir, 'commit', '-q', '-am', 'later');
+  tagAtHead(remote.dir, 'v9.9.9');
+  r = run(h, ['self-update']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /updated: \/aik-ask/);
+  assert.match(fs.readFileSync(path.join(dir, 'aik-verify/SKILL.md'), 'utf8'), /A line from a later release/);
+  // doctor on the installed engine reports them present
+  const wsDir = path.join(h, 'fjord-aik');
+  assert.equal(run(h, ['init', 'fjord-aik', wsDir, '--team', 'Fjord']).status, 0);
+  assert.match(run(h, ['doctor', wsDir, '--skip-tools']).stdout, /ok {4}the global Cursor commands are installed \(\/aik and 11 \/aik-<verb> routers\)/);
+  fs.rmSync(path.join(dir, 'aik-own'), { recursive: true });
+  assert.match(run(h, ['doctor', wsDir, '--skip-tools']).stdout, /warn {2}the global Cursor commands are not installed for: \/aik-own\. Run `aik self-update`/);
+});
+
 test('aik list and add: only what init or add recorded; a moved folder is reported, not dropped; add rejects non-workspaces', () => {
   const ah = tmp('ah-');
   const env = { AIK_HOME: ah };
@@ -457,7 +519,7 @@ test('the global /aik skill is valid, owned by a marker, and only uses commands 
   assert.match(text, /aik-global-skill/);
   assert.ok(!/\bsudo\b/.test(text));
   const cmds = new Set([...text.matchAll(/`aik ([a-z][a-z-]*)/g)].map((m) => m[1]));
-  const known = new Set(['init', 'add', 'list', 'upgrade', 'self-update', 'doctor', 'status']);
+  const known = new Set(['init', 'add', 'list', 'upgrade', 'self-update', 'doctor', 'status', 'resolve', 'use']);
   for (const c of cmds) assert.ok(known.has(c), `the skill mentions \`aik ${c}\`, which is not a command`);
   // it must not shadow or duplicate a workspace skill
   assert.ok(!fs.existsSync(path.join(ROOT, 'engine/skills/aik')));

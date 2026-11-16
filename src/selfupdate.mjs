@@ -1,10 +1,12 @@
 // aik self-update: move the installed engine (a git checkout in $AIK_HOME/engine) to a release tag.
-// It touches only that checkout and the global /aik skill. It never touches a workspace: that is `aik upgrade`.
+// It touches only that checkout and the machine-wide Cursor skills (/aik and one /aik-<verb> router per verb, only the
+// folders it owns). It never touches a workspace: that is `aik upgrade`.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ENGINE_ROOT, engineInfo, compareVersions } from './managed.mjs';
-import { aikHome, installGlobalSkill, describeWorkspaces } from './home.mjs';
+import { aikHome, describeWorkspaces } from './home.mjs';
+import { installGlobalSkills, summarizeRows } from './globalskills.mjs';
 import { diagnosePath, describeProblem, repairPath } from './pathsetup.mjs';
 
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
@@ -32,6 +34,13 @@ function fetchTags(root) {
     r = r2;
   }
   throw new Error(`Could not fetch releases from the engine's remote:\n  ${scrub(r.stderr).trim().split('\n').join('\n  ')}\nIf the engine repository is private, log in with \`gh auth login\` and try again.`);
+}
+
+/** Install or refresh the machine-wide Cursor skills from the engine at `root`, and say what happened. */
+function refreshGlobalSkills(root, log) {
+  const { line, notes } = summarizeRows(installGlobalSkills({ engineRoot: root }));
+  for (const n of notes) log(`note: ~/.cursor/skills/${n}.`);
+  log(`Cursor commands (/aik and /aik-<verb>, from any folder): ${line}.`);
 }
 
 /** Move the engine, then make sure the command can be found: report with --check, repair otherwise. */
@@ -73,7 +82,12 @@ function updateEngine({ to, check = false, log = console.log, engineRoot = ENGIN
 
   const targetVersion = target.slice(1);
   const cmp = compareVersions(targetVersion, current);
-  if (cmp === 0) { log(`aik is already at ${current}.`); return { changed: false, from: current, to: current }; }
+  if (cmp === 0) {
+    log(`aik is already at ${current}.`);
+    // Idempotent, and it is how a machine that came from an engine without the per-verb commands gets them: run self-update once more.
+    if (!check) refreshGlobalSkills(root, log);
+    return { changed: false, from: current, to: current };
+  }
   if (cmp < 0 && !to) { log(`aik is at ${current}, which is newer than the latest release (${target}); nothing to do.`); return { changed: false, from: current, to: current }; }
   if (check) { log(`aik ${current} is installed; ${target} is available. Run \`aik self-update\` to move to it.`); return { changed: false, from: current, to: targetVersion, available: true }; }
   if (cmp < 0) log(`note: ${target} is older than the installed ${current}. A workspace already upgraded past ${targetVersion} will refuse to use it.`);
@@ -84,9 +98,7 @@ function updateEngine({ to, check = false, log = console.log, engineRoot = ENGIN
   if (now !== targetVersion) log(`warning: the ${target} checkout reports version ${now}`);
   log(`aik ${current} -> ${now}`);
 
-  const skill = installGlobalSkill(root);
-  if (skill === 'foreign') log('note: ~/.cursor/skills/aik exists and is not the aik skill, so it was left alone (/aik will not be available).');
-  else if (skill !== 'unchanged') log(`The /aik Cursor skill was ${skill}.`);
+  refreshGlobalSkills(root, log);
 
   let behind = [];
   try { behind = describeWorkspaces(home).filter((w) => w.state === 'ok' && compareVersions(w.pinned, now) < 0); } catch { /* the record is optional */ }

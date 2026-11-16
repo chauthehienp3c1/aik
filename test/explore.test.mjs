@@ -33,7 +33,7 @@ test('explore is a verb, listed in help in the catch-up group, and the workspace
   const help = aik(['help']).stdout;
   assert.match(help, /CATCH UP[\s\S]*\/aik-explore[\s\S]*KEEP CURRENT/);
   const ws = initWs();
-  for (const f of ['scripts/explore.mjs', 'scripts/lib/explore-state.mjs', '.cursor/skills/aik-explore/SKILL.md']) assert.ok(fs.existsSync(path.join(ws, f)), f);
+  for (const f of ['scripts/explore.mjs', 'scripts/lib/explore-state.mjs', '.aik/skills/explore/SKILL.md']) assert.ok(fs.existsSync(path.join(ws, f)), f);
   assert.match(ok(exp(ws, 'status')), /no role recorded yet, guided[\s\S]*No agenda yet\./);
   assert.match(ok(exp(ws, '--help')), /node scripts\/explore\.mjs|aik explore/);
   refused(exp(ws, 'nonsense'), /unknown command/);
@@ -297,9 +297,9 @@ test('without git (init --no-git) there is nothing to commit and nothing to guar
 test('upgrading a 0.6.1 workspace delivers the skill and script, leaves everything the team owns alone, and changes no schema', async () => {
   const ws = initWs();
   // make it look like a workspace from before 0.7.0: none of the new engine files, none in the lock, no gitignore line
-  const gone = ['.cursor/skills/aik-explore/SKILL.md', 'scripts/explore.mjs', 'scripts/lib/explore-state.mjs'];
+  const gone = ['.aik/skills/explore/SKILL.md', 'scripts/explore.mjs', 'scripts/lib/explore-state.mjs'];
   for (const f of gone) fs.rmSync(path.join(ws, f));
-  fs.rmdirSync(path.join(ws, '.cursor/skills/aik-explore'));
+  fs.rmdirSync(path.join(ws, '.aik/skills/explore'));
   const lock = lockOf(ws);
   for (const f of gone) delete lock.files[f];
   fs.writeFileSync(path.join(ws, '.aik/engine.lock.json'), JSON.stringify(lock, null, 2) + '\n');
@@ -327,7 +327,7 @@ test('upgrading a 0.6.1 workspace delivers the skill and script, leaves everythi
   assert.match(logs.join('\n'), /schema 3 -> 3/);
   assert.deepEqual(r.plan.add.sort(), [...gone].sort());
   for (const f of gone) assert.ok(fs.existsSync(path.join(ws, f)), f);
-  assert.ok(Object.keys(lockOf(ws).files).includes('.cursor/skills/aik-explore/SKILL.md'));
+  assert.ok(Object.keys(lockOf(ws).files).includes('.aik/skills/explore/SKILL.md'));
   // (the one thing every upgrade does to a page is refresh its generated review banner; the team's words are untouched)
   const unbannered = (s) => s.replace(/<!-- aik:status[\s\S]*?<!-- \/aik:status -->\n\n?/, '');
   for (const [f, text] of Object.entries(team)) assert.equal(unbannered(readFile(path.join(ws, f))), unbannered(text), `${f} is the team's and was not touched`);

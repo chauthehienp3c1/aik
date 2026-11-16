@@ -6,7 +6,7 @@ Everyday commands, how the checks work, what is where. The steps for the main ta
 
 | I want to... | Do this |
 |---|---|
-| Ask how something works | **`/aik-ask`** (or just ask in a Cursor chat in this folder). It answers only from the sources, with citations, says so when the sources do not contain the answer (and records the question), and writes what it learned back as a new or updated page. |
+| Ask how something works | **`/aik-ask`** (or just ask in a Cursor chat). It answers only from the sources, with citations, says so when the sources do not contain the answer (and records the question), and writes what it learned back as a new or updated page. |
 | Not know what to ask | **`/aik-explore`**. It plays a curious newcomer in your role, proposes about ten questions this system raises, and answers them one at a time from the sources, citing each. [explore.md](explore.md). |
 | Check a page independently | **`/aik-verify`**. A separate agent checks every statement and diagram element against the text it cites. The other skills run it before proposing changes. |
 | Add sources | [sources.md](sources.md): `aik ingest folder`, or **`/aik-ingest`** for one source. |
@@ -62,10 +62,11 @@ sources/normalized/        every input converted to Markdown plus metadata      
 sources/exports/           raw files; NOT in git (see below)
 CHANGELOG.md               what changed in this team's knowledge                           (yours)
 .github/workflows/         lint on PR, weekly freshness check                              (yours; edit freely)
-AGENTS.md  .cursor/skills/aik-*  templates/  scripts/  .aik/      ENGINE-MANAGED: replaced by `aik upgrade`; do not edit
+.aik/skills/<verb>/        the instructions of each /aik-<verb> command (SKILL.md and companions)  (ENGINE-MANAGED)
+AGENTS.md  templates/  scripts/  .aik/      ENGINE-MANAGED: replaced by `aik upgrade`; do not edit
 ```
 
-**Engine-managed files** are exactly those listed in `.aik/engine.lock.json`. If you edit one by hand, `aik upgrade` saves your version under `.aik/backup/` (git-ignored) and replaces it. Team-specific agent guidance goes in `.cursor/rules/` (not managed). The engine version this workspace is on is `engine_version` in `aik.config.yaml`. To move to a newer one, someone with the `aik` command (install it once per machine, see [aik](https://github.com/chauthehienp3c1/aik)) runs `aik self-update`, then `aik upgrade .` in this folder, and sends the diff as a pull request.
+**Engine-managed files** are exactly those listed in `.aik/engine.lock.json`. If you edit one by hand, `aik upgrade` saves your version under `.aik/backup/` (git-ignored) and replaces it. Team-specific agent guidance goes in `.cursor/rules/` (not managed). Do not keep an aik skill in `.cursor/skills/`: Cursor lists neither of two skills that share a folder name, so a nested `aik-onboard` would hide the machine-wide `/aik-onboard`. (Your own skills there, with other names, are fine.) The engine version this workspace is on is `engine_version` in `aik.config.yaml`. To move to a newer one, someone with the `aik` command (install it once per machine, see [aik](https://github.com/chauthehienp3c1/aik)) runs `aik self-update`, then `aik upgrade .` in this folder, and sends the diff as a pull request.
 
 ## Privacy and isolation
 
@@ -76,7 +77,7 @@ AGENTS.md  .cursor/skills/aik-*  templates/  scripts/  .aik/      ENGINE-MANAGED
 
 ## Commands
 
-Run `aik <verb>` from the workspace or any folder inside it. It runs this workspace's own script, so what it does matches the engine version the workspace is on. On a machine without the `aik` command, run the script directly: `node scripts/<script>.mjs`. Most verbs share their script's name; the others are `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`). `aik run <script> [arguments]` runs any other script in `scripts/`.
+Run `aik <verb>` from the workspace, from any folder inside it, or from anywhere else on the machine (see "From another folder" below). It runs the chosen workspace's own script, so what it does matches the engine version that workspace is on. On a machine without the `aik` command, run the script directly: `node scripts/<script>.mjs`. Most verbs share their script's name; the others are `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`). `aik run <script> [arguments]` runs any other script in `scripts/`.
 
 | Command | What it does |
 |---|---|
@@ -96,5 +97,23 @@ Run `aik <verb>` from the workspace or any folder inside it. It runs this worksp
 | `aik review <page>` | A person records that they reviewed a page (interactive terminal only) |
 | `aik findings list\|new\|decide\|index` | Mismatches between two layers. `decide` is for a person at a terminal |
 | `aik work new\|list\|approve` | Work artifacts. `approve` is for the owner at a terminal |
+| `aik use [<name>\|--clear]` | Saves, shows or removes the default workspace for the current folder and everything below it (kept in `~/.aik`, never in a repository) |
+| `aik resolve [--json]` | Shows which workspace would be used from here, and how it was chosen. Changes nothing |
 
 Each verb takes `--help`, which the script answers. There are no dependencies to install: scripts use only Node's standard library. Commands that need a person at a terminal (`review`, `findings decide`, `work approve`) refuse when run any other way, with or without `aik`.
+
+## From another folder
+
+Most people open a folder that holds many repositories, or use the Cursor Agents Window, and this workspace is one of them. You do not have to open it. In Cursor chat, type `/aik-<verb>` anywhere: the machine-wide command finds the workspace, says `Using workspace: ...` when it is not simply the folder you are in, and follows `.aik/skills/<verb>/SKILL.md` here, with this folder as the working directory. In a terminal, `aik <verb>` does the same.
+
+The workspace is chosen in this order, stopping at the first step that gives exactly one:
+
+1. **Named:** `--ws <name>` or `AIK_WORKSPACE=<name>` in a terminal; `@pebble`, `@pebble-aik` or `pebble:` first in a chat command. A name is the workspace's name, that name without `-aik`, or its team, in any case. An unknown or ambiguous name is an error that lists the choices.
+2. **Where you are:** the folder (or the file you have open) is inside a workspace.
+3. **Under this folder:** exactly one workspace known to `aik list` is below it.
+4. **Your default:** the one saved with `aik use <name>` for this folder or a folder above it.
+5. **The only one** known on this machine.
+
+If none of these gives one, Cursor shows a question card listing the workspaces (team, folder, engine version) and offers to remember the pick for the folder; a terminal asks, or, with no terminal, lists them with the exact `--ws` and `aik use` to type and exits with status 1. A workspace you have cloned is known to aik after `aik add <folder>`.
+
+Remote and cloud agents do not receive machine-wide skills. There, an agent reads `AGENTS.md`, which lists each verb with its file under `.aik/skills/`, and follows that file with this workspace as the working directory. A teammate without aik installed can do the same.

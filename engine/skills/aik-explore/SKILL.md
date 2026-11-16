@@ -45,7 +45,7 @@ The team's original complaint was documentation produced faster than anyone can 
 
 ## Step 1: Gather what is worth asking about
 
-Run `node scripts/explore.mjs candidates`. It lists, from files and without judgement, five kinds of material. Read the person's section of `aik-onboard/role-guides.md` and `kb/orientation.md` too, and open the sources behind anything you are considering. Why each kind is a good place for questions to come from:
+Run `node scripts/explore.mjs candidates`. It lists, from files and without judgement, five kinds of material. Read the person's section of `.aik/skills/onboard/role-guides.md` and `kb/orientation.md` too, and open the sources behind anything you are considering. Why each kind is a good place for questions to come from:
 
 1. **Open findings**, where documents and code disagree. A newcomer who believes the document is wrong, and will say so in a meeting. The honest question is "which should I believe?", and its honest answer is "nobody has decided; here is what each side says".
 2. **Pages the role needs that are only placeholders** (the guide's chunks with their page state). Nothing is written down yet, so the sources either answer it (and a page follows) or do not (and the gap becomes known).

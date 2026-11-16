@@ -14,7 +14,7 @@ function initWs(name = 'team-x') {
 test('init creates a workspace that passes doctor, build-index --check and lint', () => {
   const { dir, status, stdout } = initWs();
   assert.equal(status, 0, stdout);
-  for (const f of ['aik.config.yaml', 'AGENTS.md', '.cursor/skills/aik-onboard/SKILL.md', 'kb/index.md', 'sources/manifest.yaml', '.aik/engine.lock.json', '.gitignore', 'roles/developer.md']) {
+  for (const f of ['aik.config.yaml', 'AGENTS.md', '.aik/skills/onboard/SKILL.md', 'kb/index.md', 'sources/manifest.yaml', '.aik/engine.lock.json', '.gitignore', 'roles/developer.md']) {
     assert.ok(fs.existsSync(path.join(dir, f)), f);
   }
   assert.match(fs.readFileSync(path.join(dir, 'aik.config.yaml'), 'utf8'), new RegExp(`engine_version: "${JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version.replace(/\./g, '\\.')}"`));

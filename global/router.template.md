@@ -1,0 +1,59 @@
+---
+name: aik-{{verb}}
+{{description_line}}
+{{disable_line}}---
+<!-- aik-global-skill: installed by aik install.sh and refreshed by `aik self-update`. Do not edit; changes are overwritten. -->
+
+# aik {{verb}} (router)
+
+This skill is installed once per machine, so `/aik-{{verb}}` works from any folder. It only finds the team workspace; the instructions for `{{verb}}` are the workspace's own copy, pinned to that workspace's engine version. Do the steps in order. Do not work from memory of what `{{verb}}` does.
+
+## 1. Find the workspace
+
+The person's **input** is whatever they typed after `/aik-{{verb}}`. If it starts with a workspace name, that names the workspace and is not part of the request: `@pebble`, `@pebble-aik` or `pebble:` as the first word, or `--ws pebble` anywhere. Take that token out of the input.
+
+Run this in the terminal, from the folder this chat is open in:
+
+```bash
+aik resolve --json --verb {{verb}}
+```
+
+- Add `--ws <name>` only when the input named a workspace.
+- Add `--from <file>` with the path of a file the person has open or mentioned, if there is one: a workspace around that file wins over the folder.
+- If the `aik` command is not found, say that this terminal has not picked up the aik install (open a new terminal, or run the installer again), and stop.
+
+Read the JSON. `status` says what happened:
+
+| status | Do |
+|---|---|
+| `ok` | Go to step 2. |
+| `choose` | Step 1b. |
+| `unknown-name`, `ambiguous-name` | Show `message` (it lists the choices) and stop. Exception: when the name came from the `pebble:` form, it may just be a word of the request; then run again without `--ws` and treat the whole input as the request. |
+| `none` | Show `message` and stop. If the person has no workspace yet, they can type `/aik` to set one up. |
+
+### 1b. More than one workspace fits
+
+Show ONE question card (the `AskQuestion` tool; if you have none, ask the same in plain text) with two questions:
+
+1. Which workspace? One option per entry of `candidates`: `<name> (<team>), <path>, engine <engine_version>`. List those with `under_folder: true` first.
+2. Remember it for this folder? Options: `No, just this time (Recommended)` and `Yes, remember it for <folder>`.
+
+If they chose to remember, run `aik use <name> --folder <folder>` (use `folder` from the JSON). Then run the command of step 1 again with `--ws <name>`.
+
+## 2. Say which workspace
+
+When `using_line` is not null, make it the first line of your reply, exactly as given. If `legacy_nested_skills` is not empty, say once that the workspace still has old skill folders in `.cursor/skills/` that can hide these commands, and that `aik upgrade "<path>"` followed by a pull request fixes it. Do not run it.
+
+## 3. Follow the workspace's skill
+
+- `skill.file` is `null`: say `skill.message` and stop. Do nothing else.
+- Otherwise read the file `skill.file` and follow it exactly, as if it were this skill, with the input (without the workspace token) as what the person typed. If `skill.message` is not null, say it once first: the workspace is on an older layout, and following its copy is fine for now.
+- `workspace.path` is the working directory for every script and command (`cd <path> && node scripts/...`). Every relative path in the skill (`kb/`, `sources/`, `scripts/`, `.aik/`) is relative to the workspace. A link from the skill to a companion file next to it is relative to the skill's own folder.
+- When the skill hands over to another `/aik-<verb>`, read `<path>/.aik/skills/<verb>/SKILL.md` yourself and follow it the same way, in the same workspace. Do not resolve again.
+
+## Rules
+
+- One workspace per run. Never read or write a second workspace's knowledge base, and never mix two teams' material.
+- Write nothing outside the resolved workspace, except the one thing its `AGENTS.md` allows (an ownership note in a registered repository the person chose).
+- Never edit the workspace's engine files (`AGENTS.md`, `scripts/`, `templates/`, `.aik/skills/`, `.aik/docs/`).
+- Never run `aik upgrade` or `aik self-update` for the person: tell them the command.
