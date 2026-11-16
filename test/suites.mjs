@@ -1,7 +1,7 @@
 /**
  * Release gate (`npm test`) vs full suite (`npm run test:full`).
  * Gate: critical paths only, wall budget enforced by run-suite.mjs (default 180s).
- * Full: per-file wall budget (default 20s) unless allowlisted in test/slow-allowlist.json.
+ * Full: per-file wall budget (default 60s) unless allowlisted in test/slow-allowlist.json.
  */
 export const GATE_FILES = [
   'test/add-starter.test.mjs',

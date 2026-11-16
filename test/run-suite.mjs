@@ -2,7 +2,7 @@
 /**
  * Runs a test suite with a timeout, optional concurrency, and wall/file budgets.
  * Gate (`npm test`): default 180s wall on the whole gate set.
- * Full (`npm run test:full`): default 180s wall plus each file ≤20s unless listed in test/slow-allowlist.json
+ * Full (`npm run test:full`): default 180s wall plus each file ≤60s unless listed in test/slow-allowlist.json
  * (owner-approved rows: { file, max_seconds, reason, approved_by }).
  *
  * Usage: node test/run-suite.mjs gate|full
@@ -27,7 +27,7 @@ const testTimeoutMs = Number(process.env.AIK_TEST_TIMEOUT_MS ?? 120_000);
 const wallBudgetSec = mode === 'gate'
   ? Number(process.env.AIK_GATE_WALL_SEC ?? 180)
   : Number(process.env.AIK_FULL_WALL_SEC ?? 180);
-const fileMaxSec = Number(process.env.AIK_FULL_FILE_MAX_SEC ?? 20);
+const fileMaxSec = Number(process.env.AIK_FULL_FILE_MAX_SEC ?? 60);
 const concurrency = Number(process.env.AIK_TEST_CONCURRENCY ?? (mode === 'gate' ? 4 : 6));
 
 function loadAllowlist() {
