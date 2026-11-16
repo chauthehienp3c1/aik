@@ -14,6 +14,7 @@ import { workHash } from './lib/work.mjs';
 import { syncStatus } from './sync-status.mjs';
 import { writeIndex } from './build-index.mjs';
 import { cliUsage } from './lib/cli-hint.mjs';
+import { lockOrExit } from './lib/workspace-lock.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/verify-stamp.mjs <kb/page.md | work/ID/kind.md> --report <report.json> [--completeness] [--workspace <dir>]
 
@@ -76,6 +77,7 @@ function main() {
   if (!/^(kb\/.+|work\/[^/]+\/[^/]+)\.md$/.test(rel)) throw new Error('give a page under kb/ or an artifact under work/');
   if (args.values.completeness && !rel.startsWith('work/')) throw new Error('--completeness is for work artifacts');
   const reportFile = safeJoin(ws, path.relative(ws, path.resolve(ws, args.values.report)));
+  lockOrExit(ws, 'verify-stamp');
   const r = stampVerification(ws, rel, reportFile, { completeness: args.values.completeness });
   if (!r.ok) {
     if (r.problems.length) console.error(`Not stamped:\n  ${r.problems.join('\n  ')}`);

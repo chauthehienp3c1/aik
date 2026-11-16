@@ -10,6 +10,7 @@ import { resolveLifecycle } from './lib/lifecycle.mjs';
 import { listWork, isArtifact, leftOutFile } from './lib/work.mjs';
 import { computeLeftOut, renderLeftOut } from './lib/left-out.mjs';
 import { cliUsage } from './lib/cli-hint.mjs';
+import { lockOrExit } from './lib/workspace-lock.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/left-out.mjs <work/ID/kind.md> [--workspace <dir>] [--check]
 
@@ -34,6 +35,7 @@ function main() {
   if (!art || !isArtifact(art) || !art.data) throw new Error(`${rel} is not a readable work artifact`);
   const r = computeLeftOut(ws, art);
   if (r.problems.length) { console.error(`Cannot compute the left-out list for ${rel}:\n  ${r.problems.join('\n  ')}\nFix these first (node scripts/lint-work.mjs).`); process.exit(1); }
+  if (!args.values.check) lockOrExit(ws, 'left-out');
   const text = renderLeftOut(art, r);
   const file = path.join(ws, 'work', art.id, leftOutFile(art.file));
   const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;

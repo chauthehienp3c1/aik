@@ -15,6 +15,7 @@ import { syncStatus } from './sync-status.mjs';
 import { writeIndex } from './build-index.mjs';
 import { lintWorkspace } from './lint-kb.mjs';
 import { cliUsage } from './lib/cli-hint.mjs';
+import { lockOrExit } from './lib/workspace-lock.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/review.mjs <kb/page.md> [--by "Your Name"] [--workspace <dir>]
 
@@ -58,6 +59,7 @@ async function main() {
   const answer = await rl.question(`You are about to record that ${name} has read ${rel} and checked it against its sources.\nType the page title ("${data.title}") to confirm: `);
   rl.close();
   if (answer.trim() !== data.title) { console.error('Title did not match; nothing recorded.'); process.exit(1); }
+  lockOrExit(ws, 'review'); // after the person confirmed
   recordReview(ws, rel, name);
   console.log(`Recorded: ${rel} reviewed by ${name} on ${today()}. Commit the change as part of your pull request.`);
 }

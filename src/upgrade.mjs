@@ -15,6 +15,7 @@ import { ENGINE_ROOT, engineInfo, managedFileMap, managedHashes, compareVersions
 import { planPlaceholderRefresh, applyPlaceholderRefresh, recordPlaceholders } from './placeholders.mjs';
 import { planReadmeRefresh, applyReadmeRefresh, recordRendered } from './readme.mjs';
 import { CONNECTORS } from '../engine/scripts/lib/connectors.mjs';
+import { lockWorkspace } from '../engine/scripts/lib/workspace-lock.mjs';
 
 function stamp() {
   return new Date().toISOString().replace(/[:.]/g, '-');
@@ -104,41 +105,47 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
   }
   if (changes === 0) { log('Nothing to do.'); return { changes, plan, placeholders, applied: false }; }
 
-  const backupDir = path.join(ws, '.aik', 'backup', stamp());
-  for (const rel of new Set(plan.edited)) {
-    const dest = safeJoin(backupDir, rel);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(safeJoin(ws, rel), dest);
+  // one writer at a time: taken only now, so the lock file does not show up as an uncommitted change in the checks above; .git is not touched
+  const release = lockWorkspace(ws, 'upgrade', { ignore: false });
+  try {
+    const backupDir = path.join(ws, '.aik', 'backup', stamp());
+    for (const rel of new Set(plan.edited)) {
+      const dest = safeJoin(backupDir, rel);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(safeJoin(ws, rel), dest);
+    }
+    for (const rel of [...plan.add, ...plan.update]) {
+      const dest = safeJoin(ws, rel);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(next.get(rel), dest);
+    }
+    for (const rel of plan.remove) {
+      const abs = safeJoin(ws, rel);
+      fs.rmSync(abs);
+      let dir = path.dirname(abs);
+      while (dir !== ws && fs.readdirSync(dir).length === 0 && isManagedPath(path.relative(ws, dir) + '/')) { fs.rmdirSync(dir); dir = path.dirname(dir); }
+    }
+    applyPlaceholderRefresh(ws, engineRoot, placeholders.refresh);
+    applyReadmeRefresh(ws, readme);
+    const actions = [];
+    for (const m of migrations) {
+      const mod = await import(pathToFileURL(m).href);
+      actions.push(...(await mod.migrate({ workspace: ws })));
+    }
+    let cfgText = fs.readFileSync(cfgFile, 'utf8');
+    cfgText = setTopLevelScalar(cfgText, 'engine_version', info.version);
+    cfgText = setTopLevelScalar(cfgText, 'schema_version', info.schemaVersion);
+    fs.writeFileSync(cfgFile, cfgText);
+    const files = Object.fromEntries([...nextHashes.entries()].sort(([a], [b]) => a.localeCompare(b)));
+    writeFileEnsured(safeJoin(ws, LOCK_PATH), JSON.stringify({ engine_version: info.version, schema_version: info.schemaVersion, files, placeholders: recordPlaceholders(ws, engineRoot), rendered: recordRendered(ws, engineRoot, cfg) }, null, 2) + '\n');
+    for (const script of ['sync-status.mjs', 'build-index.mjs']) {
+      if (fs.existsSync(path.join(ws, 'scripts', script))) execFileSync(process.execPath, [path.join(ws, 'scripts', script), '--workspace', ws], { stdio: 'pipe' });
+    }
+    for (const a of actions) log(`  migration: ${a}`);
+    log(`Upgraded to ${info.version}. The changed files are uncommitted: review them with \`git diff\` and commit them when convenient (git was not touched).`);
+    if (plan.edited.length) log(`Hand-edited engine files were saved under ${path.relative(ws, backupDir)}/ (git-ignored).`);
+    return { changes, plan, placeholders, applied: true };
+  } finally {
+    release();
   }
-  for (const rel of [...plan.add, ...plan.update]) {
-    const dest = safeJoin(ws, rel);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(next.get(rel), dest);
-  }
-  for (const rel of plan.remove) {
-    const abs = safeJoin(ws, rel);
-    fs.rmSync(abs);
-    let dir = path.dirname(abs);
-    while (dir !== ws && fs.readdirSync(dir).length === 0 && isManagedPath(path.relative(ws, dir) + '/')) { fs.rmdirSync(dir); dir = path.dirname(dir); }
-  }
-  applyPlaceholderRefresh(ws, engineRoot, placeholders.refresh);
-  applyReadmeRefresh(ws, readme);
-  const actions = [];
-  for (const m of migrations) {
-    const mod = await import(pathToFileURL(m).href);
-    actions.push(...(await mod.migrate({ workspace: ws })));
-  }
-  let cfgText = fs.readFileSync(cfgFile, 'utf8');
-  cfgText = setTopLevelScalar(cfgText, 'engine_version', info.version);
-  cfgText = setTopLevelScalar(cfgText, 'schema_version', info.schemaVersion);
-  fs.writeFileSync(cfgFile, cfgText);
-  const files = Object.fromEntries([...nextHashes.entries()].sort(([a], [b]) => a.localeCompare(b)));
-  writeFileEnsured(safeJoin(ws, LOCK_PATH), JSON.stringify({ engine_version: info.version, schema_version: info.schemaVersion, files, placeholders: recordPlaceholders(ws, engineRoot), rendered: recordRendered(ws, engineRoot, cfg) }, null, 2) + '\n');
-  for (const script of ['sync-status.mjs', 'build-index.mjs']) {
-    if (fs.existsSync(path.join(ws, 'scripts', script))) execFileSync(process.execPath, [path.join(ws, 'scripts', script), '--workspace', ws], { stdio: 'pipe' });
-  }
-  for (const a of actions) log(`  migration: ${a}`);
-  log(`Upgraded to ${info.version}. The changed files are uncommitted: review them with \`git diff\` and commit them when convenient (git was not touched).`);
-  if (plan.edited.length) log(`Hand-edited engine files were saved under ${path.relative(ws, backupDir)}/ (git-ignored).`);
-  return { changes, plan, placeholders, applied: true };
 }

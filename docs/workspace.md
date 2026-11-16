@@ -103,6 +103,10 @@ Run `aik <verb>` from the workspace, from any folder inside it, or from anywhere
 
 Each verb takes `--help`, which the script answers. There are no dependencies to install: scripts use only Node's standard library. Commands that need a person at a terminal (`review`, `findings decide`, `work approve`) refuse when run any other way, with or without `aik`.
 
+## One writer at a time
+
+Two agents (or an agent and you) writing to one workspace at once overwrite each other's reliability marks and findings. So every script that writes (`ingest` including `mark`, `findings new|index`, `build-index`, `sync-status`, `sync-sources`, `explore role|mode|add|move|mark|reset`, `work new|approve`, `own place|record|sign|index`, `adapters set|remove`, `review`, `verify-stamp`, `left-out`, and `aik update`/`aik upgrade`) takes `.aik/write.lock` first (git-ignored; it holds the pid, host, start time and command) and removes it when it ends, including on an error or Ctrl-C. A second writer is refused with `another aik command is writing to this workspace`, naming the holder and how long ago it started, and exits 1 without changing anything: tell whoever is working here, then run it again. A lock whose process is gone (same machine), or that is older than six hours, is taken over with a one-line notice. Reading never takes it: `status`, `lint`, `doctor`, `cite`, `findings list`, `check-stale`, `ingest scan`, `aik resolve` and every `--check` form work while someone else writes. `publish` writes only generated copies and is not locked. If you are sure nothing is running, delete `.aik/write.lock`.
+
 ## From another folder
 
 Most people open a folder that holds many repositories, or use the Cursor Agents Window, and this workspace is one of them. You do not have to open it. In Cursor chat, type `/aik-<verb>` anywhere: the machine-wide command finds the workspace, says `Using workspace: ...` when it is not simply the folder you are in, and follows `.aik/skills/<verb>/SKILL.md` here, with this folder as the working directory. In a terminal, `aik <verb>` does the same.

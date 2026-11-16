@@ -7,6 +7,9 @@ sources/exports/*
 .aik/local.yaml
 .aik/backup/
 
+# Held while a script writes here, so two agents cannot write at once (aik removes it when done).
+.aik/write.lock
+
 # One person's MCP servers (aik adapters can add one, after a yes). Never committed: it can name credentials, and a teammate must say yes to their own.
 .cursor/mcp.json
 

@@ -25,6 +25,7 @@ The gate covers paths a release must not break:
 - Citations and lint core (`test/lint.test.mjs`, `test/grounding.test.mjs`)
 - Installer and `aik update` against a local git stand-in (`test/install.test.mjs`); `aik update` across several workspaces, its exit code, idempotence and no git use in a workspace (`test/update.test.mjs`, fixtures in `test/install-helpers.mjs`)
 - `aik ingest repo` with several repositories, by path and by `file://` URL of a local bare repository, ids, collisions, failures and exit status (`test/repo-ingest.test.mjs`; no real remote is ever cloned)
+- `github-pr --since` against a stand-in `gh`, the skills' rule about unregistered repositories, and the workspace write lock: refusal, release, stale takeover, read-only commands (`test/pr-since-lock.test.mjs`)
 - Choosing a workspace, `--ws`, `aik use`, `aik resolve` (`test/resolve.test.mjs`), the global Cursor skills and their one template (`test/global-skills.test.mjs`), and the `.aik/skills/` layout with the move from the old one on `aik upgrade` / `aik update` (`test/skill-layout.test.mjs`)
 - README contract (`test/readme.test.mjs`), global `/aik` skill shape (`test/skills.test.mjs`), workflow files (`test/workflows.test.mjs`), Mermaid lint rules (`test/mermaid.test.mjs`), starter template (`test/add-starter.test.mjs`)
 

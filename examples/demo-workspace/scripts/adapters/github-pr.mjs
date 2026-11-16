@@ -14,12 +14,13 @@ export async function ingest({ input, limit = '30', state = 'merged', since }) {
   const n = Number(limit);
   if (!Number.isInteger(n) || n < 1 || n > 200) throw new Error('--limit must be an integer from 1 to 200');
   if (!['merged', 'open', 'closed', 'all'].includes(state)) throw new Error('--state must be merged, open, closed or all');
-  if (since && !/^\d{4}-\d{2}-\d{2}$/.test(since)) throw new Error('--since must be YYYY-MM-DD');
+  if (since && (!/^\d{4}-\d{2}-\d{2}$/.test(since) || Number.isNaN(Date.parse(`${since}T00:00:00Z`)))) throw new Error('--since must be a real date, YYYY-MM-DD');
+  // --since is applied here, on each PR's updatedAt, and not by GitHub search (`gh pr list --search "updated:>="`): on the private
+  // repositories where this was seen, any search at all returned an empty list while the plain list returned the pull requests.
   const args = [
     'pr', 'list', '--repo', input, '--state', state, '--limit', String(n),
-    '--json', 'number,title,state,author,createdAt,mergedAt,url,labels,body,files,reviews,comments',
+    '--json', 'number,title,state,author,createdAt,updatedAt,mergedAt,url,labels,body,files,reviews,comments',
   ];
-  if (since) args.push('--search', `updated:>=${since}`);
   let out;
   try {
     out = run('gh', args, { timeout: 180000 });
@@ -27,7 +28,16 @@ export async function ingest({ input, limit = '30', state = 'merged', since }) {
     if (e.code === 'ENOENT') throw new Error('gh (GitHub CLI) is not installed: https://cli.github.com');
     throw e;
   }
-  const prs = JSON.parse(out);
+  const fetched = JSON.parse(out);
+  const from = since ? Date.parse(`${since}T00:00:00Z`) : null;
+  const prs = from === null ? fetched : fetched.filter((pr) => Date.parse(pr.updatedAt ?? pr.mergedAt ?? pr.createdAt) >= from);
+  const notes = [];
+  if (!fetched.length) notes.push(`gh listed no ${state === 'all' ? '' : `${state} `}pull requests for ${input}: check the owner/name, and that the account \`gh\` is logged in with can see the repository`);
+  else if (!prs.length) {
+    const newest = fetched.map((pr) => pr.updatedAt ?? pr.mergedAt ?? pr.createdAt).sort().pop().slice(0, 10);
+    notes.push(`NOTHING MATCHED: ${input} has ${fetched.length} ${state === 'all' ? '' : `${state} `}pull request(s), but none was updated on or after ${since} (the newest was updated ${newest}). This is the date filter, not a failed fetch: run again without --since, or with an earlier date`);
+  }
+  if (fetched.length === n) notes.push(`hit the --limit of ${n}; older PRs were not fetched${since ? ' (--since filters the ones that were)' : ''}`);
   const parts = [];
   for (const pr of prs) {
     const when = pr.mergedAt ? `merged ${pr.mergedAt.slice(0, 10)}` : `${pr.state.toLowerCase()}, opened ${pr.createdAt.slice(0, 10)}`;
@@ -43,10 +53,10 @@ export async function ingest({ input, limit = '30', state = 'merged', since }) {
     if (comments.length) parts.push('**Comments**\n\n' + comments.slice(0, 10).map((c) => `- ${c.author?.login ?? 'unknown'}: ${clip(c.body, 300).replace(/\n/g, ' ')}`).join('\n'));
     parts.push('');
   }
-  const markdown = parts.length ? parts.join('\n\n') : '_No pull requests matched._';
+  const markdown = parts.length ? parts.join('\n\n') : fetched.length ? `_No pull requests were updated on or after ${since}; ${fetched.length} fetched were older._` : '_No pull requests matched._';
   return {
     markdown,
-    metadata: { location: `github.com/${input}`, contentHash: sha256(markdown), count: prs.length, state, since: since ?? null },
-    notes: prs.length === n ? [`hit the --limit of ${n}; older PRs were not fetched`] : [],
+    metadata: { location: `github.com/${input}`, contentHash: sha256(markdown), count: prs.length, fetched: fetched.length, state, since: since ?? null },
+    notes,
   };
 }

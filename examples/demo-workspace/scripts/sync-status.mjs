@@ -13,6 +13,7 @@ import { listWork, isArtifact, workBanner } from './lib/work.mjs';
 import { ownershipPolicy, bannerInput } from './lib/own.mjs';
 import { bannerText, withBanner } from './lib/status.mjs';
 import { hint, cliUsage } from './lib/cli-hint.mjs';
+import { lockOrExit } from './lib/workspace-lock.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/sync-status.mjs [--workspace <dir>] [--check]
 
@@ -59,6 +60,7 @@ function main() {
   try { args = parseArgs({ options: { workspace: { type: 'string' }, check: { type: 'boolean' }, help: { type: 'boolean' } }, strict: true }); } catch (e) { console.error(`${e.message}\n\n${USAGE}`); process.exit(1); }
   if (args.values.help) { console.log(USAGE); return; }
   const ws = resolveWorkspace(args.values.workspace);
+  if (!args.values.check) lockOrExit(ws, 'sync-status');
   const changed = syncStatus(ws, { check: args.values.check });
   if (args.values.check) {
     if (changed.length) { console.error(`Review-status banners are out of date on ${changed.length} page(s):\n  ${changed.join('\n  ')}\nRun: ${hint('sync-status')}`); process.exit(1); }

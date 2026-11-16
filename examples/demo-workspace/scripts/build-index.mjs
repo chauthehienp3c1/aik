@@ -8,6 +8,7 @@ import { loadConfig, resolveWorkspace } from './lib/workspace.mjs';
 import { listPages, topicOf, TOPICS, isPlaceholder, isGenerated, INDEX_FILE } from './lib/kb.mjs';
 import { reviewState } from './lib/status.mjs';
 import { hint, cliUsage } from './lib/cli-hint.mjs';
+import { lockOrExit } from './lib/workspace-lock.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/build-index.mjs [--workspace <dir>] [--check]
 
@@ -100,6 +101,7 @@ function main() {
   }
   if (args.values.help) { console.log(USAGE); return; }
   const ws = resolveWorkspace(args.values.workspace);
+  if (!args.values.check) lockOrExit(ws, 'build-index');
   const next = buildIndex(ws);
   const file = path.join(ws, INDEX_FILE);
   const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;

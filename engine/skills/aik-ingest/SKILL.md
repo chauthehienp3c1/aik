@@ -50,6 +50,14 @@ node scripts/ingest.mjs repo ~/code/pebble-api https://github.com/acme/pebble-we
 
 Each repository gets the id of its name (`pebble-api`, `pebble-web`, `ledger`). A URL is cloned once into a folder under the aik home on this machine (never into the workspace; git never asks for a password: a repository that needs one fails with git's message), and the workspace records the remote in the manifest and the clone's path in the git-ignored `.aik/local.yaml`. It prints one line per repository and exits non-zero if any failed; a failure does not stop the others. **Read those lines to the person**: for a failed repository say why, and when the reason is an id clash (two repositories with the same name, or the id belongs to a different source) run that repository alone with `--id <another id>`. `--id` is only for one repository. A repository already in the manifest is refreshed to the clone's current commit: say so, because pages cite the snapshot, and the new commit changes it. If the person gave nothing, ask what to bring in, and for code ask for the paths or URLs of every repository the team's code lives in, in one list. Then do steps 4, 6 and 7 below for each new source (a repository has no reliability verdict, so skip step 5 for it).
 
+## One writer at a time
+
+Before you write, check whether another agent is working in this workspace: if a script refuses with "another aik command is writing to this workspace", stop and tell the person, do not retry in a loop (two writers overwrite each other's marks and findings). Reading (`ingest scan`, `status`, `lint-kb`) is always allowed.
+
+## Do not widen what the person chose
+
+Register only the repositories and documents the person named. If a source you ingest points at another repository you could register (a README that sends you to a sibling config repository), do not register it yourself: say which claims depend on it, ask once (one question card: register now, or leave for later), and register the ones they pick in a single `aik ingest repo` call. Until then those claims are "cannot verify: needs `<repo>`", never findings and never evidence for a reliability verdict.
+
 ## Steps
 
 1. **Pick an id** (not for repositories, which are named by the command): lowercase letters, digits and hyphens (`app-repo`, `kitchen-sync-2026-09-03`). Pages cite sources by this id, so keep it stable.
@@ -87,7 +95,7 @@ Each repository gets the id of its name (`pebble-api`, `pebble-web`, `ledger`). 
 - **transcript**: a record of one discussion. Its facts about *why* and *who* are valuable; its claims about *what was built* need confirming against code, PRs or tickets.
   Speech-to-text mangles names, numbers and product terms, so tell the user which of those in the transcript look doubtful (a product name that matches nothing in the code, a figure that seems off) and confirm them elsewhere before any page states them. Pages cite a turn by its timestamp
   (`@00:12:31`) with a verbatim quote, so keep timestamps: ask for the `.vtt` export rather than a `.txt` where you can. Pass `--date` so the meeting date is recorded.
-- **github-pr**: bodies and comments are clipped; this gives you what changed, why, and who reviewed. It does not replace reading the diff of a PR that matters.
+- **github-pr**: `--since` keeps what was updated on or after the date, out of the newest `--limit` pull requests. Read the notes it prints: `NOTHING MATCHED` means pull requests exist and the date filter dropped them (run again without `--since`), and "gh listed no pull requests" means check the name and that `gh` can see the repository; never report "no pull requests" from an empty source. Bodies and comments are clipped; this gives you what changed, why, and who reviewed. It does not replace reading the diff of a PR that matters.
 - **pdf**: text layer only, no OCR. Tables and columns can come out jumbled.
 
 ## Not implemented yet
