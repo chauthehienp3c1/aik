@@ -3,7 +3,11 @@
 Engine releases, following [semver](https://semver.org). A workspace pins the release it was initialised or upgraded from (`engine_version` in `aik.config.yaml`).
 While the engine is 0.x, minor releases may change behaviour; each entry says what a workspace maintainer needs to do.
 
-## Unreleased — schema 4 (0.14.0)
+## Unreleased
+
+## 0.15.0 - 2026-11-16
+
+Schema 4: adapters, corpus search, sync pull, and the thirteenth verb `/aik-learn`.
 
 - **`/aik-learn` (thirteenth verb).** `engine/skills/aik-learn/SKILL.md`, `templates/service.md`, `templates/service-flow.md`, and `service-map.md`, `scripts/learn.mjs` helpers, and Spring fact/edge extraction (first version: Spring only). Service pages link main flows on `kb/flows/`; component pages allow flowcharts only; multi-repo code citations may use each repo's manifest snapshot commit. Docs: [learn.md](docs/learn.md), [grounding.md](docs/grounding.md), README everyday row, [reference.md](docs/reference.md).
 - **Free-form workspace names.** `aik init <name>` accepts any folder name; `--team` is optional and defaults from the name (strips `-aik`, `-workspace`, `-kb`, `-knowledge` once). Resolve matches the short name as well as the registered name and team.

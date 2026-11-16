@@ -1,12 +1,12 @@
 # Installing aik
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.14.0/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.15.0/install.sh | bash
 ```
 
 Run it once per machine. It works on macOS, Linux and WSL. **Native Windows is not covered**: use WSL. It needs Node.js 18.17 or newer and git, and says plainly which is missing.
 
-The release is in the URL (`v0.14.0`), so what you run is exactly the file at that tag, and it installs that same release. To read it first: `curl -fsSL <url> | less`. To see what it would do without doing it: `curl -fsSL <url> | bash -s -- --dry-run`.
+The release is in the URL (`v0.15.0`), so what you run is exactly the file at that tag, and it installs that same release. To read it first: `curl -fsSL <url> | less`. To see what it would do without doing it: `curl -fsSL <url> | bash -s -- --dry-run`.
 
 ## What it does
 
@@ -14,7 +14,7 @@ It prints this before doing anything:
 
 ```text
 aik installer
-  release:   v0.14.0  (from https://github.com/chauthehienp3c1/aik.git)
+  release:   v0.15.0  (from https://github.com/chauthehienp3c1/aik.git)
 
 This will, and nothing else:
   1. put the engine in              ~/.aik/engine   (a git checkout; no sudo)
