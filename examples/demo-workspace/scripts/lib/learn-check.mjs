@@ -2,16 +2,18 @@
 import fs from 'node:fs';
 import { splitFrontmatter } from './frontmatter.mjs';
 import { parseFootnotes } from './citations.mjs';
-import { tokens } from './diagram-model.mjs';
+import { tokens, diagramModel, uncoveredElements } from './diagram-model.mjs';
 import { extractMermaid, checkBlock } from './mermaid.mjs';
-import { diagramModel, uncoveredElements } from './diagram-model.mjs';
 import { SECRET_PATTERNS } from './secrets.mjs';
 import { personalDataKinds } from './personal-data.mjs';
 import { safeJoin } from './fs-safe.mjs';
 
 const MAX_NODES = 12;
 const SAMPLE_LABEL_RE = /\*\*(real|derived from the class, not observed)\*\*/i;
-const LEGEND_RE = /solid arrow.*REST|dotted.*Kafka|thick.*database/i;
+
+function labelEq(a, b) {
+  return tokens(a).trim() === tokens(b).trim();
+}
 
 function extractSamples(body) {
   const samples = [];
@@ -69,14 +71,52 @@ function parseWhoTable(content) {
   return rows;
 }
 
-function edgeStyle(text, fromId, toId) {
-  const re = new RegExp(`${fromId}[^\\n]*?(-->|-.->|==>)[^\\n]*${toId}`);
-  const m = re.exec(text);
-  if (!m) return null;
-  if (m[1] === '-->') return 'REST';
-  if (m[1] === '-.->') return 'async';
-  if (m[1] === '==>') return 'store';
+function arrowStyleOnLine(line) {
+  if (/-->/.test(line) && !/-\.->/.test(line) && !/==>/.test(line)) return 'REST';
+  if (/-\.->/.test(line)) return 'async';
+  if (/==>/.test(line)) return 'store';
   return null;
+}
+
+function edgeStyleFromSource(blockText, fromId, toId) {
+  for (const line of blockText.split('\n')) {
+    if (!line.includes(fromId) || !line.includes(toId)) continue;
+    const style = arrowStyleOnLine(line);
+    if (style) return style;
+  }
+  return null;
+}
+
+function diagramArrowKinds(blockText) {
+  const kinds = new Set();
+  for (const line of blockText.split('\n')) {
+    const s = arrowStyleOnLine(line);
+    if (s) kinds.add(s);
+  }
+  return kinds;
+}
+
+function legendCoversStyle(line, style) {
+  const l = line.toLowerCase();
+  if (style === 'REST') return /solid/.test(l) && /rest/.test(l);
+  if (style === 'async') return /dotted|kafka|mq/.test(l);
+  if (style === 'store') return /thick|database|cache/.test(l);
+  return false;
+}
+
+function blockEndLine(block) {
+  return block.line + block.text.split('\n').length + 1;
+}
+
+function legendAfterBlock(lines, endLine) {
+  const found = [];
+  for (let i = endLine; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (/^#{1,6}\s/.test(t)) break;
+    if (!t) continue;
+    found.push(lines[i]);
+  }
+  return found;
 }
 
 function typeAgrees(rowType, style) {
@@ -94,9 +134,7 @@ function labelOf(model, id) {
 function rowMatchesEdge(row, model, edge) {
   const fromL = labelOf(model, edge.from);
   const toL = labelOf(model, edge.to);
-  const hitFrom = tokens(row.from).includes(tokens(fromL).trim()) || tokens(fromL).includes(tokens(row.from).trim());
-  const hitTo = tokens(row.to).includes(tokens(toL).trim()) || tokens(toL).includes(tokens(row.to).trim());
-  return hitFrom && hitTo;
+  return labelEq(row.from, fromL) && labelEq(row.to, toL);
 }
 
 /** @returns {{ problems: { line: number, message: string }[] }} */
@@ -123,11 +161,18 @@ export function checkLearnPage(text) {
     const chk = checkBlock(block.text);
     if (chk.nodes > MAX_NODES) add(block.line, `mermaid diagram has ${chk.nodes} nodes; the limit is ${MAX_NODES}`);
 
-    let legend = false;
-    for (let i = block.line; i < Math.min(lines.length, block.line + 25); i++) {
-      if (LEGEND_RE.test(lines[i - 1])) legend = true;
+    const kinds = diagramArrowKinds(block.text);
+    const legendLines = legendAfterBlock(lines, blockEndLine(block) - 1);
+    const legendText = legendLines.join('\n');
+  const hasLegendLine = legendText.length > 0 && /solid|dotted|thick|arrow/i.test(legendText);
+    if (!hasLegendLine) add(block.line + 1, 'diagram has no legend under it (solid REST, dotted Kafka/MQ, thick database or cache)');
+    else {
+      for (const k of kinds) {
+        if (!legendLines.some((ln) => legendCoversStyle(ln, k))) {
+          add(block.line + 1, `legend under the diagram does not describe ${k === 'async' ? 'dotted Kafka/MQ' : k === 'store' ? 'thick database or cache' : 'solid REST'} arrows used in the diagram`);
+        }
+      }
     }
-    if (!legend) add(block.line + 1, 'diagram has no legend under it (solid REST, dotted Kafka/MQ, thick database or cache)');
 
     const model = diagramModel(block.text);
     if (!model || model.kind !== 'flowchart') continue;
@@ -144,7 +189,7 @@ export function checkLearnPage(text) {
       const row = table.find((r) => rowMatchesEdge(r, model, edge));
       if (!row) add(block.line, `flowchart arrow "${labelOf(model, edge.from)}" -> "${labelOf(model, edge.to)}" has no matching row in the who-talks-to-whom table`);
       else if (!row.footnote || !defIds.has(row.footnote)) add(row.line, `who-talks-to-whom row is missing a footnote in Evidence ([^id])`);
-      const style = edgeStyle(block.text, edge.from, edge.to);
+      const style = edgeStyleFromSource(block.text, edge.from, edge.to);
       if (row && style && !typeAgrees(row.type, style)) add(row.line, `who-talks-to-whom Type "${row.type}" does not match the arrow style in the diagram`);
     }
   }

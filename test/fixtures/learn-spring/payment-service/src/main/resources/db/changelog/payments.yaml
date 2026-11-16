@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: payments-1
+      changes:
+        - createTable:
+            tableName: payments
+            columns:
+              - column:
+                  name: id
+                  constraints:
+                    primaryKey: true
+              - column:
+                  name: amount
+                  constraints:
+                    nullable: false

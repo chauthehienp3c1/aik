@@ -1,18 +1,23 @@
 import { normPath } from './spring-extract.mjs';
 
 function factLoc(f) {
-  return { repo: f.repo, file: f.file, first: f.first, last: f.last, name: f.name, commit: f.commit, via: f.via };
+  const o = { repo: f.repo, file: f.file, first: f.first, last: f.last, name: f.name, commit: f.commit };
+  if (f.via) o.via = f.via;
+  if (f.exchange) o.exchange = f.exchange;
+  if (f.routingKey) o.routingKey = f.routingKey;
+  if (f.key) o.key = f.key;
+  return o;
 }
 
 function edgeKey(type, what, from, to, status) {
-  return `${type}|${what}|${from?.repo}|${from?.file}|${to?.repo ?? ''}|${to?.file ?? ''}|${status}`;
+  return `${type}|${what}|${from?.repo}|${to?.repo ?? ''}|${status}`;
 }
 
-function joinChannel(facts, subkind, edgeType, scopeRepos) {
+function joinChannel(facts, subkind, edgeType, scopeRepos, mqOpts = {}) {
   const edges = [];
   const seen = new Set();
   const add = (type, what, from, to, status, extra = {}) => {
-    const key = edgeKey(type, what, from, to, status);
+    const key = edgeKey(type, what, from, to, status) + JSON.stringify(extra.basis ?? '') + JSON.stringify(extra.reason ?? '');
     if (seen.has(key)) return;
     seen.add(key);
     edges.push({ type, what, from, to, status, ...extra });
@@ -28,21 +33,31 @@ function joinChannel(facts, subkind, edgeType, scopeRepos) {
     else (insByName.get(f.name) ?? insByName.set(f.name, []).get(f.name)).push(f);
   }
   for (const f of outs) {
-    if (!f.resolved) add(edgeType, f.name, factLoc(f), null, 'unresolved');
-    else (outsByName.get(f.name) ?? outsByName.set(f.name, []).get(f.name)).push(f);
+    if (!f.resolved || f.unresolved) {
+      add(edgeType, f.name ?? f.routingKey ?? 'unresolved', factLoc(f), null, 'unresolved', { reason: f.reason });
+      continue;
+    }
+    const name = f.name ?? f.routingKey;
+    (outsByName.get(name) ?? outsByName.set(name, []).get(name)).push(f);
   }
 
   for (const [name, producers] of outsByName) {
     const listeners = insByName.get(name) ?? [];
     const crossListeners = listeners.filter((l) => producers.some((p) => p.repo !== l.repo));
+    const sameRepo = listeners.filter((l) => producers.some((p) => p.repo === l.repo));
     if (crossListeners.length) {
       for (const p of producers) {
         for (const l of crossListeners) {
-          if (p.repo !== l.repo) add(edgeType, name, factLoc(p), factLoc(l), 'matched');
+          if (p.repo !== l.repo) {
+            const extra = subkind === 'mq' && p.arity === 2 ? { basis: 'default-exchange routing key equals queue' } : {};
+            add(edgeType, name, factLoc(p), factLoc(l), 'matched', extra);
+          }
         }
       }
     } else if (!listeners.length) {
       for (const p of producers) add(edgeType, name, factLoc(p), null, 'unmatched');
+    } else if (sameRepo.length && !crossListeners.length) {
+      /* same-repo producer+listener: not unmatched */
     }
   }
 
@@ -58,7 +73,8 @@ function joinChannel(facts, subkind, edgeType, scopeRepos) {
 }
 
 function restKey(f) {
-  if (!f.method || !f.path) return null;
+  if (f.key) return f.key;
+  if (!f.method || f.path == null) return null;
   return `${f.method.toUpperCase()} ${normPath(f.path)}`;
 }
 
@@ -72,25 +88,30 @@ function joinRest(facts, scopeRepos) {
     edges.push({ type: 'rest', what, from, to, status, ...extra });
   };
 
-  const ins = facts.filter((f) => f.kind === 'in' && f.subkind === 'rest' && f.method && f.path);
+  const ins = facts.filter((f) => f.kind === 'in' && f.subkind === 'rest' && f.path && restKey(f));
   const outs = facts.filter((f) => f.kind === 'out' && f.subkind === 'rest');
 
-  for (const p of outs.filter((f) => !f.resolved)) {
-    add(p.name, factLoc(p), null, 'unresolved');
+  for (const p of outs.filter((f) => !f.resolved || !restKey(f))) {
+    add(p.path ?? p.name, factLoc(p), null, 'unresolved');
   }
 
-  for (const p of outs.filter((f) => f.resolved && f.method && f.path)) {
+  for (const p of outs.filter((f) => f.resolved && restKey(f))) {
     const key = restKey(p);
     let candidates = ins.filter((l) => l.repo !== p.repo && restKey(l) === key);
     if (p.feignTarget && scopeRepos.includes(p.feignTarget)) {
       candidates = candidates.filter((l) => l.repo === p.feignTarget);
     }
     if (candidates.length === 1) add(p.path, factLoc(p), factLoc(candidates[0]), 'matched');
-    else if (candidates.length > 1) add(p.path, factLoc(p), factLoc(candidates[0]), 'ambiguous', { candidates: candidates.map(factLoc) });
+    else if (candidates.length > 1) add(p.path, factLoc(p), null, 'ambiguous', { candidates: candidates.map(factLoc) });
     else add(p.path, factLoc(p), null, 'unmatched');
   }
 
   return edges;
+}
+
+function pairKey(a, b) {
+  const x = [a.repo, b.repo].sort().join('|');
+  return `${x}|${a.name}`;
 }
 
 export function joinEdges(facts, scopeRepos = []) {
@@ -106,23 +127,41 @@ export function joinEdges(facts, scopeRepos = []) {
     if (f.kind === 'store' && f.subkind === 'db') (tables.get(f.name) ?? tables.set(f.name, []).get(f.name)).push(f);
     if (f.kind === 'store' && f.subkind === 'cache-key' && f.resolved) (caches.get(f.name) ?? caches.set(f.name, []).get(f.name)).push(f);
   }
+  const dbSeen = new Set();
   for (const [table, users] of tables) {
-    if (users.length < 2) continue;
-    for (let i = 0; i < users.length; i++) {
-      for (let j = i + 1; j < users.length; j++) {
-        if (users[i].repo !== users[j].repo) {
-          edges.push({ type: 'db', what: table, from: factLoc(users[i]), to: factLoc(users[j]), status: 'matched' });
-        }
+    const byRepo = new Map();
+    for (const u of users) {
+      const prev = byRepo.get(u.repo);
+      if (!prev || u.first < prev.first) byRepo.set(u.repo, u);
+    }
+    const repos = [...byRepo.keys()];
+    for (let i = 0; i < repos.length; i++) {
+      for (let j = i + 1; j < repos.length; j++) {
+        const a = byRepo.get(repos[i]);
+        const b = byRepo.get(repos[j]);
+        const pk = pairKey(a, b) + table;
+        if (dbSeen.has(pk)) continue;
+        dbSeen.add(pk);
+        edges.push({ type: 'db', what: table, from: factLoc(a), to: factLoc(b), status: 'matched' });
       }
     }
   }
+  const cacheSeen = new Set();
   for (const [key, users] of caches) {
-    if (users.length < 2) continue;
-    for (let i = 0; i < users.length; i++) {
-      for (let j = i + 1; j < users.length; j++) {
-        if (users[i].repo !== users[j].repo) {
-          edges.push({ type: 'cache', what: key, from: factLoc(users[i]), to: factLoc(users[j]), status: 'matched' });
-        }
+    const byRepo = new Map();
+    for (const u of users) {
+      const prev = byRepo.get(u.repo);
+      if (!prev || u.first < prev.first) byRepo.set(u.repo, u);
+    }
+    const repos = [...byRepo.keys()];
+    for (let i = 0; i < repos.length; i++) {
+      for (let j = i + 1; j < repos.length; j++) {
+        const a = byRepo.get(repos[i]);
+        const b = byRepo.get(repos[j]);
+        const pk = pairKey(a, b) + key;
+        if (cacheSeen.has(pk)) continue;
+        cacheSeen.add(pk);
+        edges.push({ type: 'cache', what: key, from: factLoc(a), to: factLoc(b), status: 'matched' });
       }
     }
   }

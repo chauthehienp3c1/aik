@@ -12,6 +12,10 @@ public class RabbitNotifyProducer {
   }
 
   public void notifyPaid(String orderId) {
-    rabbitTemplate.convertAndSend("ops.alerts", "payment.paid", orderId);
+    rabbitTemplate.convertAndSend("payment.paid", orderId);
+  }
+
+  public void notifyBinding(String payload) {
+    rabbitTemplate.convertAndSend("ops.alerts", "alerts.bound", payload);
   }
 }

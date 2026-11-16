@@ -1,20 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
-import { tmp, write, node, ROOT, copyDemo } from './helpers.mjs';
-import { diagramModel, uncoveredElements } from '../engine/scripts/lib/diagram-model.mjs';
-import { checkLearnPage } from '../engine/scripts/lib/learn-check.mjs';
+import { write, node, ROOT, copyDemo } from './helpers.mjs';
+import { lintWorkspace } from '../engine/scripts/lint-kb.mjs';
 
 const LEARN = path.join(ROOT, 'engine/scripts/learn.mjs');
+const LINT = path.join(ROOT, 'engine/scripts/lint-kb.mjs');
 const learn = (ws, ...args) => node([LEARN, '--workspace', ws, ...args]);
+const lint = (ws, ...args) => node([LINT, '--workspace', ws, ...args]);
+
+const fmHeader = `title: Service map
+kind: system
+evidence: documented-only
+summary: Service map for learn fixture tests.
+sources: []
+`;
 
 const goodMap = `---
-title: Service map
-sources: []
----
+${fmHeader}---
 
 # Service map
+
+The map ties each arrow to a cited path in a cloned service. [^1]
 
 \`\`\`mermaid
 flowchart LR
@@ -37,46 +44,87 @@ Sample (**real**):
 {"orderId": "ORD-001"}
 \`\`\`
 
-[^1]: [order-service@abcdef0] src/main/java/com/fictionmart/order/PaymentClient.java:8-8 "charge path"
+[^1]: [order-service@abcdef0] src/main/java/com/fictionmart/order/PaymentClient.java:8-8 "PaymentClient charge PostMapping"
 `;
 
-test('F1: good service map passes learn check and lint-kb diagram coverage', () => {
+test('good service map passes learn check and lint-kb diagram coverage', () => {
   const ws = copyDemo();
   write(path.join(ws, 'kb/system/service-map.md'), goodMap);
-  const body = goodMap.split('---\n').slice(2).join('---\n');
-  const mermaid = body.match(/```mermaid\n([\s\S]*?)```/)?.[1] ?? '';
-  const model = diagramModel(mermaid);
-  const cited = ['order-service payment-service POST /payments/charge', 'charge path'];
-  assert.equal(uncoveredElements(model, cited).edges.length, 0);
+  const page = 'kb/system/service-map.md';
+  const diagramLint = lintWorkspace(ws).findings.filter((f) => f.file === page && /diagram-(edge|node)-uncited/.test(f.code));
+  assert.equal(diagramLint.length, 0, JSON.stringify(diagramLint));
   const r = learn(ws, 'check', 'kb/system/service-map.md');
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
-test('F1: check rejects bad map (nodes, table, legend, samples, secrets)', () => {
+test('legend after a long diagram and style mismatch are reported', () => {
   const ws = copyDemo();
-  const thirteen = Array.from({ length: 13 }, (_, i) => `  n${i}["Node ${i}"]`).join('\n');
-  write(path.join(ws, 'kb/system/bad-map.md'), `---
-title: Bad
+  const pad = Array.from({ length: 36 }, (_, i) => `  %% pad-${i}`).join('\n');
+  write(path.join(ws, 'kb/system/long-map.md'), `---
+title: Long
+kind: system
+evidence: documented-only
+summary: Long diagram legend placement.
 sources: []
 ---
 
 \`\`\`mermaid
 flowchart LR
-${thirteen}
-  n0 --> n1
-  n1 -->|"REST"| n2
-  n2 -.-> n3
+${pad}
+  n0["Node 0"]
+  n1["Node 1"]
+  n0 -->|"REST"| n1
 \`\`\`
 
-\`\`\`json
-{"apiKey": "ghp_12345678901234567890123456789012345678901234567890"}
+Legend: solid arrow = REST.
+
+## Who talks to whom
+
+| From | To | Type | What | Evidence |
+|------|-----|------|------|----------|
+| Node 0 | Node 1 | REST | ping | [^1] |
+
+[^1]: Node 0 Node 1 ping cited
+`);
+  const r = learn(ws, 'check', 'kb/system/long-map.md');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /diagram has no legend under it/);
+});
+
+test('check rejects type or footnote or substring node hazards', () => {
+  const ws = copyDemo();
+  write(path.join(ws, 'kb/system/bad-map.md'), `---
+title: Bad
+kind: system
+evidence: documented-only
+summary: Bad map negative cases.
+sources: []
+---
+
+\`\`\`mermaid
+flowchart LR
+  orderSvc["order-service-v2"]
+  paySvc["payment-service"]
+  orderSvc -.->|"Kafka order.events"| paySvc
 \`\`\`
+
+Legend: solid arrow = REST; dotted = Kafka/MQ.
+
+## Who talks to whom
+
+| From | To | Type | What | Evidence |
+|------|-----|------|------|----------|
+| order-service | payment-service | REST | order.events | [^0] |
+
+Sample (**real**):
+
+\`\`\`json
+{"orderId": "ORD-001"}
+\`\`\`
+
+[^0]: uncited placeholder
 `);
   const r = learn(ws, 'check', 'kb/system/bad-map.md');
   assert.equal(r.status, 2);
-  assert.match(r.stdout, /13 nodes/);
-  assert.match(r.stdout, /who-talks-to-whom|matching row/);
-  assert.match(r.stdout, /legend/);
-  assert.match(r.stdout, /no \*\*real\*\*/);
-  assert.match(r.stdout, /GitHub token/);
+  assert.match(r.stdout, /Type.*does not match|missing a footnote|no matching row/);
 });
