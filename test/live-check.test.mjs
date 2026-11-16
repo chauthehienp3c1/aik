@@ -248,7 +248,7 @@ test('the onboard intake is ONE Cursor question card with multi-select roles, ba
   assert.match(intake, /once, in ONE Cursor question card\*\* \(the `AskQuestion` tool, several questions on the one card\), not as a list of open questions in chat/);
   assert.match(intake, /If the card is not available, put the same questions in chat as a numbered list with lettered options, answered like `1 A,C  2 B/);
   assert.match(intake, /\*\*Combine\*\* what was picked with what was typed, never drop either/);
-  assert.match(intake, /1\. \*\*Role\*\* \(multi-select\)\. One option per entry of `roles:` in `aik\.config\.yaml`[^\n]*plus \*\*engineering manager\*\*[^\n]*the first picked is the main one/);
+  assert.match(intake, /1\. \*\*Role\*\* \(multi-select\)\. One option per entry of `roles:` in `aik\.config\.yaml`, in words \(developer, tech lead, product owner, stakeholder[^\n]*the first picked is the main one/);
   assert.match(intake, /2\. \*\*Background\*\* \(multi-select\)[^\n]*`## File types` of each repository snapshot[^\n]*"the business domain", "similar systems" and "new to all of it"/);
   assert.match(intake, /3\. \*\*First task or area\*\*[^\n]*"none yet \/ skip"/);
   assert.match(intake, /4\. \*\*Time available\*\* \(single choice: half a day, 1 day, 3 days, 1 week, 2 weeks or more\)/);

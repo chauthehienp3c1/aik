@@ -1,6 +1,6 @@
 ---
 name: aik-onboard
-description: Walks a new team member through catching up on the team's system, tailored to their role (developer, tech lead, engineering manager, solution designer or architect, BA/product, designer, QA or other; one or several roles), and builds that knowledge into the workspace knowledge base. Use when someone joins the team, asks to be onboarded, wants a role-specific reading path, or runs /aik-onboard.
+description: Walks a new team member through catching up on the team's system, tailored to their role (developer, tech lead, product owner, stakeholder, engineering manager, solution designer or architect, BA/product, designer, QA or other; one or several roles), and builds that knowledge into the workspace knowledge base. Use when someone joins the team, asks to be onboarded, wants a role-specific reading path, or runs /aik-onboard.
 disable-model-invocation: true
 ---
 
@@ -46,7 +46,7 @@ Before you write, check whether another agent is working in this workspace: if a
 
 Read what is already known first: `node scripts/explore.mjs status` (a recorded role is not asked again), `sources/manifest.yaml` (a kind of source that is already in it is not asked about), and what the person already said. Then ask what is left **once, in ONE Cursor question card** (the `AskQuestion` tool, several questions on the one card), not as a list of open questions in chat. If the card is not available, put the same questions in chat as a numbered list with lettered options, answered like `1 A,C  2 B  3 skip  4 C  5 A  6 A,B`. Every question also takes free text (the card's built-in Other). **Combine** what was picked with what was typed, never drop either: roles `developer` + `tech lead` and the text "and I am on call" are two roles and a note you keep for the conversation; a typed role that is not in `roles:` is one more role (see "Other roles" in [role-guides.md](role-guides.md)).
 
-1. **Role** (multi-select). One option per entry of `roles:` in `aik.config.yaml`, in words (developer, tech lead, solution designer or architect, BA or product, designer, QA), plus **engineering manager**, which has a guide in [role-guides.md](role-guides.md) even where `roles:` does not list it. A person may pick several (developer and solution designer; engineering manager and solution designer); the first picked is the main one.
+1. **Role** (multi-select). One option per entry of `roles:` in `aik.config.yaml`, in words (developer, tech lead, product owner, stakeholder, solution designer or architect, BA or product, designer, QA, engineering manager, …). A person may pick several (developer and solution designer; product owner and stakeholder); the first picked is the main one.
 2. **Background** (multi-select): what they already know, which sets how much to explain. Options from what the sources show: read the manifest and the `## File types` of each repository snapshot in `sources/normalized/`, and offer the languages and frameworks they point to (at most five); always also "the business domain", "similar systems" and "new to all of it".
 3. **First task or area** they will own: options "none yet / skip", and the person types it in Other.
 4. **Time available** (single choice: half a day, 1 day, 3 days, 1 week, 2 weeks or more). This decides how deep stage 3 goes.

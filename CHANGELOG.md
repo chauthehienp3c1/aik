@@ -3,6 +3,15 @@
 Engine releases, following [semver](https://semver.org). A workspace pins the release it was initialised or upgraded from (`engine_version` in `aik.config.yaml`).
 While the engine is 0.x, minor releases may change behaviour; each entry says what a workspace maintainer needs to do.
 
+## 0.12.2 - 2026-11-16
+
+Two default roles for people who own the backlog and for stakeholders who need a high-level view without code detail.
+
+- **Product owner (`product-owner`).** New workspaces list it in `roles:` and get `roles/product-owner.md`. Stage 3 onboarding follows a guide in `role-guides.md` (backlog and priorities, stories and acceptance criteria in `work/`, scope and domain rules, open product questions). `/aik-onboard` shows it when it is in `roles:`.
+- **Stakeholder (`stakeholder`).** New workspaces list it in `roles:` and get `roles/stakeholder.md`. The guide emphasises orientation, glossary, system map, progress signals from `kb/current/` and ingested ticket or pull-request sources (there is no separate roadmap store), decisions, risk and open questions, without code-level pages. `/aik-onboard` shows it when it is in `roles:`.
+- **`aik explore` and `aik update`.** `GUIDE_HEADING` in `scripts/explore.mjs` knows both roles; `aik update`/`aik upgrade` leave an existing workspace's `roles:` list and roles files alone, as for `engineering-manager`.
+- **Tests.** `test/run.test.mjs` and `test/readme.test.mjs` expect the wider default `roles:` list and reading paths; `test/explore.test.mjs` checks guide chunks for `product-owner` and `stakeholder`.
+
 ## 0.12.1 - 2026-11-16
 
 Three additions: exact resume for `/aik-onboard`, a site preview offered when onboarding ends, and a global `/aik-publish`.

@@ -11,7 +11,7 @@ engine_version: "{{engine_version}}"
 engine_source: "{{engine_source}}"
 
 # Reading paths live in roles/<role>.md. To add a role, list it here and create roles/<role>.md.
-roles: [developer, tech-lead, ba-product, designer, qa, solution-designer, engineering-manager]
+roles: [developer, tech-lead, ba-product, product-owner, designer, qa, solution-designer, engineering-manager, stakeholder]
 
 # Sources the team keeps in this knowledge base. Filled by scripts/ingest.mjs (details live in sources/manifest.yaml).
 sources: []

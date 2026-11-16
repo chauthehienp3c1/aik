@@ -1,7 +1,7 @@
 ---
 title: <Specific title, e.g. "Refund rules">
 summary: <One line: what this page tells the reader, and when to use it.>
-roles: [developer]            # who needs this: developer, tech-lead, solution-designer, ba-product, designer, qa, or all
+roles: [developer]            # who needs this: developer, tech-lead, product-owner, stakeholder, solution-designer, ba-product, designer, qa, engineering-manager, or all
 sources:                      # every source a footnote below cites, by id from sources/manifest.yaml
   - repo: <source-id>
     paths: [<path/in/repo/>]  # every file a code citation points at must be under one of these; check-stale watches them

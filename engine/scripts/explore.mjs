@@ -42,7 +42,7 @@ Budgets it enforces: at most ${LIMITS.agenda} questions waiting (${LIMITS.ownExt
 a digest under ${LIMITS.digestWords} words. Exit status: 0 ok, 1 error or refused, 2 (check) a budget is exceeded.`);
 
 const GUIDE = '.aik/skills/onboard/role-guides.md';
-const GUIDE_HEADING = { developer: 'Developer', 'tech-lead': 'Tech lead', 'ba-product': 'BA or product', designer: 'Designer', qa: 'QA', 'solution-designer': 'Solution designer', 'engineering-manager': 'Engineering manager' };
+const GUIDE_HEADING = { developer: 'Developer', 'tech-lead': 'Tech lead', 'ba-product': 'BA or product', 'product-owner': 'Product owner', designer: 'Designer', qa: 'QA', 'solution-designer': 'Solution designer', 'engineering-manager': 'Engineering manager', stakeholder: 'Stakeholder' };
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const words = (t) => t.trim().split(/\s+/).filter(Boolean).length;
 
