@@ -22,7 +22,8 @@ export function repoFromEnv(env = process.env) {
 export function srcDirFromEnv(env = process.env, engineRoot) {
   const candidates = [env.AIK_ENGINE_SOURCE, env.AIK_SRC_DIR].map((s) => String(s ?? '').trim()).filter(Boolean);
   for (const c of candidates) {
-    if (path.isAbsolute(c) && fs.existsSync(path.join(c, '.git'))) return path.resolve(c);
+    if (!path.isAbsolute(c)) continue;
+  return path.resolve(c);
   }
   const home = env.HOME ?? os.homedir();
   const def = path.join(home, 'aik');

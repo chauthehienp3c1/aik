@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PKG, gitc, tagAtHead, makeRemote, home, install, run } from './install-helpers.mjs';
-import { tmp } from './helpers.mjs';
+import { tmp, minimalPath } from './helpers.mjs';
+
+const testPath = (h) => minimalPath(path.join(h, '.local', 'bin'));
 import { friendlyDownloadReason, syncGitSource } from '../src/engine-release.mjs';
 
 const LATER = '9.9.8';
@@ -16,12 +18,16 @@ function bareUpstream() {
   return { bare: `file://${bareDir}`, bareDir, remote };
 }
 
-function release({ remote, bareDir }, version) {
+function tagOnRemote(remote, version) {
   const pj = JSON.parse(fs.readFileSync(path.join(remote.dir, 'package.json'), 'utf8'));
   pj.version = version;
   fs.writeFileSync(path.join(remote.dir, 'package.json'), JSON.stringify(pj, null, 2) + '\n');
   assert.equal(gitc(remote.dir, 'commit', '-q', '-am', `release ${version}`).status, 0);
   tagAtHead(remote.dir, `v${version}`);
+}
+
+function release({ remote, bareDir }, version) {
+  tagOnRemote(remote, version);
   assert.equal(gitc(bareDir, 'fetch', remote.url, '+refs/tags/*:refs/tags/*').status, 0);
 }
 
@@ -31,9 +37,9 @@ test('friendlyDownloadReason maps HTTP codes', () => {
 });
 
 test('download fails then git updates the engine (bare origin)', () => {
-  const { bare, remote } = bareUpstream();
+  const { bare, remote, bareDir } = bareUpstream();
   const { h, env } = home();
-  const r0 = install({ ...env, AIK_REPO_URL: remote.url, AIK_NO_MODIFY_PATH: '1', PATH: `${path.join(h, '.local', 'bin')}:/usr/bin:/bin` });
+  const r0 = install({ ...env, AIK_REPO_URL: remote.url, AIK_NO_MODIFY_PATH: '1', PATH: testPath(h) });
   assert.equal(r0.status, 0, r0.out);
   release({ remote, bareDir }, LATER);
   const r = run(
@@ -43,7 +49,7 @@ test('download fails then git updates the engine (bare origin)', () => {
     AIK_REPO_URL: bare,
     AIK_UPDATE_SKIP_DOWNLOAD: '0',
     AIK_UPDATE_DOWNLOAD_URL: 'http://127.0.0.1:9/nope.tgz',
-    PATH: `${path.join(h, '.local', 'bin')}:/usr/bin:/bin`,
+    PATH: testPath(h),
   },
   );
   assert.equal(r.status, 0, r.stderr + r.stdout);
@@ -68,12 +74,14 @@ test('dirty source clone skips pull', () => {
 
 test('git failure leaves a clear error and non-zero exit', () => {
   const { h, env } = home();
-  assert.equal(install({ ...env, AIK_REPO_URL: makeRemote().url, AIK_NO_MODIFY_PATH: '1', PATH: `${path.join(h, '.local', 'bin')}:/usr/bin:/bin` }).status, 0);
+  const remote = makeRemote();
+  assert.equal(install({ ...env, AIK_REPO_URL: remote.url, AIK_NO_MODIFY_PATH: '1', PATH: testPath(h) }).status, 0);
+  tagOnRemote(remote, LATER);
   const r = run(h, ['update'], {
     AIK_UPDATE_SKIP_DOWNLOAD: '1',
     AIK_REPO_URL: `file://${path.join(h, 'missing-repo')}`,
     AIK_SRC_DIR: path.join(h, 'nope-aik'),
-    PATH: `${path.join(h, '.local', 'bin')}:/usr/bin:/bin`,
+    PATH: testPath(h),
   });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr + r.stdout, /offline|git archive|AIK_REPO_URL/i);
@@ -83,16 +91,18 @@ test('git failure leaves a clear error and non-zero exit', () => {
 test('failed staged install keeps previous engine version', () => {
   const { h, env } = home();
   const remote = makeRemote();
-  assert.equal(install({ ...env, AIK_REPO_URL: remote.url, AIK_NO_MODIFY_PATH: '1', PATH: `${path.join(h, '.local', 'bin')}:/usr/bin:/bin` }).status, 0);
-  fs.chmodSync(path.join(remote.dir, 'install.sh'), 0);
+  assert.equal(install({ ...env, AIK_REPO_URL: remote.url, AIK_NO_MODIFY_PATH: '1', PATH: testPath(h) }).status, 0);
+  tagOnRemote(remote, LATER);
   const src = path.join(h, 'aik-bad');
   assert.equal(gitc(remote.dir, 'clone', remote.url, src).status, 0);
+  gitc(src, 'checkout', '--quiet', `v${LATER}`);
+  fs.chmodSync(path.join(src, 'install.sh'), 0);
   const r = run(h, ['update'], {
     AIK_UPDATE_SKIP_DOWNLOAD: '1',
     AIK_SRC_DIR: src,
-    PATH: `${path.join(h, '.local', 'bin')}:/usr/bin:/bin`,
+    PATH: testPath(h),
   });
   assert.notEqual(r.status, 0);
+  assert.match(r.stderr + r.stdout, /previous version|Could not update/i);
   assert.equal(run(h, ['--version']).stdout.trim(), PKG.version);
-  fs.chmodSync(path.join(remote.dir, 'install.sh'), 0o755);
 });
