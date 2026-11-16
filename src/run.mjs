@@ -14,7 +14,7 @@ import { isInside } from '../engine/scripts/lib/fs-safe.mjs';
 import { readLock } from '../engine/scripts/lib/lock.mjs';
 import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
 import { legacyNestedSkills } from '../engine/scripts/lib/skill-layout.mjs';
-import { findWorkspace, pickWorkspace, explainFailure } from './resolve.mjs';
+import { findWorkspace, pickWorkspace, explainFailure, WorkspaceChooseError, isAgentMode } from './resolve.mjs';
 
 export { VERBS, findWorkspace };
 
@@ -71,7 +71,16 @@ function withoutOwnWorkspace(args, ws, cwd) {
  */
 export function runWorkspaceScript(script, args, { cwd = process.cwd(), verb = script, stdio = 'inherit', env = process.env, wsName, home, interactive, ask, say } = {}) {
   if (!SCRIPT_NAME.test(script)) throw new Error(`"${script}" is not a script name (lowercase letters, digits and hyphens; see the scripts/ folder of the workspace)`);
-  const ws = pickWorkspace(verb, { cwd, name: wsName, env, home, interactive, ask, say });
+  let ws;
+  try {
+    ws = pickWorkspace(verb, { cwd, name: wsName, env, home, interactive, ask, say });
+  } catch (e) {
+    if (e instanceof WorkspaceChooseError) {
+      console.log(JSON.stringify(e.report, null, 2));
+      return e.report.exit;
+    }
+    throw e;
+  }
   args = withoutOwnWorkspace(args, ws, cwd);
   if (verb === 'status') {
     // The pinned status script of an older workspace cannot know about this, so the command says it (to stderr: stdout stays the script's).
@@ -89,7 +98,9 @@ export function runWorkspaceScript(script, args, { cwd = process.cwd(), verb = s
   }
   if (!isInside(path.join(fs.realpathSync(ws), 'scripts'), real)) throw new Error(`scripts/${script}.mjs points outside the workspace's scripts folder; refusing to run it`);
 
-  const r = spawnSync(process.execPath, [real, '--workspace', ws, ...args], { cwd, stdio, env: { ...env, AIK_CLI: '1' } });
+  const childEnv = { ...env, AIK_CLI: '1' };
+  if (isAgentMode(env)) childEnv.AIK_AGENT = '1';
+  const r = spawnSync(process.execPath, [real, '--workspace', ws, ...args], { cwd, stdio, env: childEnv });
   if (r.error) throw new Error(`could not start ${script}: ${r.error.message}`);
   if (r.signal) return 128 + (os.constants.signals[r.signal] ?? 0);
   return r.status ?? 1;

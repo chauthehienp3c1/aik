@@ -11,6 +11,8 @@ This skill is installed once per machine. It does two things: it sends `/aik <ve
 
 The commands work from any folder: an umbrella folder holding many repositories, a single repository, or no folder at all (the Cursor Agents Window). The person never has to open the workspace folder.
 
+**Hard rule for agents:** run `aik resolve --json` (step 1) before any other `aik` command. On `choose`, show one `AskQuestion` card (same pattern as the `/aik-<verb>` routers, step 1b), then continue with `--ws <picked>`. Prefix every `aik` command you run with `AIK_AGENT=1`.
+
 ## Step 0: is there a verb?
 
 Look at the input after `/aik`. Only the first word of the input can name a workspace (`@pebble`, `pebble:`, or `--ws pebble` as the first two words), and only as a bare name of letters, digits, `-` and `_`; it matches a registered name, that name without `-aik`, or the team name, whole and in any case, never a prefix. Ignore such a leading token when you look for the verb. Everything else is the request, untouched: a git or web address (`git@github.com:org/name.git`), a Cursor mention such as `@api-gateway/README.md`, an opening word like `Note:`.
@@ -22,12 +24,12 @@ The verbs are `ask`, `brief`, `check`, `explore`, `ingest`, `learn`, `onboard`, 
 
 ## Step 1: which workspace, if any?
 
-Run `aik resolve --json` in the terminal, from the folder this chat is open in. If the `aik` command is not found, the terminal has not picked up the PATH line the installer added: tell them to open a new terminal or run the `source ...` command the installer printed, or to run the installer again (`~/.local/bin/aik` is the command's full path), and stop.
+Run `AIK_AGENT=1 aik resolve --json` in the terminal, from the folder this chat is open in. If the `aik` command is not found, the terminal has not picked up the PATH line the installer added: tell them to open a new terminal or run the `source ...` command the installer printed, or to run the installer again (`~/.local/bin/aik` is the command's full path), and stop.
 
 Read `status`:
 
 - `ok`: go to "A workspace was found".
-- `choose`: more than one workspace could apply, or you are in an umbrella folder that holds workspaces but nothing names which one. Show `message` and the `candidates` (team, folder, engine version, `under_folder`), then explain how to pick, below. Do not guess.
+- `choose`: more than one workspace could apply, or you are in an umbrella folder that holds workspaces but nothing names which one. Show ONE `AskQuestion` card with one option per `candidates` entry (`<name> (<team>), <path>, engine <engine_version>`, those with `under_folder: true` first), plus whether to remember for `folder` (`No, just this time (Recommended)` / `Yes, remember it for <folder>`). If they chose to remember, run `AIK_AGENT=1 aik use <name> --folder <folder>`, then `AIK_AGENT=1 aik resolve --json --ws <name>`. Do not guess and do not run another verb until `ok`.
 - `none`: go to "No workspace yet".
 - `unknown-name`, `ambiguous-name`: show `message` and stop.
 

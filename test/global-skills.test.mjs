@@ -47,7 +47,8 @@ test('the fourteen global skills come from ONE template: stripped of the verb an
 test('a router resolves the workspace, shows one question card with a remember choice, reads the workspace\'s own skill file, and falls back or stops for an older workspace', () => {
   const t = renderRouter('ask');
   // (a) resolve with whatever was typed
-  assert.match(t, /aik resolve --json --verb ask/);
+  assert.match(t, /AIK_AGENT=1 aik resolve --json --verb ask/);
+  assert.match(t, /Until resolve reports `status` `ok`/);
   for (const form of ['@pebble', '@pebble-aik', 'pebble:', '--ws pebble']) assert.ok(t.includes(form), form);
   assert.match(t, /A workspace named that way is not part of the request: take it out\./);
   // only the first word can name a workspace; a git or web address, a Cursor mention and a later @word are the request, untouched (the full rule is asserted in test/live-check.test.mjs)
@@ -55,7 +56,7 @@ test('a router resolves the workspace, shows one question card with a remember c
   // (b) one card, workspaces plus remember, then aik use
   assert.match(t, /ONE question card/);
   assert.match(t, /Remember it for this folder\?/);
-  assert.match(t, /aik use <name> --folder <folder>/);
+  assert.match(t, /AIK_AGENT=1 aik use <name> --folder <folder>/);
   // (c) the announcement
   assert.match(t, /using_line/);
   // (d) the workspace's own file, workspace as working directory, relative paths
@@ -98,6 +99,7 @@ test('the front door dispatches /aik <verb>, keeps the no-verb behaviour, says t
   assert.match(t, /Agents Window/);
   assert.match(t, /@pebble.*aik use|aik use/s);
   assert.match(t, /AIK_WORKSPACE/);
+  assert.match(t, /AIK_AGENT=1 aik resolve --json/);
   assert.match(t, /Remote and cloud agents do not receive machine-wide skills/);
   assert.match(t, /\.aik\/skills\/<verb>\/SKILL\.md/);
   assert.doesNotMatch(t, /open (that|the|this|the new) folder in Cursor|which folder to open|File > Open Folder|open this exact folder/i, 'it no longer sends people to open the workspace folder');

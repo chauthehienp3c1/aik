@@ -43,7 +43,10 @@ process.env.HOME = TEST_HOME;
 delete process.env.AIK_WORKSPACE;
 export function cleanEnv(env = process.env) {
   const out = { ...env, AIK_CURSOR_HOME: TEST_CURSOR_HOME };
-  for (const k of Object.keys(out)) if (k.startsWith('AIK_ADAPTER_') || k === 'AIK_INSTALL_POLICY' || k === 'AIK_WORKSPACE') delete out[k];
+  for (const k of Object.keys(out)) {
+    if (k.startsWith('AIK_ADAPTER_') || k === 'AIK_INSTALL_POLICY' || k === 'AIK_WORKSPACE') delete out[k];
+    if (k === 'CURSOR_AGENT' || k === 'AIK_AGENT') delete out[k];
+  }
   return out;
 }
 
