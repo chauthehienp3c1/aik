@@ -80,6 +80,27 @@ If you manage an engine clone yourself instead of installing with `install.sh`: 
 
 **Placeholder pages are refreshed too, but only when they are provably untouched.** A `kb/` page is replaced with the new template version only if the template ships a page at that path, the workspace page still says `status: placeholder`, and its text is byte-for-byte (line endings aside) a placeholder this engine or an earlier release shipped (init records the hashes in the lock; the engine also knows the v0.1.0 and v0.2.0 ones). Anything else is left alone, and `upgrade` says which pages it left. A page a team has written in is never replaced. If someone edited an engine-managed file by hand, the edit is saved under `.aik/backup/` before it is replaced. **An unedited `README.md` is refreshed the same way** (it must be exactly what an engine release wrote, or match an earlier release's template everywhere but its name, team, version and date); an edited one is the team's and is left alone. More in [docs/upgrading.md](docs/upgrading.md).
 
+## Connect sources automatically (optional)
+
+> Make the `<team>-aik` repository private before fetching automatically: what is fetched becomes text in git.
+
+Manual import is the default. Optionally aik fetches Confluence, OneDrive, GitHub pull requests, or a team skill for Rally and recorded meetings.
+
+1. **Nothing switches on for you.** `aik init` asks; the default is no. To skip, press Enter or pass `--adapters manual`. `AIK_INSTALL_POLICY=never` removes the questions.
+2. **Every connector is its own yes.** Aik shows what it is, then `[y/N]`. A yes adds `.cursor/mcp.json` (not committed). No "all".
+3. **Look, or change your mind**
+
+   ```bash
+   aik adapters
+   aik adapters remove confluence
+   ```
+
+4. **Add your team's own.** Put a skill in `adapters/<name>/` whose `SKILL.md` says `provides: docs.fetch` (never inside `.aik/`). Then run `aik adapters set confluence skill:<name>` and open a pull request: the choice is committed.
+5. **Keep a choice to yourself.** Add `--personal`, or set `AIK_ADAPTER_CONFLUENCE`. It stays on your machine in `.aik/local.yaml`, which is git-ignored.
+6. **Protect the choice.** Put your team in `.github/CODEOWNERS` and turn on "Require review from Code Owners" for the default branch.
+
+[What each provider must offer, the pinned connectors, the safety rules](engine/adapters/README.md)
+
 ## What is in this repository
 
 ```text
@@ -116,7 +137,7 @@ Each skill is a set of instructions (`SKILL.md`, some with companion files). The
 | `/aik-onboard` | new member | Role intake, then a staged walk-through (map the sources, ten-minute orientation, depth for the role, the first task). Stops after each stage. Writes no page until a source is registered; cites every statement; runs `/aik-verify` before proposing anything. If the kb already has content it reads and updates it instead of starting over. |
 | `/aik-ask` | everyone | Answers a question only from the sources, with citations (kb first, sources second), says so when the sources do not contain the answer and records the question, then writes what it learned back into `kb/`. The main entry point for current members. |
 | `/aik-explore` | new member who does not know what to ask | Plays a curious newcomer in the person's role: proposes about ten questions drawn from this system (findings, missing pages, recent activity, the first task), answers them one at a time from the sources with citations, raises follow-ups and concerns (a concern is a labelled question, never a statement), writes what was learned back through the cited route, and ends with a short recap. Guided (stops after each question) or unattended (one short digest, nothing committed). Progress is per person and git-ignored. [Explore](explore.md). |
-| `/aik-ingest` | everyone | Registers a source through the right adapter, updates the manifest, spot-checks reliability. |
+| `/aik-ingest` | everyone | Registers sources through the right adapter, updates the manifest, spot-checks reliability. Several code repositories (paths or git URLs, pasted or after the command) go in one `aik ingest repo` call. |
 | `/aik-refresh` | maintainers | Uses `check-stale` to re-verify only affected pages (re-citing every statement), runs `/aik-verify`, updates `verified_at`, regenerates the index, adds a changelog entry, and prepares a branch for review. |
 | `/aik-verify` | the other skills, and anyone | A separate agent, given only a page and the text it cites, judges each statement and diagram element supported / partly / not supported. Unsupported statements are removed or become questions; the pass is recorded on the page. For a slimmed artifact it also runs a **completeness check**: did dropping the rest of the original lose a rule? |
 | `/aik-shape` | product, business, anyone who owns an artifact | **Slim mode:** turns a long, repetitive original into a one-screen artifact in which every line quotes the original, lists mechanically what was left out, and files a finding when the original contradicts the code. **Gate mode:** reviews a draft for clear scope before approval. |
@@ -139,7 +160,7 @@ Each skill is a set of instructions (`SKILL.md`, some with companion files). The
 | `scripts/cite.mjs` | Prints the exact lines, quote, PR or timestamp to cite, so a citation is never written from memory. |
 | `scripts/verify-packet.mjs`, `verify-stamp.mjs` | Build what the second agent is given; record its pass only if its report covers every item and all are supported. |
 | `scripts/review.mjs` | A teammate records, at an interactive terminal, that they reviewed a page. |
-| `scripts/ingest.mjs` | Runs an adapter and registers the source. `folder` ingests a whole folder of mixed exports; `locate` records where a clone is. |
+| `scripts/ingest.mjs` | Runs an adapter and registers the source. `repo <repo> [<repo> ...]` ingests several code repositories at once (each a clone path or a git URL; ids from the repository names; a URL is cloned under `<aik home>/repos/<workspace>/<id>`); `folder` ingests a whole folder of mixed exports; `locate` records where a clone is. |
 | `scripts/sync-sources.mjs` | Brings each source up to date where it can, then prints the freshness report. [Refresh](refresh.md). |
 | `scripts/explore.mjs` | `status`, `candidates` (what questions can be drawn from: pages still placeholders, open findings, recent commits and pull requests, each with the line to cite), and the progress file `.aik/explore/` that `/aik-explore` keeps (role, agenda, covered / unanswered / skipped; limits on agenda size and digest length; refuses a question that names a finding, page or commit that does not exist). [Explore](explore.md). |
 | `scripts/adapters.mjs` | `aik adapters`: which provider brings each source type in (manual unless someone chose otherwise), who chose it (default, team or personal) and what is wrong with it; `set` and `remove` edit only the `adapters:` block (or, with `--personal`, `.aik/local.yaml`), and a built-in connector is set up only after a yes to that one connector. [Contract, pinned connectors, safety](../engine/adapters/README.md). |
@@ -156,7 +177,7 @@ Each skill is a set of instructions (`SKILL.md`, some with companion files). The
 
 | Adapter | Status | Implemented as | Relies on |
 |---|---|---|---|
-| repo | implemented | script | `git` |
+| repo (clone path or git URL; several at once) | implemented | script | `git` |
 | markdown | implemented | script | nothing |
 | pdf | implemented | script | `pdftotext` (poppler); text layer only, no OCR |
 | transcript (`.vtt`/`.txt`) | implemented | script | nothing |

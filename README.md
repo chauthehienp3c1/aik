@@ -18,27 +18,11 @@ flowchart LR
 
 The terminal sets up and imports. **Cursor is required for the catch-up part**: catch-up is `/aik-...` in Cursor chat, not the terminal.
 
-When you hand over something AI helped write, `/aik-own` in Cursor chat asks a few questions and records your answers. AI generated it; the human owner is accountable for understanding it, validating it, and being able to explain it.
+When you hand over something AI helped write, `/aik-own` asks a few questions and records your answers. AI generated it; the human owner is accountable for understanding it, validating it, and being able to explain it.
 
-You need:
-
-- Node 18.17+ and git
-- [Cursor](https://cursor.com)
-- Mac, Linux or WSL
+You need Node 18.17+, git, [Cursor](https://cursor.com), and a Mac, Linux or WSL.
 
 Status: working draft, v0.11.0. [What is and is not built](docs/status.md)
-
-## Get started
-
-A workspace does not need to hold any knowledge before you start. `aik init` or `aik add` creates the folders; `aik ingest` brings in your team's material; `/aik-onboard` in Cursor writes the pages. The pages under `kb/` are what aik produces; the workspace is where they live, next to the imported sources.
-
-| Your situation | Command |
-|---|---|
-| **A** Your team already has a `<team>-aik` repository | `git clone <url> <dir>` (anywhere, even beside your other repositories) then `aik add <dir>`. If it already has pages, read them; you may not need to import anything. |
-| **B** Your team has no workspace yet | `aik init <team>-aik --team "Team"`, then import and onboard (steps 3 to 5 below). |
-| **C** You created an empty GitHub repository for it | `git clone <url> <dir>` then `aik add <dir>` (`aik` scaffolds in place), then steps 3 to 5 below. |
-
-Pebble Pizza below is a made-up team; replace `pebble` with your team's name.
 
 ## You have just joined Pebble Pizza as a solution designer
 
@@ -51,7 +35,7 @@ Pebble Pizza below is a made-up team; replace `pebble` with your team's name.
    aik --version
    ```
 
-   This also installs `/aik` and one `/aik-<verb>` command per verb for Cursor, which work from any folder.
+   This also installs `/aik` and one `/aik-<verb>` command per verb for Cursor. They work from any folder: type `/` in Cursor chat and pick one.
 
 2. **Get the workspace**
 
@@ -61,15 +45,11 @@ Pebble Pizza below is a made-up team; replace `pebble` with your team's name.
    aik status
    ```
 
-   No need to `cd` into it or open it in Cursor: aik finds it from any folder ([how](#work-from-any-folder)). Skip steps 3 and 4 if sources are already imported.
+   Clone it anywhere. Your team has none yet? `aik init pebble-aik --team "Pebble Pizza"` makes one. Started with an empty GitHub repository? Clone it and `aik add` it. You never need to `cd` into the workspace or open it in Cursor. If it already holds sources, skip steps 3 and 4.
 
 3. **Gather the material**
 
-   ```bash
-   git clone <code repo URL> ~/code/pebble-api
-   ```
-
-   Put everything else in one folder, `~/pebble-material`:
+   Code needs nothing: you give aik clone paths or git URLs. Everything else goes in one folder, `~/pebble-material`:
 
    | You have | Save it as |
    |---|---|
@@ -82,21 +62,21 @@ Pebble Pizza below is a made-up team; replace `pebble` with your team's name.
 4. **Import**
 
    ```bash
-   aik ingest repo ~/code/pebble-api --id pebble-api
+   aik ingest repo ~/code/pebble-api ~/code/pebble-web git@github.com:pebble/ledger.git
    aik ingest folder ~/pebble-material
    ```
 
-   One line per file: `added` or `skipped`. Text under `sources/normalized/`; not summarised yet.
+   Every repository is a local clone or a git URL, mixed freely, and gets its own name as id. A URL is cloned once under `~/.aik/repos/`, never into the workspace; git never asks for a password. One line per repository or file, and a failure stops no other (the exit status says so). Text lands under `sources/normalized/`, not summarised yet. A file aik cannot read is skipped with what to do instead (`.pptx`: save as PDF; `.mp4`: bring the transcript); one holding a key is refused.
 
-   | File | Result | What to do |
-   |---|---|---|
-   | `.pptx` slides | skipped | Save them as PDF |
-   | `.mp4` recording | skipped | Bring the transcript |
-   | A file holding a key | refused | Delete the key from the file, then import again |
+   Or in Cursor chat (not the terminal), which also spot-checks what came in:
 
-5. **Onboard, in Cursor**
+   ```text
+   /aik-ingest ~/code/pebble-api https://github.com/pebble/pebble-web.git
+   ```
 
-   Open any folder in Cursor (your folder of repositories is fine). Then, in Cursor chat (not the terminal):
+5. **Onboard, from any folder**
+
+   Any folder in Cursor will do, your folder of repositories included. In Cursor chat (not the terminal):
 
    ```text
    /aik-onboard
@@ -123,7 +103,7 @@ Pebble Pizza below is a made-up team; replace `pebble` with your team's name.
 
    Finding F-0004: the design draft says tickets use a WebSocket; the code publishes to a queue.
 
-7. **Ask**
+7. **Ask and explore**
 
    In Cursor chat (not the terminal):
 
@@ -147,54 +127,43 @@ Pebble Pizza below is a made-up team; replace `pebble` with your team's name.
    aik help
    ```
 
-   `aik help` lists every command.
+   `aik status` says the next thing to do; `aik help` lists every command.
 
-## Later
+## Everyday work
 
-1. **The code moved**
+Type these in Cursor chat, from any folder; each follows the workspace's own copy of its skill.
 
-   ```bash
-   git -C ~/code/pebble-api pull
-   aik sync
-   ```
+| Command | Use it to |
+|---|---|
+| `/aik-shape` | cut a long requirement or story to one cited screen, with what was left out |
+| `/aik-brief` | get what your role needs to start an approved story, cited |
+| `/aik-check` | compare a change with the story's criteria and scope |
+| `/aik-reconcile` | list where documents and code disagree; the team decides, only then is anything edited |
+| `/aik-own` | explain what you hand over; your answers are recorded and signed |
+| `/aik-refresh` | re-check the pages that went stale |
+| `/aik-verify` | have a second agent check a page, statement by statement |
 
-   Then, in Cursor chat (not the terminal):
+Share a copy, from the terminal:
 
-   ```text
-   /aik-refresh
-   ```
+```bash
+aik publish markdown
+aik publish pages
+```
 
-   [Details](docs/refresh.md)
+> A GitHub Pages site is public on most plans, even for a private repository.
 
-2. **Share a copy**
+## Keep it current
 
-   Markdown files:
+1. **The code moved.** `aik sync --pull` pulls your registered clones (fast-forward only) and lists the stale pages; then run `/aik-refresh`. [Details](docs/refresh.md)
+2. **A new release.** One command updates the engine, the Cursor commands and every workspace in `aik list`; commit the changed files when convenient. [Details](docs/upgrading.md)
 
-   ```bash
-   aik publish markdown
-   ```
+```bash
+aik update
+```
 
-   A website:
+## Several workspaces on one machine
 
-   ```bash
-   aik publish pages
-   ```
-
-   > A GitHub Pages site is public on most plans, even for a private repository.
-
-3. **New release**
-
-   ```bash
-   aik update
-   ```
-
-   Updates the engine, the Cursor commands and every workspace in `aik list`; commit the changed files when convenient. [Details](docs/upgrading.md)
-
-## Work from any folder
-
-Open the folder that holds all your repositories, or use the Agents Window: the workspace is one repository among them, and every `/aik-...` command and `aik <verb>` finds it. The installer and `aik update` put one `/aik-<verb>` command per verb in `~/.cursor/skills/`; each finds your workspace and follows its own `.aik/skills/<verb>/SKILL.md`.
-
-The workspace is picked in this order, stopping at the first step that gives exactly one:
+`aik list` shows them. The workspace is picked in this order, stopping at the first step that gives exactly one:
 
 1. **Named:** `--ws <name>`, `AIK_WORKSPACE=<name>`, or `@pebble` or `pebble:` first in a chat command (the name, without `-aik`, or the team; any case)
 2. **Where you are:** the folder or open file is inside a workspace
@@ -204,30 +173,9 @@ The workspace is picked in this order, stopping at the first step that gives exa
 
 Otherwise Cursor shows a question card; a terminal asks, or lists the choices and stops. [Details](docs/reference.md#choosing-a-workspace)
 
-**Limits.** Remote and cloud agents get no machine-wide skills; they read `AGENTS.md`, which names each verb's file under `.aik/skills/`.
+## Limits
 
-**Existing workspaces** keep working until `aik update` moves their skills to `.aik/skills/`; `aik status` and `aik doctor` flag old copies. [From 0.9.x](docs/upgrading.md)
-
-## Connect sources automatically (optional)
-
-> Make the `<team>-aik` repository private before fetching automatically: what is fetched becomes text in git.
-
-Manual import is the default. Optionally aik fetches Confluence, OneDrive, GitHub pull requests, or a team skill for Rally and recorded meetings.
-
-1. **Nothing switches on for you.** `aik init` asks; the default is no. To skip, press Enter or pass `--adapters manual`. `AIK_INSTALL_POLICY=never` removes the questions.
-2. **Every connector is its own yes.** Aik shows what it is, then `[y/N]`. A yes adds `.cursor/mcp.json` (not committed). No "all".
-3. **Look, or change your mind**
-
-   ```bash
-   aik adapters
-   aik adapters remove confluence
-   ```
-
-4. **Add your team's own.** Put a skill in `adapters/<name>/` whose `SKILL.md` says `provides: docs.fetch` (never inside `.aik/`). Then run `aik adapters set confluence skill:<name>` and open a pull request: the choice is committed.
-5. **Keep a choice to yourself.** Add `--personal`, or set `AIK_ADAPTER_CONFLUENCE`. It stays on your machine in `.aik/local.yaml`, which is git-ignored.
-6. **Protect the choice.** Put your team in `.github/CODEOWNERS` and turn on "Require review from Code Owners" for the default branch.
-
-[What each provider must offer, the pinned connectors, the safety rules](engine/adapters/README.md)
+Remote and cloud agents get no machine-wide skills; they read `AGENTS.md`, which names each verb's file under `.aik/skills/`. The tests run aik's scripts, not the agents, and no real Cursor session has been driven end to end: [what is and is not verified](docs/status.md). Fetching Confluence, OneDrive or pull requests automatically is optional and off until you say yes: [connect sources](docs/reference.md#connect-sources-automatically-optional).
 
 More: [reference](docs/reference.md), [install and removal](docs/install.md).
 

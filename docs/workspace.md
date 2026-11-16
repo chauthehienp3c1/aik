@@ -84,7 +84,8 @@ Run `aik <verb>` from the workspace, from any folder inside it, or from anywhere
 | `aik status` | Where the workspace stands (sources, pages, out of date, open findings) and the one next thing to do. Changes nothing |
 | `aik doctor [--require-sources]` | Checks config, engine files, manifest, `.gitignore`, and the tools adapters need |
 | `aik ingest folder [dir]` | Ingests every `.md`, `.pdf`, `.vtt`, `.txt` in a folder (default `sources/exports`) |
-| `aik ingest <type> <input> --id <id>` | Registers and normalizes one source (`--help` for all adapters) |
+| `aik ingest repo <repo> [<repo> ...]` | Registers code repositories: each a local clone or a git URL, ids from the repository names (a URL is cloned under the aik home) |
+| `aik ingest <type> <input> [--id <id>]` | Registers and normalizes one other source (`--help` for all adapters) |
 | `aik ingest locate <id> <clone>` | Records where your clone of a code repo is |
 | `aik sync [--pull]` | Brings sources up to date, then lists pages out of date |
 | `aik stale [--format markdown\|json]` | Lists pages out of date relative to their sources |

@@ -10,7 +10,7 @@ This skill is installed once per machine, so `/aik-{{verb}}` works from any fold
 
 ## 1. Find the workspace
 
-The person's **input** is whatever they typed after `/aik-{{verb}}`. If it starts with a workspace name, that names the workspace and is not part of the request: `@pebble`, `@pebble-aik` or `pebble:` as the first word, or `--ws pebble` anywhere. Take that token out of the input.
+The person's **input** is whatever they typed after `/aik-{{verb}}`. If it starts with a workspace name, that names the workspace and is not part of the request: `@pebble`, `@pebble-aik` or `pebble:` as the first word, or `--ws pebble` anywhere. Take that token out of the input. A token is only a word that starts with `@`, or a word that ends in a colon (`pebble:`). A git or web address (`git@github.com:org/name.git`, `https://github.com/org/name`, `ssh://...`) is part of the request, never a workspace token, wherever it stands.
 
 Run this in the terminal, from the folder this chat is open in:
 

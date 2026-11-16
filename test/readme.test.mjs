@@ -18,7 +18,9 @@ import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
 // A "protect the choice" step (CODEOWNERS) adds one line to each (about 986 and 771).
 // v0.10.0 adds "Work from any folder" to the engine README (the workspace pick order, the limits, existing workspaces) and rewrites
 // two steps of the workspace README so that opening the folder in Cursor is no longer a requirement (about 1326 and 800 words).
-// The engine README was already over its old budget on main (1068 words against 990) before this change.
+// The engine README was already over its old budget on main (1068 words against 990) before that change.
+// 0.11.0 rewrites it end to end inside the same budget (multi-repo import, the commands for everyday work, one `aik update`, several
+// workspaces, limits); the optional-connector steps moved to docs/reference.md.
 const BUDGET = { engine: 1330, workspace: 800 };
 const words = (t) => t.trim().split(/\s+/).length;
 
@@ -65,6 +67,7 @@ test('engine README: the worked example is eight numbered steps, each saying wha
   const steps = walk.lines.filter((l) => /^\d+\.\s/.test(l));
   assert.equal(steps.length, 8);
   steps.forEach((l, i) => assert.ok(l.startsWith(`${i + 1}. **`), `step ${i + 1} opens with its bold name`));
+  assert.deepEqual(steps.map((l) => /^\d+\. \*\*(.+?)\*\*/.exec(l)[1]), ['Install, once', 'Get the workspace', 'Gather the material', 'Import', 'Onboard, from any folder', 'What you get', 'Ask and explore', 'Lost?']);
   assert.match(text, /kb\/orientation\.md[\s\S]*kb\/system\/map\.md[\s\S]*kb\/glossary\.md[\s\S]*roles\/solution-designer\.md[\s\S]*kb\/open-questions\.md[\s\S]*kb\/doc-vs-code\.md/);
   // the excerpt is really in the demo, with the citation it is shown with
   const orientation = readFile(path.join(ROOT, 'examples', 'demo-workspace', 'kb', 'orientation.md'));
@@ -138,6 +141,16 @@ test('workspace README: tasks in order, numbered one-line steps, and the way to 
   for (const role of ['developer', 'tech-lead', 'solution-designer', 'ba-product', 'designer', 'qa']) assert.ok(workspaceReadme.includes(role), role);
 });
 
+test('engine README: nothing stale is left: no opening the workspace folder, no self-update, no routine upgrade, no upgrade by pull request, no required --id', () => {
+  assert.doesNotMatch(engineReadme, /self-update/);
+  assert.doesNotMatch(engineReadme, /aik upgrade/);
+  assert.doesNotMatch(engineReadme, /--id\b/);
+  assert.doesNotMatch(engineReadme, /open (the|this|that|your) (workspace|folder)|open the folder that holds|File > Open Folder/i);
+  assert.doesNotMatch(engineReadme, /upgrade[^\n]*pull request|pull request[^\n]*upgrade/i);
+  for (const piece of ['aik ingest repo ~/code/pebble-api ~/code/pebble-web git@github.com:pebble/ledger.git', '/aik-ingest ~/code/pebble-api https://github.com/pebble/pebble-web.git', 'aik update', 'aik use <name>', 'aik list', 'docs/status.md', '`.aik/skills/`']) assert.ok(engineReadme.includes(piece), piece);
+  for (const verb of ['shape', 'brief', 'check', 'reconcile', 'own', 'refresh', 'verify', 'onboard', 'explore', 'ask', 'ingest']) assert.ok(engineReadme.includes(`/aik-${verb}`), `/aik-${verb}`);
+});
+
 test('engine README: every relative link resolves', () => {
   for (const m of engineReadme.matchAll(/\]\(((?!https?:|#)[^)#]+)(?:#[^)]*)?\)/g)) assert.ok(fs.existsSync(path.join(ROOT, m[1])), m[1]);
 });
@@ -165,8 +178,16 @@ test('the walkthrough commands run as written, in order, and print what the READ
   write(path.join(material, 'support-sync.vtt'), 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nAda Example: We text customers when the order is ready.\n');
   write(path.join(material, 'Pebble onboarding deck.pptx'), 'not read');
   // step 4: import
-  const out1 = run(['ingest', 'repo', pebbleClone(), '--id', 'pebble-api'], ws);
-  assert.match(out1, /Registered source "pebble-api"/);
+  const web = path.join(base, 'pebble-web');
+  fs.mkdirSync(web);
+  for (const a of [['init', '-q'], ['add', '-A']]) spawnSync('git', a, { cwd: web });
+  write(path.join(web, 'README.md'), '# pebble-web\n');
+  spawnSync('git', ['add', '-A'], { cwd: web });
+  spawnSync('git', ['commit', '-qm', 'first'], { cwd: web, env });
+  const out1 = run(['ingest', 'repo', pebbleClone(), web], ws);
+  assert.match(out1, /pebble-api: ingested as pebble-api at [0-9a-f]{7}/);
+  assert.match(out1, /pebble-web: ingested as pebble-web at [0-9a-f]{7}/);
+  assert.match(out1, /2 ingested, 0 already registered, 0 failed\./);
   const out2 = run(['ingest', 'folder', material], ws);
   assert.match(out2, /skipped\s+Pebble onboarding deck\.pptx\s+a slide deck: export it as PDF/);
   assert.match(out2, /added\s+ordering-design\.md/);

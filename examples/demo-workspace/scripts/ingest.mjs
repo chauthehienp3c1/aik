@@ -11,12 +11,14 @@ import { git, stripCredentials } from './lib/git.mjs';
 import { assertName, safeJoin, writeFileEnsured, today, isMain } from './lib/fs-safe.mjs';
 import { normalizedHash } from './lib/citations.mjs';
 import { ingestFolder, renderFolderReport } from './lib/folder-ingest.mjs';
+import { ingestRepos, renderRepoReport } from './lib/repo-ingest.mjs';
 import { SOURCE_TYPES, IMPLEMENTED_TYPES, TRUST_TIERS, DEFAULT_TRUST } from './lib/constants.mjs';
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 
 const USAGE = cliUsage(`Usage:
-  node scripts/ingest.mjs repo <local-clone-path> [--id ID] [--url REMOTE]      code repo (referenced, never copied)
-  node scripts/ingest.mjs repo --url REMOTE [--commit HASH] [--id ID]           reference-only repo entry
+  node scripts/ingest.mjs repo <repo> [<repo> ...] [--id ID]                    code repos: each a local clone or a git URL; the id is the repo's name
+  node scripts/ingest.mjs repo <local-clone-path> --url REMOTE [--id ID]        a clone, with the remote it should be recorded under
+  node scripts/ingest.mjs repo --url REMOTE [--commit HASH] [--id ID]           reference-only repo entry (nothing is cloned)
   node scripts/ingest.mjs markdown <file.md> [--id ID]
   node scripts/ingest.mjs pdf <file.pdf> [--id ID]                              needs pdftotext (poppler)
   node scripts/ingest.mjs transcript <file.vtt|file.txt> [--id ID] [--date YYYY-MM-DD]
@@ -26,6 +28,7 @@ const USAGE = cliUsage(`Usage:
   node scripts/ingest.mjs mark <id> --reliability reliable|mixed|stale|unverified [--note TEXT]
 
 Common options: --workspace DIR, --trust ${TRUST_TIERS.join('|')}, --ai-generated, --note TEXT
+A URL is cloned once into <aik home>/repos/<workspace>/<id> (never into the workspace; no prompts, no credentials stored); --id is for exactly one repo.
 Re-running with an existing id refreshes that source. Not implemented: confluence, onedrive, rally
 (export to sources/exports/ and ingest as markdown or pdf; see .aik/adapters/).`);
 
@@ -166,6 +169,14 @@ async function main() {
     if (counts.added + counts.updated) console.log(`\nThe new sources are "unverified". Next: ${inCursor('/aik-ingest')} to spot-check them against the code (/aik-onboard does that as its first stage if you are new). Read each normalized file for private content before committing.`);
     return;
   }
+  if (type === 'repo' && positionals.length > 1 && !values.url) {
+    const { rows, failed } = await ingestRepos(ws, positionals.slice(1), { ingestSource, id: values.id, options: values });
+    console.log(renderRepoReport(rows));
+    if (rows.some((r) => r.status === 'ingested')) console.log(`\nThe code is the reference the other sources are checked against. Next, in Cursor chat (not the terminal): /aik-ingest for the other kinds of source, or /aik-onboard if you are new.`);
+    if (failed) process.exitCode = 1;
+    return;
+  }
+  if (type === 'repo' && positionals.length > 2) throw new Error('--url names one remote: give one repo with it');
   if (type === 'locate') {
     const r = locate(ws, input, positionals[2]);
     console.log(`Recorded ${r.root} as the clone of "${input}" on this machine (.aik/local.yaml, not committed).`);

@@ -32,25 +32,29 @@ The command picks the adapter by file type: `.md` and text documents, `.pdf`, `.
 
 Running it again is safe: unchanged files are reported as unchanged and nothing is rewritten.
 
-## Code repository
+## Code repositories
 
-1. **Clone it**, anywhere:
+One command takes all of them: each is a local clone or a git URL (https, ssh, or `git@host:org/name.git`), mixed freely.
 
-   ```bash
-   git clone <url> ~/code/pebble-api
-   ```
-2. **Import it**, in the terminal:
+1. **Import them**, in the terminal:
 
    ```bash
-   aik ingest repo ~/code/pebble-api --id pebble-api
+   aik ingest repo ~/code/pebble-api ~/code/pebble-web git@github.com:pebble/ledger.git
    ```
 
-   Or in Cursor chat (not the terminal):
+   Or in Cursor chat (not the terminal), with the paths or URLs after the command, or pasted one per line:
 
    ```text
-   /aik-ingest
-   the code is at ~/code/pebble-api
+   /aik-ingest ~/code/pebble-api https://github.com/pebble/pebble-web.git
    ```
+2. **Read the lines.** One per repository: `ingested as <id> at <commit>`, or `failed` with the reason. A failure stops no other repository; the exit status is 1 if any failed.
+
+How it works:
+
+- **The id** is the repository's name, lowercased, with `.git` and any character an id cannot hold removed or turned into `-` (`Pebble_Web.git` is `pebble-web`). `--id <id>` is for exactly one repository.
+- **A URL** is cloned once into `<aik home>/repos/<workspace>/<id>` (`~/.aik/repos/...`): never into the workspace, never with a password stored, and git never asks for one: a private repository your own git cannot reach fails with git's message. The manifest records the remote; `.aik/local.yaml` (git-ignored) records the clone, as it does for a clone you made yourself. `aik sync --pull` moves it forward.
+- **A name already taken.** The same repository again (same remote, or the same clone) is refreshed to the clone's current commit, as ingesting a source again always was: pages cite that snapshot, so a new commit changes it. A different source with that name, or two repositories in one command with the same name, fail with a hint to run them one at a time with `--id`.
+- **Without cloning.** `aik ingest repo --url <remote>` stays as a reference-only entry (no snapshot, no clone).
 
 Do the code first: everything else is checked against it. The clone is only read. On another machine, `aik ingest locate pebble-api ~/code/pebble-api` records where your clone is.
 
