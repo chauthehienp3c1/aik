@@ -46,7 +46,7 @@ WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywher
   <name> = a workspace name, that name without -aik, or its team: whole, any case, no prefix
 MORE
   sign|verify <dir>     provenance manifest for a publish output folder
-  search index kb-index banners work run  corpus search, FTS index, kb page list, banners, scripts
+  search index banners work run  corpus search; index: kb list + FTS db; banners; scripts
   update  list  add  upgrade <dir>  --version   update: engine, commands, every workspace
 Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.`;
 

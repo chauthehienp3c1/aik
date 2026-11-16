@@ -151,12 +151,13 @@ Each skill is a set of instructions (`SKILL.md`, some with companion files). The
 
 ### The scripts
 
-`aik <verb>` runs the matching script of the workspace it acts on ([how it is chosen](#choosing-a-workspace); its own pinned copy, never the installed engine's), from any folder: arguments, standard input and exit status pass through unchanged, and the scripts that need a person at a terminal still check for one. `node scripts/<script>.mjs` does the same without the `aik` command. The verb is the script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `aik run <script>` reaches the rest.
+`aik <verb>` runs the matching script of the workspace it acts on ([how it is chosen](#choosing-a-workspace); its own pinned copy, never the installed engine's), from any folder: arguments, standard input and exit status pass through unchanged, and the scripts that need a person at a terminal still check for one. `node scripts/<script>.mjs` does the same without the `aik` command. The verb is the script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `search` (`search`) and `banners` (`sync-status`); `aik run <script>` reaches the rest (including `build-index` for kb-only regeneration).
 
 | Script | What it does |
 |---|---|
 | `scripts/status.mjs` | `aik status`: counts sources, pages, out-of-date pages and open findings from the files, and prints the one next thing to do (a terminal command, or the `/aik-...` to type in Cursor chat). Read-only; no model. |
-| `scripts/build-index.mjs` | Regenerates `kb/index.md` from page frontmatter, by topic and by role. `--check` for CI. |
+| `scripts/index.mjs` | `aik index`: regenerates `kb/index.md` and maintains `.aik/index.db` (FTS). `--check` for CI (kb only); `--full` / `--status` for the search index. |
+| `scripts/build-index.mjs` | Library and `aik run build-index`: regenerates `kb/index.md` only (skills may call it after edits without rebuilding FTS). |
 | `scripts/check-stale.mjs` | Reports pages out of date relative to their sources (see "Refresh" below). |
 | `scripts/lint-kb.mjs` | Checks that every statement has a citation that resolves (file, lines, quote word for word, commit), that diagrams are backed, plus frontmatter, evidence rules, links, Mermaid structure, secrets, index freshness. [What it does and does not check](docs/lint-kb.md). |
 | `scripts/sync-status.mjs` | Writes the review-status banner under each page title (second-agent check, human review) from the page's records. |

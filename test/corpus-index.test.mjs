@@ -5,6 +5,7 @@ import path from 'node:path';
 import { tmp, copyDemo, write, aik, script } from './helpers.mjs';
 import { ensureSqliteFts } from '../engine/scripts/lib/corpus-index.mjs';
 import { chunkLines, sanitizeFtsQuery, incrementalIndex, searchCorpus, indexStatus } from '../engine/scripts/lib/corpus-index.mjs';
+import { buildIndex } from '../engine/scripts/build-index.mjs';
 
 test('chunkLines respects line ranges and heading breaks', () => {
   const lines = [];
@@ -78,6 +79,23 @@ test('search fallback when sqlite forced off', async () => {
   assert.ok(hits.some((h) => h.path.endsWith('scan-only.md')));
   if (prev === undefined) delete process.env.AIK_CORPUS_INDEX_FORCE_FALLBACK;
   else process.env.AIK_CORPUS_INDEX_FORCE_FALLBACK = prev;
+});
+
+test('aik index regenerates kb/index.md and updates .aik/index.db', async (t) => {
+  const ws = copyDemo();
+  const indexMd = path.join(ws, 'kb', 'index.md');
+  try { fs.rmSync(path.join(ws, '.aik', 'index.db')); } catch { /* */ }
+  const r = aik(['index'], { cwd: ws });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  assert.equal(fs.readFileSync(indexMd, 'utf8'), buildIndex(ws));
+  assert.match(r.stdout, /kb\/index\.md/);
+  if (await ensureSqliteFts()) {
+    assert.ok(fs.existsSync(path.join(ws, '.aik', 'index.db')));
+    const status = await indexStatus(ws);
+    assert.ok(status.chunks > 0);
+  } else {
+    assert.match(r.stderr + r.stdout, /search index/i);
+  }
 });
 
 test('ingest and sync honor --no-index and otherwise update index', async () => {
