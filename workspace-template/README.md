@@ -122,25 +122,19 @@ Manual is the default: you export, then `aik ingest folder`. Nothing is switched
 
 ## Refresh
 
-1. **Pull your clone**, if the team's code has moved:
-
-   ```bash
-   git -C <clone> pull
-   ```
-
-2. **Sync:**
+1. **Sync** (`aik sync` pulls clean clones by default; `--no-pull` records only):
 
    ```bash
    aik sync
    ```
 
-3. **Export again** anything it lists as `cannot`, then:
+2. **Export again** anything it lists as `cannot`, then:
 
    ```bash
    aik ingest folder
    ```
 
-4. **Check the pages.** In Cursor chat (not the terminal):
+3. **Check the pages.** In Cursor chat (not the terminal):
 
    ```text
    /aik-refresh
