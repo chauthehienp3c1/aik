@@ -30,14 +30,12 @@ Status: working draft, v0.15.1. [What is and is not built](docs/status.md)
 
 > Everything you import is committed to the team's workspace repository: check your company's policy first.
 
-1. **Install, once**
+1. **Install, once** — [install options](docs/install.md) (curl, `git clone` + `bin/install`, mirror, offline). Installs `/aik` and `/aik-<verb>` for Cursor.
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.15.1/install.sh | bash
    aik --version
    ```
-
-   This also installs `/aik` and one `/aik-<verb>` command per verb for Cursor. They work from any folder: type `/` in Cursor chat and pick one.
 
 2. **Get the workspace**
 
@@ -159,7 +157,7 @@ aik publish site
 ## Keep it current
 
 1. **The code moved.** `aik sync` pulls clean registered clones (fast-forward only), warns and skips dirty ones; `--no-pull` records commits only. It lists stale pages; then run `/aik-refresh`. [Details](docs/refresh.md)
-2. **A new release.** One command updates the engine, the Cursor commands and every workspace in `aik list`; commit the changed files when convenient. [Details](docs/upgrading.md)
+2. **A new release.** One command updates the engine, the Cursor commands and every workspace in `aik list`; commit when convenient. [Details](docs/upgrading.md) (HTTP/git fallback, `AIK_SRC_DIR`). Clone install: `bash ~/aik/bin/install`.
 
 ```bash
 aik update

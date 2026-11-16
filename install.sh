@@ -23,6 +23,7 @@
 #               this folder for the command)   AIK_BIN_CANDIDATES (colon-separated folders to try instead of the default
 #               list)   AIK_NO_MODIFY_PATH=1 (do not edit shell startup files)
 #               AIK_REPO (owner/name on GitHub, for a fork)   AIK_REPO_URL (a full git URL; overrides AIK_REPO)
+#               AIK_INSTALL_SOURCE (absolute path to a local aik git checkout; no network fetch for the engine)
 # Works on macOS, Linux and WSL. Native Windows is not covered. Needs Node 18.17+ and git.
 
 # Everything is inside main(), called on the last line, so a download cut short cannot run half a script.
@@ -44,7 +45,7 @@ main() {
       -h|--help)
         say "aik installer. Puts the engine in ~/.aik/engine, links the aik command in a folder already on your PATH (else ~/.local/bin and a marked line in your shell startup file), installs the /aik Cursor skill and one /aik-<verb> Cursor command per verb (they work from any folder)."
         say "Options: --dry-run (say what would happen, change nothing)   --version <tag> (default $DEFAULT_VERSION)"
-        say "Environment: AIK_VERSION  AIK_HOME  AIK_BIN_DIR  AIK_BIN_CANDIDATES  AIK_NO_MODIFY_PATH=1  AIK_REPO (owner/name)  AIK_REPO_URL"
+        say "Environment: AIK_VERSION  AIK_HOME  AIK_BIN_DIR  AIK_BIN_CANDIDATES  AIK_NO_MODIFY_PATH=1  AIK_REPO  AIK_REPO_URL  AIK_INSTALL_SOURCE"
         return 0 ;;
       *) die "unknown option: $1 (try --help)" ;;
     esac
@@ -69,6 +70,13 @@ main() {
   ENGINE="$AIK_HOME/engine"
   SKILL_DIR="$SKILLS_DIR/aik"
   case "${AIK_NO_MODIFY_PATH:-}" in ""|0) NO_MODIFY=0 ;; *) NO_MODIFY=1 ;; esac
+  case "${AIK_INSTALL_ENGINE_ONLY:-}" in ""|0) ENGINE_ONLY=0 ;; *) ENGINE_ONLY=1 ;; esac
+
+  INSTALL_SOURCE="${AIK_INSTALL_SOURCE:-}"
+  if [ -n "$INSTALL_SOURCE" ]; then
+    case "$INSTALL_SOURCE" in /*) ;; *) die "AIK_INSTALL_SOURCE must be an absolute path" ;; esac
+    is_our_engine "$INSTALL_SOURCE" || die "$INSTALL_SOURCE does not look like an aik checkout"
+  fi
 
   # ---- what this machine is ---------------------------------------------------------------------------------------
   case "$(uname -s 2>/dev/null || echo unknown)" in
@@ -133,27 +141,32 @@ main() {
   OLD_LINK=""
   if [ "$BIN_AUTO" = "1" ] && [ "$BIN_DIR" != "$HOME/.local/bin" ] && [ -L "$HOME/.local/bin/aik" ] && [ "$(readlink "$HOME/.local/bin/aik")" = "$ENGINE/bin/aik" ]; then OLD_LINK="$HOME/.local/bin/aik"; fi
   SKILL_STATE="new"
-  if [ -e "$SKILL_DIR" ] || [ -L "$SKILL_DIR" ]; then
-    if [ -d "$SKILL_DIR" ] && [ ! -L "$SKILL_DIR" ] && [ "$(ls -A "$SKILL_DIR" | wc -l | tr -d ' ')" = "1" ] && [ -f "$SKILL_DIR/SKILL.md" ] && grep -q 'aik-global-skill' "$SKILL_DIR/SKILL.md"; then
-      SKILL_STATE="ours"
-    elif [ -d "$SKILL_DIR" ] && [ ! -L "$SKILL_DIR" ] && [ -z "$(ls -A "$SKILL_DIR")" ]; then
-      SKILL_STATE="new"
-    else
-      die "$SKILL_DIR already exists and is not the aik skill. Nothing was changed. Rename or remove it and run this again."
+  if [ "$ENGINE_ONLY" = "0" ]; then
+    if [ -e "$SKILL_DIR" ] || [ -L "$SKILL_DIR" ]; then
+      if [ -d "$SKILL_DIR" ] && [ ! -L "$SKILL_DIR" ] && [ "$(ls -A "$SKILL_DIR" | wc -l | tr -d ' ')" = "1" ] && [ -f "$SKILL_DIR/SKILL.md" ] && grep -q 'aik-global-skill' "$SKILL_DIR/SKILL.md"; then
+        SKILL_STATE="ours"
+      elif [ -d "$SKILL_DIR" ] && [ ! -L "$SKILL_DIR" ] && [ -z "$(ls -A "$SKILL_DIR")" ]; then
+        SKILL_STATE="new"
+      else
+        die "$SKILL_DIR already exists and is not the aik skill. Nothing was changed. Rename or remove it and run this again."
+      fi
     fi
   fi
 
   # ---- say what is about to happen ---------------------------------------------------------------------------------
   say "aik installer"
-  say "  release:   $VERSION  (from $REPO_URL)"
+  if [ -n "$INSTALL_SOURCE" ]; then say "  release:   $VERSION  (from $INSTALL_SOURCE)"; else say "  release:   $VERSION  (from $REPO_URL)"; fi
   say ""
   say "This will, and nothing else:"
   if [ "$ENGINE_STATE" = "ours" ]; then say "  1. update the engine already at   $ENGINE   (a git checkout; no sudo)"; else say "  1. put the engine in              $ENGINE   (a git checkout; no sudo)"; fi
   if [ "$SHIM_STATE" = "ours" ]; then say "  2. keep the command link          $SHIM -> $ENGINE/bin/aik"; else say "  2. link the aik command           $SHIM -> $ENGINE/bin/aik"; fi
   say "     ($BIN_DIR: $BIN_WHY)"
   if [ -n "$OLD_LINK" ]; then say "     and remove the older link $OLD_LINK (that folder is not on your PATH)"; fi
-  if [ "$SKILL_STATE" = "ours" ]; then say "  3. refresh the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; else say "  3. install the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; fi
-  say "     and one Cursor command per verb $SKILLS_DIR/aik-<verb>/SKILL.md   (/aik-ask, /aik-onboard, ...; only folders that are ours)"
+  if [ "$ENGINE_ONLY" = "0" ]; then
+    if [ "$SKILL_STATE" = "ours" ]; then say "  3. refresh the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; else say "  3. install the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; fi
+    say "     and one Cursor command per verb $SKILLS_DIR/aik-<verb>/SKILL.md   (/aik-ask, /aik-onboard, ...; only folders that are ours)"
+  else say "  (Cursor commands are skipped; run \`aik update\` after the engine move.)"
+  fi
   if [ "$BIN_ON_PATH" = "1" ]; then
     say "$BIN_DIR is already on your PATH, so no shell startup file is edited. Nothing uses sudo."
   elif [ "$NO_MODIFY" = "1" ]; then
@@ -168,12 +181,15 @@ main() {
   mkdir -p "$AIK_HOME"
   if [ "$ENGINE_STATE" = "ours" ]; then
     CURRENT="$(node -p 'require(process.argv[1]).version' "$ENGINE/package.json" 2>/dev/null || echo 0.0.0)"
-    git_net "$ENGINE" fetch --tags --force --quiet origin || die "could not fetch releases from $REPO_URL"
+    if [ -n "$INSTALL_SOURCE" ]; then
+      git -C "$ENGINE" fetch --tags --force --quiet "$INSTALL_SOURCE" || die "could not fetch from $INSTALL_SOURCE"
+    else
+      git_net "$ENGINE" fetch --tags --force --quiet origin || die "could not fetch releases from $REPO_URL"
+    fi
     if [ "$EXPLICIT" = "0" ] && version_gt "$CURRENT" "${VERSION#v}"; then
       say "  ok  the installed engine ($CURRENT) is newer than $VERSION, so it was left as it is. Use \`aik update\` to follow releases."
     else
-      git -C "$ENGINE" rev-parse --verify --quiet "refs/tags/$VERSION^{commit}" >/dev/null 2>&1 || die "no release $VERSION in $REPO_URL"
-      git -C "$ENGINE" checkout --quiet --detach "refs/tags/$VERSION"
+      engine_checkout_version "$ENGINE" || die "no release $VERSION in ${INSTALL_SOURCE:-$REPO_URL}"
       say "  ok  engine at $VERSION ($ENGINE)"
     fi
   else
@@ -181,7 +197,11 @@ main() {
     trap 'rm -rf "$TMP"' EXIT
     rm -rf "$TMP"
     [ -d "$ENGINE" ] && rmdir "$ENGINE" 2>/dev/null || true
-    git_clone "$TMP" || die "could not fetch $VERSION from $REPO_URL. If the repository is private, install and log in to the GitHub CLI (gh auth login) and run this again."
+    if [ -n "$INSTALL_SOURCE" ]; then
+      git_clone_local "$TMP" || die "could not copy $VERSION from $INSTALL_SOURCE"
+    else
+      git_clone "$TMP" || die "could not fetch $VERSION from $REPO_URL. If the repository is private, install and log in to the GitHub CLI (gh auth login) and run this again."
+    fi
     is_our_engine "$TMP" || die "$REPO_URL at $VERSION does not look like aik; nothing was installed."
     mv "$TMP" "$ENGINE"
     trap - EXIT
@@ -197,19 +217,21 @@ main() {
   if [ -n "$OLD_LINK" ]; then rm -f "$OLD_LINK"; say "  ok  removed the older link $OLD_LINK"; fi
 
   # ---- 3. the Cursor skill ----------------------------------------------------------------------------------------
-  mkdir -p "$SKILL_DIR"
-  cp "$ENGINE/global/skills/aik/SKILL.md" "$SKILL_DIR/SKILL.md.new.$$"
-  mv "$SKILL_DIR/SKILL.md.new.$$" "$SKILL_DIR/SKILL.md"
-  say "  ok  Cursor skill: $SKILL_DIR/SKILL.md"
-  if [ -f "$ENGINE/src/globalskills.mjs" ]; then
-    if SK_OUT="$(node "$ENGINE/src/globalskills.mjs" apply 2>/dev/null)"; then
-      SK_N="$(printf '%s\n' "$SK_OUT" | grep -c 'skill=aik-[a-z0-9-]* action=\(installed\|updated\|unchanged\)' || true)"
-      printf '%s\n' "$SK_OUT" | sed -n 's/^skill=\(aik-[a-z0-9-]*\) action=foreign$/\1/p' | while IFS= read -r _s; do
-        say "  note: $SKILLS_DIR/$_s exists and is not an aik skill, so it was left alone (/$_s will not be available)"
-      done
-      say "  ok  Cursor commands: $SK_N /aik-<verb> commands in $SKILLS_DIR (they work from any folder)"
-    else
-      say "  note: the per-verb Cursor commands could not be installed; run: aik update"
+  if [ "$ENGINE_ONLY" = "0" ]; then
+    mkdir -p "$SKILL_DIR"
+    cp "$ENGINE/global/skills/aik/SKILL.md" "$SKILL_DIR/SKILL.md.new.$$"
+    mv "$SKILL_DIR/SKILL.md.new.$$" "$SKILL_DIR/SKILL.md"
+    say "  ok  Cursor skill: $SKILL_DIR/SKILL.md"
+    if [ -f "$ENGINE/src/globalskills.mjs" ]; then
+      if SK_OUT="$(node "$ENGINE/src/globalskills.mjs" apply 2>/dev/null)"; then
+        SK_N="$(printf '%s\n' "$SK_OUT" | grep -c 'skill=aik-[a-z0-9-]* action=\(installed\|updated\|unchanged\)' || true)"
+        printf '%s\n' "$SK_OUT" | sed -n 's/^skill=\(aik-[a-z0-9-]*\) action=foreign$/\1/p' | while IFS= read -r _s; do
+          say "  note: $SKILLS_DIR/$_s exists and is not an aik skill, so it was left alone (/$_s will not be available)"
+        done
+        say "  ok  Cursor commands: $SK_N /aik-<verb> commands in $SKILLS_DIR (they work from any folder)"
+      else
+        say "  note: the per-verb Cursor commands could not be installed; run: aik update"
+      fi
     fi
   fi
 
@@ -336,7 +358,7 @@ probe_shell() {
 
 # A directory is ours if it is an aik checkout.
 is_our_engine() {
-  [ -f "$1/package.json" ] && [ -f "$1/bin/aik" ] && grep -q '"name": "aik"' "$1/package.json"
+  [ -f "$1/package.json" ] && [ -f "$1/bin/aik" ] && node -e 'try{var p=require(process.argv[1]);process.exit(p&&p.name==="aik"?0:1)}catch(e){process.exit(1)}' "$1/package.json"
 }
 
 real_path() {
@@ -373,6 +395,33 @@ git_clone() {
   fi
   sed 's#\(https\{0,1\}://\)[^/@ ]*@#\1#g' "$_err" >&2; rm -f "$_err"
   return 1
+}
+
+# Checkout VERSION in an engine dir: release tag, or (with AIK_INSTALL_SOURCE) the source tree's HEAD when versions match.
+engine_checkout_version() {
+  _dir="$1"
+  if git -C "$_dir" rev-parse --verify --quiet "refs/tags/$VERSION^{commit}" >/dev/null 2>&1; then
+    git -C "$_dir" checkout --quiet --detach "refs/tags/$VERSION"
+    return 0
+  fi
+  if [ -n "${INSTALL_SOURCE:-}" ]; then
+    _src_ver="$(node -p 'require(process.argv[1]).version' "$INSTALL_SOURCE/package.json" 2>/dev/null || echo '')"
+    [ "v$_src_ver" = "$VERSION" ] || return 1
+    _rev="$(git -C "$INSTALL_SOURCE" rev-parse HEAD 2>/dev/null)" || return 1
+    git -C "$_dir" checkout --quiet --detach "$_rev"
+    return 0
+  fi
+  return 1
+}
+
+git_clone_local() {
+  _dest="$1"
+  rm -rf "$_dest"
+  if ! GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false clone --quiet --local --no-hardlinks -- "$INSTALL_SOURCE" "$_dest" 2>/dev/null; then
+    rm -rf "$_dest"
+    return 1
+  fi
+  engine_checkout_version "$_dest"
 }
 
 main "$@"

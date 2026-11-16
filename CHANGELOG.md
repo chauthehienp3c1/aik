@@ -6,6 +6,8 @@ While the engine is 0.x, minor releases may change behaviour; each entry says wh
 ## Unreleased
 
 - **Test budgets.** Gate (`npm test`) wall limit **90s**; full suite (`npm run test:full`) **180s**. Runner prints per-file times and the ten slowest files when a wall budget fails. Default concurrency raised (gate 6, full 8). Removed duplicate `test/explore.test.mjs` (coverage lives in `explore-*.test.mjs`).
+- **`bin/install`.** Bash entry point: clone or update `${AIK_SRC_DIR:-$HOME/aik}` (`AIK_REPO_URL` for mirrors), check out `main` or a tag, run `install.sh` from local files (`AIK_INSTALL_SOURCE`), then `aik update` and `aik --version`. `install.sh` honours `AIK_INSTALL_SOURCE` (no network fetch for `~/.aik/engine`). `aik update` honours `AIK_ENGINE_SOURCE` for tag fetch from a local clone. Docs: README, [install.md](docs/install.md), [reference.md](docs/reference.md). Tests: `test/bin-install.test.mjs`.
+- **`aik update` HTTP fallback.** Tries a short release download (curl, 5s connect / 20s total, no retries); on failure prints one line and falls back to git (`AIK_SRC_DIR`, `AIK_REPO_URL`, or `git clone --depth 1`). Installs from local files with staging swap (failed install leaves the previous engine). Remembers blocked download in `~/.aik/update-state.json`. Tests: `test/update-fetch.test.mjs`.
 
 ## 0.15.1 - 2026-11-17
 

@@ -76,6 +76,8 @@ aik upgrade ../my-team-aik          # apply; the changes are left uncommitted, s
 
 `aik update` prints one line per workspace (`upgraded from X to Y`, `already current`, or `skipped` with the reason), keeps going when one fails, and exits 1 if any workspace was not brought level. It never runs git in a workspace. `aik upgrade <dir>` is the same step for one folder, for a workspace that is not recorded yet (a fresh clone: `aik add` it, then `aik update`).
 
+The engine step tries a short HTTP download first (about 5s connect, 20s total, one attempt). If that fails (403, timeout, DNS, blocked host, and so on) it prints one line and uses git instead: `${AIK_SRC_DIR:-$HOME/aik}` when present, else `git clone --depth 1` from `${AIK_REPO_URL:-https://github.com/chauthehienp3c1/aik.git}`, then installs from local files (`install.sh` + `AIK_INSTALL_SOURCE`) into a staging directory and swaps only after `aik --version` succeeds on the new tree. A dirty source clone skips `git pull`. When download has failed before, `~/.aik/update-state.json` records it so the next run skips the HTTP wait. Offline: see README / [install.md](install.md) (git archive).
+
 If you manage an engine clone yourself instead of installing with `install.sh`: `git fetch --tags && git checkout vX.Y.Z` in it, then `bin/aik upgrade <workspace>` in each (`aik update` only manages the installed engine). The engine is whichever checkout contains the `aik` you run.
 
 `upgrade` replaces **only engine-managed files** (listed in the workspace's `.aik/engine.lock.json`, and only under `AGENTS.md`, `WORKING-AGREEMENT.md`, `.aik/skills/`, `templates/`, `scripts/`, `.aik/adapters|publishers|schema|docs/`), runs any schema migration, and restamps the version. It never touches `kb/` (apart from the placeholder refresh below), `sources/`, `roles/`, `work/`, `findings/`, `ownership/`, `publish/` (a team's own site templates and Confluence record), `CHANGELOG.md`, workflows or the team's values in `aik.config.yaml`.
@@ -107,7 +109,8 @@ Manual import is the default. Optionally aik fetches Confluence, OneDrive, GitHu
 
 ```text
 README.md  CHANGELOG.md  package.json   no dependencies; "type": "module"
-install.sh                 the one-time installer (fetched at a release tag and piped to bash); docs/install.md says what it does
+install.sh                 the one-time installer (curl or from a clone); docs/install.md says what it does
+bin/install              clone or update ~/aik, run install.sh from local files, then aik update (no curl)
 bin/aik                  CLI: init | update | upgrade | doctor | list | add | use | resolve, plus workspace verbs (status, ingest, sync, stale, lint, index, banners, cite, findings, work, review, publish, explore, adapters, own, run)
 src/                       the CLI's implementation (init, update, upgrade, running a workspace's scripts, choosing a workspace (resolve.mjs), the per-machine home, the global skills (globalskills.mjs), README refresh, managed-file mapping)
 global/skills/aik/       the front-door and router skill (/aik), installed into ~/.cursor/skills by install.sh and `aik update`; not copied into workspaces

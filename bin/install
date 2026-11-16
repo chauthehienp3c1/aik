@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Install or update aik from a git clone (no curl). Keeps a source checkout at AIK_SRC_DIR,
+# runs install.sh from those files, then `aik update` and `aik --version`.
+#
+#   bash ~/aik/bin/install              # latest main (ff-only pull)
+#   bash ~/aik/bin/install v0.15.0      # named release tag
+#
+# Environment:
+#   AIK_SRC_DIR   clone lives here (default: $HOME/aik)
+#   AIK_REPO_URL  git remote for first clone (default: https://github.com/chauthehienp3c1/aik.git)
+#   AIK_HOME      passed through to install.sh (default ~/.aik)
+set -euo pipefail
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'aik bin/install: %s\n' "$*" >&2; exit 1; }
+
+AIK_SRC_DIR="${AIK_SRC_DIR:-$HOME/aik}"
+AIK_REPO_URL="${AIK_REPO_URL:-https://github.com/chauthehienp3c1/aik.git}"
+REF="${1:-}"
+
+usage() {
+  say "Usage: bash bin/install [<release-tag>]"
+  say "  no argument   update ${AIK_SRC_DIR} on main (git pull --ff-only), install that tree"
+  say "  vX.Y.Z        fetch tags, check out the tag, install it"
+  say "Environment: AIK_SRC_DIR  AIK_REPO_URL  AIK_HOME"
+  exit 0
+}
+
+case "${REF:-}" in -h|--help) usage ;; esac
+
+command -v git >/dev/null 2>&1 || die "git is not installed"
+command -v node >/dev/null 2>&1 || die "Node.js is not installed"
+
+case "$AIK_SRC_DIR" in /*) ;; *) die "AIK_SRC_DIR must be an absolute path: $AIK_SRC_DIR" ;; esac
+
+if [ ! -d "$AIK_SRC_DIR/.git" ]; then
+  parent="$(dirname "$AIK_SRC_DIR")"
+  mkdir -p "$parent"
+  say "cloning $AIK_REPO_URL -> $AIK_SRC_DIR"
+  GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false clone --quiet -- "$AIK_REPO_URL" "$AIK_SRC_DIR" \
+    || die "git clone failed (for a private fork: gh auth login, or set AIK_REPO_URL)"
+else
+  say "fetching tags in $AIK_SRC_DIR"
+  GIT_TERMINAL_PROMPT=0 git -C "$AIK_SRC_DIR" fetch --tags --quiet origin \
+    || die "git fetch failed in $AIK_SRC_DIR"
+fi
+
+if [ -z "$REF" ]; then
+  branch="$(git -C "$AIK_SRC_DIR" symbolic-ref -q --short HEAD 2>/dev/null || true)"
+  if [ -z "$branch" ]; then
+    for b in main master; do
+      if git -C "$AIK_SRC_DIR" show-ref --verify --quiet "refs/heads/$b"; then branch="$b"; break; fi
+    done
+    [ -n "$branch" ] || die "could not find main or master in $AIK_SRC_DIR; check out a branch and retry"
+    git -C "$AIK_SRC_DIR" checkout --quiet "$branch"
+  fi
+  git -C "$AIK_SRC_DIR" pull --ff-only --quiet origin "$branch" \
+    || die "git pull --ff-only failed on $branch (merge or diverge locally first)"
+  VERSION="v$(node -p "require(process.argv[1]).version" "$AIK_SRC_DIR/package.json")"
+  INSTALL_ARGS=(--version "$VERSION")
+else
+  case "$REF" in [0-9]*) REF="v$REF" ;; esac
+  printf '%s' "$REF" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+' || die "release tag must look like v0.15.0, not: $REF"
+  git -C "$AIK_SRC_DIR" rev-parse --verify --quiet "refs/tags/$REF^{commit}" >/dev/null 2>&1 \
+    || die "no tag $REF in $AIK_SRC_DIR (run git fetch --tags)"
+  git -C "$AIK_SRC_DIR" checkout --quiet --detach "refs/tags/$REF"
+  VERSION="$REF"
+  INSTALL_ARGS=(--version "$VERSION")
+fi
+
+[ -x "$AIK_SRC_DIR/install.sh" ] || die "missing install.sh in $AIK_SRC_DIR"
+
+say "installing from $AIK_SRC_DIR at $VERSION"
+export AIK_INSTALL_SOURCE="$AIK_SRC_DIR"
+export AIK_VERSION="$VERSION"
+bash "$AIK_SRC_DIR/install.sh" "${INSTALL_ARGS[@]}"
+
+AIK_HOME="${AIK_HOME:-$HOME/.aik}"
+if command -v aik >/dev/null 2>&1; then
+  AIK_CMD="$(command -v aik)"
+elif [ -x "$HOME/.local/bin/aik" ]; then
+  AIK_CMD="$HOME/.local/bin/aik"
+elif [ -x "$AIK_HOME/engine/bin/aik" ]; then
+  AIK_CMD="$AIK_HOME/engine/bin/aik"
+else
+  die "install.sh finished but no aik command was found; add the folder install.sh reported to PATH, then run: aik update"
+fi
+
+export AIK_ENGINE_SOURCE="$AIK_SRC_DIR"
+say "running: aik update"
+"$AIK_CMD" update
+say "running: aik --version"
+"$AIK_CMD" --version
