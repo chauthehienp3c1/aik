@@ -99,6 +99,15 @@ The tool cannot watch video or listen to audio. It needs the **transcript**.
 
 A transcript says why something was decided and who knows about it. What it says was built is checked against the code before any page states it.
 
+## HTTPS pages (optional)
+
+By default the engine does **not** fetch the network: you export offline and use `aik ingest folder`. To register a public `https://` page directly:
+
+1. In `aik.config.yaml`, set `ingest.fetch_urls: true` (commented in new workspaces; migration 3→4 adds the block).
+2. Run `aik ingest url https://… --id <id>` (or `node scripts/ingest.mjs url …`).
+
+Rules: **https only**; URLs with embedded credentials are refused; fetched text is scanned like any import (secrets and personal-data patterns refuse the write). Each successful fetch records `source_url`, optional `etag`, and `last_checked`. Prior normalized text for a changed document is archived under `sources/history/<id>/` with `revisions` and `canonical_key` on the manifest entry. `aik sync` can re-fetch URL sources when the flag is on.
+
 ## Afterwards
 
 - Each new source is `unverified` until `/aik-ingest` spot-checks it.

@@ -24,7 +24,7 @@ const adaptersOf = (ws) => aik(['adapters'], { cwd: ws });
 
 // ---- the config schema ------------------------------------------------------------------------------------------------------
 
-const BASE = { schema_version: 3, workspace: 'x', team: 'X', engine_version: '0.8.0', engine_source: 'https://example.com', roles: ['developer'], sources: [], publish: [] };
+const BASE = { schema_version: 4, workspace: 'x', team: 'X', engine_version: '0.13.0', engine_source: 'https://example.com', roles: ['developer'], sources: [], publish: [] };
 const errorsFor = (adapters) => validate({ ...BASE, adapters }, loadSchema('config'));
 
 test('schema: every allowed adapter form is accepted, and a config without the block is still valid', () => {
@@ -58,24 +58,28 @@ test('schema: a skill path must stay inside the workspace and out of .aik; unkno
 
 // ---- the resolver ---------------------------------------------------------------------------------------------------------
 
-test('resolver: environment beats .aik/local.yaml beats aik.config.yaml beats the default, and it says where each came from', () => {
+test('resolver: team beats connector beats personal; required blocks personal without break-glass', () => {
   const ws = initWs();
   assert.deepEqual(['manual', 'default'], (({ provider, origin }) => [provider.kind, origin])(resolveAdapter(ws, 'confluence', { env: ENV })));
   fs.appendFileSync(cfgPath(ws), '\nadapters:\n  confluence: { kind: mcp, server: from-team }\n');
   let r = resolveAdapter(ws, 'confluence', { env: ENV });
-  assert.deepEqual([r.provider.kind, r.provider.server, r.origin, r.from], ['mcp', 'from-team', 'team', 'aik.config.yaml']);
+  assert.deepEqual([r.provider.kind, r.provider.server, r.origin], ['mcp', 'from-team', 'team']);
   write(path.join(ws, '.aik', 'local.yaml'), 'repo_paths: {}\nadapters:\n  confluence:\n    kind: cli\n    command: gh\n');
   r = resolveAdapter(ws, 'confluence', { env: ENV });
-  assert.deepEqual([r.provider.kind, r.provider.command, r.origin, r.from], ['cli', 'gh', 'personal', '.aik/local.yaml']);
+  assert.equal(r.origin, 'team', 'team non-required still beats personal');
+  skill(ws, 'conf-export');
+  write(cfgPath(ws), `${readFile(cfgPath(ws)).split('\nadapters:')[0]}\nadapters:\n  confluence: { kind: skill, name: conf-export, path: adapters/conf-export, required: true }\n`);
+  r = resolveAdapter(ws, 'confluence', { env: ENV });
+  assert.equal(r.origin, 'team');
+  assert.equal(r.required, true);
   r = resolveAdapter(ws, 'confluence', { env: { ...ENV, AIK_ADAPTER_CONFLUENCE: 'skill:mine' } });
-  assert.deepEqual([r.provider.kind, r.provider.name, r.provider.path, r.origin, r.from], ['skill', 'mine', 'adapters/mine', 'personal', 'environment AIK_ADAPTER_CONFLUENCE']);
-  // `manual` in the environment is a real choice: it overrides the team's
-  r = resolveAdapter(ws, 'confluence', { env: { ...ENV, AIK_ADAPTER_CONFLUENCE: 'manual' } });
-  assert.deepEqual([r.provider.kind, r.origin], ['manual', 'personal']);
-  // an empty variable is no choice
-  assert.equal(resolveAdapter(ws, 'confluence', { env: { ...ENV, AIK_ADAPTER_CONFLUENCE: '' } }).origin, 'personal'); // falls to local.yaml
-  // other types are untouched
-  assert.equal(resolveAdapter(ws, 'rally', { env: { ...ENV, AIK_ADAPTER_CONFLUENCE: 'own' } }).origin, 'default');
+  assert.equal(r.origin, 'team', 'env cannot override required team');
+  const home = tmp('cursor-home-precedence-');
+  write(path.join(home, 'mcp.json'), JSON.stringify({ mcpServers: { 'atlassian-remote': { url: 'https://mcp.atlassian.com/v2/mcp' } } }));
+  write(cfgPath(ws), readFile(cfgPath(ws)).replace(/^adapters:[\s\S]*$/m, '').replace(/\n*$/, '\n'));
+  write(path.join(ws, '.aik', 'local.yaml'), 'repo_paths: {}\n');
+  r = resolveAdapter(ws, 'confluence', { env: { ...ENV, AIK_CURSOR_HOME: home } });
+  assert.equal(r.origin, 'connector');
 });
 
 test('resolver: a value that does not validate is skipped with a warning, never reinterpreted', () => {
@@ -84,10 +88,12 @@ test('resolver: a value that does not validate is skipped with a warning, never 
   const r = resolveAdapter(ws, 'rally', { env: { ...ENV, AIK_ADAPTER_RALLY: 'skill:Bad Name' } });
   assert.equal(r.provider.kind, 'own');
   assert.equal(r.origin, 'team');
-  assert.match(r.warnings.join('\n'), /AIK_ADAPTER_RALLY/);
-  write(path.join(ws, '.aik', 'local.yaml'), 'repo_paths: {}\nadapters:\n  rally: { kind: cli, command: "a b" }\n');
-  const r2 = resolveAdapter(ws, 'rally', { env: ENV });
-  assert.equal(r2.origin, 'team');
+  // invalid env is below team; it is ignored without a warning once team decides
+  assert.equal(r.warnings.filter((w) => /AIK_ADAPTER_RALLY/.test(w)).length, 0);
+  const ws2 = initWs('team-z');
+  write(path.join(ws2, '.aik', 'local.yaml'), 'repo_paths: {}\nadapters:\n  rally: { kind: cli, command: "a b" }\n');
+  const r2 = resolveAdapter(ws2, 'rally', { env: ENV });
+  assert.equal(r2.origin, 'default');
   assert.match(r2.warnings.join('\n'), /\.aik\/local\.yaml/);
 });
 
@@ -97,6 +103,7 @@ test('resolver: transcript providers answer to their own entry, then to the shar
   assert.equal(resolveAdapter(ws, 'transcript.zoom', { env: ENV }).provider.kind, 'own');
   assert.equal(resolveAdapter(ws, 'transcript.teams', { env: ENV }).origin, 'default');
   assert.equal(resolveAdapter(ws, 'transcript.teams', { env: { ...ENV, AIK_ADAPTER_TRANSCRIPT: 'off' } }).provider.kind, 'off');
+  fs.appendFileSync(cfgPath(ws), '\nadapters:\n  transcript: manual\n');
   assert.equal(resolveAdapter(ws, 'transcript.zoom', { env: { ...ENV, AIK_ADAPTER_TRANSCRIPT_ZOOM: 'cli:zoomdl', AIK_ADAPTER_TRANSCRIPT: 'off' } }).provider.command, 'zoomdl');
   const ws2 = initWs('team-y');
   fs.appendFileSync(cfgPath(ws2), '\nadapters:\n  transcript: { use: own }\n');
@@ -208,7 +215,7 @@ test('remove puts a type back to manual, only in the layer asked; set manual at 
   await setAdapter(ws, 'confluence', 'cli:gh', { env: ENV });
   await setAdapter(ws, 'confluence', 'manual', { env: ENV, personal: true });
   const res = resolveAdapter(ws, 'confluence', { env: ENV });
-  assert.deepEqual([res.provider.kind, res.origin], ['manual', 'personal']);
+  assert.deepEqual([res.provider.kind, res.origin], ['cli', 'team'], 'team beats personal unless break-glass on a required type');
   // transcript providers can be removed one at a time
   await setAdapter(ws, 'transcript', 'own', { env: ENV });
   await setAdapter(ws, 'transcript.zoom', 'cli:zoomdl', { env: ENV });

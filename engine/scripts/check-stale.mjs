@@ -103,7 +103,7 @@ export function checkStale(ws, { now = today() } = {}) {
         const hits = pathsOverlap(changed, s.paths);
         if (hits.length) bump('stale', `repo "${id}": ${hits.length} file(s) under the page's paths changed since ${verifiedCommit.slice(0, 7)} (e.g. ${hits.slice(0, 3).join(', ')})`);
       } else {
-        const changedOn = src.modified ?? src.fetched;
+        const changedOn = [src.modified, src.last_checked, src.fetched].filter(Boolean).sort().pop();
         const verified = d.verified_at?.date;
         if (!verified) { bump('unchecked', `${key} "${id}": page has no verified_at.date`); continue; }
         if (verified < changedOn) bump('stale', `${key} "${id}" changed on ${changedOn} but the page was verified on ${verified}`);

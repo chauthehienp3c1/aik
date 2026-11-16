@@ -7,7 +7,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { aik, tmp, write, readFile, ROOT } from './helpers.mjs';
 import { walk } from '../engine/scripts/lib/fs-safe.mjs';
-import { secretReason, findSecrets } from '../engine/scripts/lib/adapters.mjs';
+import { secretReason, findSecrets, adapterFindings } from '../engine/scripts/lib/adapters.mjs';
+import { loadConfig } from '../engine/scripts/lib/workspace.mjs';
 import { CONNECTORS } from '../engine/scripts/lib/connectors.mjs';
 
 function initWs(name = 'team-x') {
@@ -72,6 +73,17 @@ test('lint rejects secret-looking values in .cursor/mcp.json: token shapes, lite
   const r = lint(ws);
   assert.ok(codes(r).includes('mcp-secret') && codes(r).includes('mcp-json-invalid'), 'even a file that is not valid JSON is scanned');
   assert.equal(r.status, 1);
+});
+
+test('lint reports adapter-override when a required team type has personal setting without break_glass', () => {
+  const ws = initWs();
+  addBlock(ws, '  confluence: { kind: cli, command: gh, required: true }\n');
+  write(path.join(ws, '.aik', 'local.yaml'), 'repo_paths: {}\nadapters:\n  confluence: { kind: cli, command: curl }\n');
+  const findings = adapterFindings(ws, loadConfig(ws, { check: false }));
+  assert.ok(findings.some((f) => f.code === 'adapter-override'));
+  const r = lint(ws);
+  assert.equal(r.status, 1);
+  assert.ok(codes(r).includes('adapter-override'));
 });
 
 test('secretReason: references and ordinary values are not secrets', () => {

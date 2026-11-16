@@ -68,10 +68,11 @@ Any entry may add `approved_by: "<name>"` (who agreed to it; informational) and,
 
 Who decides, first match wins:
 
-1. the environment: `AIK_ADAPTER_<TYPE>` (`AIK_ADAPTER_CONFLUENCE`, `AIK_ADAPTER_GITHUB_PR`, `AIK_ADAPTER_TRANSCRIPT_ZOOM`), with `manual`, `own`, `off`, `skill:<name>`, `mcp:<server>` or `cli:<command>`. Personal.
-2. `.aik/local.yaml`, `adapters:` block. Personal: this machine, git-ignored.
-3. `aik.config.yaml`, `adapters:` block. The team's: committed, changed by pull request.
-4. the engine's default: `manual`.
+1. `aik.config.yaml`, `adapters:` with `required: true` (or `adapters_policy.enforce_team` on team skill/mcp/cli entries). Team: committed, changed by pull request. If a required provider is not usable on this machine, the type stays **manual export only** (no built-in connector substitute).
+2. `aik.config.yaml`, `adapters:` without `required`. Team.
+3. A built-in connector already present in `.cursor/mcp.json` (from an earlier consent). Connector.
+4. Personal: `AIK_ADAPTER_<TYPE>` (`AIK_ADAPTER_CONFLUENCE`, …) then `.aik/local.yaml` `adapters:`. Overrides of a required team entry need `aik adapters set --personal --break-glass` (refused in CI); logged in `.aik/local.yaml` `break_glass:`.
+5. The engine default: `manual`.
 
 ```bash
 aik adapters                                  # the table
@@ -97,6 +98,18 @@ Optional, set up only after a person confirms **that connector** (one question e
 | GitHub pull requests | `github-mcp-server` | v2.1.0 | [github/github-mcp-server](https://github.com/github/github-mcp-server) | MIT | `docker run -i --rm ghcr.io/github/github-mcp-server:v2.1.0`, with `GITHUB_READ_ONLY=1` |
 
 The hosted Atlassian server cannot be switched to read-only by aik: it also offers write tools, and your Atlassian permissions decide what it may do. Turn its write tools off in Cursor, or pick `mcp-atlassian`, whose entry sets read-only. `aik adapters set <type> connector:<id>` shows the package, version, source, licence, how it runs, what it can access and where it connects, then asks; in a script, `--yes-install <type>` is the explicit yes for that one type (`aik init` takes the same flag and `--adapters manual|detect`). A config file can never say yes.
+
+### Team skills and tools in `<team>-aik`
+
+A team's workspace (`pebble-aik`, `acme-aik`, …) is where **skills, MCP configs, and adapter folders live in git**:
+
+- Put fetch skills under `adapters/<name>/` with `SKILL.md` frontmatter `provides: [docs.fetch]` (or the capability the type needs). Never under `.aik/` (upgrades overwrite there).
+- Optional Cursor skills under `.cursor/skills/<name>/` are scanned too.
+- Commit the team's choice in `aik.config.yaml` `adapters:` (open a pull request). Personal overrides belong in `.aik/local.yaml` only.
+
+To **discover** what sibling repositories already ship: `aik adapters discover --repos <path>,<path>` or `aik init <name> [path] --discover-repos <paths>`. Suggestions land in `.aik/discover/suggestions.yaml` (git-ignored). Apply one with `aik adapters apply-discover <type> [--from <index>]`, which copies a discovered skill into `adapters/` and records the team adapter.
+
+At init, `aik init … --kb-template <folder|git-url[@commit]>` can copy a starter `kb/` tree into the workspace and record `kb.template` in config; team edits to `kb/` are never overwritten by upgrade (only untouched placeholders refresh).
 
 ### Rules every provider follows
 

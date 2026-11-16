@@ -5,6 +5,7 @@ sources/exports/*
 
 # Machine-local: where this checkout keeps the team's code repos, this person's own adapter choices, and backups of hand-edited engine files.
 .aik/local.yaml
+.aik/discover/
 .aik/backup/
 
 # Held while a script writes here, so two agents cannot write at once (aik removes it when done).

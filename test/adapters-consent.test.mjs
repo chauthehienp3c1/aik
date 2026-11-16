@@ -361,9 +361,8 @@ test('installConnector never overwrites an entry that is there, and uninstall re
   written.mcpServers.mine = { command: 'x' };
   fs.writeFileSync(mcpFile(ws), JSON.stringify(written));
   const rm = removeAdapter(ws, 'onedrive', { env: ENV });
-  assert.match(rm.lines.join('\n'), /Removed the "ms-365" entry aik had added/);
-  assert.deepEqual(Object.keys(JSON.parse(readFile(mcpFile(ws))).mcpServers), ['mine'], 'the person\'s own server stays');
-  assert.doesNotMatch(readFile(path.join(ws, '.aik', 'local.yaml')), /connectors/);
+  assert.match(rm.lines.join('\n'), /stays in \.cursor\/mcp\.json because built-in connector \(ms-365\) still uses it/);
+  assert.deepEqual(Object.keys(JSON.parse(readFile(mcpFile(ws))).mcpServers).sort(), ['mine', 'ms-365'].sort(), 'built-in connector tier keeps ms-365');
   // an entry somebody edited after aik wrote it is theirs now
   await setAdapter(ws, 'onedrive', 'connector:ms-365', { env: ENV, yesInstall: ['onedrive'], out: () => {} });
   const edited = JSON.parse(readFile(mcpFile(ws)));
@@ -376,8 +375,14 @@ test('installConnector never overwrites an entry that is there, and uninstall re
   const { dir: ws2 } = initWs('team-y');
   await setAdapter(ws2, 'github-pr', 'connector:github-mcp-server', { env: ENV, yesInstall: ['github-pr'], out: () => {} });
   assert.ok(fs.existsSync(mcpFile(ws2)));
-  removeAdapter(ws2, 'github-pr', { env: ENV });
-  assert.ok(!fs.existsSync(mcpFile(ws2)));
+  const rmGh = removeAdapter(ws2, 'github-pr', { env: ENV });
+  const ghAfter = resolveAdapter(ws2, 'github-pr', { env: ENV });
+  if (ghAfter.origin === 'connector') {
+    assert.match(rmGh.lines.join('\n'), /stays in \.cursor\/mcp\.json/);
+    assert.ok(fs.existsSync(mcpFile(ws2)), 'built-in connector tier keeps the MCP entry');
+  } else {
+    assert.ok(!fs.existsSync(mcpFile(ws2)));
+  }
   assert.doesNotMatch(cfg(ws2), /^ {2}github-pr:/m);
 });
 
@@ -387,7 +392,7 @@ test('a still-used connector stays: remove only takes out an entry nothing else 
   await setAdapter(ws, 'onedrive', 'mcp:ms-365', { env: ENV, personal: true });
   const r = removeAdapter(ws, 'onedrive', { env: ENV });
   assert.match(r.lines.join('\n'), /still ms-365|still mcp:ms-365/);
-  assert.match(r.lines.join('\n'), /stays in \.cursor\/mcp\.json because .aik\/local\.yaml still uses it/);
+  assert.match(r.lines.join('\n'), /stays in \.cursor\/mcp\.json because (\.aik\/local\.yaml|built-in connector \(ms-365\)) still uses it/);
   assert.ok(JSON.parse(readFile(mcpFile(ws))).mcpServers['ms-365']);
 });
 

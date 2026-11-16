@@ -3,8 +3,8 @@
 /** Trust tiers, highest first. The order is the trust order in engine/AGENTS.md. */
 export const TRUST_TIERS = ['code', 'history', 'tickets', 'transcript', 'human-docs', 'ai-or-undated'];
 
-export const SOURCE_TYPES = ['repo', 'markdown', 'pdf', 'transcript', 'github-pr', 'confluence', 'onedrive', 'rally'];
-export const IMPLEMENTED_TYPES = ['repo', 'markdown', 'pdf', 'transcript', 'github-pr'];
+export const SOURCE_TYPES = ['repo', 'markdown', 'pdf', 'transcript', 'github-pr', 'confluence', 'onedrive', 'rally', 'url'];
+export const IMPLEMENTED_TYPES = ['repo', 'markdown', 'pdf', 'transcript', 'github-pr', 'url'];
 
 export const DEFAULT_TRUST = {
   repo: 'code',
@@ -15,6 +15,7 @@ export const DEFAULT_TRUST = {
   confluence: 'human-docs',
   onedrive: 'human-docs',
   rally: 'tickets',
+  url: 'human-docs',
 };
 
 export const EVIDENCE = ['verified', 'documented-only', 'inferred'];

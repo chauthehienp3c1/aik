@@ -294,7 +294,7 @@ test('without git (init --no-git) there is nothing to commit and nothing to guar
 
 // ---- upgrade -----------------------------------------------------------------------------------------------------------
 
-test('upgrading a 0.6.1 workspace delivers the skill and script, leaves everything the team owns alone, and changes no schema', async () => {
+test('upgrading a 0.6.1 workspace delivers explore, leaves team content alone, migrates schema 3 to 4', async () => {
   const ws = initWs();
   // make it look like a workspace from before 0.7.0: none of the new engine files, none in the lock, no gitignore line
   const gone = ['.aik/skills/explore/SKILL.md', 'scripts/explore.mjs', 'scripts/lib/explore-state.mjs'];
@@ -316,22 +316,33 @@ test('upgrading a 0.6.1 workspace delivers the skill and script, leaves everythi
   // a person's progress file (git-ignored) is not the engine's either
   write(path.join(ws, '.aik/explore/state.yaml'), '# mine\nrole: developer\n');
 
-  fs.writeFileSync(path.join(ws, 'aik.config.yaml'), cfgBefore.replace(/engine_version: "[^"]+"/, 'engine_version: "0.6.1"'));
+  fs.writeFileSync(path.join(ws, 'aik.config.yaml'), cfgBefore
+    .replace(/engine_version: "[^"]+"/, 'engine_version: "0.6.1"')
+    .replace(/schema_version: \d+/, 'schema_version: 3'));
   const old = lockOf(ws);
   old.engine_version = '0.6.1';
+  old.schema_version = 3;
   fs.writeFileSync(path.join(ws, '.aik/engine.lock.json'), JSON.stringify(old, null, 2) + '\n');
+  write(path.join(ws, 'sources/manifest.yaml'), readFile(path.join(ws, 'sources/manifest.yaml')).replace(/schema_version: \d+/, 'schema_version: 3'));
 
   const logs = [];
   const r = await upgradeWorkspace(ws, { log: (m) => logs.push(m) });
   assert.equal(r.applied, true);
-  assert.match(logs.join('\n'), /schema 3 -> 3/);
+  assert.match(logs.join('\n'), /schema 3 -> 4/);
   assert.deepEqual(r.plan.add.sort(), [...gone].sort());
   for (const f of gone) assert.ok(fs.existsSync(path.join(ws, f)), f);
   assert.ok(Object.keys(lockOf(ws).files).includes('.aik/skills/explore/SKILL.md'));
   // (the one thing every upgrade does to a page is refresh its generated review banner; the team's words are untouched)
   const unbannered = (s) => s.replace(/<!-- aik:status[\s\S]*?<!-- \/aik:status -->\n\n?/, '');
-  for (const [f, text] of Object.entries(team)) assert.equal(unbannered(readFile(path.join(ws, f))), unbannered(text), `${f} is the team's and was not touched`);
-  assert.equal(readFile(path.join(ws, 'aik.config.yaml')), cfgBefore, 'only the version line moved (and it is back to the engine\'s)');
+  for (const [f, text] of Object.entries(team)) {
+    const got = readFile(path.join(ws, f));
+    if (f === '.gitignore') { assert.ok(got.startsWith(text), '.gitignore keeps the team lines; migration may append'); continue; }
+    assert.equal(unbannered(got), unbannered(text), `${f} is the team's and was not touched`);
+  }
+  const cfgAfter = readFile(path.join(ws, 'aik.config.yaml'));
+  assert.match(cfgAfter, /schema_version: 4/);
+  assert.ok(cfgAfter.includes('workspace: team-x'), 'workspace id unchanged');
+  assert.match(cfgAfter, /# adapters_policy:/, 'migration adds schema-4 defaults as comments only');
   assert.equal(readFile(stateFile(ws)), '# mine\nrole: developer\n');
   assert.equal(fs.existsSync(path.join(ws, '.aik/backup')), false, 'nothing of the team\'s was edited, so nothing needed a backup');
   assert.equal(aik(['upgrade', ws, '--check']).status, 0);
@@ -404,7 +415,9 @@ test('product-owner and stakeholder roles record, expose guide chunks, and resol
   assert.match(ok(exp(ws, 'candidates')), /for a product-owner/);
   assert.match(ok(exp(ws, 'candidates')), /product-owner: 1\. Backlog and priorities|Backlog and priorities as sources state them/);
   assert.ok(fs.existsSync(path.join(ws, 'roles/product-owner.md')));
+  assert.equal(JSON.parse(ok(exp(ws, 'candidates', '--json'))).readingPaths['product-owner'], 'roles/product-owner.md');
   ok(exp(ws, 'role', 'stakeholder'));
   assert.match(ok(exp(ws, 'candidates')), /stakeholder: 1\. Orientation and vocabulary|Orientation and vocabulary/);
   assert.ok(fs.existsSync(path.join(ws, 'roles/stakeholder.md')));
+  assert.equal(JSON.parse(ok(exp(ws, 'candidates', '--json'))).readingPaths['stakeholder'], 'roles/stakeholder.md');
 });

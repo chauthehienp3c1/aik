@@ -11,11 +11,11 @@
       "description": "How one source type is brought in. manual (default): export, then aik ingest folder. The object forms name a team's own adapter; nothing in config installs anything.",
       "oneOf": [
         { "type": "string", "enum": ["manual"] },
-        { "type": "object", "additionalProperties": false, "required": ["use"], "properties": { "use": { "const": "own" }, "todo": { "type": "boolean" }, "approved_by": { "$ref": "#/definitions/approved_by" } } },
-        { "type": "object", "additionalProperties": false, "required": ["kind", "name", "path"], "properties": { "kind": { "const": "skill" }, "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$", "patternHint": "lowercase letters, digits and hyphens" }, "path": { "type": "string", "maxLength": 200, "pattern": "^(?!/)(?!\\.aik(/|$))(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$", "patternHint": "a folder inside the workspace (for example adapters/<name>), never under .aik/ and never containing .." }, "approved_by": { "$ref": "#/definitions/approved_by" }, "write": { "type": "boolean" } } },
-        { "type": "object", "additionalProperties": false, "required": ["kind", "server"], "properties": { "kind": { "const": "mcp" }, "server": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", "patternHint": "one MCP server name from .cursor/mcp.json" }, "approved_by": { "$ref": "#/definitions/approved_by" }, "write": { "type": "boolean" } } },
-        { "type": "object", "additionalProperties": false, "required": ["kind", "command"], "properties": { "kind": { "const": "cli" }, "command": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", "patternHint": "one program name found on PATH (no spaces, no arguments)" }, "approved_by": { "$ref": "#/definitions/approved_by" }, "write": { "type": "boolean" } } },
-        { "type": "object", "additionalProperties": false, "required": ["enabled"], "properties": { "enabled": { "const": false }, "approved_by": { "$ref": "#/definitions/approved_by" } } }
+        { "type": "object", "additionalProperties": false, "required": ["use"], "properties": { "use": { "const": "own" }, "todo": { "type": "boolean" }, "required": { "type": "boolean" }, "approved_by": { "$ref": "#/definitions/approved_by" } } },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "name", "path"], "properties": { "kind": { "const": "skill" }, "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$", "patternHint": "lowercase letters, digits and hyphens" }, "path": { "type": "string", "maxLength": 200, "pattern": "^(?!/)(?!\\.aik(/|$))(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$", "patternHint": "a folder inside the workspace (for example adapters/<name>), never under .aik/ and never containing .." }, "required": { "type": "boolean" }, "approved_by": { "$ref": "#/definitions/approved_by" }, "write": { "type": "boolean" } } },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "server"], "properties": { "kind": { "const": "mcp" }, "server": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", "patternHint": "one MCP server name from .cursor/mcp.json" }, "required": { "type": "boolean" }, "approved_by": { "$ref": "#/definitions/approved_by" }, "write": { "type": "boolean" } } },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "command"], "properties": { "kind": { "const": "cli" }, "command": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", "patternHint": "one program name found on PATH (no spaces, no arguments)" }, "required": { "type": "boolean" }, "approved_by": { "$ref": "#/definitions/approved_by" }, "write": { "type": "boolean" } } },
+        { "type": "object", "additionalProperties": false, "required": ["enabled"], "properties": { "enabled": { "const": false }, "required": { "type": "boolean" }, "approved_by": { "$ref": "#/definitions/approved_by" } } }
       ],
       "oneOfMessage": "must be manual, { use: own, todo: true }, { kind: skill, name, path }, { kind: mcp, server }, { kind: cli, command } or { enabled: false }, with no other fields (a skill path is a folder inside the workspace such as adapters/<name>, never under .aik/ and never containing ..)"
     }
@@ -98,6 +98,42 @@
         "questions": { "enum": [2, 3, 4, 5], "description": "How many questions /aik-own asks." },
         "expect_tiers": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,30}$", "patternHint": "a tier name such as high" } },
         "place_default": { "enum": ["ask", "repo", "workspace"], "description": "Where notes for a document in another registered repo are kept. ask: each person is asked once per repo and the answer is remembered in .aik/local.yaml." }
+      }
+    },
+    "adapters_policy": {
+      "type": "object",
+      "description": "Optional. When enforce_team is true, every team skill/mcp/cli adapter is treated as required on all machines.",
+      "additionalProperties": false,
+      "properties": {
+        "enforce_team": { "type": "boolean" }
+      }
+    },
+    "kb": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "template": {
+          "oneOf": [
+            { "const": "default" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "repo": { "type": "string", "minLength": 1, "maxLength": 300 },
+                "commit": { "type": "string", "pattern": "^[0-9a-f]{7,64}$" },
+                "path": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "oneOf": [{ "required": ["repo"] }, { "required": ["path"] }]
+            }
+          ]
+        }
+      }
+    },
+    "ingest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fetch_urls": { "type": "boolean", "description": "When true, aik ingest url fetches https pages (default false: export offline)." }
       }
     },
     "adapters": {

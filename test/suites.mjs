@@ -26,6 +26,7 @@ export const GATE_FILES = [
   'test/update.test.mjs',
   'test/workflows.test.mjs',
   'test/yaml-lite.test.mjs',
+  'test/v4-uplift.test.mjs',
 ];
 
 export const FULL_ONLY_FILES = [
