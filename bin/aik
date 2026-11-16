@@ -46,6 +46,7 @@ WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywher
   use [<name>|--clear]  save a default for this folder   resolve [--json]  show what would be used
   <name> = a workspace name, that name without -aik, or its team: whole, any case, no prefix
 MORE
+  sign|verify <dir>     provenance manifest for a publish output folder
   work  index  banners  run <script>   the workspace's other tools     <verb> --help for details
   update  list  add  upgrade <dir>  --version   update: engine, commands, every workspace
 Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.`;

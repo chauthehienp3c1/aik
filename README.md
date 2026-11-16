@@ -1,5 +1,7 @@
 # aik
 
+<p align="center"><img src="assets/monogram.svg" width="72" height="72" alt="aik monogram"/></p>
+
 You have joined a team, or maintain one, with a lot of code, documents, pull requests and recordings. aik reads them and keeps a short, checkable knowledge base up to date: an orientation, a system map, a glossary, a reading path for each role, and a list of where documents and code disagree. Every statement cites the line it came from. What nobody could find out is a question, not a guess.
 
 Four terms:

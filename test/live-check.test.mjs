@@ -90,7 +90,7 @@ test('the matching rule is stated in the router, in `aik help`, in `aik resolve 
   const help = aik(['help']).stdout;
   assert.match(help, /<name> = a workspace name, that name without -aik, or its team: whole, any case, no prefix/);
   const lines = help.trimEnd().split('\n');
-  assert.ok(lines.length <= 34 && Math.max(...lines.map((l) => l.length)) <= 100, 'the help screen cap holds');
+  assert.ok(lines.length <= 35 && Math.max(...lines.map((l) => l.length)) <= 100, 'the help screen cap holds');
   const r = aik(['resolve', '--help']);
   assert.equal(r.status, 0);
   assert.match(r.stdout, /matches a registered workspace by its name, that name\nwithout a trailing -aik, or its team name: the whole name, in any case\. There is no prefix matching/);

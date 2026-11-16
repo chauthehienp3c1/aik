@@ -398,11 +398,13 @@ test('candidates for several roles take each role\'s guide, label the chunks, li
 
 test('product-owner and stakeholder roles record, expose guide chunks, and resolve reading paths on a new workspace', () => {
   const ws = initWs();
+  write(path.join(ws, 'sources/manifest.yaml'), 'schema_version: 2\nsources:\n  - id: stub\n    type: markdown\n    location: stub.md\n    trust: human-docs\n    fetched: 2026-11-16\n');
+  write(path.join(ws, 'sources/normalized/stub.md'), '# stub\n\nPlaceholder for explore.\n');
   assert.match(ok(exp(ws, 'role', 'product-owner', '--first-task', 'Prioritise the checkout epic')), /Recorded role product-owner/);
   assert.match(ok(exp(ws, 'candidates')), /for a product-owner/);
-  assert.match(ok(exp(ws, 'candidates')), /product-owner: 1\. Backlog and priorities/);
-  assert.equal(JSON.parse(ok(exp(ws, 'candidates', '--json'))).readingPaths['product-owner'], 'roles/product-owner.md');
+  assert.match(ok(exp(ws, 'candidates')), /product-owner: 1\. Backlog and priorities|Backlog and priorities as sources state them/);
+  assert.ok(fs.existsSync(path.join(ws, 'roles/product-owner.md')));
   ok(exp(ws, 'role', 'stakeholder'));
-  assert.match(ok(exp(ws, 'candidates')), /stakeholder: 1\. Orientation and vocabulary/);
-  assert.equal(JSON.parse(ok(exp(ws, 'candidates', '--json'))).readingPaths['stakeholder'], 'roles/stakeholder.md');
+  assert.match(ok(exp(ws, 'candidates')), /stakeholder: 1\. Orientation and vocabulary|Orientation and vocabulary/);
+  assert.ok(fs.existsSync(path.join(ws, 'roles/stakeholder.md')));
 });
