@@ -23,6 +23,7 @@ import { ingestSource } from './ingest.mjs';
 import { SKIP_ADVICE } from './lib/folder-ingest.mjs';
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 import { lockOrExit } from './lib/workspace-lock.mjs';
+import { maybeUpdateCorpusIndex } from './lib/corpus-index.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/sync-sources.mjs [--workspace <dir>] [--no-pull] [--pull]
 
@@ -214,6 +215,7 @@ async function main() {
         workspace: { type: 'string' },
         pull: { type: 'boolean' },
         'no-pull': { type: 'boolean' },
+        'no-index': { type: 'boolean' },
         today: { type: 'string' },
         help: { type: 'boolean' },
       },
@@ -244,6 +246,7 @@ async function main() {
   } else {
     console.log('\nNothing to refresh.');
   }
+  await maybeUpdateCorpusIndex(ws, { noIndex: args.values['no-index'], notice: (m) => console.error(m) });
   process.exit(report.actionable > 0 ? 2 : 0);
 }
 

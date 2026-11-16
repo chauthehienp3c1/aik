@@ -3,8 +3,9 @@
 Engine releases, following [semver](https://semver.org). A workspace pins the release it was initialised or upgraded from (`engine_version` in `aik.config.yaml`).
 While the engine is 0.x, minor releases may change behaviour; each entry says what a workspace maintainer needs to do.
 
-## Unreleased — schema 4 (0.13.0)
+## Unreleased — schema 4 (0.14.0)
 
+- **Corpus search index.** `aik index` maintains `.aik/index.db` (FTS5 over `sources/normalized/` and `kb/`, incremental, `--full`, `--status`). `aik search "<query>" [--limit N] [--json]` returns line-level hits for `/aik-ask`. Needs Node 22.5+ (`node:sqlite`); below that, search scans the same files. `aik ingest` and `aik sync` refresh the index unless `--no-index`. The kb page list verb is now **`aik kb-index`** (was `aik index`). Keyword search only; embeddings and a graph index are future opt-ins. Tests: `test/corpus-index.test.mjs`.
 - **`aik sync` pulls by default.** Registered code clones are `git fetch` + `git pull --ff-only` when the working tree is clean, on a branch with an upstream, and not ahead or diverged; otherwise the repo is warned, skipped, and its snapshot is not refreshed. `--no-pull` restores record-only behaviour; `--pull` remains accepted as a no-op alias. Docs and `/aik-refresh` skill updated; tests in `test/sources.test.mjs`.
 - **Adapter precedence (schema 4).** Team `required: true` and `adapters_policy.enforce_team` beat personal env and `.aik/local.yaml`; then team optional; then a consented built-in connector in `.cursor/mcp.json`; then personal (with `--break-glass` when required; refused in CI). Required but unusable providers fall back to manual export only. Lint reports `adapter-override` when personal overrides required without break-glass.
 - **`aik adapters discover` / `apply-discover`.** Scans team repos for skills and MCP servers; writes `.aik/discover/suggestions.yaml` (git-ignored).
