@@ -11,7 +11,7 @@ The authoritative list is `.aik/engine.lock.json` in the workspace (path -> cont
 | Workspace path | Comes from |
 |---|---|
 | `AGENTS.md` | `engine/AGENTS.md` |
-| `.cursor/skills/aik-*/` | `engine/skills/` |
+| `.aik/skills/<verb>/` | `engine/skills/aik-<verb>/` (before 0.10.0: `.cursor/skills/aik-<verb>/`) |
 | `templates/` | `engine/templates/` |
 | `scripts/` | `engine/scripts/` |
 | `.aik/adapters/`, `.aik/publishers/` | `engine/adapters/`, `engine/publishers/` (docs) |
@@ -109,3 +109,15 @@ No file format changes that need a migration and nothing is switched on. Run `ai
 - **Upgrade never touches** the `adapters:` block, the root `adapters/` folder (a team's own skills) or `.cursor/mcp.json`, and never enables or sets up a connector. If this release has one your workspace has not met, `upgrade` prints one line saying so and stops there.
 - **`.gitignore` is the team's and is not changed.** New workspaces list `.cursor/mcp.json` (one person's MCP servers; never committed). In an older workspace aik will not edit a `.cursor/mcp.json` that git tracks, and for one it does not track it adds the line to your clone's own ignore list (`.git/info/exclude`) before writing. To do it for everyone, add `.cursor/mcp.json` to `.gitignore`. The commented `adapters:` example in the new template config is not added to an existing config; the engine README and `.aik/adapters/README.md` show it.
 - **The README** is replaced only if it is an unedited release README (as above); the 0.7.0 one counts. Edited ones are left alone and reported.
+
+## Upgrading from 0.9.x to 0.10.0 (schema 3, no migration)
+
+No file format changes and no migration. Run `aik self-update` (twice if you come from 0.9.x, see below), then `aik upgrade` in each workspace and `aik doctor`.
+
+- **The skills moved.** The instruction text of the eleven skills now lives at `.aik/skills/<verb>/` (`SKILL.md` plus companion files such as `onboard/role-guides.md`), still engine-managed, still pinned to the workspace's engine version and listed in `.aik/engine.lock.json`. Cursor does not scan `.aik/`. `aik upgrade` adds `.aik/skills/` and removes the engine's old `.cursor/skills/aik-*` files (one that you edited by hand is saved under `.aik/backup/` first, as for any engine file). It touches nothing else in `.cursor/`: your own skills, rules and `mcp.json` stay. `aik upgrade --check` shows the plan.
+- **Why.** Cursor lists neither skill when two share a folder name, so a workspace's nested `aik-onboard` would hide the machine-wide `/aik-onboard` command that works from any folder. The same name now exists in one place only.
+- **Until you upgrade a workspace** it still works: `/aik-<verb>` finds it and, finding no `.aik/skills/`, follows its nested copy and says an upgrade is due. `aik status` and `aik doctor` point out the old copies, because Cursor shows a nested one instead of the global command of the same name. A workspace whose engine is too old to have a skill at all (`/aik-own` arrived in 0.9.3) has no copy of it: the command says `aik upgrade` is needed and stops.
+- **The global commands.** `aik self-update` and the installer now install `/aik` and one `/aik-<verb>` command per verb. The `self-update` that moves a 0.9.x engine to 0.10.0 is still the old code, which only refreshes `/aik`: run `aik self-update` once more (it says `already at 0.10.0` and installs the commands), or run the installer again. `aik doctor` warns when a command is missing.
+- **Which workspace.** `--ws <name>`, `AIK_WORKSPACE`, `aik use`, `aik resolve`, and the order in which a workspace is chosen from outside it are in [reference.md](reference.md#choosing-a-workspace).
+- **Agents without the global commands** (a cloud or remote agent, a teammate without aik installed) follow the table in the workspace's `AGENTS.md`, which names each verb's file under `.aik/skills/`.
+- **The README** is replaced only if it is an unedited release README (as above); the 0.9.x one counts. It no longer asks for the workspace folder to be opened in Cursor. Edited ones are left alone and reported.

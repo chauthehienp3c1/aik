@@ -135,6 +135,8 @@ test('a missing README is not created, and the demo (whose README is its own) is
 test('the current README names the steps a newcomer follows, in order', () => {
   const t = renderReadme(ROOT, { name: 'x-aik', team: 'X' });
   const i = (s) => t.indexOf(s);
-  assert.ok(i('Open Folder') > 0 && i('Open Folder') < i('aik status') && i('aik status') < i('aik ingest locate') && i('aik ingest locate') < i('/aik-onboard') && i('/aik-onboard') < i('## Add sources'));
+  assert.ok(i('git clone') > 0 && i('git clone') < i('aik add') && i('aik add') < i('aik status') && i('aik status') < i('aik ingest locate') && i('aik ingest locate') < i('/aik-onboard') && i('/aik-onboard') < i('## Add sources'));
+  assert.ok(!/Open Folder|open the folder/i.test(t), 'opening the workspace folder in Cursor is not a requirement');
+  assert.match(t, /works from any folder/);
   assert.ok(PKG.version);
 });

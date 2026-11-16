@@ -24,6 +24,7 @@ The gate covers paths a release must not break:
 - Config and manifest validation (`test/yaml-lite.test.mjs`, `test/sources.test.mjs`, `test/migration-0002.test.mjs`)
 - Citations and lint core (`test/lint.test.mjs`, `test/grounding.test.mjs`)
 - Installer and `self-update` against a local git stand-in (`test/install.test.mjs`)
+- Choosing a workspace, `--ws`, `aik use`, `aik resolve` (`test/resolve.test.mjs`), the global Cursor skills and their one template (`test/global-skills.test.mjs`), and the `.aik/skills/` layout with the `aik upgrade` move from the old one (`test/skill-layout.test.mjs`)
 - README contract (`test/readme.test.mjs`), global `/aik` skill shape (`test/skills.test.mjs`), workflow files (`test/workflows.test.mjs`), Mermaid lint rules (`test/mermaid.test.mjs`), starter template (`test/add-starter.test.mjs`)
 
 ## What belongs in the full suite
@@ -32,7 +33,7 @@ Move new tests here unless they guard one of the gate paths above:
 
 - Work lifecycle, explore, publish, render, adapters (consent, MCP, lint), ingest/sync integration, ownership, `aik run`, verify flow, README refresh on upgrade, placeholders
 
-Tests must use throwaway directories (`test/helpers.mjs`), never write `~/.aik/workspaces.json` (set `AIK_HOME` to a temp dir), and must not depend on another `aik` on the developer's `PATH` (`minimalPath()` in helpers).
+Tests must use throwaway directories (`test/helpers.mjs`), never write `~/.aik/workspaces.json` or `~/.aik/defaults.json` (set `AIK_HOME` to a temp dir; `test/helpers.mjs` also points `HOME` at a temp dir, so the global Cursor skills never land in the real `~/.cursor`), and must not depend on another `aik` on the developer's `PATH` (`minimalPath()` in helpers).
 
 ## Timing a single file
 

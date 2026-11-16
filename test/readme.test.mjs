@@ -16,7 +16,10 @@ import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
 // v0.7.0 adds one "not sure what to ask" block to each (about 760 and 570 words).
 // v0.8.0 adds one section to each, "Connect sources automatically (optional)" (about 965 and 750 words with its fences).
 // A "protect the choice" step (CODEOWNERS) adds one line to each (about 986 and 771).
-const BUDGET = { engine: 990, workspace: 775 };
+// v0.10.0 adds "Work from any folder" to the engine README (the workspace pick order, the limits, existing workspaces) and rewrites
+// two steps of the workspace README so that opening the folder in Cursor is no longer a requirement (about 1326 and 800 words).
+// The engine README was already over its old budget on main (1068 words against 990) before this change.
+const BUDGET = { engine: 1330, workspace: 800 };
 const words = (t) => t.trim().split(/\s+/).length;
 
 const engineReadme = readFile(path.join(ROOT, 'README.md'));
@@ -84,7 +87,7 @@ for (const [name, text] of [['engine README', engineReadme], ['workspace README'
   });
   test(`${name}: every aik command and slash skill it shows exists`, () => {
     const help = aik(['help']).stdout;
-    const core = new Set(['init', 'add', 'list', 'doctor', 'upgrade', 'self-update', 'help', '--version']);
+    const core = new Set(['init', 'add', 'list', 'doctor', 'upgrade', 'self-update', 'use', 'resolve', 'help', '--version']);
     // inline `aik verb` and every command line in a fenced bash block
     const fenced = [...text.matchAll(/```bash\n([\s\S]*?)```/g)].map((b) => b[1]).join('\n');
     const verbs = [...text.matchAll(/`aik (--?[a-z]+|[a-z-]+)/g), ...fenced.matchAll(/^\s*aik (--?[a-z]+|[a-z-]+)/gm)];
@@ -194,6 +197,6 @@ test('each task has a docs page that opens with its steps', () => {
 test('the docs a workspace carries name commands as aik verbs, and the verbs they name exist', () => {
   for (const d of ['sources.md', 'refresh.md', 'publishing.md', 'explore.md', 'workspace.md']) {
     const t = readFile(path.join(ROOT, 'docs', d));
-    for (const m of t.matchAll(/`aik ([a-z-]+)/g)) assert.ok(['init', 'add', 'list', 'doctor', 'upgrade', 'self-update', 'run'].includes(m[1]) || Object.hasOwn(VERBS, m[1]), `${d}: aik ${m[1]}`);
+    for (const m of t.matchAll(/`aik ([a-z-]+)/g)) assert.ok(['init', 'add', 'list', 'doctor', 'upgrade', 'self-update', 'use', 'resolve', 'run'].includes(m[1]) || Object.hasOwn(VERBS, m[1]), `${d}: aik ${m[1]}`);
   }
 });

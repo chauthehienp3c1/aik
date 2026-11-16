@@ -34,16 +34,25 @@ checked (the page's review banner says exactly that).
 | `aik.config.yaml` | Engine version pin, roles, declared sources, publish targets, grounding mode, optional lifecycle. | the team |
 | `.aik/verify/` | Verification packets and reports. Git-ignored, regenerated. | `scripts/verify-packet.mjs` and the verifier |
 | `.aik/explore/` | One person's `/aik-explore` progress (role, agenda, which questions are covered) and digest. Git-ignored, per person; pointers to `kb/` pages, never answers. | `scripts/explore.mjs` |
-| `AGENTS.md`, `WORKING-AGREEMENT.md`, `.cursor/skills/aik-*`, `templates/`, `scripts/`, `.aik/` | Engine-managed. | `aik upgrade` only |
+| `AGENTS.md`, `WORKING-AGREEMENT.md`, `.aik/skills/`, `templates/`, `scripts/`, `.aik/` | Engine-managed. | `aik upgrade` only |
 
-Skills: `/aik-onboard` (new member), `/aik-ask` (answer a question and write it back), `/aik-ingest` (register a source),
-`/aik-refresh` (re-verify what went stale), `/aik-verify` (an independent agent checks a page or artifact before it is proposed),
-`/aik-shape` (slim a long original to a one-screen artifact, or gate a new one), `/aik-brief` (generate the detail a role needs when it picks work up),
-`/aik-check` (compare a story with its parent, a change with its story and brief, a release note with what merged),
-`/aik-reconcile` (compare any two layers and file findings), `/aik-explore` (a newcomer who does not know what to ask: you play a curious newcomer in their role, they get questions and cited answers),
-`/aik-own` (the owner of an artifact, a document or a pull request answers a few evidence-backed questions about it; you record the note, they sign it).
+Skills. Each verb's instructions are a file in this workspace, `.aik/skills/<verb>/SKILL.md` (some have companion files beside it), pinned to this workspace's engine version. Cursor does not scan `.aik/`, so the only `/aik-<verb>` commands it shows are the machine-wide ones that `aik` installs once per machine: they find a workspace (`aik resolve`) and follow that file. When you have no such commands (a cloud or remote agent, a teammate without aik installed), "run onboard" means: read `.aik/skills/onboard/SKILL.md` and follow it with this workspace as the working directory; every path in it is relative to this workspace. Never copy a skill into `.cursor/skills/`: a skill there with the same name hides the machine-wide command.
 
-People in a terminal type `aik <verb>` (`aik status` says where the workspace stands and the one next thing to do); each verb runs one of the scripts below, which you can call directly as `node scripts/<name>.mjs`. A verb is its script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `aik run <script>` reaches the rest. The skills above run only in Cursor chat, so when a step needs one, tell the person to type it there.
+| Verb | Instructions | What it is for |
+|---|---|---|
+| `onboard` | `.aik/skills/onboard/SKILL.md` | a new member catches up for their role |
+| `ask` | `.aik/skills/ask/SKILL.md` | answer a question and write what was learned back |
+| `ingest` | `.aik/skills/ingest/SKILL.md` | register a source and judge how reliable it is |
+| `refresh` | `.aik/skills/refresh/SKILL.md` | re-verify what went stale |
+| `verify` | `.aik/skills/verify/SKILL.md` | an independent agent checks a page or artifact before it is proposed |
+| `shape` | `.aik/skills/shape/SKILL.md` | slim a long original to a one-screen artifact, or gate a new one |
+| `brief` | `.aik/skills/brief/SKILL.md` | generate the detail a role needs when it picks work up |
+| `check` | `.aik/skills/check/SKILL.md` | compare a story with its parent, a change with its story and brief, a release note with what merged |
+| `reconcile` | `.aik/skills/reconcile/SKILL.md` | compare any two layers and file findings |
+| `explore` | `.aik/skills/explore/SKILL.md` | a newcomer who does not know what to ask: you play a curious newcomer in their role, they get questions and cited answers |
+| `own` | `.aik/skills/own/SKILL.md` | the owner of an artifact, a document or a pull request answers a few evidence-backed questions about it; you record the note, they sign it |
+
+People in a terminal type `aik <verb>` (`aik status` says where the workspace stands and the one next thing to do); each verb runs one of the scripts below, which you can call directly as `node scripts/<name>.mjs`. A verb is its script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `aik run <script>` reaches the rest. The skills run only in an agent chat, so when a step needs one, tell the person to type `/aik-<verb>` there (from any folder).
 
 Read the index first and open only the pages you need. Read `sources/normalized/` and the team's code
 repositories (the paths in `.aik/local.yaml`, or the remote in the manifest). Everything you read and write

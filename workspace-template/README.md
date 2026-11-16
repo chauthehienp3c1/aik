@@ -15,22 +15,22 @@ The terminal brings material in. **Cursor is required for the catch-up part**: t
 
 ## Catch up
 
-1. **Clone and open**
+1. **Clone**
 
    ```bash
    git clone <this repository's URL>
-   cd <its folder>
    ```
 
-   Open the folder in [Cursor](https://cursor.com): File > Open Folder.
+   Clone it anywhere, even beside your other repositories. It need not be the folder open in [Cursor](https://cursor.com): `/aik-...` works from any folder.
 
-2. **Install aik, once**, from [aik](https://github.com/chauthehienp3c1/aik). Then, in the folder:
+2. **Install aik, once**, from [aik](https://github.com/chauthehienp3c1/aik). Then add the clone:
 
    ```bash
+   aik add <its folder>
    aik status
    ```
 
-   It shows where the workspace stands and the one next thing to do.
+   It shows where the workspace stands and the one next thing to do. Several workspaces? Add `--ws <name>`.
 
 3. **Link your code clone.** Clone the team's code anywhere, then:
 
@@ -38,13 +38,13 @@ The terminal brings material in. **Cursor is required for the catch-up part**: t
    aik ingest locate <repo id from sources/manifest.yaml> <your clone>
    ```
 
-4. **Onboard, in Cursor.** In Cursor chat (not the terminal):
+4. **Onboard, in Cursor.** In Cursor chat (not the terminal), from any folder:
 
    ```text
    /aik-onboard
    ```
 
-   Answer its five questions in one message (role, background, first task, time, where your clone is). Say "continue" after each stage.
+   Several workspaces? `/aik-onboard @<name>`. Answer its five questions in one message (role, background, first task, time, where your clone is). Say "continue" after each stage.
 
 5. **Read and ask.** Your path is a file in `roles/`: developer, tech-lead, solution-designer, ba-product, designer or qa. Then, in Cursor chat (not the terminal):
 

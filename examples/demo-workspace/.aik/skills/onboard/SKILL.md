@@ -48,7 +48,7 @@ Ask these before starting, in one message, skipping anything the person has alre
 
 Once you have the role (and the first task, if they gave one), record it: `node scripts/explore.mjs role <role> --first-task "<one line>"`. It is kept on this machine only (git-ignored, per person), and it is what lets `/aik-explore` start without asking the same question again. Record what the person said, not what you infer.
 
-For each source, follow the `aik-ingest` skill (`.cursor/skills/aik-ingest/SKILL.md`) so it lands in `sources/normalized/`
+For each source, follow the `aik-ingest` skill (`.aik/skills/ingest/SKILL.md`) so it lands in `sources/normalized/`
 with a manifest entry. If a source cannot be reached (no access, no adapter yet), say so plainly and carry on; do not fill
 the gap from imagination. Raw exports go in `sources/exports/` (never committed).
 
