@@ -44,18 +44,38 @@ const CAP_KEYS = {
   'transcripts.get': 'transcript',
   'tickets.get': 'rally',
   'code.prs': 'github-pr',
+  'site.publish': 'publish-site',
 };
+const PUBLISH_SITE_SKILL_NAME = /github[-_]?pages|publish[-_]?site/i;
 
 /** Map hits to suggested `aik adapters set` lines. */
 export function suggestionsFromHits(hits) {
   const out = [];
+  const seen = new Set();
+  const push = (row) => {
+    const id = `${row.key}|${row.value}|${row.path ?? ''}`;
+    if (seen.has(id)) return;
+    seen.add(id);
+    out.push(row);
+  };
   for (const h of hits) {
     const caps = h.provides?.length ? h.provides : CAPABILITIES;
     for (const cap of caps) {
       const key = CAP_KEYS[cap];
       if (!key) continue;
       const val = h.kind === 'skill' ? `skill:${h.name}` : `mcp:${h.name}`;
-      out.push({ key, capability: cap, value: val, path: h.path, repo: h.where, command: hint('adapters', `set ${key} ${val}${h.path ? ` --path ${h.path}` : ''}`) });
+      push({ key, capability: cap, value: val, path: h.path, repo: h.where, command: hint('adapters', `set ${key} ${val}${h.path ? ` --path ${h.path}` : ''}`) });
+    }
+    if (h.kind === 'skill' && PUBLISH_SITE_SKILL_NAME.test(h.name) && !(h.provides ?? []).includes('site.publish')) {
+      const val = `skill:${h.name}`;
+      push({
+        key: 'publish-site',
+        capability: 'site.publish',
+        value: val,
+        path: h.path,
+        repo: h.where,
+        command: hint('adapters', `set publish-site ${val}${h.path ? ` --path ${h.path}` : ''}  # add provides: [site.publish] to SKILL.md frontmatter`),
+      });
     }
   }
   return out;

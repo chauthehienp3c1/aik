@@ -25,7 +25,7 @@ const USAGE = cliUsage(`Usage:
   node scripts/adapters.mjs discover [--repos p1,p2]
   node scripts/adapters.mjs apply-discover <key> [--from <suggestion-index>]
 
-<type>   confluence, onedrive, rally, github-pr, transcript (or transcript.teams, transcript.zoom), markdown, pdf, repo
+<type>   confluence, onedrive, rally, github-pr, publish-site, transcript (or transcript.teams, transcript.zoom), markdown, pdf, repo
 <value>  manual               export the files, then ingest them (the default; nothing to set up)
          own                  your team will supply its own adapter later (a reminder shows until it does)
          skill:<name>         a skill of your team's in adapters/<name>/ whose SKILL.md says "provides: <capability>" (--path for another folder)

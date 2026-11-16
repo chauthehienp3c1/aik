@@ -20,10 +20,17 @@ Before you write, check whether another agent is working in this workspace: if a
 
 If it is not clear, ask in one question card: website (Recommended) / Markdown copy / Confluence.
 
-When they say they already have **their own publish skill or template** (not aik's Docusaurus flow), ask in **one `AskQuestion` card** before the template question:
+**Before** the Docusaurus template steps, run `node scripts/adapters.mjs list` (or read `adapters:` in `aik.config.yaml`). If `publish-site` is set to a **skill**, **mcp** or **cli** provider (not `manual`), **skip sections 2–5 for build/preview** and follow the handover path instead:
 
-1. **Use aik's Docusaurus staging + their template** (Recommended) — `aik publish site --template …` as below.
-2. **Bring your own publisher** — they set `publish.site.command` (and optional `skill`) in `aik.config.yaml`; aik stages `docs/`, `sidebars.generated.json`, and `aik-site.json`, runs the command with `AIK_SITE_DOCS_DIR` / `AIK_SITE_SIDEBAR` / `AIK_SITE_OUT`, and never runs `npm run build` in a Docusaurus template unless their command does. If they picked a named `skill`, follow that skill after staging.
+1. Run `node scripts/publish.mjs site` (no `--template`, no `--serve`, no `--deploy`).
+2. Read the output: `adapter`, `export_dir`, `workspace`, and `team_skill` (path to `SKILL.md` when the provider is a skill).
+3. Read and follow that team skill using the export folder it names. aik has already exported Markdown, `sidebars.generated.json`, and `aik-publish-index.json`; you finish build, preview, and deploy per the skill. **Never run `--deploy` for this path.**
+
+When they want their own publisher but `publish-site` is not set yet, ask in **one `AskQuestion` card**:
+
+1. **Register a team publish skill** (Recommended) — `aik adapters set publish-site skill:<name>` with `provides: [site.publish]` in `adapters/<name>/SKILL.md`; then the handover path above.
+2. **Use aik's Docusaurus flow** — sections 2–5 below (`--template` optional).
+3. **Shortcut: `publish.site.command`** — only if they need aik to stage Docusaurus-shaped files and run one shell command (see `.aik/docs/publishing.md`); do not use this when `publish-site` adapter is already set.
 
 ## 2. The site template, first time only
 
