@@ -13,7 +13,7 @@ The commands work from any folder: an umbrella folder holding many repositories,
 
 ## Step 0: is there a verb?
 
-Look at the input after `/aik`. Ignore a leading workspace token (`@pebble`, `@pebble-aik`, `pebble:`; a word that starts with `@` or ends in a colon, never a git or web address such as `git@github.com:org/name.git`) and a `--ws <name>` pair when you look for the verb.
+Look at the input after `/aik`. Only the first word of the input can name a workspace (`@pebble`, `pebble:`, or `--ws pebble` as the first two words), and only as a bare name of letters, digits, `-` and `_`; it matches a registered name, that name without `-aik`, or the team name, whole and in any case, never a prefix. Ignore such a leading token when you look for the verb. Everything else is the request, untouched: a git or web address (`git@github.com:org/name.git`), a Cursor mention such as `@api-gateway/README.md`, an opening word like `Note:`.
 
 The verbs are `ask`, `brief`, `check`, `explore`, `ingest`, `onboard`, `own`, `reconcile`, `refresh`, `shape` and `verify`.
 

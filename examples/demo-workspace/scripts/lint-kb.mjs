@@ -341,7 +341,7 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
 
   const errors = findings.filter((f) => f.level === 'error').length;
   const warnings = findings.length - errors;
-  return { findings, errors, warnings, pages: pages.length, work: work.stats, citations, review: reviewCounts, failed: errors > 0 || (strict && warnings > 0) };
+  return { findings, errors, warnings, pages: pages.length, generated: pages.filter(isGenerated).length, work: work.stats, citations, review: reviewCounts, failed: errors > 0 || (strict && warnings > 0) };
 }
 
 function main() {
@@ -361,7 +361,7 @@ function main() {
   if (args.values.json) console.log(JSON.stringify(r, null, 2));
   else {
     for (const f of r.findings) console.log(`${f.file}:${f.line} ${f.level} [${f.code}] ${f.msg}`);
-    console.log(`\nlint-kb: ${r.pages} page(s) checked, ${r.errors} error(s), ${r.warnings} warning(s).`);
+    console.log(`\nlint-kb: ${r.pages} page(s) checked${r.generated ? ` (${r.generated} generated)` : ''}, ${r.errors} error(s), ${r.warnings} warning(s).`);
     const w = r.work;
     if (w.artifacts || w.findingsOpen || w.findingsDecided) console.log(`Work: ${w.artifacts} artifact(s) (${w.approved} approved by their owner), ${w.findingsOpen} open finding(s), ${w.findingsDecided} decided (also checked by lint-work).`);
     const c = r.citations;

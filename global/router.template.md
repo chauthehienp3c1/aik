@@ -10,7 +10,9 @@ This skill is installed once per machine, so `/aik-{{verb}}` works from any fold
 
 ## 1. Find the workspace
 
-The person's **input** is whatever they typed after `/aik-{{verb}}`. If it starts with a workspace name, that names the workspace and is not part of the request: `@pebble`, `@pebble-aik` or `pebble:` as the first word, or `--ws pebble` anywhere. Take that token out of the input. A token is only a word that starts with `@`, or a word that ends in a colon (`pebble:`). A git or web address (`git@github.com:org/name.git`, `https://github.com/org/name`, `ssh://...`) is part of the request, never a workspace token, wherever it stands.
+The person's **input** is whatever they typed after `/aik-{{verb}}`. Only its **first word** can name a workspace, and only as `@pebble`, `@pebble-aik`, `pebble:` or `--ws pebble` (the name after `--ws` is the second word). The name is bare: letters, digits, `-` and `_`, with no `/`, `.` or `@` inside. A workspace named that way is not part of the request: take it out. Everything else is the request and goes on untouched: a later `@word`, a git or web address (`git@github.com:org/name.git`, `https://github.com/org/name`), a Cursor mention of a file or folder such as `@api-gateway/README.md`, and a first word like `Note:` that is not a workspace (see `unknown-name` below).
+
+A name matches a workspace by its registered name, that name without `-aik`, or its team name: the whole name, in any case, never a prefix (`pebble` and `pebble-aik` match `pebble-aik`; `peb` matches nothing). If Cursor turns `@pebble` into a mention of a folder, it arrives as a path: when that path is a workspace's own folder, it names that workspace (`--ws <that path>`); when it is a file or folder inside one, it is not a name but a place (`--from <that path>` below).
 
 Run this in the terminal, from the folder this chat is open in:
 

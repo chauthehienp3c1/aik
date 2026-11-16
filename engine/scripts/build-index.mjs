@@ -45,7 +45,7 @@ export function buildIndex(ws) {
   out.push('> Start here, then open only the pages you need. Pick your reading path in [`roles/`](../roles/).');
   out.push('');
   out.push(
-    `${ok.length} page(s): ` +
+    `${ok.length} page(s)${ok.some(isGenerated) ? ` (${ok.filter(isGenerated).length} generated)` : ''}: ` +
       `${count((p) => !isPlaceholder(p) && !isGenerated(p) && p.data.evidence === 'verified')} verified, ` +
       `${count((p) => !isPlaceholder(p) && !isGenerated(p) && p.data.evidence === 'documented-only')} documented only, ` +
       `${count((p) => !isPlaceholder(p) && !isGenerated(p) && p.data.evidence === 'inferred')} inferred, ` +

@@ -50,7 +50,7 @@ export async function ingest({ input, url, commit }) {
     exts.set(e, (exts.get(e) ?? 0) + 1);
   }
   const topLevel = git(['-C', root, 'ls-tree', '--name-only', 'HEAD']).split('\n').filter(Boolean).slice(0, 60);
-  const log = git(['-C', root, 'log', '-n', '30', '--format=%h\t%as\t%an\t%s']).split('\n').filter(Boolean);
+  const log = git(['-C', root, 'log', '-n', '30', '--format=%h\t%as\t%s']).split('\n').filter(Boolean);
   const churn = new Map();
   const since = git(['-C', root, 'log', '--since=90.days.ago', '--name-only', '--format=']).split('\n').filter(Boolean);
   for (const f of since) churn.set(f, (churn.get(f) ?? 0) + 1);
@@ -58,7 +58,7 @@ export async function ingest({ input, url, commit }) {
   const md = [
     `# Repository snapshot: ${location}`,
     '',
-    '> An orientation snapshot taken at the commit below. It is not a copy of the code: read the code in place.',
+    '> An orientation snapshot taken at the commit below. It is not a copy of the code: read the code in place. Commit subjects are kept as written; author names are left out (personal data).',
     '',
     `- Remote: ${remote ?? '(none)'}`,
     `- Branch: ${branch}`,
@@ -79,7 +79,7 @@ export async function ingest({ input, url, commit }) {
     '',
     '## Recent commits (newest first)',
     '',
-    log.map((l) => { const [h, d, a, ...s] = l.split('\t'); return `- ${h} ${d} ${a}: ${s.join('\t')}`; }).join('\n'),
+    log.map((l) => { const [h, d, ...s] = l.split('\t'); return `- ${h} ${d}: ${s.join('\t')}`; }).join('\n'),
     '',
   ].join('\n');
   return {

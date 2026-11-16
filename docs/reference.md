@@ -40,12 +40,14 @@ A team has one workspace (a git repository named like `<team>-aik`), and one mac
 
 | Step | Rule |
 |---|---|
-| 1. Named | `--ws <name>`, else the `AIK_WORKSPACE` environment variable; in chat `@pebble`, `@pebble-aik` or `pebble:` first in the command. A name is the registered workspace name, that name without a trailing `-aik`, or the `team` value, in any case; the folder of a workspace also works. An unknown or ambiguous name is an error that lists the choices. |
+| 1. Named | `--ws <name>`, else the `AIK_WORKSPACE` environment variable; in chat `@pebble`, `@pebble-aik`, `pebble:` or `--ws pebble` as the **first word** of the command, and only as a bare name (letters, digits, `-`, `_`). A name matches the registered workspace name, that name without a trailing `-aik`, or the `team` value: the whole name, in any case. **There is no prefix matching** (`pebble` matches `pebble-aik`, `peb` matches nothing; the same name on two workspaces is ambiguous). The folder of a workspace also works. An unknown or ambiguous name is an error that lists the choices. |
 | 2. Context | The current folder (in chat, a file you have open or mention) is inside a workspace, at any depth. |
 | 3. Under the folder | Exactly one workspace recorded in `~/.aik/workspaces.json` is located below the current folder. |
 | 4. Saved default | The default saved for this folder with `aik use`, or for the nearest folder above it. |
 | 5. The only one | Exactly one workspace is recorded on this machine. |
 | 6. Ask | A terminal asks (a number or a name, then whether to remember it for this folder); with no terminal, aik prints every workspace (team, folder, engine version), the exact `--ws <name>` and `aik use <name>` to use, and exits 1. A skill shows one question card with a "remember for this folder" choice, and on that choice runs `aik use`. |
+
+In chat only the first word can name a workspace. Everything else is the request, untouched: a git address (`git@github.com:org/name.git`), a Cursor mention such as `@api-gateway/README.md` (a file or folder inside a workspace tells aik where you are, it is not a name; the mention of a workspace's own folder names it), and an opening word such as `Note:` (when `note` matches no workspace the command runs without a name).
 
 Whenever the workspace was not simply the one the current folder is in, aik prints `Using workspace: <name> (<Team>)`: to standard error in the terminal, so piped output stays clean. A workspace folder that no longer exists is ignored by steps 3 to 5.
 

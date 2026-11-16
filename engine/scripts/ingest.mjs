@@ -12,6 +12,8 @@ import { assertName, safeJoin, writeFileEnsured, today, isMain } from './lib/fs-
 import { normalizedHash } from './lib/citations.mjs';
 import { ingestFolder, renderFolderReport } from './lib/folder-ingest.mjs';
 import { ingestRepos, renderRepoReport } from './lib/repo-ingest.mjs';
+import { noteUnreleased } from './lib/changelog.mjs';
+import { scanSources } from './lib/source-scan.mjs';
 import { SOURCE_TYPES, IMPLEMENTED_TYPES, TRUST_TIERS, DEFAULT_TRUST } from './lib/constants.mjs';
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 
@@ -25,11 +27,12 @@ const USAGE = cliUsage(`Usage:
   node scripts/ingest.mjs github-pr <owner/name> [--id ID] [--limit N] [--state merged|open|closed|all] [--since YYYY-MM-DD]   needs gh
   node scripts/ingest.mjs folder [dir] [--trust TIER] [--date YYYY-MM-DD]       every .md/.pdf/.vtt/.txt in a folder (default sources/exports)
   node scripts/ingest.mjs locate <id> <path-to-clone>                           tell this machine where a repo source's clone is (changes nothing else)
+  node scripts/ingest.mjs scan [<id> ...]                                       read-only: secret-shaped strings in the normalized sources (file:line and kind, never the value); exit 1 on a hit
   node scripts/ingest.mjs mark <id> --reliability reliable|mixed|stale|unverified [--note TEXT]
 
 Common options: --workspace DIR, --trust ${TRUST_TIERS.join('|')}, --ai-generated, --note TEXT
 A URL is cloned once into <aik home>/repos/<workspace>/<id> (never into the workspace; no prompts, no credentials stored); --id is for exactly one repo.
-Re-running with an existing id refreshes that source. Not implemented: confluence, onedrive, rally
+Re-running with an existing id refreshes that source. Each new or refreshed source also gets its line under "## Unreleased" in CHANGELOG.md. Not implemented: confluence, onedrive, rally
 (export to sources/exports/ and ingest as markdown or pdf; see .aik/adapters/).`);
 
 const OPTIONS = {
@@ -109,6 +112,8 @@ export async function ingestSource(ws, type, input, opts) {
   manifest.sources = [...manifest.sources.filter((s) => s.id !== id), entry].sort((a, b) => a.id.localeCompare(b.id));
   saveManifest(ws, manifest);
   updateConfigSources(ws, entry);
+  // a routine refresh (sync) leaves no trace; ingesting writes its own CHANGELOG line, once
+  if (!opts.onlyIfChanged && (!existing || contentChanged)) noteUnreleased(ws, `${existing ? 'Refreshed' : 'Added'} source ${id} (${type})${existing && m.commit ? ` at ${m.commit.slice(0, 7)}` : ''}`);
   const fileBased = ['markdown', 'pdf', 'transcript'].includes(type);
   if (m.localPath || fileBased) {
     // machine-local: lets "sync-sources" find the original again on this machine
@@ -177,6 +182,13 @@ async function main() {
     return;
   }
   if (type === 'repo' && positionals.length > 2) throw new Error('--url names one remote: give one repo with it');
+  if (type === 'scan') {
+    const { checked, hits } = scanSources(ws, positionals.slice(1));
+    for (const h of hits) console.log(`${h.file}:${h.line}  ${h.what}`);
+    console.log(hits.length ? `${hits.length} secret-shaped string(s) in ${new Set(hits.map((h) => h.file)).size} file(s) (values not shown). Remove them from the raw export and ingest it again; do not edit a normalized file by hand.` : `No secret-shaped strings in ${checked.length} normalized source file(s). This looks for common token shapes only: read the files for personal data too.`);
+    if (hits.length) process.exitCode = 1;
+    return;
+  }
   if (type === 'locate') {
     const r = locate(ws, input, positionals[2]);
     console.log(`Recorded ${r.root} as the clone of "${input}" on this machine (.aik/local.yaml, not committed).`);

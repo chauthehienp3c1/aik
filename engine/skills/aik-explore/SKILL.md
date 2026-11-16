@@ -36,7 +36,7 @@ The team's original complaint was documentation produced faster than anyone can 
 1. **No sources, no questions.** Run `node scripts/doctor.mjs --require-sources`. If it fails, stop and say what to ingest first (`aik-ingest`). A question list written without sources is a generic checklist, and the point is that it is not.
 2. **Where is this person?** Run `node scripts/explore.mjs status`. Progress with questions still waiting: say in two lines where they are and offer to continue (or `reset` for a fresh agenda; pages already written stay). A finished agenda: offer another round (see "Resuming"). Nothing yet: carry on.
 3. **Is there an orientation?** If `kb/orientation.md` is still a placeholder, say that `/aik-onboard` comes first: the questions build on it. If the person wants to go on anyway, do, but expect to answer from the sources directly and to write more.
-4. **Role.** `status` shows the role `/aik-onboard` recorded, so the person is not asked twice. If there is none, ask once and record it: `node scripts/explore.mjs role <role> --first-task "<one line, if they have one>"`. For a role that is not in `aik.config.yaml`, follow "Other roles" in `aik-onboard/role-guides.md`.
+4. **Role.** `status` shows the role or roles `/aik-onboard` recorded (a person can have several; the first is the main one), so the person is not asked twice. If there is none, ask once and record them: `node scripts/explore.mjs role <role> [<role> ...] --first-task "<one line, if they have one>"`. For a role that is not in `aik.config.yaml`, follow "Other roles" in `aik-onboard/role-guides.md`.
 5. **Mode, offered up front, in one message** together with anything else you still lack (a first task, if none is recorded; never ask for more background than they offer):
 
    > **Guided** (the default): I ask one question, we look at the answer together, and you decide what happens next. **Unattended**: I work through the agenda you agree without stopping and hand back one short digest. Nothing is committed or pushed in either mode.
@@ -45,7 +45,7 @@ The team's original complaint was documentation produced faster than anyone can 
 
 ## Step 1: Gather what is worth asking about
 
-Run `node scripts/explore.mjs candidates`. It lists, from files and without judgement, five kinds of material. Read the person's section of `.aik/skills/onboard/role-guides.md` and `kb/orientation.md` too, and open the sources behind anything you are considering. Why each kind is a good place for questions to come from:
+Run `node scripts/explore.mjs candidates` (it uses every recorded role; `--role a,b` overrides). It lists, from files and without judgement, five kinds of material, and with several roles each role's guide chunks are labelled with the role. Read the person's section of `.aik/skills/onboard/role-guides.md` for each role and `kb/orientation.md` too, and open the sources behind anything you are considering. Why each kind is a good place for questions to come from:
 
 1. **Open findings**, where documents and code disagree. A newcomer who believes the document is wrong, and will say so in a meeting. The honest question is "which should I believe?", and its honest answer is "nobody has decided; here is what each side says".
 2. **Pages the role needs that are only placeholders** (the guide's chunks with their page state). Nothing is written down yet, so the sources either answer it (and a page follows) or do not (and the gap becomes known).

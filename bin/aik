@@ -44,10 +44,20 @@ SHARE
 WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywhere?)
   --ws <name>  or  AIK_WORKSPACE=<name>   else: the one you are in, one under this folder, a saved
   use [<name>|--clear]  save a default for this folder   resolve [--json]  show what would be used
+  <name> = a workspace name, that name without -aik, or its team: whole, any case, no prefix
 MORE
   work  index  banners  run <script>   the workspace's other tools     <verb> --help for details
   update  list  add  upgrade <dir>  --version   update: engine, commands, every workspace
 Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.`;
+
+const RESOLVE_HELP = `Usage: aik resolve [--ws <name>] [--from <file or folder>] [--verb <verb>] [--json]
+Says which workspace a command would act on, and how it was chosen. Read-only.
+A <name> (--ws, AIK_WORKSPACE, @name in chat) matches a registered workspace by its name, that name
+without a trailing -aik, or its team name: the whole name, in any case. There is no prefix matching
+("peb" matches nothing). A folder that holds a workspace also works. A name that matches two
+workspaces, or none, is an error that lists the choices; it is never guessed.
+Order: the name, the folder you are in, one workspace under it, the default saved with aik use, the
+only one on this machine. Exit: 0 chosen, 3 several to choose from, 4 bad name, 5 none, 1 error.`;
 
 /** The folder named on the command line, else the workspace chosen for this folder (see src/resolve.mjs): --ws, AIK_WORKSPACE, the folder you are in, ... */
 function workspaceArg(cmd, given, wsName) {
@@ -85,7 +95,7 @@ async function main() {
     init: { team: { type: 'string' }, 'no-git': { type: 'boolean' }, adapters: { type: 'string' }, 'yes-install': { type: 'string', multiple: true } },
     upgrade: { check: { type: 'boolean' } },
     doctor: { 'skip-tools': { type: 'boolean' }, 'require-sources': { type: 'boolean' } },
-    resolve: { json: { type: 'boolean' }, from: { type: 'string' }, verb: { type: 'string' } },
+    resolve: { json: { type: 'boolean' }, from: { type: 'string' }, verb: { type: 'string' }, help: { type: 'boolean' } },
     use: { clear: { type: 'boolean' }, folder: { type: 'string' } },
     list: {},
     add: { team: { type: 'string' } },
@@ -131,6 +141,7 @@ async function main() {
     return;
   }
   if (cmd === 'resolve') {
+    if (values.help) { console.log(RESOLVE_HELP); return; }
     if (positionals.length) { console.error(USAGE); process.exit(1); }
     let rep;
     try { rep = resolveReport({ from: values.from, name: wsName, verb: values.verb }); } catch (e) { console.error(`aik resolve: ${e.message.replace(/^aik: /, '')}`); process.exit(1); }

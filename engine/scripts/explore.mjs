@@ -4,7 +4,7 @@
 // choosing and phrasing questions, and answering them from the sources, is the skill's work (and is checked there).
 //
 //   node scripts/explore.mjs status                        where you are (role, agenda, covered / skipped / still open)
-//   node scripts/explore.mjs role <role> [--first-task "..."]   record the role (/aik-onboard does this, so you are not asked twice)
+//   node scripts/explore.mjs role <role> [<role> ...] [--first-task "..."]   record the role or roles (/aik-onboard does this, so you are not asked twice)
 //   node scripts/explore.mjs mode guided|unattended
 //   node scripts/explore.mjs candidates [--role <role>]    material to draw questions from: gaps, findings, recent activity
 //   node scripts/explore.mjs add --topic T --ask "...?" --why "..." --basis "..." [--from q3] [--own]
@@ -27,9 +27,9 @@ import {
 
 const USAGE = cliUsage(`Usage:
   node scripts/explore.mjs status
-  node scripts/explore.mjs role <role> [--first-task "one line"]
+  node scripts/explore.mjs role <role> [<role> ...] [--first-task "one line"]   one or several roles; the first is the main one
   node scripts/explore.mjs mode guided|unattended
-  node scripts/explore.mjs candidates [--role <role>] [--json]
+  node scripts/explore.mjs candidates [--role <role>[,<role>...]] [--json]
   node scripts/explore.mjs add --topic <T> --ask "<a question?>" --why "<one line>" --basis "<what in this team's material>" [--from <id>] [--own]
   node scripts/explore.mjs move <id> <position>
   node scripts/explore.mjs mark <id> covered --page kb/<page>.md (or findings/F-<nnnn>.md) | unanswered | skipped | planned
@@ -41,7 +41,7 @@ Budgets it enforces: at most ${LIMITS.agenda} questions waiting (${LIMITS.ownExt
 a digest under ${LIMITS.digestWords} words. Exit status: 0 ok, 1 error or refused, 2 (check) a budget is exceeded.`);
 
 const GUIDE = '.aik/skills/onboard/role-guides.md';
-const GUIDE_HEADING = { developer: 'Developer', 'tech-lead': 'Tech lead', 'ba-product': 'BA or product', designer: 'Designer', qa: 'QA', 'solution-designer': 'Solution designer' };
+const GUIDE_HEADING = { developer: 'Developer', 'tech-lead': 'Tech lead', 'ba-product': 'BA or product', designer: 'Designer', qa: 'QA', 'solution-designer': 'Solution designer', 'engineering-manager': 'Engineering manager' };
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const words = (t) => t.trim().split(/\s+/).filter(Boolean).length;
 
@@ -110,24 +110,29 @@ function openQuestionRows(ws) {
 }
 
 /** Everything the skill may draw questions from, counted from files. A list to choose from, not an agenda. */
-export function buildCandidates(ws, role) {
+export function buildCandidates(ws, roleOrRoles) {
+  const roles = [...new Set([roleOrRoles].flat())];
+  const role = roles[0];
   const manifest = loadManifest(ws);
   const pages = listPages(ws);
-  const guide = guideChunks(ws, role, pages);
+  // each role's own section of the guide; a page two roles need appears once, with every role that needs it
+  const guide = roles.flatMap((r) => guideChunks(ws, r, pages).map((c) => ({ ...c, role: r })));
   const guideTargets = new Set(guide.flatMap((c) => c.pages.map((p) => p.path)));
   const placeholders = pages.filter((p) => !p.error && p.data && isPlaceholder(p)).map((p) => ({
     path: p.rel,
     title: p.data.title ?? p.rel,
-    forRole: guideTargets.has(p.rel) || (p.data.roles ?? []).includes(role) || (p.data.roles ?? []).includes('all'),
+    forRole: guideTargets.has(p.rel) || roles.some((r) => (p.data.roles ?? []).includes(r)) || (p.data.roles ?? []).includes('all'),
     inGuide: guideTargets.has(p.rel),
   })).sort((a, b) => Number(b.inGuide) - Number(a.inGuide) || Number(b.forRole) - Number(a.forRole) || a.path.localeCompare(b.path));
   const findings = listFindings(ws).filter((f) => f.data && f.named && stateOf(f) !== 'decided').map((f) => ({ id: f.data.id, title: f.data.title, affects: f.data.affects ?? [] }));
   const orientation = pages.find((p) => p.rel === 'kb/orientation.md');
   return {
     role,
+    roles,
     sources: manifest.sources.map((s) => ({ id: s.id, type: s.type, trust: s.trust })),
     orientation: orientation && !isPlaceholder(orientation) ? 'written' : 'not written',
     readingPath: fs.existsSync(path.join(ws, 'roles', `${role}.md`)) ? `roles/${role}.md` : null,
+    readingPaths: Object.fromEntries(roles.map((r) => [r, fs.existsSync(path.join(ws, 'roles', `${r}.md`)) ? `roles/${r}.md` : null])),
     guide: { file: guide.length ? GUIDE : null, chunks: guide },
     placeholders,
     findings,
@@ -139,11 +144,14 @@ export function buildCandidates(ws, role) {
 function renderCandidates(c, state) {
   const L = [];
   const more = (arr, n) => (arr.length > n ? [`  (+${arr.length - n} more)`] : []);
-  L.push(`Material to draw questions from, for a ${c.role} (a list to choose from, not an agenda; ten questions at most come out of it).`);
-  L.push(`Sources: ${c.sources.length} (${[...new Set(c.sources.map((s) => s.type))].join(', ')}). Orientation page: ${c.orientation}.${c.readingPath ? ` Reading path: ${c.readingPath}.` : ' No reading path for this role yet.'}`);
+  const many = c.roles.length > 1;
+  L.push(`Material to draw questions from, for ${many ? `a person who is ${c.roles.join(' + ')}` : `a ${c.role}`} (a list to choose from, not an agenda; ten questions at most come out of it).`);
+  const paths = c.roles.filter((r) => c.readingPaths[r]).map((r) => c.readingPaths[r]);
+  const missing = c.roles.filter((r) => !c.readingPaths[r]);
+  L.push(`Sources: ${c.sources.length} (${[...new Set(c.sources.map((s) => s.type))].join(', ')}). Orientation page: ${c.orientation}.${paths.length ? ` Reading path${paths.length > 1 ? 's' : ''}: ${paths.join(', ')}.` : ''}${missing.length ? ` No reading path for ${missing.join(', ')} yet.` : ''}`);
   if (state?.first_task) L.push(`First task, in the person's words: ${state.first_task}`);
-  L.push('', `1. What this role needs, from its guide (${c.guide.file ?? 'no guide for this role: ask what decisions the person must make in their first month'})`);
-  for (const ch of c.guide.chunks) L.push(`   ${ch.n}. ${ch.title}${ch.pages.length ? ` -> ${ch.pages.map((p) => `${p.path} (${p.state})`).join(', ')}` : ''}`);
+  L.push('', `1. What ${many ? 'these roles need' : 'this role needs'}, from ${many ? 'their guides' : 'its guide'} (${c.guide.file ?? 'no guide for this role: ask what decisions the person must make in their first month'})`);
+  for (const ch of c.guide.chunks) L.push(`   ${many ? `${ch.role}: ` : ''}${ch.n}. ${ch.title}${ch.pages.length ? ` -> ${ch.pages.map((p) => `${p.path} (${p.state})`).join(', ')}` : ''}`);
   L.push('', `2. Pages that are still placeholders (nothing is written down about them): ${c.placeholders.length}`);
   for (const p of c.placeholders.slice(0, 10)) L.push(`   ${p.path}${p.inGuide ? '  [in your guide]' : p.forRole ? '  [meant for your role]' : ''}`);
   L.push(...more(c.placeholders, 10));
@@ -180,7 +188,7 @@ const markOf = { planned: 'to ask   ', covered: 'covered  ', unanswered: 'not in
 function renderStatus(s, cmd = 'explore') {
   const sm = summarize(s);
   const L = [];
-  L.push(`/aik-explore progress (yours, not committed): ${s.role ? `role ${s.role}` : 'no role recorded yet'}, ${s.mode}`);
+  L.push(`/aik-explore progress (yours, not committed): ${s.roles?.length > 1 ? `roles ${s.roles.join(' + ')}` : s.role ? `role ${s.role}` : 'no role recorded yet'}, ${s.mode}`);
   if (s.first_task) L.push(`  First task: ${s.first_task}`);
   if (!sm.total) { L.push('  No agenda yet.'); return L.join('\n'); }
   L.push(`  ${sm.total} questions: ${sm.covered} covered, ${sm.unanswered} the sources do not answer, ${sm.skipped} skipped, ${sm.planned} still to ask`);
@@ -212,12 +220,12 @@ function main() {
       return;
     }
     case 'role': {
-      if (pos.length !== 1) throw new Error('role takes one role id');
-      setRole(state, pos[0], v['first-task']);
-      const roles = loadConfig(ws, { check: false }).roles ?? [];
+      if (pos.length < 1) throw new Error('role takes one or more role ids (the first is the main one)');
+      setRole(state, pos, v['first-task']);
+      const known = loadConfig(ws, { check: false }).roles ?? [];
       save();
-      console.log(`Recorded role ${pos[0]}${v['first-task'] ? ' and your first task' : ''} for /aik-explore (kept on this machine only).`);
-      if (!roles.includes(pos[0])) console.log(`note: ${pos[0]} is not in roles: of aik.config.yaml; /aik-onboard adds a new role there and creates roles/${pos[0]}.md.`);
+      console.log(`Recorded ${state.roles.length > 1 ? `roles ${state.roles.join(' + ')}` : `role ${state.role}`}${v['first-task'] ? ' and your first task' : ''} for /aik-explore (kept on this machine only).`);
+      for (const r of state.roles) if (!known.includes(r)) console.log(`note: ${r} is not in roles: of aik.config.yaml; /aik-onboard adds a new role there and creates roles/${r}.md.`);
       return;
     }
     case 'mode': {
@@ -229,9 +237,9 @@ function main() {
     }
     case 'candidates': {
       needSources('ask about');
-      const role = v.role ?? state.role;
-      if (!role) throw new Error(`no role recorded. Ask the person, then: ${hint('explore', 'role <role>')}`);
-      const c = buildCandidates(ws, role);
+      const roles = v.role ? v.role.split(',').map((r) => r.trim()).filter(Boolean) : state.roles;
+      if (!roles.length) throw new Error(`no role recorded. Ask the person, then: ${hint('explore', 'role <role> [<role> ...]')}`);
+      const c = buildCandidates(ws, roles);
       console.log(v.json ? JSON.stringify(c, null, 2) : renderCandidates(c, state));
       return;
     }

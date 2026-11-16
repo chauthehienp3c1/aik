@@ -71,6 +71,11 @@ export function runDoctor(ws, engine, { skipTools = false, requireSources = fals
   const nested = legacyNestedSkills(ws);
   if (nested.length) warn(`skills still in .cursor/skills/ (${nested.join(', ')}): Cursor shows them instead of the global /aik-* commands of the same name. \`aik update\` moves the engine's copies to .aik/skills/`);
 
+  // CODEOWNERS ships with a placeholder owner; until a team fills it in, nobody is required to review adapters/ or the config.
+  try {
+    if (/^[^#\n]*@<[^>\n]*>/m.test(fs.readFileSync(path.join(ws, '.github', 'CODEOWNERS'), 'utf8'))) warn('.github/CODEOWNERS still has the placeholder owner @<team>/aik-owners, so nobody is required to review changes to adapters/ or aik.config.yaml. Put your team there, then turn on "Require review from Code Owners" for the default branch');
+  } catch { /* no CODEOWNERS: the team's choice */ }
+
   // .gitignore
   const gi = path.join(ws, '.gitignore');
   const giText = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
