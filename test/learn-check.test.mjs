@@ -193,6 +193,50 @@ Legend: solid arrow = REST; dotted = Kafka/MQ.
   assert.equal(problems.filter((p) => /Type.*does not match/.test(p.message)).length, 0);
 });
 
+test('flowchart with arrows and no who-talks-to-whom table fails check', () => {
+  const body = `---
+title: No table
+kind: system-map
+evidence: documented-only
+summary: Map with arrows but no table.
+sources: []
+---
+
+\`\`\`mermaid
+flowchart LR
+  a["A"]
+  b["B"]
+  a -->|"REST"| b
+\`\`\`
+
+Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache.
+`;
+  const { problems } = checkLearnPage(body);
+  assert.ok(problems.some((p) => /no From \| To \| Type \| What \| Evidence table/.test(p.message)));
+});
+
+test('service context diagram without a Connections row fails check', () => {
+  const body = `---
+title: Svc
+kind: component
+evidence: documented-only
+summary: Service missing Connections row.
+sources: []
+---
+
+\`\`\`mermaid
+flowchart LR
+  svc["order-service"]
+  store[("Postgres: payments")]
+  svc ==>|"reads and writes"| store
+\`\`\`
+
+Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache.
+`;
+  const { problems } = checkLearnPage(body);
+  assert.ok(problems.some((p) => /no From \| To \| Type \| What \| Evidence table/.test(p.message)));
+});
+
 test('kafka mention only in table does not satisfy dotted legend', () => {
   const body = `---
 title: TableOnly

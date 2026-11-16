@@ -2,163 +2,258 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
-import { write, node, ROOT, copyDemo } from './helpers.mjs';
+import { spawnSync } from 'node:child_process';
+import { write, node, ROOT } from './helpers.mjs';
 import { lintWorkspace } from '../engine/scripts/lint-kb.mjs';
-import { wsWithLearnRepos } from './helpers-learn.mjs';
+import { wsWithLearnRepos, getLearnFixtureRepos } from './helpers-learn.mjs';
+import { loadManifest } from '../engine/scripts/lib/workspace.mjs';
 
 const LEARN = path.join(ROOT, 'engine/scripts/learn.mjs');
+const SYNC = path.join(ROOT, 'engine/scripts/sync-status.mjs');
 const learn = (ws, ...args) => node([LEARN, '--workspace', ws, ...args]);
+const syncStatus = (ws) => node([SYNC, '--workspace', ws]);
 
-const servicePage = `---
-title: order-service
-summary: Orders call payment over REST and Kafka.
-roles: [developer]
-kind: system
-sources:
-  - repo: order-service
-verified_at: { date: 2026-11-16, commit: c1 }
-evidence: documented-only
----
+const TPL = (name) => fs.readFileSync(path.join(ROOT, 'engine/templates', name), 'utf8');
 
-# order-service
+function shortRepoCommit(repoDir) {
+  return spawnSync('git', ['-C', repoDir, 'rev-parse', '--short=7', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+}
 
-> Orders call payment over REST and Kafka.
+function citeFootnote(ws, repo, file, lines, find) {
+  const args = [path.join(ROOT, 'engine/scripts/cite.mjs'), 'code', repo, file, '--lines', lines, '--workspace', ws];
+  if (find) args.push('--find', find);
+  const out = spawnSync(process.execPath, args, { encoding: 'utf8' });
+  assert.equal(out.status, 0, out.stderr || out.stdout);
+  const line = out.stdout.split('\n').find((l) => /^\s+\d+\s+\|/.test(l));
+  assert.ok(line, 'cite.mjs printed no line');
+  const quoted = line.replace(/^\s+\d+\s+\|\s*/, '').trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const head = out.stdout.match(/Citation head: \[([^\]]+)\] ([^:]+):/);
+  assert.ok(head, 'missing citation head');
+  const commit = head[1].split('@')[1];
+  return `[${head[1]}] ${head[2]}:${lines} "${quoted}"`;
+}
 
-## What it does
+function stripTemplateComment(text) {
+  return text.replace(/<!--[\s\S]*?-->\n\n?/g, '');
+}
 
-It exposes HTTP APIs as order-service. [^1]
-It calls payment-service to charge. [^2]
-It uses the payments table for storage. [^3]
-A Client can place order through the HTTP API. [^5]
+function lintErrors(ws, rel) {
+  return lintWorkspace(ws).findings.filter((f) => f.file === rel && f.level === 'error');
+}
 
-## Input / output / storage
-
-| Kind | What | Evidence |
-|---|---|---|
-| REST out | POST /payments/charge | [^2] |
-
-## Context
-
-\`\`\`mermaid
-flowchart LR
-  orderSvc["order-service"]
-  payDb[("payments")]
-  orderSvc ==> payDb
-\`\`\`
-
-Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache.
-
-## Main flow
-
-\`\`\`mermaid
-sequenceDiagram
-  participant Client
-  participant Order as order-service
-  participant Pay as payment-service
-  Client->>Order: place order
-  Order->>Pay: POST /payments/charge
-  Pay-->>Order: accepted
-\`\`\`
-
-| Step | What | Sample | Evidence |
-|---|---|---|---|
-| 1 | Feign client posts charge | see below | [^2] |
-
-Sample (**derived from the class, not observed**):
-
-\`\`\`json
-{"orderId": "ORD-1"}
-\`\`\`
-
-## Business rules
-
-- POST charge mapping on PaymentClient. [^2]
-
-## Code layout and main libraries
-
-- Spring Boot web starter in build.gradle.kts. [^4]
-
-## Documents versus code
-
-| Doc says | Code says | Status |
-|---|---|---|
-| n/a | n/a | aligned |
-
-## Open questions
-
-None.
-
-## Evidence
-
-[^1]: [order-service@c1] src/main/java/com/fictionmart/order/OrderController.java:20-20 "order-service exposes REST for orders"
-[^2]: [order-service@c1] src/main/java/com/fictionmart/order/PaymentClient.java:8-8 "order-service payment-service POST /payments/charge"
-[^3]: [order-service@c1] src/main/java/com/fictionmart/order/OrderPaymentsRef.java:7-7 "order-service payments"
-[^4]: [order-service@c1] build.gradle.kts:6-6
-[^5]: [order-service@c1] src/main/java/com/fictionmart/order/OrderController.java:20-20 "Client place order order-service"
-`;
-
-const mapPage = `---
-title: Service map
-summary: Learn fixture service map.
-roles: [developer]
-kind: system
-sources:
-  - repo: order-service
-  - repo: payment-service
-verified_at: { date: 2026-11-16, commit: c1 }
-evidence: documented-only
----
-
-# Service map
-
-> Learn fixture service map.
-
-\`\`\`mermaid
-flowchart LR
-  orderSvc["order-service"]
-  paySvc["payment-service"]
-  orderSvc -->|"REST POST /payments/charge"| paySvc
-\`\`\`
-
-Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache.
-
-## Who talks to whom
-
-| From | To | Type | What | Evidence |
-|---|---|---|---|---|
-| order-service | payment-service | REST | POST /payments/charge | [^1] |
-
-## Not drawn
-
-| Type | What | Status | Question |
-|---|---|---|---|
-| REST | GET /nope | unmatched | Which service serves GET /nope? |
-
-## Evidence
-
-[^1]: [order-service@c1] src/main/java/com/fictionmart/order/PaymentClient.java:8-8 "PostMapping /payments/charge"
-`;
-
-test('template-filled service page passes learn check and lint-kb', () => {
+test('shipped service template fills to a page that passes learn check and lint-kb', () => {
   const { ws } = wsWithLearnRepos();
-  write(path.join(ws, 'kb/system/order-service.md'), servicePage);
-  const r = learn(ws, 'check', 'kb/system/order-service.md');
-  assert.equal(r.status, 0, r.stdout + r.stderr);
-  const findings = lintWorkspace(ws).findings.filter((f) => f.file === 'kb/system/order-service.md' && f.level === 'error' && /^diagram-/.test(f.code));
-  assert.equal(findings.length, 0, JSON.stringify(findings));
+  const { order } = getLearnFixtureRepos();
+  const commit = shortRepoCommit(order);
+  const summary = 'Learn fixture order-service summary.';
+  let page = stripTemplateComment(TPL('service.md'));
+  for (const [a, b] of [
+    ['<Service name, e.g. "order-service">', 'order-service'],
+    ['<Service name>', 'order-service'],
+    ['<Service>', 'order-service'],
+    ['<source-id>', 'order-service'],
+    ['<service/root/>', 'src/main/java/com/fictionmart/order/'],
+    ['paths: [<service/root/>]', 'paths: [src/main/java/com/fictionmart/order/, build.gradle.kts]'],
+    ['<Datastore>', 'payments'],
+    ['YYYY-MM-DD', '2026-11-16'],
+    ['<hex-commit-hash>', commit],
+    ['<One line: what this service does in the system.>', summary],
+    ['<Three short sentences, each cited: responsibility, main neighbours, what it stores or emits.>', 'It posts charges to payment-service over REST. It publishes order events to Kafka. It maps the payments table for storage.'],
+    ['<REST in / Kafka in / DB / cache / …>', 'REST out'],
+    ['<as the cited fact names it>', 'POST /payments/charge'],
+    ['<One plain line per rule or validation the code shows.>', 'POST charge mapping on PaymentClient.'],
+    ['<Package layout and main dependencies as the build files list them, cited.>', 'Spring Boot web starter in build.gradle.kts.'],
+    ['| <claim from an ingested doc, cited> | <what the code shows, cited> | open finding / aligned / doc-only |', ''],
+    ['<Gaps and unresolved facts as questions, also on [open-questions](../open-questions.md).>', ''],
+  ]) page = page.replaceAll(a, b);
+
+  page = page.replace(/^summary:.*$/m, `summary: ${summary}`);
+  page = page.replace('> <The same one-line summary.>', `> ${summary}`);
+  page = page.replace(
+    'paths: [src/main/java/com/fictionmart/order/]',
+    'paths: [src/main/java/com/fictionmart/order/, build.gradle.kts]',
+  );
+  page = page.replace(
+    /<Main flow title>/g,
+    'Place order',
+  );
+  page = page.replace(
+    /<repo>-<flow>/g,
+    'order-service-place-order',
+  );
+  page = page.replace(
+    /<one line what the flow covers, cited\.>/,
+    'Client places an order and the service posts a charge to payment-service.',
+  );
+  page = page.replace(
+    /## Documents versus code[\s\S]*?## Open questions/,
+    '## Documents versus code\n\n| Doc says | Code says | Status |\n|---|---|---|\n\n## Open questions',
+  );
+  page = page.replace('## Open questions\n\n\n', '## Open questions\n\n');
+  page = page.replace(
+    'Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache.',
+    'Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache. [^7]',
+  );
+  const ctxNote = 'The context diagram names order-service and Postgres: payments. [^3]\n\n';
+  page = page.replace('## Context\n', `${ctxNote}## Context\n`);
+
+  const f = (file, lines, find) => citeFootnote(ws, 'order-service', file, lines, find);
+  page = page.replace(
+    /^## Evidence[\s\S]*/m,
+    `## Evidence
+
+[^1]: ${f('src/main/java/com/fictionmart/order/OrderController.java', '14-16', 'PostMapping')}
+[^2]: ${f('src/main/java/com/fictionmart/order/PaymentClient.java', '6-9', 'PostMapping')}
+[^3]: ${f('src/main/java/com/fictionmart/order/OrderPaymentsRef.java', '6-8', 'Table')}
+[^4]: ${f('src/main/java/com/fictionmart/order/PaymentClient.java', '8-9', 'PostMapping')}
+[^5]: ${f('src/main/java/com/fictionmart/order/PaymentClient.java', '6-9', 'PostMapping')}
+[^6]: ${f('src/main/java/com/fictionmart/order/PaymentClient.java', '8-8', 'PostMapping')}
+[^7]: ${f('build.gradle.kts', '5-6', 'spring-boot')}
+[^8]: ${f('src/main/java/com/fictionmart/order/OrderPaymentsRef.java', '7-8', 'payments')}
+`,
+  );
+
+  write(path.join(ws, 'kb/flows/order-service-place-order.md'), '# Place order\n\n> Flow stub for link check.\n\nstatus: placeholder\n');
+  const rel = 'kb/system/order-service.md';
+  write(path.join(ws, rel), page);
+  assert.equal(syncStatus(ws).status, 0);
+  const chk = learn(ws, 'check', rel);
+  assert.equal(chk.status, 0, chk.stdout + chk.stderr);
+  const findings = lintErrors(ws, rel);
+  assert.equal(findings.length, 0, JSON.stringify(findings, null, 2));
 });
 
-test('template-filled service map passes learn check and lint-kb', () => {
+test('component service page with a sequenceDiagram fails lint-kb mermaid-type', () => {
   const { ws } = wsWithLearnRepos();
-  write(path.join(ws, 'kb/system/service-map.md'), mapPage);
-  const r = learn(ws, 'check', 'kb/system/service-map.md');
-  assert.equal(r.status, 0, r.stdout + r.stderr);
-  const findings = lintWorkspace(ws).findings.filter((f) => f.file === 'kb/system/service-map.md' && f.level === 'error' && /^diagram-/.test(f.code));
-  assert.equal(findings.length, 0, JSON.stringify(findings));
+  const { order } = getLearnFixtureRepos();
+  const commit = shortRepoCommit(order);
+  const summary = 'Learn fixture order-service summary.';
+  let page = stripTemplateComment(TPL('service.md'));
+  page = page.replace(/^summary:.*$/m, `summary: ${summary}`);
+  page = page.replace('> <The same one-line summary.>', `> ${summary}`);
+  page = page.replace('<hex-commit-hash>', commit);
+  page = page.replace('<source-id>', 'order-service');
+  page = page.replace('order-service', 'order-service');
+  page = page.replace(
+    '## Context\n',
+    '## Context\n\n```mermaid\nsequenceDiagram\n  A->>B: probe\n```\n\n',
+  );
+  const rel = 'kb/system/order-service-seq.md';
+  write(path.join(ws, rel), page);
+  const findings = lintErrors(ws, rel);
+  assert.ok(findings.some((f) => f.code === 'mermaid-type'), JSON.stringify(findings, null, 2));
 });
 
-test('aik-learn skill is registered like other verbs', () => {
-  const skill = path.join(ROOT, 'engine/skills/aik-learn/SKILL.md');
-  assert.ok(fs.existsSync(skill));
-  assert.match(fs.readFileSync(skill, 'utf8'), /^---\nname: aik-learn/);
+test('shipped service-flow template fills to a page that passes learn check and lint-kb', () => {
+  const { ws } = wsWithLearnRepos();
+  const { order } = getLearnFixtureRepos();
+  const commit = shortRepoCommit(order);
+  const summary = 'Place order via order-service.';
+  let page = stripTemplateComment(TPL('service-flow.md'));
+  page = page.replace(/^summary:.*$/m, `summary: ${summary}`);
+  page = page.replace('> <The same one-line summary.>', `> ${summary}`);
+  for (const [a, b] of [
+    ['<Flow name, e.g. "order-service — place order">', 'order-service — place order'],
+    ['<Flow name>', 'Place order'],
+    ['<Service>', 'order-service'],
+    ['<Downstream>', 'payment-service'],
+    ['<source-id>', 'order-service'],
+    ['<service/root/>', 'src/main/java/com/fictionmart/order/'],
+    ['paths: [<service/root/>, <paths/for/this/flow/>]', 'paths: [src/main/java/com/fictionmart/order/]'],
+    ['participant Caller', 'participant Client'],
+    ['participant This as <Service>', 'participant Order as order-service'],
+    ['participant Down as <Downstream>', 'participant Pay as payment-service'],
+    ['Caller->>This: <request>', 'Client->>Order: place order'],
+    ['This->>Down: <call>', 'Order->>Pay: POST /payments/charge'],
+    ['Down-->>This: <response>', 'Pay-->>Order: accepted'],
+    ['This-->>Caller: <response>', 'Order-->>Client: accepted'],
+    ['YYYY-MM-DD', '2026-11-16'],
+    ['<hex-commit-hash>', commit],
+    ['<One line: what request enters, what leaves, and which neighbour is called.>', summary],
+    ['<1>', '1'],
+    ['<what happens, cited>', 'Feign client posts charge'],
+    ['<request>', 'place order'],
+    ['<call>', 'POST /payments/charge'],
+    ['<response>', 'accepted'],
+    ['<Gaps and unresolved facts as questions, also on [open-questions](../open-questions.md).>', ''],
+  ]) page = page.replaceAll(a, b);
+
+  const seqNote = [
+    'Client Order Pay place order POST /payments/charge accepted order-service payment-service. [^1]',
+    '',
+  ].join('\n');
+  page = page.replace('## Follow one request\n', `## Follow one request\n\n${seqNote}`);
+  page = page.replace(/Sample \(\*\*real\*\*\):[\s\S]*?```\n\n/, '');
+
+  const f = (file, lines, find) => citeFootnote(ws, 'order-service', file, lines, find);
+  page = page.replace(
+    /^## Evidence[\s\S]*/m,
+    `## Evidence
+
+[^1]: ${f('src/main/java/com/fictionmart/order/PaymentClient.java', '6-9', 'PostMapping')}
+`,
+  );
+
+  const rel = 'kb/flows/order-service-place-order.md';
+  write(path.join(ws, rel), page);
+  assert.equal(syncStatus(ws).status, 0);
+  const chk = learn(ws, 'check', rel);
+  assert.equal(chk.status, 0, chk.stdout + chk.stderr);
+  const findings = lintErrors(ws, rel);
+  assert.equal(findings.length, 0, JSON.stringify(findings, null, 2));
+});
+
+test('shipped service-map template fills to a page that passes learn check and lint-kb', () => {
+  const { ws } = wsWithLearnRepos();
+  const { order } = getLearnFixtureRepos();
+  const commit = shortRepoCommit(order);
+  const summary = 'Learn fixture order and payment integration map.';
+  let page = stripTemplateComment(TPL('service-map.md'));
+  page = page.replace(/^summary:.*$/m, `summary: ${summary}`);
+  for (const [a, b] of [
+    ['<source-id-a>', 'order-service'],
+    ['<source-id-b>', 'payment-service'],
+    ['<order-service>', 'order-service'],
+    ['<payment-service>', 'payment-service'],
+    ['<topic.name>', 'order.created'],
+    ['<payments>', 'payments'],
+    ['<path>', 'payments/charge'],
+    ['YYYY-MM-DD', '2026-11-16'],
+    ['<hex-commit-hash>', commit],
+    ['<The same one-line summary.>', summary],
+  ]) page = page.replaceAll(a, b);
+
+  page = page.replace(
+    /## Not drawn[\s\S]*?(?=## Evidence)/m,
+    '',
+  );
+
+  const fOrder = (file, lines, find) => citeFootnote(ws, 'order-service', file, lines, find);
+  const fPay = (file, lines, find) => citeFootnote(ws, 'payment-service', file, lines, find);
+  page = page.replace(
+    /^## Evidence[\s\S]*/m,
+    `## Evidence
+
+[^1]: ${fOrder('src/main/java/com/fictionmart/order/PaymentClient.java', '8-9', 'PostMapping')}
+[^2]: ${fOrder('src/main/java/com/fictionmart/order/OrderEventProducer.java', '15-16', 'order.created')}
+[^3]: ${fPay('src/main/java/com/fictionmart/payment/OrderPaidListener.java', '8-8', 'KafkaListener')}
+[^4]: ${fOrder('src/main/java/com/fictionmart/order/OrderPaymentsRef.java', '7-8', 'Table')}
+[^5]: ${fOrder('build.gradle.kts', '5-6', 'spring-boot')}
+`,
+  );
+
+  const intro = 'The map includes order-service, payment-service, Kafka: order.created, and Postgres: payments. [^1]\n\n';
+  page = page.replace('# Service map\n\n> ', `# Service map\n\n${intro}> `);
+  page = page.replace(
+    'Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache.',
+    'Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache. [^5]',
+  );
+
+  const rel = 'kb/system/service-map.md';
+  write(path.join(ws, rel), page);
+  assert.equal(syncStatus(ws).status, 0);
+  const chk = learn(ws, 'check', rel);
+  assert.equal(chk.status, 0, chk.stdout + chk.stderr);
+  const findings = lintErrors(ws, rel);
+  assert.equal(findings.length, 0, JSON.stringify(findings, null, 2));
 });

@@ -31,7 +31,7 @@ In the 3 Sep sync, Ada Example said the display app used to crash on Fridays. [^
 
 | Source | Form | Resolved by the script |
 |---|---|---|
-| Code | `[source-id@commit] path:first-last` | commit equals the page's `verified_at.commit`; with a clone registered: commit and file exist, lines in range |
+| Code | `[source-id@commit] path:first-last` | commit equals the page's `verified_at.commit` **or** that repo's snapshot commit in `sources/manifest.yaml`; with a clone registered: commit and file exist, lines in range |
 | Document, PDF | `[source-id] L12-14 "quote"` | lines of the normalized file exist; the quote appears verbatim there |
 | Transcript | `[source-id] @00:12:31 "quote"` | a turn starts at that time; the quote is in it |
 | Pull request | `[source-id] #123 "quote"` | the PR is in the normalized file; the quote is in it |

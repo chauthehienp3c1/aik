@@ -2,7 +2,7 @@
 title: <Service name, e.g. "order-service">
 summary: <One line: what this service does in the system.>
 roles: [developer, tech-lead]
-kind: system
+kind: component
 sources:
   - repo: <source-id>
     paths: [<service/root/>]
@@ -16,7 +16,7 @@ evidence: documented-only            # verified only after /aik-verify; until th
 
 <!-- One service under kb/system/. Scripts supply facts; you write short prose and cite each line.
      Unresolved facts become open questions, not arrows or sentences.
-     One context flowchart (≤12 nodes), one sequence diagram for the main flow, sample blocks labelled below.
+     One context flowchart (≤12 nodes). Main request paths live on kb/flows/<repo>-<flow>.md (templates/service-flow.md).
      Every statement ends with a footnote; definitions go in Evidence. See AGENTS.md and templates/page.md. -->
 
 ## What it does
@@ -34,34 +34,21 @@ evidence: documented-only            # verified only after /aik-verify; until th
 ```mermaid
 flowchart LR
   svc["<Service>"]
-  store[("<Datastore>")]
-  svc ==> store
+  store[("Postgres: <Datastore>")]
+  svc ==>|"reads and writes"| store
 ```
 
 Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache.
 
-## Main flow
+## Connections
 
-```mermaid
-sequenceDiagram
-  participant Caller
-  participant This as <Service>
-  participant Down as <Downstream>
-  Caller->>This: <request>
-  This->>Down: <call>
-  Down-->>This: <response>
-  This-->>Caller: <response>
-```
+| From | To | Type | What | Evidence |
+|---|---|---|---|---|
+| <Service> | Postgres: <Datastore> | database | <Datastore> | [^8] |
 
-| Step | What | Sample | Evidence |
-|---|---|---|---|
-| <1> | <what happens, cited> | see below | [^5] |
+## Main flows
 
-Sample (**real**):
-
-```json
-{}
-```
+- [<Main flow title>](../flows/<repo>-<flow>.md) — <one line what the flow covers, cited.> [^5]
 
 ## Business rules
 
@@ -90,3 +77,4 @@ Sample (**real**):
 [^5]: [<source-id>@<commit>] <path>:<first>-<last>
 [^6]: [<source-id>@<commit>] <path>:<first>-<last>
 [^7]: [<source-id>@<commit>] <path>:<first>-<last>
+[^8]: [<source-id>@<commit>] <path>:<first>-<last>

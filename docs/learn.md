@@ -2,35 +2,54 @@
 
 Use this after code repos are registered and located. The first release reads **Spring** code only.
 
-1. **Start.** In Cursor chat (not the terminal):
+## Scope in chat
 
-   ```text
-   /aik-learn
-   ```
+```text
+/aik-learn
+/aik-learn order-service payment-service
+/aik-learn --depth deep
+/aik-learn --role developer
+```
 
-2. **Scope.** The skill runs `node scripts/learn.mjs scope` — with no names, every `type: repo` source; with names, only those repos. Missing ingest or clone → the script tells you what to run next.
+- **No repo names** — every `type: repo` source in the manifest.
+- **Named repos** — only those clones.
+- **`--depth deep`** — extends catch-up pages in place (more flows, rules, retries).
+- **`--role <id>`** — reading order in `roles/<role>.md` only; does not change the pages.
 
-3. **Depth.** Default **catch-up**: what each service does, how it connects, one main flow, rules on the surface, layout, doc-vs-code, open questions. **Deep** adds every flow, transactions, error/retry paths, cache invalidation, and the full rules list (it extends the catch-up pages).
+## What you get
 
-4. **What you get.** One page per service under `kb/system/<repo>.md` (from `templates/service.md`) and, when two or more repos are in scope, `kb/system/service-map.md`. Only **matched** integration edges appear on the map; others sit in "Not drawn" as questions.
+- One page per service: `kb/system/<repo>.md` (from `templates/service.md`), plus the main request path on `kb/flows/<repo>-<flow>.md` (`templates/service-flow.md`).
+- **Two or more repos in scope:** `kb/system/service-map.md` with matched edges only; others sit in **Not drawn**.
 
-5. **Role.** Optional `--role` changes the reading path in `roles/<role>.md` only — not the service pages.
+Default **catch-up** covers what each service does, IO/storage, context diagram + **Connections** table, one linked main flow page (sequence + **Follow one request** table), rules on the surface, layout, doc-vs-code, and open questions.
 
-## What it will and will not do
+## Map legend and table (shape)
 
-Scripts list facts and edges from static analysis. The agent writes short cited prose and diagrams on top — it does not invent payloads, draw ambiguous edges, or state unresolved channel names as facts. Samples are labelled **real** or **derived from the class, not observed**; gaps go to `kb/open-questions.md`.
+Legend (verbatim under the diagram):
 
-Runtime topics, reflection, and dynamic routing stay as open questions in this version.
+```text
+Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache.
+```
+
+One row per flowchart arrow:
+
+| From | To | Type | What | Evidence |
+|---|---|---|---|---|
+| order-service | payment-service | REST | POST /payments/charge | [^1] |
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `aik run learn scope [repo ...]` | List repos in scope |
+| `aik run learn scope [repo ...]` | List repos in scope (from the workspace you are in or `--ws <name>`) |
 | `aik run learn facts <repo>` | JSON facts for one repo |
 | `aik run learn edges [repo ...]` | Join edges across repos |
 | `aik run learn check <kb/page.md>` | Structural checks on a service or map page |
 
+Same from the workspace scripts folder: `node scripts/learn.mjs <subcommand> …`
+
 Exit codes: `0` ok, `1` error, `2` check found problems.
+
+Scripts list facts and edges from static analysis. The agent writes short cited prose and diagrams on top — it does not invent payloads, draw ambiguous edges, or state unresolved channel names as facts. Samples are labelled **real** or **derived from the class, not observed**; gaps go to `kb/open-questions.md`.
 
 Publishing is unchanged: **`/aik-publish`** when you want a site or bundle.

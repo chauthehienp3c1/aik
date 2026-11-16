@@ -193,26 +193,31 @@ export function checkLearnPage(text) {
 
     if (!model || model.kind !== 'flowchart') continue;
 
-    if (table.length > 0) {
-      const citedTexts = table.map((r) => `${r.from} ${r.to} ${r.what}`);
-      for (const def of foot.defs) citedTexts.push(def.text);
-      const { edges: uncited } = uncoveredElements(model, citedTexts);
-      for (const e of uncited) {
-        add(block.line, `diagram arrow "${labelOf(model, e.from)}" -> "${labelOf(model, e.to)}" is not backed by a cited who-talks-to-whom row naming both ends`);
-      }
+    const hasArrows = model.edges.length > 0;
+    if (hasArrows && table.length === 0) {
+      add(block.line, 'diagram has arrows but the page has no From | To | Type | What | Evidence table');
+      continue;
+    }
+    if (!hasArrows) continue;
 
-      const edgeOccurrence = new Map();
-      for (const edge of model.edges) {
-        if (!edge.label) add(block.line, `flowchart arrow "${labelOf(model, edge.from)}" -> "${labelOf(model, edge.to)}" has no type label (use -->|"label"|)`);
-        const row = table.find((r) => rowMatchesEdge(r, model, edge, table));
-        if (!row) add(block.line, `flowchart arrow "${labelOf(model, edge.from)}" -> "${labelOf(model, edge.to)}" has no matching row in the who-talks-to-whom table`);
-        else if (!row.footnote || !defIds.has(row.footnote)) add(row.line, `who-talks-to-whom row is missing a footnote in Evidence ([^id])`);
-        const pairKey = `${edge.from}|${edge.to}`;
-        const occ = edgeOccurrence.get(pairKey) ?? 0;
-        edgeOccurrence.set(pairKey, occ + 1);
-        const style = edgeStyleFromSource(block.text, edge.from, edge.to, occ);
-        if (row && style && !typeAgrees(row.type, style)) add(row.line, `who-talks-to-whom Type "${row.type}" does not match the arrow style in the diagram`);
-      }
+    const citedTexts = table.map((r) => `${r.from} ${r.to} ${r.what}`);
+    for (const def of foot.defs) citedTexts.push(def.text);
+    const { edges: uncited } = uncoveredElements(model, citedTexts);
+    for (const e of uncited) {
+      add(block.line, `diagram arrow "${labelOf(model, e.from)}" -> "${labelOf(model, e.to)}" is not backed by a cited who-talks-to-whom row naming both ends`);
+    }
+
+    const edgeOccurrence = new Map();
+    for (const edge of model.edges) {
+      if (!edge.label) add(block.line, `flowchart arrow "${labelOf(model, edge.from)}" -> "${labelOf(model, edge.to)}" has no type label (use -->|"label"|)`);
+      const row = table.find((r) => rowMatchesEdge(r, model, edge, table));
+      if (!row) add(block.line, `flowchart arrow "${labelOf(model, edge.from)}" -> "${labelOf(model, edge.to)}" has no matching row in the who-talks-to-whom table`);
+      else if (!row.footnote || !defIds.has(row.footnote)) add(row.line, `who-talks-to-whom row is missing a footnote in Evidence ([^id])`);
+      const pairKey = `${edge.from}|${edge.to}`;
+      const occ = edgeOccurrence.get(pairKey) ?? 0;
+      edgeOccurrence.set(pairKey, occ + 1);
+      const style = edgeStyleFromSource(block.text, edge.from, edge.to, occ);
+      if (row && style && !typeAgrees(row.type, style)) add(row.line, `who-talks-to-whom Type "${row.type}" does not match the arrow style in the diagram`);
     }
   }
 
