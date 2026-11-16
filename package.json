@@ -9,7 +9,8 @@
   "bin": { "aik": "bin/aik" },
   "engines": { "node": ">=18.17" },
   "scripts": {
-    "test": "node --test",
+    "test": "node test/run-suite.mjs gate",
+    "test:full": "node test/run-suite.mjs full",
     "demo:sync": "node bin/aik upgrade examples/demo-workspace",
     "demo:check": "node bin/aik upgrade examples/demo-workspace --check"
   },

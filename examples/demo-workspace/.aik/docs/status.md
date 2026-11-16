@@ -4,7 +4,7 @@ Working draft, engine v0.9.3. Nobody can promise a language model never invents 
 
 ## Built and tested
 
-Run by `npm test` (and in CI on Linux and macOS) and by hand:
+Run by `npm test` (the release gate; full suite on PRs to `main` via `npm run test:full`; see [testing.md](testing.md)) and by hand:
 
 - Workspaces: `aik init|upgrade|doctor|list|add|self-update`; the workspace verbs (`aik status|ingest|sync|stale|lint|index|banners|cite|findings|work|review|publish|explore|adapters|run`: the workspace's own script runs, from any subfolder, with arguments, stdin and exit status intact, awkward arguments checked for shell safety, and the three commands that need a person at a terminal refusing without one); `aik status` on an empty workspace and on the demo; the new role on upgrade; the installer (against a local git repository standing in for GitHub, under a throwaway HOME, and once through the real public URL), README and placeholder refresh on upgrade, schema migrations 1 to 2 and 2 to 3.
 - Explore: `scripts/explore.mjs` and its progress file (role, agenda, covered / not answered / skipped; the agenda, follow-up, question-length and digest-length limits; a question whose basis names a finding, page, commit or pull request that does not exist is refused; the candidates list read from a workspace's findings, placeholders, guide and normalized sources), `aik status` suggesting `/aik-explore` only once sources and an orientation exist and nothing is stale, the progress folder staying out of git (new workspaces, and an older one without the `.gitignore` line), and upgrade delivering the skill to an existing workspace without touching team files.

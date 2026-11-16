@@ -70,7 +70,7 @@ engine/                    copied into every workspace by init/upgrade
 workspace-template/        the empty skeleton `aik init` starts from
 examples/demo-workspace/   a FICTIONAL project (Pebble Pizza) for demos and for testing the engine
 examples/make-pebble-api.mjs  builds the fictional repo the demo refers to
-test/                      node:test suites (npm test)
+test/                      node:test suites (`npm test` gate, `npm run test:full`; see testing.md)
 docs/                      task guides (sources, refresh, publishing, status, workspace: shipped into every workspace) and how upgrade and the linter behave
 ```
 
@@ -151,9 +151,10 @@ Subprocesses always get argument arrays (never a shell string). `install.sh` val
 ## Development
 
 ```bash
-npm test            # node:test, no dependencies
+npm test            # release gate (critical tests, ≤180s wall); see testing.md
+npm run test:full   # gate plus slow / e2e tests
 npm run demo:check  # fails if examples/demo-workspace has drifted from the engine
 npm run demo:sync   # refresh the demo's engine files after changing the engine
 ```
 
-Releases are git tags `vX.Y.Z` matching `package.json`; see [CHANGELOG.md](CHANGELOG.md). A change to a file format bumps `engine/schema/version.json` and ships a migration (see [engine/schema/README.md](engine/schema/README.md)).
+Releases are git tags `vX.Y.Z` matching `package.json` after **`npm test`** (the gate) passes; see [CHANGELOG.md](CHANGELOG.md) and [testing.md](testing.md). A change to a file format bumps `engine/schema/version.json` and ships a migration (see [engine/schema/README.md](engine/schema/README.md)).

@@ -7,6 +7,8 @@ While the engine is 0.x, minor releases may change behaviour; each entry says wh
 
 An empty git clone (only `.git`, README, LICENSE, `.gitignore`, `.gitattributes`) can become a workspace in place: `aik add <dir>` or `aik init` applies the template without overwriting your files, merges `.gitignore` lines, registers the workspace, and prints clearer errors for missing or non-empty paths. No schema bump, no migration.
 
+- **Test tiers.** `npm test` is the release gate (critical `test/*.test.mjs` only, 180s wall budget, 30s per-test timeout). `npm run test:full` runs the rest; CI runs full on pull requests to `main`. Install tests isolate `PATH`/`HOME` and use a local bare-tag fixture so a developer's `aik` on `PATH` does not affect them. See `docs/testing.md` and root `AGENTS.md`.
+
 Ownership notes: the owner of something handed over (a work artifact, an ingested PRP or design document, a file in a team repo, a code pull request or the change on a branch) answers two or three evidence-backed questions and signs the result at a terminal. It only ever warns. The `ownership:` block in `aik.config.yaml` is optional and a workspace that does not use it is unchanged (banners included); no schema bump, no migration: run `aik upgrade` in each workspace.
 
 - **Empty clone scaffolding.** `aik add` and `aik init` detect a starter-only folder, write the workspace tree beside the files already there, merge ignore rules instead of clobbering `.gitignore`, register in `~/.aik/workspaces.json`, and refuse with an explicit message when the path is missing or already contains real project content.

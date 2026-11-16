@@ -22,8 +22,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - name: Tests
+      - name: Release gate tests
         run: npm test
+      - name: Full test suite (pull requests to main)
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: npm run test:full
       - name: Demo workspace passes the engine's own checks (code citations unchecked, as in a workspace's CI)
         run: |
           node examples/demo-workspace/scripts/doctor.mjs --workspace examples/demo-workspace --skip-tools --require-sources

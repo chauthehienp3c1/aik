@@ -1,0 +1,37 @@
+/**
+ * Release gate (`npm test`) vs full suite (`npm run test:full`).
+ * Gate: critical paths only, wall budget enforced by run-suite.mjs (default 180s).
+ */
+export const GATE_FILES = [
+  'test/add-starter.test.mjs',
+  'test/cli.test.mjs',
+  'test/grounding.test.mjs',
+  'test/install.test.mjs',
+  'test/lint.test.mjs',
+  'test/mermaid.test.mjs',
+  'test/migration-0002.test.mjs',
+  'test/readme.test.mjs',
+  'test/skills.test.mjs',
+  'test/sources.test.mjs',
+  'test/workflows.test.mjs',
+  'test/yaml-lite.test.mjs',
+];
+
+export const FULL_ONLY_FILES = [
+  'test/adapters-consent.test.mjs',
+  'test/adapters-lint.test.mjs',
+  'test/adapters.test.mjs',
+  'test/explore.test.mjs',
+  'test/ingest-stale.test.mjs',
+  'test/own.test.mjs',
+  'test/pathsetup.test.mjs',
+  'test/publish.test.mjs',
+  'test/readme-refresh.test.mjs',
+  'test/render.test.mjs',
+  'test/run.test.mjs',
+  'test/upgrade-placeholders.test.mjs',
+  'test/verify-flow.test.mjs',
+  'test/work.test.mjs',
+];
+
+export const FULL_FILES = [...GATE_FILES, ...FULL_ONLY_FILES];
