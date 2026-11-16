@@ -42,7 +42,7 @@ SHARE
   publish markdown|site|confluence   one-way copies; site is built here, --deploy asks first
   review <page>  findings decide  work approve  own sign   a person confirms; needs a real terminal
 WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywhere?)
-  --ws <name>  or  AIK_WORKSPACE=<name>   else: the one you are in, one under this folder, a saved
+  --ws <name>  or  AIK_WORKSPACE=<name>   else: the one you are in, a saved default, or a choice in
   use [<name>|--clear]  save a default for this folder   resolve [--json]  show what would be used
   <name> = a workspace name, that name without -aik, or its team: whole, any case, no prefix
 MORE
@@ -56,8 +56,9 @@ A <name> (--ws, AIK_WORKSPACE, @name in chat) matches a registered workspace by 
 without a trailing -aik, or its team name: the whole name, in any case. There is no prefix matching
 ("peb" matches nothing). A folder that holds a workspace also works. A name that matches two
 workspaces, or none, is an error that lists the choices; it is never guessed.
-Order: the name, the folder you are in, one workspace under it, the default saved with aik use, the
-only one on this machine. Exit: 0 chosen, 3 several to choose from, 4 bad name, 5 none, 1 error.`;
+Order: the name, the folder you are in, the default saved with aik use, an umbrella folder that holds
+workspaces (never picked silently), the only one on this machine, otherwise a choice. Exit: 0 chosen, 3 several to choose
+from, 4 bad name, 5 none, 1 error.`;
 
 /** The folder named on the command line, else the workspace chosen for this folder (see src/resolve.mjs): --ws, AIK_WORKSPACE, the folder you are in, ... */
 function workspaceArg(cmd, given, wsName) {

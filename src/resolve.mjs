@@ -6,10 +6,11 @@
 //      without a trailing "-aik", or the team name, any case; a folder that holds a workspace also works. Unknown or
 //      ambiguous is an error that lists the choices; it is never guessed.
 //   2. context: the folder (or the file the person has open) is inside a workspace, however deep.
-//   3. exactly one registered workspace is located under the folder.
-//   4. the default saved for this folder with `aik use` (a default set on an ancestor folder applies below it).
-//   5. exactly one workspace is registered on this machine.
-//   6. otherwise there is a choice to make: the CLI asks on a terminal, else lists the choices and exits non-zero; a skill
+//   3. the default saved for this folder with `aik use` (a default set on an ancestor folder applies below it).
+//   3b. from an umbrella folder (not inside a workspace, but one or more workspaces live under it, registered or not):
+//       list them and ask; never pick one silently.
+//   4. exactly one workspace is registered on this machine.
+//   5. otherwise there is a choice to make: the CLI asks on a terminal, else lists the choices and exits non-zero; a skill
 //      shows a question card.
 // Nothing here writes to a workspace. The only thing it writes is the per-folder default, under the aik home.
 import fs from 'node:fs';
@@ -30,6 +31,66 @@ const DEFAULTS_FILE = 'defaults.json';
 const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const isWorkspaceDir = (dir) => { try { return fs.statSync(path.join(dir, 'aik.config.yaml')).isFile(); } catch { return false; } };
+const DISCOVER_SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'vendor', 'target']);
+
+/** Workspace folders under `root` that hold aik.config.yaml, registered or not. Does not descend into a workspace. */
+export function discoverLocalWorkspaces(root, { maxDepth = 12 } = {}) {
+  const base = real(root);
+  const found = [];
+  const seen = new Set();
+  const add = (dir) => {
+    const p = real(dir);
+    if (seen.has(p) || p === base) return;
+    seen.add(p);
+    found.push(p);
+  };
+  const walk = (dir, depth) => {
+    if (depth > maxDepth) return;
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const ent of entries) {
+      if (!ent.isDirectory()) continue;
+      const { name } = ent;
+      if (name.startsWith('.')) continue;
+      if (DISCOVER_SKIP.has(name)) continue;
+      const child = path.join(dir, name);
+      let childReal;
+      try { childReal = real(child); } catch { continue; }
+      if (isWorkspaceDir(childReal)) {
+        add(childReal);
+        continue;
+      }
+      walk(childReal, depth + 1);
+    }
+  };
+  walk(base, 0);
+  return found;
+}
+
+function mergeCandidates(folder, registered) {
+  const byPath = new Map(registered.map((w) => [w.path, w]));
+  for (const dir of discoverLocalWorkspaces(folder)) {
+    const p = real(dir);
+    if (!byPath.has(p)) byPath.set(p, describeWorkspace(p));
+  }
+  return [...byPath.values()];
+}
+
+function sortCandidates(folder, pool) {
+  return [...pool].sort((a, b) => Number(isInside(folder, b.path)) - Number(isInside(folder, a.path)) || a.name.localeCompare(b.name));
+}
+
+function withUnderFolder(folder, list) {
+  return list.map((w) => ({ ...w, under_folder: w.path !== folder && isInside(folder, w.path) }));
+}
+
+function returnChoose(folder, pool, context, staleDefault) {
+  return { status: 'choose', candidates: withUnderFolder(folder, sortCandidates(folder, pool)), folder, context, staleDefault };
+}
+
+function isUmbrellaFolder(folder, registered) {
+  return discoverLocalWorkspaces(folder).length > 0 || registered.some((w) => w.path !== folder && isInside(folder, w.path));
+}
 
 /** The nearest folder at or above `start` that holds aik.config.yaml, or null. */
 export function findWorkspace(start = process.cwd()) {
@@ -153,7 +214,7 @@ export function startFolder({ cwd = process.cwd(), from } = {}) {
  *          | { status: 'choose', candidates, folder, context }
  *          | { status: 'bad-name', name, reason: 'unknown' | 'ambiguous', candidates, via }
  *          | { status: 'none', folder, context }}
- * `how` is 'named' | 'context' | 'under-folder' | 'default' | 'only'. `context` is the workspace the folder is inside, if any.
+ * `how` is 'named' | 'context' | 'default' | 'only'. `context` is the workspace the folder is inside, if any.
  */
 export function resolveWorkspaceChoice({ cwd = process.cwd(), from, name, env = process.env, home = aikHome() } = {}) {
   const folder = startFolder({ cwd, from });
@@ -171,9 +232,6 @@ export function resolveWorkspaceChoice({ cwd = process.cwd(), from, name, env = 
   }
   if (context) return { status: 'ok', workspace: context, how: 'context', context };
 
-  const under = registered.filter((w) => w.path !== folder && isInside(folder, w.path));
-  if (under.length === 1) return { status: 'ok', workspace: under[0], how: 'under-folder', context };
-
   let staleDefault = null;
   const saved = defaultFor(folder, home);
   if (saved) {
@@ -181,10 +239,10 @@ export function resolveWorkspaceChoice({ cwd = process.cwd(), from, name, env = 
     if (hit) return { status: 'ok', workspace: hit, how: 'default', context, savedOn: saved.folder };
     staleDefault = saved;
   }
+  if (isUmbrellaFolder(folder, registered)) return returnChoose(folder, mergeCandidates(folder, registered), context, staleDefault);
   if (registered.length === 1) return { status: 'ok', workspace: registered[0], how: 'only', context, staleDefault };
   if (!registered.length) return { status: 'none', folder, context, staleDefault };
-  const candidates = [...registered].sort((a, b) => Number(isInside(folder, b.path)) - Number(isInside(folder, a.path)) || a.name.localeCompare(b.name));
-  return { status: 'choose', candidates: candidates.map((w) => ({ ...w, under_folder: w.path !== folder && isInside(folder, w.path) })), folder, context, staleDefault };
+  return returnChoose(folder, registered, context, staleDefault);
 }
 
 /** `Using workspace: pebble-aik (Pebble)`, unless the workspace was simply the one the folder is in. Null then. */
@@ -210,7 +268,11 @@ export function explainFailure(r, verb = 'this') {
     return `${head}\n${r.candidates.map(describeLine).join('\n')}${tail}`;
   }
   const here = r.candidates.filter((w) => w.under_folder);
-  const why = here.length > 1 ? 'More than one workspace is under this folder' : 'More than one workspace is known on this machine';
+  const why = here.length > 1
+    ? 'More than one workspace is under this folder'
+    : here.length === 1
+      ? 'A workspace lives under this folder'
+      : 'More than one workspace is known on this machine';
   return [
     `aik: ${why}, and nothing says which one to use here.`,
     ...r.candidates.map(describeLine),
@@ -302,7 +364,7 @@ export function resolveReport({ cwd = process.cwd(), from, name, verb, env = pro
 export function formatReport(rep) {
   if (rep.status !== 'ok') return rep.message;
   const w = rep.workspace;
-  const how = { named: `named with ${rep.via}`, context: 'this folder is inside it', 'under-folder': 'the only workspace under this folder', default: 'the default saved for this folder (aik use)', only: 'the only workspace on this machine' }[rep.how];
+  const how = { named: `named with ${rep.via}`, context: 'this folder is inside it', default: 'the default saved for this folder (aik use)', only: 'the only workspace on this machine' }[rep.how];
   const lines = [`Workspace: ${w.name}${w.team ? ` (${w.team})` : ''}`, `  path     ${w.path}`, `  engine   ${w.engine_version ?? '?'}`, `  chosen   ${how}`];
   if (rep.skill) lines.push(`  skill    ${rep.skill.file ?? 'none'}${rep.skill.message ? `\n  note     ${rep.skill.message}` : ''}`);
   if (rep.legacy_nested_skills.length) lines.push(`  warning  old nested skills in .cursor/skills/ (${rep.legacy_nested_skills.join(', ')}) can hide the global commands: run aik update`);
