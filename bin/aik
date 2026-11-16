@@ -11,7 +11,7 @@ import { registerWorkspace, describeWorkspaces, aikHome } from '../src/home.mjs'
 import { update } from '../src/update.mjs';
 import { diagnosePath, describeProblem } from '../src/pathsetup.mjs';
 import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript, takeWsFlag } from '../src/run.mjs';
-import { pickWorkspace, resolveReport, formatReport, useCommand, defaultFor } from '../src/resolve.mjs';
+import { pickWorkspace, resolveReport, formatReport, useCommand, defaultFor, WorkspaceChooseError } from '../src/resolve.mjs';
 import { globalSkillStatus } from '../src/globalskills.mjs';
 import { checkAdapterFlags, runAdapterStep } from '../src/adapters-step.mjs';
 
@@ -64,7 +64,10 @@ from, 4 bad name, 5 none, 1 error.`;
 function workspaceArg(cmd, given, wsName) {
   if (given && wsName !== undefined) { console.error(`aik ${cmd}: give a folder or --ws, not both.`); process.exit(1); }
   if (given) return path.resolve(given);
-  try { return pickWorkspace(cmd, { name: wsName }); } catch (e) { console.error(e.message); process.exit(1); }
+  try { return pickWorkspace(cmd, { name: wsName }); } catch (e) {
+    if (e instanceof WorkspaceChooseError) { console.log(JSON.stringify(e.report, null, 2)); process.exit(e.report.exit); }
+    console.error(e.message); process.exit(1);
+  }
 }
 
 /** Commands that act on a workspace and so take --ws (the verbs, run, upgrade, doctor, resolve). */

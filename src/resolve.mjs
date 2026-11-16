@@ -287,6 +287,24 @@ export function explainFailure(r, verb = 'this') {
 
 export const isInteractive = () => Boolean(process.stdin.isTTY && process.stderr.isTTY);
 
+const envTruthy = (v) => v === '1' || v === 'true' || v === 'yes';
+
+/** True when an agent (explicit `AIK_AGENT=1` or Cursor's `CURSOR_AGENT`) runs aik; never block on readLineSync. */
+export function isAgentMode(env = process.env) {
+  if (envTruthy(env.AIK_AGENT)) return true;
+  if (envTruthy(env.CURSOR_AGENT)) return true;
+  return false;
+}
+
+/** Thrown by `pickWorkspace` when an agent must pick among several workspaces (same JSON as `aik resolve --json`). */
+export class WorkspaceChooseError extends Error {
+  constructor(report) {
+    super(report.message);
+    this.code = 'WORKSPACE_CHOOSE';
+    this.report = report;
+  }
+}
+
 /** One line from a file descriptor, read a byte at a time so nothing after the newline is consumed. */
 export function readLineSync(fd = 0) {
   const bytes = [];
@@ -323,11 +341,14 @@ export function chooseInteractively(candidates, { folder, home = aikHome(), ask 
 /** The workspace folder a CLI verb acts on, or throws an Error whose message is what to show. Prints the "Using workspace" line to stderr. */
 export function pickWorkspace(verb, { cwd = process.cwd(), name, env = process.env, home = aikHome(), interactive = isInteractive(), ask, say = (l) => console.error(l) } = {}) {
   const r = resolveWorkspaceChoice({ cwd, name, env, home });
-  if (r.status === 'choose' && interactive) {
-    const picked = chooseInteractively(r.candidates, { folder: r.folder, home, ask, say });
-    if (!picked) throw new Error('aik: no workspace was chosen, so nothing ran.');
-    say(`Using workspace: ${picked.name}${picked.team ? ` (${picked.team})` : ''}`);
-    return picked.path;
+  if (r.status === 'choose') {
+    if (isAgentMode(env)) throw new WorkspaceChooseError(resolveReport({ cwd, name, verb, env, home }));
+    if (interactive) {
+      const picked = chooseInteractively(r.candidates, { folder: r.folder, home, ask, say });
+      if (!picked) throw new Error('aik: no workspace was chosen, so nothing ran.');
+      say(`Using workspace: ${picked.name}${picked.team ? ` (${picked.team})` : ''}`);
+      return picked.path;
+    }
   }
   if (r.status !== 'ok') throw new Error(explainFailure(r, verb));
   const line = usingLine(r);

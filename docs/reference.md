@@ -45,7 +45,7 @@ A team has one workspace (a git repository; names like `<team>-aik` or `<team>-w
 | 3. Under the folder | Exactly one workspace recorded in `~/.aik/workspaces.json` is located below the current folder. |
 | 4. Saved default | The default saved for this folder with `aik use`, or for the nearest folder above it. |
 | 5. The only one | Exactly one workspace is recorded on this machine. |
-| 6. Ask | A terminal asks (a number or a name, then whether to remember it for this folder); with no terminal, aik prints every workspace (team, folder, engine version), the exact `--ws <name>` and `aik use <name>` to use, and exits 1. A skill shows one question card with a "remember for this folder" choice, and on that choice runs `aik use`. |
+| 6. Ask | A person at an interactive terminal is prompted (a number or a name, then whether to remember it for this folder). With no terminal, aik prints every workspace (team, folder, engine version), the exact `--ws <name>` and `aik use <name>` to use, and exits 1. An agent (`AIK_AGENT=1` or `CURSOR_AGENT`) never waits on that prompt: `aik <verb>` prints the same JSON as `aik resolve --json` on stdout and exits 3. A skill shows one question card with a "remember for this folder" choice, and on that choice runs `aik use`. |
 
 In chat only the first word can name a workspace. Everything else is the request, untouched: a git address (`git@github.com:org/name.git`), a Cursor mention such as `@api-gateway/README.md` (a file or folder inside a workspace tells aik where you are, it is not a name; the mention of a workspace's own folder names it), and an opening word such as `Note:` (when `note` matches no workspace the command runs without a name).
 

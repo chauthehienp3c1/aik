@@ -8,6 +8,8 @@ name: aik-{{verb}}
 
 This skill is installed once per machine, so `/aik-{{verb}}` works from any folder. It only finds the team workspace; the instructions for `{{verb}}` are the workspace's own copy, pinned to that workspace's engine version. Do the steps in order. Do not work from memory of what `{{verb}}` does.
 
+**Hard rule:** run step 1 (`aik resolve --json --verb {{verb}}`) before any other `aik` command for this request. Until resolve reports `status` `ok`, run no other `aik` verb and no `node scripts/...` in a workspace. On `choose`, step 1b only; then resolve again with `--ws`. Prefix every `aik` command you run in the terminal with `AIK_AGENT=1` (Cursor already sets `CURSOR_AGENT`; `aik` also accepts `AIK_AGENT=1`).
+
 ## 1. Find the workspace
 
 The person's **input** is whatever they typed after `/aik-{{verb}}`. Only its **first word** can name a workspace, and only as `@pebble`, `@pebble-aik`, `pebble:` or `--ws pebble` (the name after `--ws` is the second word). The name is bare: letters, digits, `-` and `_`, with no `/`, `.` or `@` inside. A workspace named that way is not part of the request: take it out. Everything else is the request and goes on untouched: a later `@word`, a git or web address (`git@github.com:org/name.git`, `https://github.com/org/name`), a Cursor mention of a file or folder such as `@api-gateway/README.md`, and a first word like `Note:` that is not a workspace (see `unknown-name` below).
@@ -17,7 +19,7 @@ A name matches a workspace by its registered name, that name without `-aik`, or 
 Run this in the terminal, from the folder this chat is open in:
 
 ```bash
-aik resolve --json --verb {{verb}}
+AIK_AGENT=1 aik resolve --json --verb {{verb}}
 ```
 
 - Add `--ws <name>` only when the input named a workspace.
@@ -40,7 +42,7 @@ Show ONE question card (the `AskQuestion` tool; if you have none, ask the same i
 1. Which workspace? One option per entry of `candidates`: `<name> (<team>), <path>, engine <engine_version>`. List those with `under_folder: true` first.
 2. Remember it for this folder? Options: `No, just this time (Recommended)` and `Yes, remember it for <folder>`.
 
-If they chose to remember, run `aik use <name> --folder <folder>` (use `folder` from the JSON). Then run the command of step 1 again with `--ws <name>`.
+If they chose to remember, run `AIK_AGENT=1 aik use <name> --folder <folder>` (use `folder` from the JSON). Then run the command of step 1 again with `--ws <name>`.
 
 ## 2. Say which workspace
 

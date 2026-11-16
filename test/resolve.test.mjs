@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { aik, tmp, write, readFile, copyDemoWithClone, ROOT } from './helpers.mjs';
-import { resolveWorkspaceChoice, usingLine, chooseInteractively, matchName, registeredWorkspaces, setDefault, clearDefault, defaultFor, readDefaults, discoverLocalWorkspaces, EXIT } from '../src/resolve.mjs';
+import { resolveWorkspaceChoice, usingLine, chooseInteractively, pickWorkspace, isAgentMode, WorkspaceChooseError, matchName, registeredWorkspaces, setDefault, clearDefault, defaultFor, readDefaults, discoverLocalWorkspaces, EXIT } from '../src/resolve.mjs';
 import { takeWsFlag } from '../src/run.mjs';
 
 /** A fresh aik home and an umbrella folder; `ws(name, team, where)` creates and registers a workspace. */
@@ -255,6 +255,49 @@ test('--ws and AIK_WORKSPACE run another workspace\'s own script with arguments,
   for (const n of [0, 2, 7]) assert.equal(m.run(['cite', `--exit=${n}`, '--ws', 'alpha'], { cwd: where }).status, n, 'exit status is the script\'s');
   const piped = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'aik'), 'cite', '--read-stdin', '--ws', 'alpha'], { cwd: where, input: 'typed answer\n', encoding: 'utf8', env: { ...process.env, AIK_HOME: m.home } });
   assert.equal(lastJson(piped.stdout).input, 'typed answer\n');
+});
+
+test('isAgentMode is true for AIK_AGENT=1 and CURSOR_AGENT=1, false otherwise', () => {
+  assert.equal(isAgentMode({ AIK_AGENT: '1' }), true);
+  assert.equal(isAgentMode({ CURSOR_AGENT: '1' }), true);
+  assert.equal(isAgentMode({ AIK_AGENT: '0', CURSOR_AGENT: '' }), false);
+});
+
+test('pickWorkspace asks interactively for a person at a terminal, never when an agent runs aik', () => {
+  const m = machine();
+  const a = m.ws('alpha-aik', 'Alpha', path.join(m.base, 'x'));
+  m.ws('beta-aik', 'Beta', path.join(m.base, 'y'));
+  const where = tmp('elsewhere-');
+  let asked = false;
+  const picked = pickWorkspace('status', {
+    cwd: where, home: m.home, env: {}, interactive: true,
+    ask: () => { asked = true; return '1'; }, say: () => {},
+  });
+  assert.ok(asked);
+  assert.equal(picked, a);
+  assert.throws(
+    () => pickWorkspace('status', { cwd: where, home: m.home, env: { AIK_AGENT: '1' }, interactive: true }),
+  (e) => e instanceof WorkspaceChooseError && e.report.status === 'choose' && e.report.candidates.length === 2,
+  'agent mode never blocks on the terminal picker',
+  );
+});
+
+test('with AIK_AGENT=1, aik ingest repo without --ws exits 3 with choose JSON and runs no script', () => {
+  const m = machine();
+  const a = m.ws('alpha-aik', 'Alpha', path.join(m.base, 'x'));
+  m.ws('beta-aik', 'Beta', path.join(m.base, 'y'));
+  const repo = tmp('repo-');
+  spawnSync('git', ['init', repo], { encoding: 'utf8' });
+  const sentinel = path.join(a, 'sources', 'normalized', 'agent-choose-probe');
+  fs.mkdirSync(path.dirname(sentinel), { recursive: true });
+  write(path.join(a, 'scripts', 'ingest.mjs'), `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(sentinel)}, 'ran'); console.log('ran ingest');`);
+  const r = m.run(['ingest', 'repo', repo], { cwd: m.base, env: { AIK_AGENT: '1' } });
+  assert.equal(r.status, 3, r.stderr + r.stdout);
+  const j = JSON.parse(r.stdout.trim());
+  assert.equal(j.status, 'choose');
+  assert.equal(j.candidates.length, 2);
+  assert.ok(!fs.existsSync(sentinel), 'no workspace script ran');
+  assert.equal(r.stderr.trim(), '');
 });
 
 test('with several workspaces and nothing naming one, a non-interactive run lists them, prints the exact --ws / aik use hints, exits non-zero, and runs nothing', () => {
