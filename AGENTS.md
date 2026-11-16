@@ -28,7 +28,7 @@ npm run demo:check    # demo workspace in sync with engine
 - **New tests** default to the full suite unless they protect a gate path; edit `test/suites.mjs` deliberately when promoting a test into the gate.
 - **`npm run test:full`** runs gate + slow end-to-end tests (publish, explore, work, adapters, …). PRs to `main` run both in CI.
 - Tests use `test/helpers.mjs` temp dirs and `minimalPath()` so a developer's installed `aik` is never picked up.
-- Check timing: `time npm test` or `time node --test --test-timeout=30000 test/<file>.test.mjs`.
+- Check timing: `time npm test` or `time node --test --test-timeout=120000 test/<file>.test.mjs`.
 
 ## Releases
 
