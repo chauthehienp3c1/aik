@@ -1,12 +1,24 @@
 # Installing aik
 
+## Ways to install
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.15.1/install.sh | bash
 ```
 
-Run it once per machine. It works on macOS, Linux and WSL. **Native Windows is not covered**: use WSL. It needs Node.js 18.17 or newer and git, and says plainly which is missing.
+| Way | Command |
+|---|---|
+| **curl one-liner** (default in the README) | `curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.15.1/install.sh \| bash` |
+| **git clone + `bin/install`** (no curl; engine from local files) | `git clone https://github.com/chauthehienp3c1/aik.git ~/aik && bash ~/aik/bin/install` |
+| **Update from the same clone** | `bash ~/aik/bin/install` (latest `main`, ff-only) or `bash ~/aik/bin/install v0.15.1` |
+| **Company mirror** | `AIK_REPO_URL=https://git.example.com/aik.git bash ~/aik/bin/install` |
+| **Offline** | On a connected machine: `git archive --format=tar.gz -o aik.tgz v0.15.1`; copy the tarball; extract; `bash <dir>/bin/install v0.15.1` |
 
-The release is in the URL (`v0.15.1`), so what you run is exactly the file at that tag, and it installs that same release. To read it first: `curl -fsSL <url> | less`. To see what it would do without doing it: `curl -fsSL <url> | bash -s -- --dry-run`.
+The release is in the curl URL (`v0.15.1`), so what you run is exactly the file at that tag, and it installs that same release. To read it first: `curl -fsSL <url> | less`. To see what it would do without doing it: `curl -fsSL <url> | bash -s -- --dry-run`.
+
+`bin/install` keeps (or clones) a source tree at `${AIK_SRC_DIR:-$HOME/aik}`, checks out `main` or a tag, runs `install.sh` with `AIK_INSTALL_SOURCE` (no second network fetch for the engine), then `aik update` and `aik --version`. For later `aik update` without hitting GitHub, export `AIK_ENGINE_SOURCE` to the same clone path (`bin/install` sets this when it runs).
+
+Run once per machine. Works on macOS, Linux and WSL. **Native Windows is not covered**: use WSL. Needs Node.js 18.17+ and git.
 
 ## What it does
 
@@ -34,7 +46,7 @@ Then it does those three things (the third installs `/aik` and the thirteen `/ai
 1. **A folder already on your PATH that you can write to** (no `sudo`): the first of `/opt/homebrew/bin`, `/usr/local/bin`, `~/bin`, `~/.local/bin`. Then `aik` works at once in this terminal and nothing else is edited.
 2. **Otherwise `~/.local/bin`**, plus one line added to your shell's startup file, marked `# added by aik installer`: `~/.zshrc` (zsh), `~/.bash_profile` on macOS or `~/.bashrc` on Linux (bash), `~/.config/fish/conf.d/aik.fish` (fish), `~/.profile` (sh, dash, ksh). It is added once, and a line you already have for that folder is left as it is. For any other shell it prints the line to add. The installer then starts a new shell of your kind to check, and tells you the one command that makes the current terminal pick it up, for example `source ~/.zshrc`. New terminals need nothing.
 
-To stop it editing startup files, set `AIK_NO_MODIFY_PATH=1`: it then prints the line to add instead. `aik update` repairs a missing line (and `--check` only reports it), and `aik doctor` warns, with the fix, when the installed command is not on your PATH.
+To stop it editing startup files, set `AIK_NO_MODIFY_PATH=1`: it then prints the line to add instead. `aik update` repairs a missing line (and `--check` only reports it), and `aik doctor` warns, with the fix, when the installed command is not on PATH.
 
 Running it again is safe: it fetches releases, puts the engine at the release in the URL (or leaves a newer installed one alone and says so), and refreshes the link and the skills. Nothing else changes.
 
@@ -56,9 +68,11 @@ It stops before changing anything, saying why, if:
 | put things elsewhere | `AIK_HOME` (default `~/.aik`); `AIK_BIN_DIR` (use exactly this folder for the command; default: chosen as above); both absolute |
 | change the folders tried | `AIK_BIN_CANDIDATES=/some/dir:/other/dir` (colon-separated, absolute; replaces the default list) |
 | never edit shell startup files | `AIK_NO_MODIFY_PATH=1` |
-| use a fork | `AIK_REPO=owner/name`, or `AIK_REPO_URL=<any git URL>` |
+| use a fork or mirror | `AIK_REPO=owner/name`, or `AIK_REPO_URL=<any git URL>` |
+| install from a local checkout (no network for the engine) | `AIK_INSTALL_SOURCE=<absolute path>` (`bin/install` sets this from `AIK_SRC_DIR`) |
+| `aik update` fetches tags from a local clone | `AIK_ENGINE_SOURCE=<same path as AIK_SRC_DIR>` |
 
-The engine is fetched with plain `git clone` and no credentials. If that fails and the GitHub CLI (`gh`) is installed and logged in, it is tried once more with `gh`'s credentials, which is what a private fork needs. The script never reads or prints a token.
+The engine is fetched with plain `git clone` and no credentials when `AIK_INSTALL_SOURCE` is unset. If that fails and the GitHub CLI (`gh`) is installed and logged in, it is tried once more with `gh`'s credentials, which is what a private fork needs. The script never reads or prints a token.
 
 ## Updating
 
@@ -102,10 +116,12 @@ Workspaces are ordinary folders and keep working: they carry everything they nee
 
 ## Without `curl`, or if the engine is private
 
-Clone the engine yourself and run the script from the clone; it still fetches its own copy into `~/.aik/engine`:
+Prefer **`bin/install`** (above): it clones or updates `~/aik`, then installs from that tree.
+
+You can also clone and run `install.sh` directly (it still clones into `~/.aik/engine` unless `AIK_INSTALL_SOURCE` points at your clone):
 
 ```bash
-git clone https://github.com/chauthehienp3c1/aik.git && bash aik/install.sh
+git clone https://github.com/chauthehienp3c1/aik.git && AIK_INSTALL_SOURCE="$PWD/aik" bash aik/install.sh
 ```
 
-For a private fork, use your fork's URL (`AIK_REPO=owner/name bash aik/install.sh`), with `gh auth login` done first or git credentials configured.
+For a private fork, use your fork's URL (`AIK_REPO_URL=... bash ~/aik/bin/install`), with `gh auth login` done first or git credentials configured.

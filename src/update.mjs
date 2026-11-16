@@ -13,6 +13,8 @@ import { aikHome, describeWorkspaces } from './home.mjs';
 import { installGlobalSkills, summarizeRows } from './globalskills.mjs';
 import { diagnosePath, describeProblem, repairPath } from './pathsetup.mjs';
 import { upgradeWorkspace } from './upgrade.mjs';
+import { applyReleaseUpdate } from './engine-release.mjs';
+import { readUpdateState } from './update-state.mjs';
 
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 const ANY_TAG = /^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/;
@@ -29,16 +31,27 @@ function ghLoggedIn() {
   return !r.error && r.status === 0;
 }
 
+function listReleaseTags(root) {
+  const tags = git(['tag', '--list', 'v*'], root).stdout.split('\n').map((t) => t.trim()).filter((t) => RELEASE_TAG.test(t));
+  tags.sort((a, b) => compareVersions(a.slice(1), b.slice(1)));
+  return tags;
+}
+
 /** Fetch tags. Anonymous first (the engine is public); if that fails and `gh` is logged in, once more with gh's credentials (a private fork). */
-function fetchTags(root) {
-  let r = git(['fetch', '--tags', '--force', '--quiet', 'origin'], root);
+function fetchTags(root, env = process.env) {
+  const local = String(env.AIK_ENGINE_SOURCE ?? '').trim();
+  const fromLocal = local && path.isAbsolute(local) && fs.existsSync(path.join(local, 'package.json'));
+  const remote = fromLocal ? local : 'origin';
+  const privateFork = !fromLocal;
+  let r = git(['fetch', '--tags', '--force', '--quiet', remote], root);
   if (r.status === 0) return;
-  if (ghLoggedIn()) {
+  if (privateFork && ghLoggedIn()) {
     const r2 = git(['fetch', '--tags', '--force', '--quiet', 'origin'], root, true);
     if (r2.status === 0) return;
     r = r2;
   }
-  throw new Error(`Could not fetch releases from the engine's remote:\n  ${scrub(r.stderr).trim().split('\n').join('\n  ')}\nIf the engine repository is private, log in with \`gh auth login\` and try again.`);
+  const where = fromLocal ? local : "the engine's remote";
+  throw new Error(`Could not fetch releases from ${where}:\n  ${scrub(r.stderr).trim().split('\n').join('\n  ')}\nIf the engine repository is private, log in with \`gh auth login\` and try again.`);
 }
 
 /** Install or refresh the machine-wide Cursor skills from the engine at `root`, and say what happened. */
@@ -135,45 +148,92 @@ function handOver(opts, result) {
   return { ...result, exit: r.status ?? 1 };
 }
 
-function updateEngine({ to, check = false, log = console.log, engineRoot = ENGINE_ROOT, home = aikHome() } = {}) {
+function resolveTargetTag({ to, root, check }) {
+  if (to !== undefined) return to;
+  let tags = [];
+  if (fs.existsSync(path.join(root, '.git'))) tags = listReleaseTags(root);
+  if (tags.length) return tags[tags.length - 1];
+  if (check) fetchTags(root, process.env);
+  if (!tags.length && fs.existsSync(path.join(root, '.git'))) tags = listReleaseTags(root);
+  if (!tags.length) throw new Error('No release tags found in the engine checkout.');
+  return tags[tags.length - 1];
+}
+
+function updateEngine({ to, check = false, log = console.log, engineRoot = ENGINE_ROOT, home = aikHome(), env = process.env } = {}) {
   const root = fs.realpathSync(engineRoot);
   const installed = path.join(fs.existsSync(home) ? fs.realpathSync(home) : home, 'engine');
   if (root !== installed) {
     throw new Error(`This engine is at ${root}, not in the aik home (${installed}), so update will not touch it. If it is a clone you manage yourself, update it with git (git fetch --tags; git checkout vX.Y.Z), then run \`aik upgrade\` in each workspace.`);
   }
-  if (!fs.existsSync(path.join(root, '.git'))) throw new Error(`${root} is not a git checkout; run the installer again.`);
+  if (!fs.existsSync(path.join(root, '.git')) && !check) {
+    // non-git engine dirs are replaced via staged install only
+  }
   if (to !== undefined && !ANY_TAG.test(to)) throw new Error(`--to takes a release tag like v0.4.0, not "${to}"`);
 
-  const dirty = git(['status', '--porcelain'], root).stdout.trim();
+  const dirty = fs.existsSync(path.join(root, '.git')) ? git(['status', '--porcelain'], root).stdout.trim() : '';
   if (dirty) throw new Error(`The installed engine has local changes (${root}); update will not discard them. Remove or commit them, or run the installer again.`);
 
   const current = engineInfo(root).version;
-  fetchTags(root);
-
-  let target = to;
-  if (!target) {
-    const tags = git(['tag', '--list', 'v*'], root).stdout.split('\n').map((t) => t.trim()).filter((t) => RELEASE_TAG.test(t));
-    if (!tags.length) throw new Error('No release tags found in the engine checkout.');
-    tags.sort((a, b) => compareVersions(a.slice(1), b.slice(1)));
-    target = tags[tags.length - 1];
+  if (fs.existsSync(path.join(root, '.git'))) {
+    try {
+      fetchTags(root, env);
+    } catch (e) {
+      if (check || to) throw e;
+    }
   }
-  const exists = git(['rev-parse', '--verify', '--quiet', `refs/tags/${target}^{commit}`], root);
-  if (exists.status !== 0) throw new Error(`No release ${target} in the engine's remote.`);
+  let target;
+  try {
+    target = resolveTargetTag({ to, root, check });
+  } catch (e) {
+    if (!check && !to) target = undefined;
+    else throw e;
+  }
+  if (target && check && fs.existsSync(path.join(root, '.git'))) {
+    const exists = git(['rev-parse', '--verify', '--quiet', `refs/tags/${target}^{commit}`], root).status === 0;
+    if (!exists) throw new Error(`No release ${target} in the engine's remote.`);
+  }
 
-  const targetVersion = target.slice(1);
-  const cmp = compareVersions(targetVersion, current);
-  if (cmp === 0) {
+  const targetVersion = target ? target.slice(1) : null;
+  if (targetVersion && compareVersions(targetVersion, current) === 0) {
     log(`aik is already at ${current}.`);
     return { changed: false, from: current, to: current };
   }
-  if (cmp < 0 && !to) { log(`aik is at ${current}, which is newer than the latest release (${target}); nothing to do.`); return { changed: false, from: current, to: current }; }
-  if (check) { log(`aik ${current} is installed; ${target} is available. Run \`aik update\` to move to it.`); return { changed: false, from: current, to: targetVersion, available: true }; }
-  if (cmp < 0) log(`note: ${target} is older than the installed ${current}. A workspace already upgraded past ${targetVersion} will refuse to use it.`);
+  if (targetVersion && compareVersions(targetVersion, current) < 0 && !to) {
+    log(`aik is at ${current}, which is newer than the latest release (${target}); nothing to do.`);
+    return { changed: false, from: current, to: current };
+  }
+  if (check) {
+    log(`aik ${current} is installed; ${target ?? 'a newer release'} is available. Run \`aik update\` to move to it.`);
+    return { changed: false, from: current, to: targetVersion ?? current, available: true };
+  }
+  if (target && compareVersions(targetVersion, current) < 0) {
+    log(`note: ${target} is older than the installed ${current}. A workspace already upgraded past ${targetVersion} will refuse to use it.`);
+  }
 
-  const co = git(['checkout', '--quiet', '--detach', `refs/tags/${target}`], root);
-  if (co.status !== 0) throw new Error(`git checkout of ${target} failed:\n  ${scrub(co.stderr).trim()}`);
-  const now = engineInfo(root).version;
-  if (now !== targetVersion) log(`warning: the ${target} checkout reports version ${now}`);
-  log(`aik ${current} -> ${now}`);
-  return { changed: true, from: current, to: now };
+  if (String(env.AIK_UPDATE_LEGACY_GIT ?? '') === '1' && target && fs.existsSync(path.join(root, '.git'))) {
+    fetchTags(root, env);
+    const exists = git(['rev-parse', '--verify', '--quiet', `refs/tags/${target}^{commit}`], root);
+    if (exists.status !== 0) throw new Error(`No release ${target} in the engine's remote.`);
+    const co = git(['checkout', '--quiet', '--detach', `refs/tags/${target}`], root);
+    if (co.status !== 0) throw new Error(`git checkout of ${target} failed:\n  ${scrub(co.stderr).trim()}`);
+    const now = engineInfo(root).version;
+    log(`aik ${current} -> ${now}`);
+    return { changed: true, from: current, to: now };
+  }
+
+  const state = readUpdateState(home);
+  try {
+    const applied = applyReleaseUpdate({
+      tag: target,
+      home,
+      env,
+      log,
+      engineRoot: root,
+      downloadBlocked: Boolean(state.downloadBlocked),
+    });
+    log(`aik ${applied.previous ?? current} -> ${applied.now}`);
+    return { changed: true, from: applied.previous ?? current, to: applied.now };
+  } catch (e) {
+    throw new Error(`Could not update the engine; the previous version (${current}) is still installed.\n${String(e.message).trim()}`);
+  }
 }

@@ -72,7 +72,11 @@ export function install(env, args = [], shell = '/bin/bash') {
   const e = { ...process.env, AIK_BIN_CANDIDATES: NO_CANDIDATES, ...env };
   if (!Object.hasOwn(env, 'PATH')) e.PATH = minimalPath();
   delete e.AIK_NO_MODIFY_PATH;
+  delete e.AIK_INSTALL_SOURCE;
+  delete e.AIK_ENGINE_SOURCE;
   if (env.AIK_NO_MODIFY_PATH !== undefined) e.AIK_NO_MODIFY_PATH = env.AIK_NO_MODIFY_PATH;
+  if (env.AIK_INSTALL_SOURCE !== undefined) e.AIK_INSTALL_SOURCE = env.AIK_INSTALL_SOURCE;
+  if (env.AIK_ENGINE_SOURCE !== undefined) e.AIK_ENGINE_SOURCE = env.AIK_ENGINE_SOURCE;
   assert.ok(e.HOME.startsWith(os.tmpdir()) || e.HOME.startsWith('/tmp') || e.HOME.startsWith('/private'), `test HOME must be temporary: ${e.HOME}`);
   for (const k of ['AIK_HOME', 'AIK_BIN_DIR', 'AIK_VERSION']) if (e[k] === '') delete e[k];
   const r = spawnSync(shell, [INSTALL, ...args], { encoding: 'utf8', env: e });
@@ -81,9 +85,21 @@ export function install(env, args = [], shell = '/bin/bash') {
 
 /** The aik command inside a throwaway install. */
 export function run(h, args, extraEnv = {}) {
-  const env = { ...process.env, HOME: h, SHELL: '/bin/bash', AIK_HOME: path.join(h, '.aik'), ...extraEnv };
+  const env = {
+    HOME: h,
+    SHELL: '/bin/bash',
+    AIK_HOME: path.join(h, '.aik'),
+    AIK_UPDATE_SKIP_DOWNLOAD: '1',
+    PATH: minimalPath(path.join(h, '.local', 'bin')),
+    TZ: process.env.TZ,
+    ...extraEnv,
+  };
   delete env.AIK_NO_MODIFY_PATH;
+  delete env.AIK_INSTALL_SOURCE;
+  delete env.AIK_ENGINE_SOURCE;
   if (extraEnv.AIK_NO_MODIFY_PATH !== undefined) env.AIK_NO_MODIFY_PATH = extraEnv.AIK_NO_MODIFY_PATH;
+  if (extraEnv.AIK_UPDATE_SKIP_DOWNLOAD !== undefined) env.AIK_UPDATE_SKIP_DOWNLOAD = extraEnv.AIK_UPDATE_SKIP_DOWNLOAD;
+  if (extraEnv.AIK_ENGINE_SOURCE !== undefined) env.AIK_ENGINE_SOURCE = extraEnv.AIK_ENGINE_SOURCE;
   return spawnSync(path.join(h, '.local', 'bin', 'aik'), args, { encoding: 'utf8', cwd: h, env });
 }
 
