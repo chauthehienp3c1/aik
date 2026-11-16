@@ -7,7 +7,7 @@
 | `npm test` | **Release gate** — must pass before tagging `vX.Y.Z` | 180 seconds (enforced) |
 | `npm run test:full` | Every engine test file | none (CI on PRs to `main`) |
 
-Both use Node's built-in runner with a **30s per-test timeout** and **concurrency 4** (override with `AIK_TEST_TIMEOUT_MS`, `AIK_TEST_CONCURRENCY`).
+Both use Node's built-in runner with a **120s timeout** and **concurrency 4** (override with `AIK_TEST_TIMEOUT_MS`, `AIK_TEST_CONCURRENCY`). On Node 20 and 22 the timeout applies to each test *file* as a whole, not to one test: a file that runs longer is reported as cancelled (`test timed out`). `install.test.mjs` (about 30s) and `grounding.test.mjs` (about 20s) are the slowest, and macOS CI runs four files at once on three cores, so a 30s limit failed both there. The timeout only catches hangs; speed is held by the gate's 180s wall-clock budget.
 
 ```bash
 time npm test          # gate; fails if wall time > 180s even when tests pass
@@ -38,7 +38,7 @@ Tests must use throwaway directories (`test/helpers.mjs`), never write `~/.aik/w
 ## Timing a single file
 
 ```bash
-time node --test --test-timeout=30000 test/cli.test.mjs
+time node --test --test-timeout=120000 test/cli.test.mjs
 ```
 
 ## Releases
