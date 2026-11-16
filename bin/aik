@@ -20,7 +20,7 @@ Verbs run on a team workspace (its knowledge-base folder): the one you are in, o
 "Cursor:" lines are typed in Cursor chat (from any folder), not in this terminal.
 
 SET UP
-  init <name> [--team "Team"]  new workspace (else: git clone the team's, then add <dir>)
+  init <name> [--team "Team"]  new workspace (any name; --team optional)
   status                       where you are, and the one next thing to do
   doctor [--require-sources]   check the workspace and the tools it needs
 BRING MATERIAL IN
@@ -44,7 +44,7 @@ SHARE
 WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywhere?)
   --ws <name>  or  AIK_WORKSPACE=<name>   else: the one you are in, a saved default, or a choice in
   use [<name>|--clear]  save a default for this folder   resolve [--json]  show what would be used
-  <name> = a workspace name, that name without -aik, or its team: whole, any case, no prefix
+  <name> = workspace name, short name (-aik/-workspace/-kb/-knowledge), or team: whole, any case
 MORE
   sign|verify <dir>     provenance manifest for a publish output folder
   work  index  banners  run <script>   the workspace's other tools     <verb> --help for details
@@ -54,7 +54,7 @@ Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.
 const RESOLVE_HELP = `Usage: aik resolve [--ws <name>] [--from <file or folder>] [--verb <verb>] [--json]
 Says which workspace a command would act on, and how it was chosen. Read-only.
 A <name> (--ws, AIK_WORKSPACE, @name in chat) matches a registered workspace by its name, that name
-without a trailing -aik, or its team name: the whole name, in any case. There is no prefix matching
+without suffix -aik, -workspace, -kb, or -knowledge, or its team name: the whole name, in any case. There is no prefix matching
 ("peb" matches nothing). A folder that holds a workspace also works. A name that matches two
 workspaces, or none, is an error that lists the choices; it is never guessed.
 Order: the name, the folder you are in, the default saved with aik use, an umbrella folder that holds
@@ -113,6 +113,10 @@ async function main() {
     let wanted;
     try { wanted = checkAdapterFlags({ adapters: values.adapters, yesInstall: values['yes-install'] }); } catch (e) { console.error(`aik init: ${e.message}`); process.exit(1); }
     const r = initWorkspace(positionals[0], positionals[1], { team: values.team, git: !values['no-git'], kbTemplate: values['kb-template'] });
+    if (!values.team) {
+      const { defaultTeamFromName } = await import('../engine/scripts/lib/workspace-name.mjs');
+      console.log(`Team: "${defaultTeamFromName(positionals[0])}" (from the name; pass --team "<Team>" to set it)`);
+    }
     printScaffoldSummary(r);
     printDoctor(r.doctor);
     try { await runAdapterStep(r.target, { mode: values.adapters, yesInstall: wanted }); } catch (e) { console.error(`aik init: the workspace was created, but the adapter step stopped: ${e.message}\n  Sources stay manual; change that any time with: aik adapters`); process.exitCode = 1; }

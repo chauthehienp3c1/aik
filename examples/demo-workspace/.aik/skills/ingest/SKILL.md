@@ -95,7 +95,7 @@ Register only the repositories and documents the person named. If a source you i
 
 - **repo**: the normalized file is an orientation snapshot (layout, file types, recent commits, high-churn files), not a copy of the code. The manifest stores the remote URL and
   the commit; the path of your local clone goes in `.aik/local.yaml` (git-ignored) because it differs per machine. `check-stale` needs that clone to say which files changed.
-  A URL is cloned for you under the aik home (`<aik home>/repos/<workspace>/<id>`); `aik sync --pull` moves such a clone forward like any other. With `--url <remote>` and no path you get a reference-only entry (nothing cloned, no snapshot).
+  A URL is cloned for you under the aik home (`<aik home>/repos/<workspace>/<id>`); `aik sync` moves such a clone forward when it is clean (use `aik sync --no-pull` to record only). With `--url <remote>` and no path you get a reference-only entry (nothing cloned, no snapshot).
 - **transcript**: a record of one discussion. Its facts about *why* and *who* are valuable; its claims about *what was built* need confirming against code, PRs or tickets.
   Speech-to-text mangles names, numbers and product terms, so tell the user which of those in the transcript look doubtful (a product name that matches nothing in the code, a figure that seems off) and confirm them elsewhere before any page states them. Pages cite a turn by its timestamp
   (`@00:12:31`) with a verbatim quote, so keep timestamps: ask for the `.vtt` export rather than a `.txt` where you can. Pass `--date` so the meeting date is recorded.

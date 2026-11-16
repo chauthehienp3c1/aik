@@ -99,7 +99,7 @@ Optional, set up only after a person confirms **that connector** (one question e
 
 The hosted Atlassian server cannot be switched to read-only by aik: it also offers write tools, and your Atlassian permissions decide what it may do. Turn its write tools off in Cursor, or pick `mcp-atlassian`, whose entry sets read-only. `aik adapters set <type> connector:<id>` shows the package, version, source, licence, how it runs, what it can access and where it connects, then asks; in a script, `--yes-install <type>` is the explicit yes for that one type (`aik init` takes the same flag and `--adapters manual|detect`). A config file can never say yes.
 
-### Team skills and tools in `<team>-aik`
+### Team skills and tools in the workspace folder
 
 A team's workspace (`pebble-aik`, `acme-aik`, …) is where **skills, MCP configs, and adapter folders live in git**:
 
@@ -116,6 +116,6 @@ At init, `aik init … --kb-template <folder|git-url[@commit]>` can copy a start
 - Read-only. Fetch, never change the source system.
 - Raw content goes to `sources/exports/` and nowhere else. Never write to `kb/`, `sources/normalized/` or the manifest by hand.
 - No credential in the repository: not in `aik.config.yaml`, not in `.cursor/mcp.json`, not in a skill. `aik lint` rejects secret-looking values in both files.
-- Make the `<team>-aik` repository **private** before fetching automatically: what is fetched becomes normalized text in git.
+- Make the workspace repository **private** before fetching automatically: what is fetched becomes normalized text in git.
 - Changes to `adapters/` and `aik.config.yaml` need a code owner's review: a new workspace has `.github/CODEOWNERS` with a placeholder owner (`aik status` warns until you replace it), and the repository needs branch protection with "Require review from Code Owners". A team skill is agent instructions that run with a person's own credentials.
 - An engine upgrade never changes `adapters:`, never touches `adapters/` and never enables or sets up a connector. It may say that a new one exists.

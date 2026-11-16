@@ -108,13 +108,18 @@ Each verb takes `--help`, which the script answers. There are no dependencies to
 
 Two agents (or an agent and you) writing to one workspace at once overwrite each other's reliability marks and findings. So every script that writes (`ingest` including `mark`, `findings new|index`, `build-index`, `sync-status`, `sync-sources`, `explore role|mode|add|move|mark|reset`, `work new|approve`, `own place|record|sign|index`, `adapters set|remove`, `review`, `verify-stamp`, `left-out`, and `aik update`/`aik upgrade`) takes `.aik/write.lock` first (the ones that ask you to confirm, `work approve`, `own sign`, `adapters set`, `findings decide` and `review`, take it only after you have confirmed, and check that what you were shown has not changed meanwhile) (git-ignored; it holds the pid, host, start time and command) and removes it when it ends, including on an error or Ctrl-C. A second writer is refused with `another aik command is writing to this workspace`, naming the holder and how long ago it started, and exits 1 without changing anything: tell whoever is working here, then run it again. A lock whose process is gone (same machine), or that is older than thirty minutes (no aik command writes that long, and a prompt waiting for you holds no lock), is taken over with a one-line notice. Reading never takes it: `status`, `lint`, `doctor`, `cite`, `findings list`, `check-stale`, `ingest scan`, `aik resolve` and every `--check` form work while someone else writes. `publish` writes only generated copies and is not locked. If you are sure nothing is running, delete `.aik/write.lock`.
 
+
+## Creating a workspace (`aik init`)
+
+Any folder name works: `aik init <name> [--team "<Team>"]`. When `--team` is omitted, the team is derived from the name (suffixes `-aik`, `-workspace`, `-kb`, `-knowledge` are stripped once). Examples: `aik init acme-aik` (team **Acme**), `aik init acme-workspace` (team **Acme**), `aik init knowledge-hub --team "Acme"` (without `--team` the team would be **Knowledge Hub**). Pass `--team` when the folder name does not start with the team.
+
 ## From another folder
 
 Most people open a folder that holds many repositories, or use the Cursor Agents Window, and this workspace is one of them. You do not have to open it. In Cursor chat, type `/aik-<verb>` anywhere: the machine-wide command finds the workspace, says `Using workspace: ...` when it is not simply the folder you are in, and follows `.aik/skills/<verb>/SKILL.md` here, with this folder as the working directory. In a terminal, `aik <verb>` does the same.
 
 The workspace is chosen in this order, stopping at the first step that gives exactly one:
 
-1. **Named:** `--ws <name>` or `AIK_WORKSPACE=<name>` in a terminal; `@pebble`, `@pebble-aik` or `pebble:` first in a chat command. A name is the workspace's name, that name without `-aik`, or its team, in any case. An unknown or ambiguous name is an error that lists the choices.
+1. **Named:** `--ws <name>` or `AIK_WORKSPACE=<name>` in a terminal; `@pebble`, `@pebble-aik` or `pebble:` first in a chat command. A name is the workspace's name, that name without suffix `-aik`, `-workspace`, `-kb`, or `-knowledge`, or its team, in any case. An unknown or ambiguous name is an error that lists the choices.
 2. **Where you are:** the folder (or the file you have open) is inside a workspace.
 3. **Under this folder:** exactly one workspace known to `aik list` is below it.
 4. **Your default:** the one saved with `aik use <name>` for this folder or a folder above it.
