@@ -16,7 +16,7 @@ export function literalList(raw) {
 }
 
 function push(facts, base) {
-  facts.push({ ...base, resolved: base.resolved !== false && !base.unresolved });
+  facts.push({ ...base, resolved: base.resolved !== false });
 }
 
 export function normPath(p) {
@@ -101,11 +101,7 @@ function resolveSymbol(expr, consts, { file, className }) {
 }
 
 function resolveListenerList(raw, consts, ctx) {
-  if (!raw) {
-    const r = resolveSymbol(raw, consts, ctx);
-    return r;
-  }
-  if (/\$\{|#\{/.test(raw)) return { resolved: false, values: [] };
+  if (!raw || /\$\{|#\{/.test(raw)) return { resolved: false, values: [] };
   const lits = [...raw.matchAll(/"([^"\\$#]+)"/g)].map((m) => m[1]);
   if (lits.length) return { resolved: true, values: lits };
   const sym = raw.match(/([\w.]+)/)?.[1];
@@ -125,37 +121,32 @@ function emitRest(facts, base, isFeign, isRest) {
   else push(facts, { ...row, kind: 'out', subkind: 'rest', resolved: Boolean(base.method && base.resolved !== false) });
 }
 
-function parseMappingLine(line, classPrefix) {
-  const emptyPath = /@(Get|Post|Put|Patch|Delete)Mapping\s*\(\s*\)|@(Get|Post|Put|Patch|Delete)Mapping\s*$/.test(line.trim())
-    || /@(Get|Post|Put|Patch|Delete)Mapping\s*\(\s*\{\s*\}\s*\)/.test(line);
-  const verb = /@(Get|Post|Put|Patch|Delete)Mapping/.exec(line)?.[1];
-  if (verb) {
-    const method = verb.toUpperCase();
-    const pathLit = line.match(/(?:value|path)\s*=\s*"([^"]+)"/)?.[1]
-      ?? line.match(/@(Get|Post|Put|Patch|Delete)Mapping\s*\(\s*"([^"]+)"/)?.[2];
-    const seg = emptyPath ? '' : pathLit ?? '';
-    const path = joinPath(classPrefix, seg);
-    return { method, path, resolved: true };
-  }
-  const rm = /@RequestMapping\s*\(([^)]*)\)/.exec(line);
-  if (!rm) return null;
-  const inner = rm[1];
-  let method = null;
-  const mth = /method\s*=\s*RequestMethod\.(\w+)/i.exec(inner) ?? /method\s*=\s*\{\s*RequestMethod\.(\w+)/i.exec(inner);
-  if (mth) method = mth[1].toUpperCase();
-  const pathLit = inner.match(/(?:value|path)\s*=\s*"([^"]+)"/)?.[1]
-    ?? inner.match(/^\s*"([^"]+)"/)?.[1];
-  const seg = pathLit ?? '';
-  const path = joinPath(classPrefix, seg);
-  return { method, path, resolved: true };
+function mappingVerb(ann) {
+  if (ann === 'Request') return null;
+  return ann.toUpperCase();
 }
 
-function argSliceFrom(lines, startLineIdx, openParenCol) {
+function pathsFromMappingInner(inner, classPrefix) {
+  const paths = [...inner.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  if (!paths.length) return [joinPath(classPrefix, '')];
+  return paths.map((seg) => joinPath(classPrefix, seg));
+}
+
+function parseMappingAnnotation(ann, inner, classPrefix) {
+  let method = mappingVerb(ann);
+  if (ann === 'Request') {
+    const mth = /method\s*=\s*RequestMethod\.(\w+)/i.exec(inner) ?? /method\s*=\s*\{\s*RequestMethod\.(\w+)/i.exec(inner);
+    if (mth) method = mth[1].toUpperCase();
+  }
+  return pathsFromMappingInner(inner, classPrefix).map((path) => ({ method, path, resolved: method != null }));
+}
+
+function argSliceFrom(lines, startLineIdx, openParenCol, maxLines = 8) {
   let depth = 0;
   let buf = '';
   const startLn = startLineIdx;
   let endLn = startLineIdx;
-  for (let i = startLineIdx; i < Math.min(lines.length, startLineIdx + 5); i++) {
+  for (let i = startLineIdx; i < Math.min(lines.length, startLineIdx + maxLines); i++) {
     const line = lines[i];
     const slice = i === startLineIdx ? line.slice(openParenCol) : line;
     for (const ch of slice) {
@@ -192,17 +183,6 @@ function splitArgs(argStr) {
   return out;
 }
 
-function collectBindings(text) {
-  const set = new Set();
-  for (const m of text.matchAll(/(?:newQueue|bind)\s*\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)/g)) {
-    set.add(`${m[1]}|${m[2]}`);
-  }
-  for (const m of text.matchAll(/BindingBuilder[^;]*\.bind\s*\([^)]*\)\s*\.to\s*\(\s*[^)]*queue\s*\(\s*"([^"]+)"/g)) {
-    set.add(`*|${m[1]}`);
-  }
-  return set;
-}
-
 function httpMethodFromCall(line) {
   if (/\.getForObject|\.getForEntity|\.get\s*\(/.test(line)) return 'GET';
   if (/\.postForObject|\.postForEntity|\.post\s*\(/.test(line)) return 'POST';
@@ -219,17 +199,42 @@ function isHttpClientDecl(line) {
     || /\b(?:WebClient|RestTemplate)\s+\w+\s*[,;=)]/.test(line) && !/\.(get|post|put|delete|patch|exchange|getFor|postFor)/.test(line);
 }
 
-function extractJava(rel, repoId, commit, text, facts, globalConsts, fileBindings) {
+function extractRestCall(facts, row, line) {
+  if (/["']\s*\+/.test(line) || /\$\{/.test(line)) {
+    push(facts, { ...row, kind: 'out', subkind: 'rest', name: 'HTTP client', resolved: false });
+    return;
+  }
+  const method = httpMethodFromCall(line);
+  const lit = STRING_LIT.exec(line)?.[1];
+  let pathStr = null;
+  if (lit && !lit.startsWith('http')) pathStr = lit.startsWith('/') ? lit : `/${lit}`;
+  else if (lit) {
+    try { pathStr = new URL(lit).pathname; } catch { /* unresolved */ }
+  }
+  if (method && pathStr) {
+    emitRest(facts, { ...row, method, path: joinPath('', pathStr), feignTarget: null, resolved: true }, false, false);
+  } else {
+    push(facts, { ...row, kind: 'out', subkind: 'rest', name: 'HTTP client', resolved: false });
+  }
+}
+
+function extractJava(rel, repoId, commit, text, facts, globalConsts) {
   const lines = text.split('\n');
   const className = classNameOf(text);
   const ctx = { file: rel, className };
   const classPrefix = classLevelRequestMapping(text);
-  const feignTarget = /@FeignClient\b/.test(text)
-    ? (text.match(/@FeignClient[^)]*name\s*=\s*"([^"]+)"/)?.[1]
-      ?? text.match(/@FeignClient[^)]*value\s*=\s*"([^"]+)"/)?.[1]
-      ?? text.match(/url\s*=\s*"[^"]*\/\/([^"/]+)/)?.[1])
-    : null;
-  const isFeign = Boolean(feignTarget);
+  const isFeign = /@FeignClient\b/.test(text);
+  let feignTarget = null;
+  if (isFeign) {
+    const name = text.match(/@FeignClient[^)]*name\s*=\s*"([^"]+)"/)?.[1];
+    const value = text.match(/@FeignClient[^)]*value\s*=\s*"([^"]+)"/)?.[1];
+    feignTarget = name ?? value ?? null;
+    if (feignTarget && /\$\{|#\{/.test(feignTarget)) feignTarget = null;
+    if (!feignTarget) {
+      const url = text.match(/@FeignClient[^)]*url\s*=\s*"([^"]+)"/)?.[1];
+      if (url && !/\$\{|#\{/.test(url)) feignTarget = url.match(/\/\/([^"/]+)/)?.[1] ?? null;
+    }
+  }
   const isRest = /@RestController\b/.test(text);
   const kafkaFields = new Set(
     [...text.matchAll(/(?:private|final|protected)\s+(?:\w+\s+)*KafkaTemplate\s*<\s*[^>]+>\s+(\w+)/g)].map((m) => m[1]),
@@ -243,6 +248,13 @@ function extractJava(rel, repoId, commit, text, facts, globalConsts, fileBinding
   if (!rabbitFields.size) {
     for (const m of text.matchAll(/\b(\w+)\s*:\s*RabbitTemplate\b/g)) rabbitFields.add(m[1]);
   }
+  const restFields = new Set(
+    [...text.matchAll(/(?:private|final|protected)\s+(?:\w+\s+)*RestTemplate\s+(\w+)/g)].map((m) => m[1]),
+  );
+  for (const m of text.matchAll(/\bRestTemplate\s+(\w+)\s*[,)]/g)) restFields.add(m[1]);
+  const webFields = new Set();
+  for (const m of text.matchAll(/(?:private|final|protected)\s+(?:\w+[^;\n]*)?\bWebClient\b[^;\n]*\b(\w+)\s*;/g)) webFields.add(m[1]);
+  for (const m of text.matchAll(/\((?:\w+[^)]*)?\bWebClient\s+(\w+)\)/g)) webFields.add(m[1]);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -264,6 +276,22 @@ function extractJava(rel, repoId, commit, text, facts, globalConsts, fileBinding
     }
 
     if (/@RabbitListener\b/.test(line)) {
+      const open = line.indexOf('(');
+      if (open >= 0) {
+        const slice = argSliceFrom(lines, i, open, 12);
+        if (slice && /bindings\s*=/.test(slice.args)) {
+          const queue = slice.args.match(/@Queue\s*\(\s*"([^"]+)"/)?.[1];
+          const exchange = slice.args.match(/@Exchange\s*\(\s*"([^"]+)"/)?.[1];
+          const key = slice.args.match(/key\s*=\s*"([^"]+)"/)?.[1];
+          if (queue && exchange && key) {
+            push(facts, {
+              repo: repoId, commit, kind: 'in', subkind: 'mq', file: rel, first: slice.first, last: slice.last,
+              name: queue, exchange, routingKey: key, resolved: true,
+            });
+            continue;
+          }
+        }
+      }
       const qRaw = line.match(/queues\s*=\s*(\{[^}]+\}|"[^"]+"|[\w.]+)/)?.[1] ?? '';
       const lit = literalList(qRaw);
       if (lit.values.length) {
@@ -280,9 +308,25 @@ function extractJava(rel, repoId, commit, text, facts, globalConsts, fileBinding
     if (/@(?:Get|Post|Put|Patch|Delete|Request)Mapping\b/.test(line)) {
       const ahead = lines.slice(i, Math.min(i + 4, lines.length)).join('\n');
       if (/@RequestMapping\b/.test(line) && /\b(class|interface)\s+\w+/.test(ahead)) continue;
-      const parsed = parseMappingLine(line, classPrefix);
-      if (parsed) {
-        emitRest(facts, { repo: repoId, commit, file: rel, first: ln, last: ln, ...parsed, feignTarget, resolved: parsed.method != null }, isFeign, isRest);
+      const ann = /@(Get|Post|Put|Patch|Delete|Request)Mapping/.exec(line)?.[1];
+      if (!ann) continue;
+      const open = line.indexOf('(', line.indexOf('Mapping'));
+      let inner = '';
+      let first = ln;
+      let last = ln;
+      if (open >= 0) {
+        if (line.indexOf(')', open) > open) inner = line.slice(open + 1, line.lastIndexOf(')'));
+        else {
+          const slice = argSliceFrom(lines, i, open, 8);
+          if (slice) {
+            inner = slice.args;
+            first = slice.first;
+            last = slice.last;
+          }
+        }
+      }
+      for (const parsed of parseMappingAnnotation(ann, inner, classPrefix)) {
+        emitRest(facts, { repo: repoId, commit, file: rel, first, last, ...parsed, feignTarget }, isFeign, isRest);
       }
     }
 
@@ -329,36 +373,42 @@ function extractJava(rel, repoId, commit, text, facts, globalConsts, fileBinding
         } else if (args.length >= 3) {
           const ex = resolveSymbol(args[0], globalConsts, ctx);
           const rk = resolveSymbol(args[1], globalConsts, ctx);
-          const bindingKey = ex.resolved && rk.resolved ? `${ex.name}|${rk.name}` : null;
-          const bound = bindingKey && (fileBindings.has(bindingKey) || fileBindings.has(`*|${rk.name}`));
           push(facts, {
             repo: repoId, commit, kind: 'out', subkind: 'mq', file: rel, first: slice.first, last: slice.last,
-            exchange: ex.name, routingKey: rk.name, name: rk.name ?? 'RabbitTemplate',
-            resolved: Boolean(bound), unresolved: !bound,
-            reason: bound ? undefined : 'binding not visible in code',
+            exchange: ex.name, routingKey: rk.name, name: rk.name ?? 'RabbitTemplate', arity: 3,
+            resolved: Boolean(ex.resolved && rk.resolved),
           });
         }
       }
     }
 
-    if (!isHttpClientDecl(line) && /\.(getForObject|getForEntity|postForObject|postForEntity|exchange)\s*\(/.test(line)) {
-      if (/["']\s*\+/.test(line) || /\$\{/.test(line)) {
-        push(facts, { repo: repoId, commit, kind: 'out', subkind: 'rest', file: rel, first: ln, last: ln, name: 'HTTP client', resolved: false });
-        continue;
-      }
-      const method = httpMethodFromCall(line);
-      const lit = STRING_LIT.exec(line)?.[1];
+    if (!isHttpClientDecl(line) && [...restFields].some((f) => new RegExp(`\\b${f}\\b`).test(line))
+      && /\.(getForObject|getForEntity|postForObject|postForEntity|put|delete|exchange)\s*\(/.test(line)) {
+      extractRestCall(facts, { repo: repoId, commit, file: rel, first: ln, last: ln }, line);
+    }
+
+    if ([...webFields].some((f) => new RegExp(`\\b${f}\\b`).test(line)) && /\.(get|post|put|patch|delete)\s*\(\s*\)/.test(line)) {
+      let method = /\.get\s*\(\s*\)/.test(line) ? 'GET' : /\.post\s*\(\s*\)/.test(line) ? 'POST'
+        : /\.put\s*\(\s*\)/.test(line) ? 'PUT' : /\.patch\s*\(\s*\)/.test(line) ? 'PATCH' : /\.delete\s*\(\s*\)/.test(line) ? 'DELETE' : null;
       let pathStr = null;
-      if (lit && !lit.startsWith('http')) pathStr = lit.startsWith('/') ? lit : `/${lit}`;
-      else if (lit) {
-        try { pathStr = new URL(lit).pathname; } catch { /* unresolved below */ }
+      let last = ln;
+      for (let j = i; j < Math.min(lines.length, i + 5); j++) {
+        last = j + 1;
+        const chunk = lines[j];
+        if (!method) {
+          const hm = /HttpMethod\.(\w+)/.exec(chunk)?.[1];
+          if (hm) method = hm.toUpperCase();
+        }
+        if (/\$\{|\+\s*"/.test(chunk)) break;
+        const lit = chunk.match(/\.uri\s*\(\s*"([^"]+)"/)?.[1];
+        if (lit) {
+          pathStr = lit.startsWith('http') ? (() => { try { return new URL(lit).pathname; } catch { return null; } })() : (lit.startsWith('/') ? lit : `/${lit}`);
+          break;
+        }
       }
-      if (method && pathStr) {
-        const path = joinPath('', pathStr);
-        emitRest(facts, { repo: repoId, commit, file: rel, first: ln, last: ln, method, path, feignTarget: null, resolved: true }, false, false);
-      } else {
-        push(facts, { repo: repoId, commit, kind: 'out', subkind: 'rest', file: rel, first: ln, last: ln, name: 'HTTP client', resolved: false });
-      }
+      const base = { repo: repoId, commit, file: rel, first: ln, last };
+      if (method && pathStr) emitRest(facts, { ...base, method, path: joinPath('', pathStr), feignTarget: null, resolved: true }, false, false);
+      else push(facts, { ...base, kind: 'out', subkind: 'rest', name: 'HTTP client', resolved: false });
     }
 
     if (/@Entity\b/.test(line)) push(facts, { repo: repoId, commit, kind: 'store', subkind: 'jpa', file: rel, first: ln, last: ln, name: '@Entity' });
@@ -495,7 +545,7 @@ function scanGradle(text, rel, repoId, commit, facts) {
   lines.forEach((line, i) => {
     const m = depRe.exec(line);
     if (!m) return;
-    const coord = m[2].replace(/^[^:]+:/, (s) => s); // keep as-is group:artifact:version
+    const coord = m[2];
     push(facts, { repo: repoId, commit, kind: 'libraries', subkind: 'gradle', file: rel, first: i + 1, last: i + 1, name: coord });
   });
 }
@@ -504,15 +554,18 @@ function scanOpenApiExamples(lines, rel, repoId, commit, facts) {
   const base = path.basename(rel);
   for (let i = 0; i < lines.length; i++) {
     if (!/^\s*example:/i.test(lines[i])) continue;
-    const start = i + 1;
     const baseIndent = (lines[i].match(/^(\s*)/)?.[1] ?? '').length;
+    let start = i + 1;
+    while (start < lines.length && !lines[start].trim()) start++;
+    if (start < lines.length && (lines[start].match(/^(\s*)/)?.[1] ?? '').length <= baseIndent) continue;
     let end = start;
-    for (let j = i + 1; j < lines.length; j++) {
+    for (let j = start; j < lines.length; j++) {
       const ind = (lines[j].match(/^(\s*)/)?.[1] ?? '').length;
       if (lines[j].trim() && ind <= baseIndent && !/^\s*[-|]/.test(lines[j])) break;
       end = j + 1;
     }
-    push(facts, { repo: repoId, commit, kind: 'samples', subkind: 'openapi', file: rel, first: start, last: end, name: `${base}:example` });
+    if (end <= start) continue;
+    push(facts, { repo: repoId, commit, kind: 'samples', subkind: 'openapi', file: rel, first: start + 1, last: end, name: `${base}:example` });
     i = end - 1;
   }
 }
@@ -522,15 +575,11 @@ export function extractSpringFacts(repoId, commit, root) {
   const files = walk(root, { skipDirs: [...SKIP] }).filter((f) => /\.(java|xml|sql|json|ya?ml|avsc|gradle(\.kts)?|properties)$/i.test(f));
   const javaFiles = files.filter((f) => f.endsWith('.java'));
   const globalConsts = buildRepoStringConsts(root, javaFiles);
-  const bindingsByFile = new Map();
-  for (const rel of javaFiles) {
-    bindingsByFile.set(rel, collectBindings(fs.readFileSync(path.join(root, rel), 'utf8')));
-  }
   for (const rel of files) {
     const full = path.join(root, rel);
     const text = fs.readFileSync(full, 'utf8');
     const lines = text.split('\n');
-    if (rel.endsWith('.java')) extractJava(rel, repoId, commit, text, facts, globalConsts, bindingsByFile.get(rel) ?? new Set());
+    if (rel.endsWith('.java')) extractJava(rel, repoId, commit, text, facts, globalConsts);
     if (/db\/migration|\.sql$/i.test(rel)) scanSql(lines, rel, repoId, commit, facts);
     if (/liquibase/i.test(rel) && rel.endsWith('.xml')) scanLiquibaseXml(text, rel, repoId, commit, facts);
     if (/liquibase/i.test(rel) && /\.ya?ml$/i.test(rel)) scanLiquibaseYaml(text, rel, repoId, commit, facts);

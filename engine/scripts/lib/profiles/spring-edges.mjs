@@ -33,7 +33,7 @@ function joinChannel(facts, subkind, edgeType, scopeRepos, mqOpts = {}) {
     else (insByName.get(f.name) ?? insByName.set(f.name, []).get(f.name)).push(f);
   }
   for (const f of outs) {
-    if (!f.resolved || f.unresolved) {
+    if (!f.resolved) {
       add(edgeType, f.name ?? f.routingKey ?? 'unresolved', factLoc(f), null, 'unresolved', { reason: f.reason });
       continue;
     }
@@ -114,10 +114,82 @@ function pairKey(a, b) {
   return `${x}|${a.name}`;
 }
 
+function joinMq(facts) {
+  const edges = [];
+  const seen = new Set();
+  const add = (what, from, to, status, extra = {}) => {
+    const key = edgeKey('mq', what, from, to, status) + JSON.stringify(extra.basis ?? '') + JSON.stringify(extra.reason ?? '');
+    if (seen.has(key)) return;
+    seen.add(key);
+    edges.push({ type: 'mq', what, from, to, status, ...extra });
+  };
+
+  const ins = facts.filter((f) => f.kind === 'in' && f.subkind === 'mq');
+  const outs = facts.filter((f) => f.kind === 'out' && f.subkind === 'mq');
+  const insByQueue = new Map();
+  const bindingIns = [];
+
+  for (const f of ins) {
+    if (!f.resolved) {
+      add(f.name, null, factLoc(f), 'unresolved');
+      continue;
+    }
+    if (f.exchange && f.routingKey) bindingIns.push(f);
+    (insByQueue.get(f.name) ?? insByQueue.set(f.name, []).get(f.name)).push(f);
+  }
+
+  const outsByQueue = new Map();
+  for (const p of outs) {
+    if (!p.resolved) {
+      add(p.routingKey ?? p.name ?? 'unresolved', factLoc(p), null, 'unresolved', { reason: p.reason });
+      continue;
+    }
+    if (p.arity === 3) {
+      const what = p.routingKey ?? p.name;
+      const matches = bindingIns.filter((l) => l.exchange === p.exchange && l.routingKey === p.routingKey && l.repo !== p.repo);
+      if (matches.length >= 1) {
+        for (const l of matches) add(what, factLoc(p), factLoc(l), 'matched', { basis: '@QueueBinding exchange and key' });
+      } else {
+        add(what, factLoc(p), null, 'unresolved', { reason: 'no @QueueBinding listener for exchange and routing key' });
+      }
+      continue;
+    }
+    const name = p.routingKey ?? p.name;
+    (outsByQueue.get(name) ?? outsByQueue.set(name, []).get(name)).push(p);
+  }
+
+  for (const [name, producers] of outsByQueue) {
+    const listeners = (insByQueue.get(name) ?? []).filter((l) => producers.some((p) => p.repo !== l.repo));
+    const crossListeners = listeners;
+    if (crossListeners.length) {
+      for (const p of producers) {
+        for (const l of crossListeners) {
+          if (p.repo !== l.repo) add(name, factLoc(p), factLoc(l), 'matched', { basis: 'default-exchange routing key equals queue' });
+        }
+      }
+    } else if (!listeners.length) {
+      for (const p of producers) add(name, factLoc(p), null, 'unmatched');
+    }
+  }
+
+  for (const [name, listeners] of insByQueue) {
+    const producers = outsByQueue.get(name) ?? [];
+    const crossProducers = producers.filter((p) => listeners.some((l) => p.repo !== l.repo));
+    if (!crossProducers.length && !producers.length) {
+      for (const l of listeners) {
+        if (l.exchange && l.routingKey) continue;
+        add(name, null, factLoc(l), 'unmatched');
+      }
+    }
+  }
+
+  return edges;
+}
+
 export function joinEdges(facts, scopeRepos = []) {
   const edges = [
     ...joinChannel(facts, 'kafka', 'kafka', scopeRepos),
-    ...joinChannel(facts, 'mq', 'mq', scopeRepos),
+    ...joinMq(facts),
     ...joinRest(facts, scopeRepos),
   ];
 

@@ -3,38 +3,79 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { node, ROOT } from './helpers.mjs';
-import { wsWithLearnRepos } from './helpers-learn.mjs';
+import { getLearnFixtureRepos, wsWithLearnRepos } from './helpers-learn.mjs';
 import { extractSpringFacts, joinEdges } from '../engine/scripts/lib/profiles/spring.mjs';
 
 const LEARN = path.join(ROOT, 'engine/scripts/learn.mjs');
 const learn = (ws, ...args) => node([LEARN, '--workspace', ws, ...args]);
 
 const edgeSort = (a, b) => `${a.type}|${a.what}|${a.status}|${a.from?.repo}|${a.to?.repo}`.localeCompare(`${b.type}|${b.what}|${b.status}|${b.from?.repo}|${b.to?.repo}`);
-const edgeProject = (e) => ({ type: e.type, what: e.what, status: e.status, from: e.from?.repo ?? null, to: e.to?.repo ?? null });
+const edgeProject = (e) => {
+  const o = { type: e.type, what: e.what, status: e.status, from: e.from?.repo ?? null, to: e.to?.repo ?? null };
+  if (e.basis) o.basis = e.basis;
+  if (e.reason) o.reason = e.reason;
+  return o;
+};
+
+const FIXTURE_EDGES = [
+  { type: 'cache', what: 'order:cache', status: 'matched', from: 'order-service', to: 'payment-service' },
+  { type: 'db', what: 'payments', status: 'matched', from: 'order-service', to: 'payment-service' },
+  { type: 'kafka', what: '"${app.dynamic-topic}"', status: 'unresolved', from: null, to: 'payment-service' },
+  { type: 'kafka', what: 'billing.invoice', status: 'matched', from: 'order-service', to: 'payment-service' },
+  { type: 'kafka', what: 'catalog.updated', status: 'unmatched', from: null, to: 'payment-service' },
+  { type: 'kafka', what: 'KafkaTopics.MISSING_TOPIC', status: 'unresolved', from: 'order-service', to: null },
+  { type: 'kafka', what: 'order.created', status: 'matched', from: 'order-service', to: 'payment-service' },
+  { type: 'kafka', what: 'TOPIC', status: 'unresolved', from: 'order-service', to: null },
+  { type: 'mq', what: 'alerts.bound', status: 'matched', from: 'order-service', to: 'payment-service', basis: '@QueueBinding exchange and key' },
+  { type: 'mq', what: 'orphan.key', status: 'unresolved', from: 'order-service', to: null, reason: 'no @QueueBinding listener for exchange and routing key' },
+  { type: 'mq', what: 'payment.paid', status: 'matched', from: 'order-service', to: 'payment-service', basis: 'default-exchange routing key equals queue' },
+  { type: 'mq', what: 'reconciliation.backlog', status: 'unmatched', from: null, to: 'payment-service' },
+  { type: 'rest', what: '/catalog/ping', status: 'unmatched', from: 'order-service', to: null },
+  { type: 'rest', what: '/nope', status: 'unmatched', from: 'order-service', to: null },
+  { type: 'rest', what: '/payments/charge', status: 'ambiguous', from: 'order-service', to: null },
+];
 
 function fixtureFacts() {
-  const { order, pay } = wsWithLearnRepos();
+  const { order, pay } = getLearnFixtureRepos();
   return [...extractSpringFacts('order-service', 'c1', order), ...extractSpringFacts('payment-service', 'c2', pay)];
 }
 
 test('REST inbound mapping keeps source path spelling and class prefix', () => {
-  const { order } = wsWithLearnRepos();
+  const { order } = getLearnFixtureRepos();
   const facts = extractSpringFacts('order-service', 'c1', order);
-  const cancel = facts.find((f) => f.path === '/api/orders/{id}/cancel');
+  const cancel = facts.find((f) => f.file === 'src/main/java/com/fictionmart/order/OrderController.java' && f.path === '/api/orders/{id}/cancel');
   assert.ok(cancel, 'path uses brace form from source');
   assert.equal(cancel.method, 'POST');
+  assert.equal(cancel.first, 20);
+  assert.equal(cancel.last, 20);
+});
+
+test('multiline PostMapping resolves path without class prefix bleed', () => {
+  const { order } = getLearnFixtureRepos();
+  const facts = extractSpringFacts('order-service', 'c1', order);
+  const refund = facts.find((f) => f.file === 'src/main/java/com/fictionmart/order/RefundController.java' && f.method === 'POST');
+  assert.equal(refund.path, '/refund');
+  assert.equal(refund.first, 8);
+  assert.equal(refund.last, 9);
+});
+
+test('mapping array emits one inbound fact per path', () => {
+  const { order } = getLearnFixtureRepos();
+  const facts = extractSpringFacts('order-service', 'c1', order);
+  const paths = facts.filter((f) => f.file === 'src/main/java/com/fictionmart/order/MultiPathController.java' && f.path);
+  assert.equal(paths.length, 2);
+  assert.deepEqual(paths.map((f) => f.path).sort(), ['/paths/a', '/paths/b']);
 });
 
 test('same REST path with different HTTP method does not match', () => {
-  const facts = fixtureFacts();
-  const edges = joinEdges(facts, ['order-service', 'payment-service']);
-  const bad = edges.find((e) => e.type === 'rest' && e.what === '/payments/charge' && e.status === 'matched' && e.to?.file?.includes('PaymentChargeGetController'));
+  const edges = joinEdges(fixtureFacts(), ['order-service', 'payment-service']);
+  const bad = edges.find((e) => e.type === 'rest' && e.what === '/payments/charge' && e.status === 'matched'
+    && e.to?.file === 'src/main/java/com/fictionmart/payment/PaymentChargeGetController.java');
   assert.equal(bad, undefined);
 });
 
 test('duplicate inbound REST handlers yield ambiguous edge with to null', () => {
-  const facts = fixtureFacts();
-  const edges = joinEdges(facts, ['order-service', 'payment-service']);
+  const edges = joinEdges(fixtureFacts(), ['order-service', 'payment-service']);
   const amb = edges.find((e) => e.type === 'rest' && e.status === 'ambiguous' && e.what === '/payments/charge');
   assert.ok(amb);
   assert.equal(amb.to, null);
@@ -42,99 +83,119 @@ test('duplicate inbound REST handlers yield ambiguous edge with to null', () => 
 });
 
 test('outbound REST with no target is unmatched', () => {
-  const facts = fixtureFacts();
-  const edges = joinEdges(facts, ['order-service', 'payment-service']);
-  assert.ok(edges.some((e) => e.type === 'rest' && e.status === 'unmatched' && e.from?.file?.includes('RestOutbound') && e.what?.includes('/nope')));
+  const edges = joinEdges(fixtureFacts(), ['order-service', 'payment-service']);
+  const u = edges.find((e) => e.type === 'rest' && e.status === 'unmatched' && e.from?.file === 'src/main/java/com/fictionmart/order/RestOutbound.java' && e.what === '/nope');
+  assert.ok(u);
 });
 
 test('unresolved kafka listener for property placeholder', () => {
-  const facts = fixtureFacts();
-  const edges = joinEdges(facts, ['order-service', 'payment-service']);
+  const edges = joinEdges(fixtureFacts(), ['order-service', 'payment-service']);
   assert.ok(edges.some((e) => e.type === 'kafka' && e.status === 'unresolved' && String(e.what).includes('${')));
 });
 
 test('multi-topic kafka listener emits one fact per topic', () => {
-  const { pay } = wsWithLearnRepos();
+  const { pay } = getLearnFixtureRepos();
   const facts = extractSpringFacts('payment-service', 'c2', pay);
-  const multi = facts.filter((f) => f.subkind === 'kafka' && f.kind === 'in' && f.file?.includes('MultiTopicListener'));
+  const multi = facts.filter((f) => f.subkind === 'kafka' && f.kind === 'in' && f.file === 'src/main/java/com/fictionmart/payment/MultiTopicListener.java');
   assert.equal(multi.length, 2);
   assert.ok(multi.some((f) => f.name === 'billing.invoice'));
   assert.ok(multi.some((f) => f.name === 'catalog.updated'));
 });
 
 test('rabbit listener via qualified constant resolves topic name', () => {
-  const { pay } = wsWithLearnRepos();
+  const { pay } = getLearnFixtureRepos();
   const facts = extractSpringFacts('payment-service', 'c2', pay);
-  const l = facts.find((f) => f.file?.includes('QueueConstListener'));
+  const l = facts.find((f) => f.file === 'src/main/java/com/fictionmart/payment/QueueConstListener.java');
   assert.equal(l.name, 'payment.paid');
-  assert.ok(l.via?.file?.includes('QueueNames'));
+  assert.equal(l.via?.file, 'src/main/java/com/fictionmart/payment/QueueNames.java');
 });
 
 test('colliding bare string constants stay unresolved', () => {
-  const facts = fixtureFacts();
-  const hit = facts.find((f) => f.subkind === 'kafka' && f.kind === 'out' && f.file?.includes('CollidingProducer'));
+  const hit = fixtureFacts().find((f) => f.subkind === 'kafka' && f.kind === 'out' && f.file === 'src/main/java/com/fictionmart/order/CollidingProducer.java');
   assert.ok(hit);
   assert.equal(hit.resolved, false);
   assert.match(hit.name, /TOPIC/);
 });
 
 test('shared table name yields one db edge per repo pair', () => {
-  const facts = fixtureFacts();
-  const edges = joinEdges(facts, ['order-service', 'payment-service']).filter((e) => e.type === 'db' && e.what === 'payments');
+  const edges = joinEdges(fixtureFacts(), ['order-service', 'payment-service']).filter((e) => e.type === 'db' && e.what === 'payments');
   assert.equal(edges.length, 1);
 });
 
-test('three-argument rabbit publish is unresolved with binding reason', () => {
-  const facts = fixtureFacts();
-  const edges = joinEdges(facts, ['order-service', 'payment-service']);
-  const u = edges.find((e) => e.type === 'mq' && e.what === 'alerts.bound');
+test('three-argument rabbit publish without QueueBinding is unresolved', () => {
+  const edges = joinEdges(fixtureFacts(), ['order-service', 'payment-service']);
+  const u = edges.find((e) => e.type === 'mq' && e.what === 'orphan.key');
   assert.ok(u);
   assert.equal(u.status, 'unresolved');
-  assert.equal(u.reason, 'binding not visible in code');
+  assert.equal(u.reason, 'no @QueueBinding listener for exchange and routing key');
 });
 
 test('RestTemplate bean configuration is not an outbound REST fact', () => {
-  const { order } = wsWithLearnRepos();
+  const { order } = getLearnFixtureRepos();
   const facts = extractSpringFacts('order-service', 'c1', order);
-  assert.equal(facts.some((f) => f.subkind === 'rest' && f.kind === 'out' && f.file?.includes('RestConfig')), false);
+  assert.equal(facts.some((f) => f.subkind === 'rest' && f.kind === 'out' && f.file === 'src/main/java/com/fictionmart/order/RestConfig.java'), false);
 });
 
 test('postForObject records POST method on outbound REST fact', () => {
-  const { order } = wsWithLearnRepos();
+  const { order } = getLearnFixtureRepos();
   const facts = extractSpringFacts('order-service', 'c1', order);
-  const f = facts.find((x) => x.file?.includes('RestOutbound') && x.method === 'POST');
+  const f = facts.find((x) => x.file === 'src/main/java/com/fictionmart/order/RestOutbound.java' && x.method === 'POST');
   assert.ok(f);
   assert.equal(f.path, '/catalog/ping');
+  assert.equal(f.first, 15);
+  assert.equal(f.last, 15);
+});
+
+test('gradle dependency at exact build.gradle.kts line', () => {
+  const dep = fixtureFacts().find((f) => f.kind === 'libraries' && f.subkind === 'gradle' && f.name === 'org.springframework.boot:spring-boot-starter-web');
+  assert.ok(dep);
+  assert.equal(dep.file, 'build.gradle.kts');
+  assert.equal(dep.first, 6);
+  assert.equal(dep.last, 6);
+});
+
+test('openapi multi-line example with exact first/last', () => {
+  const ex = fixtureFacts().find((f) => f.subkind === 'openapi' && f.file === 'src/main/resources/openapi/order-api.yaml');
+  assert.ok(ex);
+  assert.equal(ex.first, 12);
+  assert.equal(ex.last, 15);
+  const { order } = getLearnFixtureRepos();
+  const line = fs.readFileSync(path.join(order, ex.file), 'utf8').split('\n')[ex.first - 1].trim();
+  assert.match(line, /^orderId:/);
+  const lastLine = fs.readFileSync(path.join(order, ex.file), 'utf8').split('\n')[ex.last - 1].trim();
+  assert.match(lastLine, /second/);
 });
 
 test('maven spring-kafka dependency at exact pom line', () => {
-  const { ws, order } = wsWithLearnRepos();
-  const r = learn(ws, 'facts', 'order-service');
-  assert.equal(r.status, 0, r.stderr);
-  const j = JSON.parse(r.stdout);
-  const dep = j.facts.find((f) => f.kind === 'libraries' && f.name === 'org.springframework.kafka:spring-kafka');
+  const dep = fixtureFacts().find((f) => f.kind === 'libraries' && f.subkind === 'maven' && f.name === 'org.springframework.kafka:spring-kafka');
+  assert.ok(dep);
+  assert.equal(dep.file, 'pom.xml');
   assert.equal(dep.first, 12);
   assert.equal(dep.last, 15);
-  const text = fs.readFileSync(path.join(order, 'pom.xml'), 'utf8').split('\n');
-  const block = text.slice(dep.first - 1, dep.last).join('\n');
-  assert.match(block, /spring-kafka/);
 });
 
 test('kafka template constant resolves via qualified symbol', () => {
-  const { ws } = wsWithLearnRepos();
-  const r = learn(ws, 'facts', 'order-service');
-  const j = JSON.parse(r.stdout);
-  const kafkaConst = j.facts.find((f) => f.name === 'order.created' && f.via?.file?.includes('KafkaTopics'));
+  const kafkaConst = fixtureFacts().find((f) => f.name === 'order.created' && f.via?.file === 'src/main/java/com/fictionmart/order/KafkaTopics.java');
   assert.ok(kafkaConst);
 });
 
 test('joinEdges fixture channel summary', () => {
+  const projected = joinEdges(fixtureFacts(), ['order-service', 'payment-service']).sort(edgeSort).map(edgeProject);
+  assert.deepEqual(projected, FIXTURE_EDGES);
+});
+
+test('learn facts CLI round-trip', () => {
   const { ws } = wsWithLearnRepos();
-  const facts = fixtureFacts();
-  const edges = joinEdges(facts, ['order-service', 'payment-service']).sort(edgeSort);
-  const projected = edges.map(edgeProject);
-  assert.ok(projected.some((e) => e.type === 'mq' && e.what === 'payment.paid' && e.status === 'matched'));
-  assert.ok(projected.some((e) => e.type === 'kafka' && e.what === 'order.created' && e.status === 'matched'));
+  const r = learn(ws, 'facts', 'order-service');
+  assert.equal(r.status, 0, r.stderr);
+  const j = JSON.parse(r.stdout);
+  assert.ok(j.facts.some((f) => f.name === 'order.created'));
+});
+
+test('learn edges CLI round-trip', () => {
+  const { ws } = wsWithLearnRepos();
   const r = learn(ws, 'edges', '--json');
   assert.equal(r.status, 0, r.stderr);
+  const j = JSON.parse(r.stdout);
+  assert.ok(Array.isArray(j.edges));
 });

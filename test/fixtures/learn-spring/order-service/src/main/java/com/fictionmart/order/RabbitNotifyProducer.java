@@ -18,4 +18,8 @@ public class RabbitNotifyProducer {
   public void notifyBinding(String payload) {
     rabbitTemplate.convertAndSend("ops.alerts", "alerts.bound", payload);
   }
+
+  public void notifyOrphan(String payload) {
+    rabbitTemplate.convertAndSend("ops.orphan", "orphan.key", payload);
+  }
 }

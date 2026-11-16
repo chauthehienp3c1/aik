@@ -78,11 +78,18 @@ function arrowStyleOnLine(line) {
   return null;
 }
 
-function edgeStyleFromSource(blockText, fromId, toId) {
+function idOnLine(line, id) {
+  return new RegExp(`\\b${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(line);
+}
+
+function edgeStyleFromSource(blockText, fromId, toId, occurrence = 0) {
+  let seen = 0;
   for (const line of blockText.split('\n')) {
-    if (!line.includes(fromId) || !line.includes(toId)) continue;
+    if (!idOnLine(line, fromId) || !idOnLine(line, toId)) continue;
     const style = arrowStyleOnLine(line);
-    if (style) return style;
+    if (!style) continue;
+    if (seen === occurrence) return style;
+    seen++;
   }
   return null;
 }
@@ -99,8 +106,8 @@ function diagramArrowKinds(blockText) {
 function legendCoversStyle(line, style) {
   const l = line.toLowerCase();
   if (style === 'REST') return /solid/.test(l) && /rest/.test(l);
-  if (style === 'async') return /dotted|kafka|mq/.test(l);
-  if (style === 'store') return /thick|database|cache/.test(l);
+  if (style === 'async') return /dotted/.test(l) && /(?:kafka|mq)/.test(l);
+  if (style === 'store') return /thick/.test(l) && /(?:database|cache)/.test(l);
   return false;
 }
 
@@ -113,6 +120,7 @@ function legendAfterBlock(lines, endLine) {
   for (let i = endLine; i < lines.length; i++) {
     const t = lines[i].trim();
     if (/^#{1,6}\s/.test(t)) break;
+    if (/^\|/.test(t)) break;
     if (!t) continue;
     found.push(lines[i]);
   }
@@ -131,10 +139,16 @@ function labelOf(model, id) {
   return model.nodes.get(id)?.label ?? id;
 }
 
-function rowMatchesEdge(row, model, edge) {
+function rowMatchesEdge(row, model, edge, table) {
   const fromL = labelOf(model, edge.from);
   const toL = labelOf(model, edge.to);
-  return labelEq(row.from, fromL) && labelEq(row.to, toL);
+  if (!labelEq(row.from, fromL) || !labelEq(row.to, toL)) return false;
+  const peerRows = table.filter((r) => labelEq(r.from, fromL) && labelEq(r.to, toL));
+  if (peerRows.length <= 1) return true;
+  if (!edge.label) return true;
+  if (labelEq(row.what, edge.label)) return true;
+  const stripped = edge.label.replace(/^REST\s+/i, '');
+  return labelEq(row.what, stripped);
 }
 
 /** @returns {{ problems: { line: number, message: string }[] }} */
@@ -164,7 +178,7 @@ export function checkLearnPage(text) {
     const kinds = diagramArrowKinds(block.text);
     const legendLines = legendAfterBlock(lines, blockEndLine(block) - 1);
     const legendText = legendLines.join('\n');
-  const hasLegendLine = legendText.length > 0 && /solid|dotted|thick|arrow/i.test(legendText);
+    const hasLegendLine = legendText.length > 0 && /solid|dotted|thick|arrow/i.test(legendText);
     if (!hasLegendLine) add(block.line + 1, 'diagram has no legend under it (solid REST, dotted Kafka/MQ, thick database or cache)');
     else {
       for (const k of kinds) {
@@ -184,12 +198,16 @@ export function checkLearnPage(text) {
       add(block.line, `diagram arrow "${labelOf(model, e.from)}" -> "${labelOf(model, e.to)}" is not backed by a cited who-talks-to-whom row naming both ends`);
     }
 
+    const edgeOccurrence = new Map();
     for (const edge of model.edges) {
       if (!edge.label) add(block.line, `flowchart arrow "${labelOf(model, edge.from)}" -> "${labelOf(model, edge.to)}" has no type label (use -->|"label"|)`);
-      const row = table.find((r) => rowMatchesEdge(r, model, edge));
+      const row = table.find((r) => rowMatchesEdge(r, model, edge, table));
       if (!row) add(block.line, `flowchart arrow "${labelOf(model, edge.from)}" -> "${labelOf(model, edge.to)}" has no matching row in the who-talks-to-whom table`);
       else if (!row.footnote || !defIds.has(row.footnote)) add(row.line, `who-talks-to-whom row is missing a footnote in Evidence ([^id])`);
-      const style = edgeStyleFromSource(block.text, edge.from, edge.to);
+      const pairKey = `${edge.from}|${edge.to}`;
+      const occ = edgeOccurrence.get(pairKey) ?? 0;
+      edgeOccurrence.set(pairKey, occ + 1);
+      const style = edgeStyleFromSource(block.text, edge.from, edge.to, occ);
       if (row && style && !typeAgrees(row.type, style)) add(row.line, `who-talks-to-whom Type "${row.type}" does not match the arrow style in the diagram`);
     }
   }

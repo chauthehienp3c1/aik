@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { write, node, ROOT, copyDemo } from './helpers.mjs';
 import { lintWorkspace } from '../engine/scripts/lint-kb.mjs';
+import { checkLearnPage } from '../engine/scripts/lib/learn-check.mjs';
 
 const LEARN = path.join(ROOT, 'engine/scripts/learn.mjs');
 const LINT = path.join(ROOT, 'engine/scripts/lint-kb.mjs');
@@ -127,4 +128,97 @@ Sample (**real**):
   const r = learn(ws, 'check', 'kb/system/bad-map.md');
   assert.equal(r.status, 2);
   assert.match(r.stdout, /Type.*does not match|missing a footnote|no matching row/);
+});
+
+test('diagram edge ids match as whole tokens not substrings', () => {
+  const body = `---
+title: Ids
+kind: system
+evidence: documented-only
+summary: Token-safe node ids.
+sources: []
+---
+
+\`\`\`mermaid
+flowchart LR
+  order["order"]
+  orderDb["orderDb"]
+  order -->|"REST"| orderDb
+\`\`\`
+
+Legend: solid arrow = REST.
+
+## Who talks to whom
+
+| From | To | Type | What | Evidence |
+|------|-----|------|------|----------|
+| order | orderDb | REST | ping | [^1] |
+
+[^1]: order orderDb ping
+`;
+  const { problems } = checkLearnPage(body);
+  assert.equal(problems.some((p) => /Type.*does not match/.test(p.message)), false);
+});
+
+test('two arrows between same pair use distinct source lines for style', () => {
+  const body = `---
+title: Pair
+kind: system
+evidence: documented-only
+summary: Occurrence-ordered arrow style.
+sources: []
+---
+
+\`\`\`mermaid
+flowchart LR
+  a["A"]
+  b["B"]
+  a -->|"REST"| b
+  a -.->|"Kafka evt"| b
+\`\`\`
+
+Legend: solid arrow = REST; dotted = Kafka/MQ.
+
+## Who talks to whom
+
+| From | To | Type | What | Evidence |
+|------|-----|------|------|----------|
+| A | B | REST | ping | [^1] |
+| A | B | Kafka | evt | [^2] |
+
+[^1]: A B ping
+[^2]: A B evt
+`;
+  const { problems } = checkLearnPage(body);
+  assert.equal(problems.filter((p) => /Type.*does not match/.test(p.message)).length, 0);
+});
+
+test('kafka mention only in table does not satisfy dotted legend', () => {
+  const body = `---
+title: TableOnly
+kind: system
+evidence: documented-only
+summary: Legend stops before table.
+sources: []
+---
+
+\`\`\`mermaid
+flowchart LR
+  x["X"]
+  y["Y"]
+  x -.->|"Kafka t"| y
+\`\`\`
+
+## Who talks to whom
+
+| From | To | Type | What | Evidence |
+|------|-----|------|------|----------|
+| X | Y | Kafka | t | [^1] |
+
+Legend: Kafka appears here in the table only.
+
+[^1]: X Y t
+`;
+  const { problems } = checkLearnPage(body);
+  assert.ok(problems.some((p) => /no legend under it|does not describe dotted/.test(p.message)));
 });

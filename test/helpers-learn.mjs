@@ -17,16 +17,29 @@ export function fixtureRepo(parent, name) {
   return dir;
 }
 
+let fixtureRoots;
+export function getLearnFixtureRepos() {
+  if (fixtureRoots) return fixtureRoots;
+  const base = tmp('learn-fixture-');
+  const code = path.join(base, 'code');
+  fs.mkdirSync(code);
+  fixtureRoots = {
+    base,
+    order: fixtureRepo(code, 'order-service'),
+    pay: fixtureRepo(code, 'payment-service'),
+  };
+  return fixtureRoots;
+}
+
+let learnWsMemo;
 export function wsWithLearnRepos() {
-  const base = tmp('learn-ws-');
+  if (learnWsMemo) return learnWsMemo;
+  const { order, pay, base } = getLearnFixtureRepos();
   const ws = path.join(base, 'ws');
   const init = aik(['init', 'team', ws, '--team', 'Team', '--no-git']);
   if (init.status !== 0) throw new Error(init.stderr);
-  const code = path.join(base, 'code');
-  fs.mkdirSync(code);
-  const order = fixtureRepo(code, 'order-service');
-  const pay = fixtureRepo(code, 'payment-service');
   const ing = aik(['ingest', 'repo', order, pay], { cwd: ws });
   if (ing.status !== 0) throw new Error(ing.stderr);
-  return { ws, order, pay, base };
+  learnWsMemo = { ws, order, pay, base };
+  return learnWsMemo;
 }
