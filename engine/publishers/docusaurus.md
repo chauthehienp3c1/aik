@@ -54,7 +54,11 @@ Your own template does **not** need to read `aik-site.json` or `sidebars.generat
 - the sidebar comes from `sidebars.generated.json`;
 - `title`, `url`, `baseUrl` and the footer come from `aik-site.json` when the template leaves them unset.
 
+The wrapper touches only keys Docusaurus 3.x validates at the top level (for example `url`, `baseUrl`, `presets`, `markdown`, `themeConfig`). Anything else from your template config is preserved under `customFields` (including legacy top-level `docs`). aik metadata (`workspace`, `team`, `commit`, `generated`) is under `customFields.aik`. Invalid nested keys such as `markdown.hooks` are not copied; `onBrokenMarkdownLinks` is set at the top level instead.
+
 The bundled default (`.aik/publishers/docusaurus/default/`) already does this without a wrapper. For a template you maintain, matching that wiring avoids the wrapper and is a good long-term choice.
+
+**Bring your own publisher:** set `publish.site.command` in `aik.config.yaml` to skip Docusaurus entirely. aik stages the Markdown pages and sidebar, then runs your command with `AIK_SITE_DOCS_DIR`, `AIK_SITE_SIDEBAR`, `AIK_SITE_OUT`, and `AIK_SITE_SETTINGS`. See `docs/publishing.md`.
 
 Everything else (theme, CSS, navbar, favicon, logo, plugins, extra pages in `src/`) is the template's. Mermaid diagrams are drawn in the browser when the template enables `@docusaurus/theme-mermaid` (the default template includes it).
 

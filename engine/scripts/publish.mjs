@@ -25,6 +25,7 @@ import { STATE_FILE, loadState, checkBaseUrl, planPages, diffPlan, applyPlan } f
 import { cliUsage } from './lib/cli-hint.mjs';
 import { renderStamp } from './lib/publish.mjs';
 import { publishAttributionOptions, finalizePublication, writeConfluenceBundle } from './lib/provenance.mjs';
+import { stagePublishPayload, runCustomSiteCommand } from './lib/site-custom-publish.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/publish.mjs <target> [options]
 
@@ -100,6 +101,36 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   const aikVersion = config.engine_version;
   const stampOpts = attr.stamp ? { version: aikVersion, team: config.team } : null;
   const siteStamp = stampOpts ? renderStamp('site', stampOpts) : null;
+
+  const customCommand = typeof entry.command === 'string' ? entry.command.trim() : '';
+  if (customCommand) {
+    const { docs, pages: all, unresolved } = convertPages(pages, { workspace: config.workspace, team: config.team, commit, stamp: siteStamp });
+    const sidebar = buildSidebar(all, { roleOrder: config.roles ?? [] });
+    const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
+    const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
+    const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl };
+    const settings = siteSettings({ ...common, mode: 'local' });
+    const workdir = siteDir(ws, args.values.out ?? entry.out);
+    const relWork = workdir.startsWith(`${ws}/`) ? workdir.slice(ws.length + 1) : null;
+    if (relWork) ensureLocallyIgnored(ws, `${relWork}/`, 'aik site build folder (added by aik)');
+    const paths = stagePublishPayload(workdir, { docs, sidebar, settings });
+    finalizePublication(workdir, { target: 'site', version: aikVersion, signing: attr.signing, key: attr.key, warn: out });
+    const buildEnv = entry.env && typeof entry.env === 'object' ? { ...entry.env } : {};
+    let built;
+    try {
+      built = runCustomSiteCommand(workdir, customCommand, paths, { run, buildEnv });
+    } catch (e) {
+      out('The site was not published: the custom publish command failed.');
+      throw e;
+    }
+    out(`Built ${docs.length} page(s) into ${paths.out} with your publish command (staged under ${workdir}). Each page keeps its review banner, evidence line and footnotes.`);
+    printLeft(left);
+    printLinks(unresolved);
+    for (const w of buildWarnings(built.output)) out(`Publish: ${w}`);
+    out(`To look at it: open the files under ${paths.out} (or follow your command's own serve instructions).`);
+    out('This is a local preview only: nothing was pushed and no repository setting was changed.');
+    return 0;
+  }
 
   // which template: the flag, else the one recorded, else ask once at a terminal (without one: the bundled default, not recorded)
   let choice;

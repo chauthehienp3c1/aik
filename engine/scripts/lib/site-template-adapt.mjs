@@ -6,6 +6,20 @@ import path from 'node:path';
 export const CONFIG_FILES = ['docusaurus.config.js', 'docusaurus.config.cjs', 'docusaurus.config.mjs', 'docusaurus.config.ts'];
 export const SIDEBAR_FILES = ['sidebars.js', 'sidebars.cjs', 'sidebars.mjs', 'sidebars.ts'];
 
+/** Top-level keys Docusaurus 3.x validates (see @docusaurus/core server/configValidation.js). */
+export const DOCUSAURUS_TOP_LEVEL_KEYS = [
+  'title', 'url', 'baseUrl', 'favicon', 'trailingSlash', 'i18n', 'future', 'noIndex',
+  'onBrokenLinks', 'onBrokenAnchors', 'onBrokenMarkdownLinks', 'onDuplicateRoutes',
+  'tagline', 'organizationName', 'projectName', 'deploymentBranch', 'githubHost', 'githubPort',
+  'themeConfig', 'plugins', 'themes', 'presets', 'customFields', 'staticDirectories',
+  'headTags', 'scripts', 'stylesheets', 'clientModules', 'ssrTemplate', 'titleDelimiter',
+  'baseUrlIssueBanner', 'webpack', 'markdown',
+];
+
+export const DOCUSAURUS_MARKDOWN_KEYS = [
+  'format', 'parseFrontMatter', 'mermaid', 'preprocessor', 'mdx1Compat', 'remarkRehypeOptions', 'anchors',
+];
+
 const findFirst = (dir, names) => {
   const name = names.find((n) => fs.existsSync(path.join(dir, n)));
   return name ? { name, text: fs.readFileSync(path.join(dir, name), 'utf8'), path: path.join(dir, name) } : null;
@@ -55,6 +69,36 @@ export function analyseTemplate(dir) {
   };
 }
 
+/** Keep only Docusaurus-allowed top-level keys; anything else is merged into customFields. */
+export function sanitizeDocusaurusConfig(user) {
+  const raw = user && typeof user === 'object' ? user : {};
+  const allowed = new Set(DOCUSAURUS_TOP_LEVEL_KEYS);
+  const mdKeys = new Set(DOCUSAURUS_MARKDOWN_KEYS);
+  const picked = {};
+  const customFields = { ...(raw.customFields ?? {}) };
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === 'customFields') continue;
+    if (allowed.has(key)) picked[key] = value;
+    else customFields[key] = value;
+  }
+  const markdownIn = picked.markdown && typeof picked.markdown === 'object' ? picked.markdown : {};
+  let onBrokenMarkdownLinks = picked.onBrokenMarkdownLinks;
+  if (markdownIn.hooks?.onBrokenMarkdownLinks && onBrokenMarkdownLinks == null) {
+    onBrokenMarkdownLinks = markdownIn.hooks.onBrokenMarkdownLinks;
+  }
+  const markdown = {};
+  for (const key of mdKeys) {
+    if (markdownIn[key] !== undefined) markdown[key] = markdownIn[key];
+  }
+  markdown.format = 'md';
+  return {
+    picked,
+    customFields,
+    markdown,
+    onBrokenMarkdownLinks: onBrokenMarkdownLinks ?? 'warn',
+  };
+}
+
 function patchPresetsSource(docsPath, useRequire) {
   const sidebarPath = useRequire
     ? "require.resolve('./.aik/aik-sidebars.cjs')"
@@ -74,24 +118,55 @@ function patchPresetsSource(docsPath, useRequire) {
 }
 
 function mergeReturn() {
-  return `  return {
-    ...user,
-    title: site.title ?? user.title,
-    tagline: site.tagline ?? user.tagline,
-    url: user.url ?? site.url,
-    baseUrl: user.baseUrl ?? site.baseUrl,
-    organizationName: site.organizationName ?? user.organizationName,
-    projectName: site.projectName ?? user.projectName,
-    markdown: {
-      ...(user.markdown ?? {}),
-      format: 'md',
-      mermaid: user.markdown?.mermaid ?? true,
-      hooks: { onBrokenMarkdownLinks: 'warn', ...(user.markdown?.hooks ?? {}) },
-    },
+  const topKeys = JSON.stringify(DOCUSAURUS_TOP_LEVEL_KEYS);
+  const mdKeys = JSON.stringify(DOCUSAURUS_MARKDOWN_KEYS);
+  return `  const allowed = new Set(${topKeys});
+  const mdAllowed = new Set(${mdKeys});
+  const raw = typeof user === 'object' && user ? user : {};
+  const picked = {};
+  const customFields = { ...(raw.customFields ?? {}) };
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === 'customFields') continue;
+    if (allowed.has(key)) picked[key] = value;
+    else customFields[key] = value;
+  }
+  const markdownIn = picked.markdown && typeof picked.markdown === 'object' ? picked.markdown : {};
+  let onBrokenMarkdownLinks = picked.onBrokenMarkdownLinks;
+  if (markdownIn.hooks?.onBrokenMarkdownLinks && onBrokenMarkdownLinks == null) {
+    onBrokenMarkdownLinks = markdownIn.hooks.onBrokenMarkdownLinks;
+  }
+  const markdown = {};
+  for (const key of mdAllowed) {
+    if (markdownIn[key] !== undefined) markdown[key] = markdownIn[key];
+  }
+  markdown.format = 'md';
+  return {
+    ...picked,
+    title: site.title ?? picked.title,
+    tagline: site.tagline ?? picked.tagline,
+    url: picked.url ?? site.url,
+    baseUrl: picked.baseUrl ?? site.baseUrl,
+    organizationName: site.organizationName ?? picked.organizationName,
+    projectName: site.projectName ?? picked.projectName,
+    onBrokenMarkdownLinks: onBrokenMarkdownLinks ?? 'warn',
+    markdown,
     presets,
     themeConfig: {
-      ...(user.themeConfig ?? {}),
-      footer: { style: 'light', ...(user.themeConfig?.footer ?? {}), copyright: site.footer },
+      ...(picked.themeConfig ?? {}),
+      footer: {
+        style: picked.themeConfig?.footer?.style ?? 'light',
+        ...(picked.themeConfig?.footer ?? {}),
+        copyright: site.footer,
+      },
+    },
+    customFields: {
+      ...customFields,
+      aik: {
+        workspace: site.workspace,
+        team: site.team,
+        commit: site.commit,
+        generated: site.generated,
+      },
     },
   };`;
 }

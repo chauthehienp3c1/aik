@@ -20,6 +20,11 @@ Before you write, check whether another agent is working in this workspace: if a
 
 If it is not clear, ask in one question card: website (Recommended) / Markdown copy / Confluence.
 
+When they say they already have **their own publish skill or template** (not aik's Docusaurus flow), ask in **one `AskQuestion` card** before the template question:
+
+1. **Use aik's Docusaurus staging + their template** (Recommended) — `aik publish site --template …` as below.
+2. **Bring your own publisher** — they set `publish.site.command` (and optional `skill`) in `aik.config.yaml`; aik stages `docs/`, `sidebars.generated.json`, and `aik-site.json`, runs the command with `AIK_SITE_DOCS_DIR` / `AIK_SITE_SIDEBAR` / `AIK_SITE_OUT`, and never runs `npm run build` in a Docusaurus template unless their command does. If they picked a named `skill`, follow that skill after staging.
+
 ## 2. The site template, first time only
 
 Read `publish:` in `aik.config.yaml`. If the `site` entry already has a `template`, use it and say which. If not, ask once in **one Cursor question card** (the `AskQuestion` tool; a numbered list in chat if the card is unavailable):
