@@ -17,6 +17,9 @@ import {
   recordTemplate, siteDir, assembleSite, buildSite, buildWarnings, defaultRun,
 } from './lib/site.mjs';
 import { VISIBILITY_WARNING, needsTerminal, planDeploy, confirmationWord, pushSite, afterPush } from './lib/site-deploy.mjs';
+import {
+  resolveTemplateEnv, templateEnvJsonPayload, EXIT_SITE_TEMPLATE_ENV,
+} from './lib/site-template-env.mjs';
 import { ensureLocallyIgnored, lockWorkspace } from './lib/workspace-lock.mjs';
 import { STATE_FILE, loadState, checkBaseUrl, planPages, diffPlan, applyPlan } from './lib/confluence.mjs';
 import { cliUsage } from './lib/cli-hint.mjs';
@@ -38,6 +41,7 @@ Options
   --apply            confluence: really create/update pages (without it nothing is sent)
   --overwrite        confluence: replace a page someone edited in Confluence
   --no-stamp         do not add the aik attribution stamp to published pages
+  --json             site: with exit ${EXIT_SITE_TEMPLATE_ENV}, print unresolved template env vars as JSON
   --workspace <dir>  workspace root (default: the current folder)
 
 Settings live in the "publish:" list of aik.config.yaml (include, exclude, template, out, and for
@@ -135,7 +139,30 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   if (relWork) ensureLocallyIgnored(ws, `${relWork}/`, 'aik site build folder (added by aik)');
   assembleSite(workdir, materialised.dir, { docs, sidebar, settings });
   finalizePublication(workdir, { target: 'site', version: aikVersion, signing: attr.signing, key: attr.key, warn: out });
-  const built = buildSite(workdir, { run, log: out });
+  const envPlan = resolveTemplateEnv({
+    workdir,
+    ws,
+    config,
+    entry,
+    settings,
+    templateDir: materialised.dir,
+    choice: materialised.choice,
+    run,
+  });
+  for (const line of envPlan.lines) out(line);
+  if (!envPlan.ok) {
+    out('Not building: the site template needs environment variables aik could not set confidently.');
+    out('Nothing was published: no build ran and nothing was pushed.');
+    if (args.values.json) out(JSON.stringify(templateEnvJsonPayload(envPlan)));
+    return EXIT_SITE_TEMPLATE_ENV;
+  }
+  let built;
+  try {
+    built = buildSite(workdir, { run, log: out, buildEnv: envPlan.env });
+  } catch (e) {
+    out('The site was not published: the build failed.');
+    throw e;
+  }
   out(`Built ${docs.length} page(s) into ${workdir}/build with Docusaurus${materialised.choice === 'default' ? ' (the bundled default template)' : ''}. Each page keeps its review banner, evidence line and footnotes.`);
   printLeft(left);
   printLinks(unresolved);
@@ -169,7 +196,7 @@ export async function runPublish(argv, { out = (s) => console.log(s), fetchImpl,
     strict: true,
     options: {
       workspace: { type: 'string' }, out: { type: 'string' }, template: { type: 'string' }, serve: { type: 'boolean' }, deploy: { type: 'boolean' },
-      apply: { type: 'boolean' }, overwrite: { type: 'boolean' }, help: { type: 'boolean' }, 'no-stamp': { type: 'boolean' },
+      apply: { type: 'boolean' }, overwrite: { type: 'boolean' }, help: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, json: { type: 'boolean' },
     },
   });
   if (args.values.help || args.positionals.length === 0) { out(USAGE); return 0; }

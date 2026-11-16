@@ -38,6 +38,25 @@ node scripts/publish.mjs site
 
 It needs Node.js 20+ and npm on this machine; if either is missing the output says so, and you tell the person to install Node.js (https://nodejs.org) and run it again. The first build installs the site's dependencies (about a minute); later builds skip that. It checks `lint-kb` first and refuses with the problems if the knowledge base does not lint clean: report them, do not try to publish around them.
 
+### When exit code is 12 (template environment variables)
+
+Custom templates sometimes read `process.env` in `docusaurus.config.*`. If aik cannot set every name confidently, **`node scripts/publish.mjs site` exits 12** and nothing is built. Run with `--json` on the same command to get a machine-readable list (`unresolved`: `name`, `suggested`, `source`, `confidence`).
+
+1. Ask in **one `AskQuestion` card**: for each unresolved name, option **Use suggested value — `<value>` (Recommended)** when `suggested` is non-empty, plus **Other** for a different value. Combine every name into one card when possible (multi-pick or one question listing all names).
+2. Merge answers into `aik.config.yaml` under the `site` publish entry:
+
+   ```yaml
+   publish:
+     - target: site
+       env:
+         GITHUB_ORGANISATION: acme
+   ```
+
+   (Keep existing `template`, `include`, and other keys on that entry.)
+3. Run `node scripts/publish.mjs site` again.
+
+Say plainly when the build fails or env is missing: **the site was not published.**
+
 ## 4. Relay the preview
 
 Read the output to the person: how many pages were built, what was left out on purpose (`kb/open-questions.md` and `kb/doc-vs-code.md` by default, and pages not filled in yet), how many links point at pages that are not published (they show as plain text), and any Docusaurus warning. Then give them exactly how to look at it: the folder printed after "To look at it" (by default `.aik/site`) and the command

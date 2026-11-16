@@ -9,8 +9,9 @@ The engine itself is Node-standard-library only and never runs npm, except in th
 1. Checks `lint-kb` is clean (secrets included) and picks the pages (`include` / `exclude` as for the other targets; placeholders and, by default, `kb/open-questions.md` and `kb/doc-vs-code.md` stay out).
 2. Chooses the template (below), fetches it, and checks that it can build (package.json, a build script, `@docusaurus/core`, a Docusaurus config with docs enabled).
 3. Assembles a working folder (`.aik/site/`, git-ignored; `--out` for another, even outside the workspace): a **staging copy** of the template (the template folder and git are never modified) with what aik writes into it; when the template is not already wired for aik, aik wraps the config in that copy only.
-4. `npm install` (only when the template's `package.json` changed or `node_modules` is missing), then `npm run build`.
-5. Prints the page count, anything left out, links to unpublished pages (shown as plain text), Docusaurus's own warnings, and how to look at it.
+4. Scans the staged config for `process.env.*` references, resolves each from the shell environment, `publish.site.env` in `aik.config.yaml`, or inference (for example `GITHUB_ORGANISATION` / `GITHUB_REPO` from `origin` or `gh`), prints one line per variable (`name=value (source)`), and passes them only to `npm run build` (never written into the template). If anything is still missing or only a low-confidence guess exists, it stops before npm with exit **12** and, with `--json`, prints the list for an agent to ask once; answers belong under `env:` on the `site` publish entry.
+5. `npm install` (only when the template's `package.json` changed or `node_modules` is missing), then `npm run build`.
+6. Prints the page count, anything left out, links to unpublished pages (shown as plain text), Docusaurus's own warnings, and how to look at it. A failed build is reported as **not published**.
 
 **Looking at it.** The build is for `http://localhost:3000` (site root), so it is shown with Docusaurus's own `serve`, not by opening a file: `cd .aik/site && npm run serve`, or `aik publish site --serve` (stays in the foreground until Ctrl-C). The plain command returns as soon as the build is done, so an agent can run it and relay where to look.
 
