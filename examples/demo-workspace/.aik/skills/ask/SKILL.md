@@ -26,7 +26,17 @@ second to check it.
 3. If a page is a placeholder (`status: placeholder`), it holds no knowledge. Treat the question as unanswered by the knowledge base.
 4. Read each page's review banner under its title and repeat it: a page that no human has reviewed is an agent draft, and one whose second-agent check is missing or out of date has not had its citations judged. Say which, in a few words, when you rely on it.
 
-## 2. Consult the sources if the kb does not settle it
+## 2. Search the corpus when the index is not enough
+
+When `kb/` does not settle the question, run a keyword search over the same material the workspace ingests:
+
+```bash
+aik search "<the question, a few keywords>" --limit 8 --json
+```
+
+Read the top chunks (open each cited path at the line range). If Node is below 22.5, the command falls back to a plain-text scan with the same JSON shape. Answer **only** from those chunks and any pages you already opened in step 1, with citations like `[source@commit] path:start-end` (use `?` for commit when the chunk has none).
+
+## 3. Consult the sources if search and kb do not settle it
 
 Go in trust order (code, tests, config and CI first; then git history and PRs; tickets; transcripts; human docs; AI-generated or undated docs last).
 
@@ -38,7 +48,7 @@ Go in trust order (code, tests, config and CI first; then git history and PRs; t
 - A meeting transcript that says something was decided: confirm it against code, a PR or a ticket before saying it happened.
 - If you can run something locally to check (a test, a build), that is stronger than reading; never touch shared environments or deploy.
 
-## 3. Answer, with citations
+## 4. Answer, with citations
 
 Give the answer first, in plain language, then the support: for each statement, a citation the person can open (file and lines at a commit, a page, a PR number, a transcript time) with a short verbatim quote for anything that is not code. Say whether each rests on
 code or git history (**verified**) or only on a document or transcript (**documented only**). Stay close to what the source says: do not strengthen it, widen it, or add a reason it does not give. A name, number or product term that appears only in a transcript is
@@ -50,7 +60,7 @@ If the sources do not say, write "the sources I have do not say this", not an an
 
 **General background** can help a newcomer (what a message queue is). Give it only when it helps, in a separate paragraph that begins **General background (not about this team):**, and never mix it into a sentence about how this team's system works. It does not go into `kb/` pages.
 
-## 4. Write what you learned back
+## 5. Write what you learned back
 
 Do this in the same turn, unless the question was trivial or personal (for example, "where is my local clone?"):
 

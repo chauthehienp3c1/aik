@@ -18,7 +18,6 @@ import { checkAdapterFlags, runAdapterStep } from '../src/adapters-step.mjs';
 const USAGE = `aik - catch up on a team's code, docs and meetings; every claim cites its source
 Verbs run on a team workspace (its knowledge-base folder): the one you are in, or one you name.
 "Cursor:" lines are typed in Cursor chat (from any folder), not in this terminal.
-
 SET UP
   init <name> [--team "Team"]  new workspace (else: git clone the team's, then add <dir>)
   status                       where you are, and the one next thing to do
@@ -47,7 +46,7 @@ WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywher
   <name> = a workspace name, that name without -aik, or its team: whole, any case, no prefix
 MORE
   sign|verify <dir>     provenance manifest for a publish output folder
-  work  index  banners  run <script>   the workspace's other tools     <verb> --help for details
+  search index banners work run  corpus search; index: kb list + FTS db; banners; scripts
   update  list  add  upgrade <dir>  --version   update: engine, commands, every workspace
 Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.`;
 

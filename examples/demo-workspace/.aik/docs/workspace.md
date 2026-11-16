@@ -24,7 +24,8 @@ After any edit to `kb/`:
 
 ```bash
 aik banners   # refreshes the review banner under each page title
-aik index   # regenerates kb/index.md from page frontmatter
+aik index      # regenerates kb/index.md and the keyword search index (.aik/index.db)
+aik search "…" # search sources and kb (uses the index when Node 22.5+)
 aik lint       # citations, frontmatter, links, diagrams, secrets, index freshness
 ```
 
@@ -77,7 +78,7 @@ AGENTS.md  templates/  scripts/  .aik/      ENGINE-MANAGED: replaced by `aik upd
 
 ## Commands
 
-Run `aik <verb>` from the workspace, from any folder inside it, or from anywhere else on the machine (see "From another folder" below). It runs the chosen workspace's own script, so what it does matches the engine version that workspace is on. On a machine without the `aik` command, run the script directly: `node scripts/<script>.mjs`. Most verbs share their script's name; the others are `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`). `aik run <script> [arguments]` runs any other script in `scripts/`.
+Run `aik <verb>` from the workspace, from any folder inside it, or from anywhere else on the machine (see "From another folder" below). It runs the chosen workspace's own script, so what it does matches the engine version that workspace is on. On a machine without the `aik` command, run the script directly: `node scripts/<script>.mjs`. Most verbs share their script's name; the others are `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `search` (`search`) and `banners` (`sync-status`). `aik run <script> [arguments]` runs any other script in `scripts/` (including `build-index` for kb-only regeneration).
 
 | Command | What it does |
 |---|---|
@@ -90,7 +91,8 @@ Run `aik <verb>` from the workspace, from any folder inside it, or from anywhere
 | `aik sync [--no-pull]` | Brings sources up to date (pulls clean clones by default), then lists pages out of date |
 | `aik stale [--format markdown\|json]` | Lists pages out of date relative to their sources |
 | `aik publish markdown\|site\|confluence` | One-way copies of the pages; `site` builds a Docusaurus site here to look at, `site --deploy` publishes it to GitHub Pages after you confirm |
-| `aik index [--check]` | Regenerates (or checks) `kb/index.md` |
+| `aik index [--check] [--full] [--status]` | Regenerates `kb/index.md` when needed; builds or updates `.aik/index.db` (keyword FTS over `sources/normalized/` and `kb/`; needs Node 22.5+ for the search index) |
+| `aik search "<query>" [--limit N] [--json]` | Search hits with path, source, commit and line range (`aik ingest` / `aik sync` refresh the index unless `--no-index`) |
 | `aik lint [--strict] [--require-checked] [--mermaid-cli]` | Lints the knowledge base, including citations |
 | `aik banners [--check]` | Refreshes the review-status banner under each page title |
 | `aik cite show\|find\|code ...` | Finds the exact lines, PR numbers and timestamps to cite |
@@ -106,7 +108,7 @@ Each verb takes `--help`, which the script answers. There are no dependencies to
 
 ## One writer at a time
 
-Two agents (or an agent and you) writing to one workspace at once overwrite each other's reliability marks and findings. So every script that writes (`ingest` including `mark`, `findings new|index`, `build-index`, `sync-status`, `sync-sources`, `explore role|mode|add|move|mark|reset`, `work new|approve`, `own place|record|sign|index`, `adapters set|remove`, `review`, `verify-stamp`, `left-out`, and `aik update`/`aik upgrade`) takes `.aik/write.lock` first (the ones that ask you to confirm, `work approve`, `own sign`, `adapters set`, `findings decide` and `review`, take it only after you have confirmed, and check that what you were shown has not changed meanwhile) (git-ignored; it holds the pid, host, start time and command) and removes it when it ends, including on an error or Ctrl-C. A second writer is refused with `another aik command is writing to this workspace`, naming the holder and how long ago it started, and exits 1 without changing anything: tell whoever is working here, then run it again. A lock whose process is gone (same machine), or that is older than thirty minutes (no aik command writes that long, and a prompt waiting for you holds no lock), is taken over with a one-line notice. Reading never takes it: `status`, `lint`, `doctor`, `cite`, `findings list`, `check-stale`, `ingest scan`, `aik resolve` and every `--check` form work while someone else writes. `publish` writes only generated copies and is not locked. If you are sure nothing is running, delete `.aik/write.lock`.
+Two agents (or an agent and you) writing to one workspace at once overwrite each other's reliability marks and findings. So every script that writes (`ingest` including `mark`, `findings new|index`, `build-index`, `index`, `sync-status`, `sync-sources`, `explore role|mode|add|move|mark|reset`, `work new|approve`, `own place|record|sign|index`, `adapters set|remove`, `review`, `verify-stamp`, `left-out`, and `aik update`/`aik upgrade`) takes `.aik/write.lock` first (the ones that ask you to confirm, `work approve`, `own sign`, `adapters set`, `findings decide` and `review`, take it only after you have confirmed, and check that what you were shown has not changed meanwhile) (git-ignored; it holds the pid, host, start time and command) and removes it when it ends, including on an error or Ctrl-C. A second writer is refused with `another aik command is writing to this workspace`, naming the holder and how long ago it started, and exits 1 without changing anything: tell whoever is working here, then run it again. A lock whose process is gone (same machine), or that is older than thirty minutes (no aik command writes that long, and a prompt waiting for you holds no lock), is taken over with a one-line notice. Reading never takes it: `status`, `lint`, `doctor`, `cite`, `findings list`, `check-stale`, `ingest scan`, `aik search`, `aik index --status`, `aik resolve` and every `--check` form work while someone else writes. `publish` writes only generated copies and is not locked. If you are sure nothing is running, delete `.aik/write.lock`.
 
 ## From another folder
 

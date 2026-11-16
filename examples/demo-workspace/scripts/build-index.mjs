@@ -107,7 +107,7 @@ function main() {
   const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   if (args.values.check) {
     if (current !== next) {
-      console.error(`kb/index.md is out of date. Run: ${hint('build-index')}`);
+      console.error(`kb/index.md is out of date. Run: ${hint('index')}`);
       process.exit(1);
     }
     console.log('kb/index.md is up to date.');
