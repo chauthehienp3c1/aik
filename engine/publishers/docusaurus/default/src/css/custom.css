@@ -1,0 +1,12 @@
+/* The default look: Docusaurus's own, with a readable column and the review banner kept visible. */
+:root {
+  --ifm-container-width-xl: 1320px;
+}
+
+.markdown blockquote {
+  font-size: 0.95em;
+}
+
+.markdown sup a {
+  text-decoration: none;
+}

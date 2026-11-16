@@ -78,7 +78,7 @@ test('a router resolves the workspace, shows one question card with a remember c
 test('every command a router or the front door tells the agent to run exists, and every flag is one the command takes', () => {
   const help = fs.readFileSync(path.join(ROOT, 'bin', 'aik'), 'utf8');
   const texts = [...VERBS.map((v) => renderRouter(v)), readFile(path.join(ROOT, 'global', 'skills', 'aik', 'SKILL.md'))];
-  const known = new Set(['init', 'add', 'list', 'upgrade', 'update', 'doctor', 'status', 'resolve', 'use']);
+  const known = new Set(['init', 'add', 'list', 'upgrade', 'update', 'doctor', 'status', 'resolve', 'use', 'publish']);
   for (const text of texts) {
     for (const m of text.matchAll(/`aik ([a-z][a-z-]*)/g)) assert.ok(known.has(m[1]), `aik ${m[1]}`);
     for (const m of text.matchAll(/aik resolve[^\n`]*?(--[a-z]+)/g)) assert.ok(['--json', '--verb', '--ws', '--from'].includes(m[1]), m[1]);

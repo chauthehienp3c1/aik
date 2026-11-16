@@ -1,6 +1,6 @@
 # Publishers (outputs)
 
-Run with `node scripts/publish.mjs <markdown|pages|confluence>`. The steps for a person are in `.aik/docs/publishing.md`; this page is the contract the publishers keep.
+Run with `node scripts/publish.mjs <markdown|site|confluence>`. The steps for a person are in `.aik/docs/publishing.md`; this page is the contract the publishers keep.
 
 ## Contract
 
@@ -10,23 +10,18 @@ Run with `node scripts/publish.mjs <markdown|pages|confluence>`. The steps for a
 - It **refuses to run unless `lint-kb` is clean** (secrets check included) and scans what it is about to send again.
 - It skips pages with `status: placeholder`. By default `kb/open-questions.md` (names colleagues) and `kb/doc-vs-code.md` (undecided disagreements) are left out; a team opts in through `include` / `exclude`.
 - Every page keeps its review-status banner, evidence label and `verified_at`.
-- Output goes only into a folder inside the workspace that is not the workspace's own content. A folder is reused only if an earlier publish made it.
-- Credentials for a target come from the environment and are never written to a file or printed.
-- It builds and stops. It does not push, change repository settings or turn on a hosting feature.
+- Output goes only into a folder that is not the workspace's own content. A folder is reused only if an earlier publish made it.
+- Credentials for a target come from the environment (or the person's own git) and are never written to a file or printed.
+- It builds and stops. The one exception is `site --deploy`: only at a terminal, only after the repository's name is typed, and it never changes a repository setting or turns on a hosting feature.
 
 ## Targets
 
 | Target | What it makes | Doc |
 |---|---|---|
 | `markdown` | a plain Markdown copy in `_markdown/` | [markdown.md](markdown.md) |
-| `pages` | a static website in `_site/`, from a template | [pages.md](pages.md) |
+| `site` | a Docusaurus site, built in `.aik/site/` to look at; `--deploy` pushes it to `gh-pages` after a confirmation | [docusaurus.md](docusaurus.md) |
 | `confluence` | Confluence Cloud pages (plan first, `--apply` to send) | [confluence.md](confluence.md) |
-
-## How Markdown becomes HTML
-
-By a small renderer written for this (`scripts/lib/render.mjs`, no dependency). It understands only what a knowledge-base page uses and escapes everything it writes. Raw HTML in a page is shown as text, HTML comments are dropped, and only `http(s)`, `mailto`, anchors and relative paths survive as links.
 
 ## Files here
 
-- `pages/default/`: the default site template (`template.html`, `style.css`, `settings.yaml`).
-- `pages-workflow.yml`: an optional GitHub workflow that builds and deploys the site by hand-started run. Nothing uses it until a person copies it to `.github/workflows/`.
+- `docusaurus/default/`: the default site template, a normal Docusaurus project.

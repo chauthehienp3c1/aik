@@ -11,7 +11,7 @@ Everyday commands, how the checks work, what is where. The steps for the main ta
 | Check a page independently | **`/aik-verify`**. A separate agent checks every statement and diagram element against the text it cites. The other skills run it before proposing changes. |
 | Add sources | [sources.md](sources.md): `aik ingest folder`, or **`/aik-ingest`** for one source. |
 | Bring stale pages up to date | [refresh.md](refresh.md): `aik sync`, then **`/aik-refresh`**. |
-| Publish a copy | [publishing.md](publishing.md): `aik publish markdown\|pages\|confluence`. |
+| Publish a copy | [publishing.md](publishing.md): `aik publish markdown\|site\|confluence`. |
 | Shorten a long requirement, epic, feature or story | **`/aik-shape`**. It writes a one-screen version in which every line quotes the original, lists what it left out, and files a finding if the original contradicts the code. You read it and approve it. |
 | Start work on a story | **`/aik-brief`**. It generates the detail your role needs: what exists today (cited) and clearly labelled proposals. |
 | Check a change against its story | **`/aik-check`**. A verdict per acceptance criterion, each citing the change or saying "no evidence", plus files outside the brief's scope. |
@@ -89,7 +89,7 @@ Run `aik <verb>` from the workspace, from any folder inside it, or from anywhere
 | `aik ingest locate <id> <clone>` | Records where your clone of a code repo is |
 | `aik sync [--pull]` | Brings sources up to date, then lists pages out of date |
 | `aik stale [--format markdown\|json]` | Lists pages out of date relative to their sources |
-| `aik publish markdown\|pages\|confluence` | One-way copies of the pages |
+| `aik publish markdown\|site\|confluence` | One-way copies of the pages; `site` builds a Docusaurus site here to look at, `site --deploy` publishes it to GitHub Pages after you confirm |
 | `aik index [--check]` | Regenerates (or checks) `kb/index.md` |
 | `aik lint [--strict] [--require-checked] [--mermaid-cli]` | Lints the knowledge base, including citations |
 | `aik banners [--check]` | Refreshes the review-status banner under each page title |

@@ -50,20 +50,23 @@ function staleReason(h, now) {
   return null;
 }
 
-/** Ask git to ignore the lock in THIS clone when .gitignore does not (workspaces made before this release); nothing to do outside a repository. */
-function ensureIgnored(ws) {
+/**
+ * Ask git to ignore `rel` in THIS clone when .gitignore does not (workspaces made before the line existed); nothing to do outside a
+ * repository, or when it is ignored already. It edits .git/info/exclude, which is local to the clone and never committed.
+ */
+export function ensureLocallyIgnored(ws, rel, comment = 'aik (added by aik)') {
   const git = (args) => spawnSync('git', ['-c', 'core.fsmonitor=false', '-C', ws, ...args], { encoding: 'utf8' });
-  const probe = git(['check-ignore', '-q', '--', LOCK_FILE]);
+  const probe = git(['check-ignore', '-q', '--', rel]);
   if (probe.error || probe.status !== 1) return; // ignored already, or not a repository
   const exclude = git(['rev-parse', '--git-path', 'info/exclude']).stdout.trim();
   if (!exclude) return;
   const prefix = git(['rev-parse', '--show-prefix']).stdout.trim();
   const file = path.resolve(ws, exclude);
-  const line = `/${prefix}${LOCK_FILE}`;
+  const line = `/${prefix}${rel}`;
   const have = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   if (have.split('\n').includes(line)) return;
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${have.replace(/\n*$/, have ? '\n' : '')}# aik write lock (added by aik)\n${line}\n`);
+  fs.writeFileSync(file, `${have.replace(/\n*$/, have ? '\n' : '')}# ${comment}\n${line}\n`);
 }
 
 function installHandlers() {
@@ -107,7 +110,7 @@ export function lockWorkspace(ws, command, { notice = (m) => console.error(m), i
     let fd;
     try { fd = fs.openSync(file, 'wx'); } catch (e) { if (e.code === 'EEXIST') continue; throw e; }
     try { fs.writeSync(fd, `${JSON.stringify(info)}\n`); } finally { fs.closeSync(fd); }
-    if (ignore) { try { ensureIgnored(abs); } catch { /* the lock still works; git may list it as untracked */ } }
+    if (ignore) { try { ensureLocallyIgnored(abs, LOCK_FILE, 'aik write lock (added by aik)'); } catch { /* the lock still works; git may list it as untracked */ } }
     process.env.AIK_LOCK_HOLDER = String(process.pid);
     const entry = {
       count: 1,

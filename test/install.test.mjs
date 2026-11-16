@@ -441,7 +441,7 @@ test('the global /aik skill is valid, owned by a marker, and only uses commands 
   assert.match(text, /aik-global-skill/);
   assert.ok(!/\bsudo\b/.test(text));
   const cmds = new Set([...text.matchAll(/`aik ([a-z][a-z-]*)/g)].map((m) => m[1]));
-  const known = new Set(['init', 'add', 'list', 'upgrade', 'update', 'doctor', 'status', 'resolve', 'use']);
+  const known = new Set(['init', 'add', 'list', 'upgrade', 'update', 'doctor', 'status', 'resolve', 'use', 'publish']);
   for (const c of cmds) assert.ok(known.has(c), `the skill mentions \`aik ${c}\`, which is not a command`);
   // it must not shadow or duplicate a workspace skill
   assert.ok(!fs.existsSync(path.join(ROOT, 'engine/skills/aik')));

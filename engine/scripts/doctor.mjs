@@ -120,6 +120,12 @@ export function runDoctor(ws, engine, { skipTools = false, requireSources = fals
   if (hasCommand('mmdc', ['--version'])) ok('mmdc (Mermaid CLI) is installed: lint-kb --mermaid-cli can fully parse diagrams');
   else checks.push({ level: 'info', msg: 'mmdc (Mermaid CLI) not installed: optional; lint-kb checks diagrams structurally only' });
 
+  // the Docusaurus site is built with the person's own Node and npm: only a warning, and only when the site is in use
+  if ((config?.publish ?? []).some((e) => e.target === 'site')) {
+    if (major >= 20) ok(`node ${process.versions.node} can build the Docusaurus site`); else warn(`node ${process.versions.node} is too old to build the Docusaurus site (aik publish site); it needs Node 20 or newer`);
+    if (hasCommand('npm', ['--version'])) ok('npm is installed (for aik publish site)'); else warn('npm not found: aik publish site builds the Docusaurus site with it. Install Node.js 20 or newer (https://nodejs.org).');
+  }
+
   for (const t of ['confluence', 'onedrive', 'rally']) if (used.has(t)) fail(`source type "${t}" is registered but its adapter is not implemented in this engine version (see .aik/adapters/${t}.md)`);
   return { checks, failed: checks.some((c) => c.level === 'fail') };
 }

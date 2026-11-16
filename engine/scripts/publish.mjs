@@ -1,41 +1,46 @@
 #!/usr/bin/env node
-// Publish the knowledge base as a one-way copy: a Markdown bundle, a static site (for GitHub
-// Pages or any web host), or Confluence pages. Git stays the single source of truth; nothing
-// published is ever read back.
+// Publish the knowledge base as a one-way copy: a Markdown bundle, a Docusaurus site (built locally to review, deployed to GitHub
+// Pages only after a person confirms), or Confluence pages. Git stays the single source of truth; nothing published is ever read back.
 //
-// It refuses to run unless the knowledge base lints clean (secrets check included), builds
-// into a folder inside the workspace and stops. It does not push anything, switch on GitHub
-// Pages or change a repository setting.
+// It refuses to run unless the knowledge base lints clean (secrets check included). `markdown` and `confluence` never push anything
+// but their own output. `site` builds into a git-ignored folder and stops; `site --deploy` pushes the gh-pages branch, only at a terminal,
+// only after the repository's name is typed, and never changes a repository setting.
+import readline from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { loadConfig, resolveWorkspace } from './lib/workspace.mjs';
 import { isMain } from './lib/fs-safe.mjs';
 import {
-  DEFAULT_INCLUDE, DEFAULT_EXCLUDE, gatherPages, lintGate, scanForSecrets, currentCommit,
-  buildMarkdownBundle, buildSite, loadTemplate, startTemplate,
+  DEFAULT_INCLUDE, DEFAULT_EXCLUDE, gatherPages, lintGate, scanForSecrets, currentCommit, buildMarkdownBundle,
 } from './lib/publish.mjs';
+import {
+  DEFAULT_SITE_DIR, convertPages, buildSidebar, siteSettings, parseChoice, choiceLabel, materialiseTemplate, assertTemplate,
+  recordTemplate, siteDir, assembleSite, buildSite, buildWarnings, defaultRun,
+} from './lib/site.mjs';
+import { VISIBILITY_WARNING, needsTerminal, planDeploy, confirmationWord, pushSite, afterPush } from './lib/site-deploy.mjs';
+import { ensureLocallyIgnored, lockWorkspace } from './lib/workspace-lock.mjs';
 import { STATE_FILE, loadState, checkBaseUrl, planPages, diffPlan, applyPlan } from './lib/confluence.mjs';
 import { cliUsage } from './lib/cli-hint.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/publish.mjs <target> [options]
 
 Targets
-  markdown      a plain Markdown copy of the pages           -> _markdown/
-  pages         a static website (default or your template)  -> _site/
+  markdown      a plain Markdown copy of the pages                 -> _markdown/
+  site          a Docusaurus website, built here to look at         -> ${DEFAULT_SITE_DIR}/build
   confluence    Confluence Cloud pages (shows a plan; sends only with --apply)
-  template <name>   start your own site template in publish/<name>/ (a copy of the default)
 
 Options
-  --out <dir>        output folder inside the workspace (markdown, pages)
-  --template <name>  site template: "default" or a folder under publish/ (pages)
+  --out <dir>        output folder (markdown: inside the workspace; site: anywhere not holding other files)
+  --template <what>  site template: "default", a GitHub repository (owner/name) or a folder; recorded in aik.config.yaml
+  --serve            site: after building, serve it at http://localhost:3000 until you press Ctrl-C
+  --deploy           site: push the build to the gh-pages branch of this workspace's remote (terminal only; you type the repository name)
   --apply            confluence: really create/update pages (without it nothing is sent)
   --overwrite        confluence: replace a page someone edited in Confluence
   --workspace <dir>  workspace root (default: the current folder)
 
 Settings live in the "publish:" list of aik.config.yaml (include, exclude, template, out, and for
 Confluence base_url, space, parent, title_prefix). With none, the cautious defaults below apply.
-By default ${DEFAULT_EXCLUDE.join(' and ')} are left out.`);
-
-const PUBLIC_NOTE = 'NOTE: on most GitHub plans a GitHub Pages site is public even when the repository is private. Check who can see it before you turn Pages on.';
+By default ${DEFAULT_EXCLUDE.join(' and ')} are left out.
+The site needs Node.js 20+ and npm on this machine; npm runs the template's code during the build.`);
 
 function printLeft(left) {
   const excluded = left.filter((l) => l.why === 'excluded').map((l) => l.rel);
@@ -52,30 +57,121 @@ function printLinks(unresolved) {
   console.log(`${unresolved.length} link(s) point at pages that are not published (${targets.slice(0, 4).join(', ')}${targets.length > 4 ? ', ...' : ''}); they show as plain text.`);
 }
 
-export async function runPublish(argv, { out = (s) => console.log(s), fetchImpl } = {}) {
+const tty = () => Boolean(process.stdin.isTTY && process.stdout.isTTY);
+const askInTerminal = async (question) => {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try { return await rl.question(question); } finally { rl.close(); }
+};
+
+const PROMPT_TEMPLATE = `No site template is chosen for this workspace yet. aik can build the site with its bundled default, with a template from a GitHub repository (owner/name), or with a folder of your own.
+A template is code: npm runs it while the site builds, so only use one you trust.
+Template (Enter = the bundled default): `;
+
+/**
+ * `site`: build the Docusaurus site locally and stop; with --deploy, push it to gh-pages after the repository's name is typed.
+ * `run` runs git and npm, `ask` asks a question, `isTty` says whether a person is at a terminal: tests replace all three.
+ */
+export async function publishSite(ws, config, entry, args, { out, run = defaultRun, ask = askInTerminal, isTty = tty }) {
+  const deploy = Boolean(args.values.deploy);
+  const terminal = isTty();
+  if (deploy && !terminal) throw needsTerminal();
+  const include = entry.include ?? DEFAULT_INCLUDE;
+  const exclude = entry.exclude ?? DEFAULT_EXCLUDE;
+
+  out('Checking the knowledge base first (lint-kb, including the secrets check)...');
+  const gate = lintGate(ws);
+  if (!gate.ok) {
+    out(gate.output.split('\n').slice(-40).join('\n'));
+    throw new Error('Not publishing: the knowledge base does not lint clean. Fix the problems above, then run this again.');
+  }
+  const { pages, left } = gatherPages(ws, { include, exclude });
+  if (pages.length === 0) throw new Error('Nothing to publish: no pages matched the include/exclude settings (placeholders are never published).');
+  const secrets = scanForSecrets(pages);
+  if (secrets.length) throw new Error(`Not publishing: secret-shaped text in ${secrets.join('; ')}`);
+  const commit = currentCommit(ws);
+
+  // which template: the flag, else the one recorded, else ask once at a terminal (without one: the bundled default, not recorded)
+  let choice;
+  let record = false;
+  if (args.values.template !== undefined) { choice = parseChoice(args.values.template, ws); record = true; }
+  else if (entry.template !== undefined) choice = entry.template;
+  else if (terminal) { choice = parseChoice(await ask(PROMPT_TEMPLATE), ws); record = true; }
+  else { choice = 'default'; out('note: no site template is chosen for this workspace, so the bundled default is used. Choose one with --template (default, owner/name, or a folder); it is then recorded in aik.config.yaml.'); }
+  const materialised = materialiseTemplate(ws, choice, { run, tty: terminal });
+  assertTemplate(materialised.dir, choice === 'default' ? 'the bundled default template' : choiceLabel(materialised.choice));
+  if (materialised.choice !== 'default') out(`Template: ${choiceLabel(materialised.choice)}. A template is code: npm runs it while the site builds, so only use one you trust.`);
+  if (record) {
+    const release = lockWorkspace(ws, 'publish site');
+    try { recordTemplate(ws, materialised.choice); } finally { release(); }
+    out(`Recorded the template (${choiceLabel(materialised.choice)}) in aik.config.yaml.`);
+  }
+
+  const { docs, pages: all, unresolved } = convertPages(pages, { workspace: config.workspace, team: config.team, commit });
+  const sidebar = buildSidebar(all, { roleOrder: config.roles ?? [] });
+  const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
+  const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
+  const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl };
+
+  let plan = null;
+  let settings = siteSettings({ ...common, mode: 'local' });
+  if (deploy) {
+    plan = planDeploy(ws, { run, tty: terminal });
+    settings = siteSettings({ ...common, mode: 'deploy' });
+    for (const l of VISIBILITY_WARNING) out(l);
+    out(`This will push the built site to the gh-pages branch of ${plan.repo}${plan.existing ? ' (replacing an earlier aik publish there)' : ' (a new branch)'}. No repository setting is changed.`);
+    const answer = (await ask(`Type the repository name (${confirmationWord(plan)}) to publish, or anything else to stop: `)).trim();
+    if (answer.toLowerCase() !== confirmationWord(plan).toLowerCase()) { out('Not confirmed: nothing was built for deployment and nothing was pushed.'); return 1; }
+  }
+
+  const workdir = siteDir(ws, args.values.out ?? entry.out);
+  const relWork = workdir.startsWith(`${ws}/`) ? workdir.slice(ws.length + 1) : null;
+  if (relWork) ensureLocallyIgnored(ws, `${relWork}/`, 'aik site build folder (added by aik)');
+  assembleSite(workdir, materialised.dir, { docs, sidebar, settings });
+  const built = buildSite(workdir, { run, log: out });
+  out(`Built ${docs.length} page(s) into ${workdir}/build with Docusaurus${materialised.choice === 'default' ? ' (the bundled default template)' : ''}. Each page keeps its review banner, evidence line and footnotes.`);
+  printLeft(left);
+  printLinks(unresolved);
+  for (const w of buildWarnings(built.output)) out(`Docusaurus: ${w}`);
+
+  if (deploy) {
+    const pushed = pushSite(`${workdir}/build`, plan, { run, tty: terminal, message: `Publish the knowledge base (aik, commit ${commit})`, identity: gitIdentity(ws, run) });
+    for (const l of afterPush(plan, `${settings.url}${settings.baseUrl}`)) out(l);
+    if (pushed.unchanged) out('The gh-pages branch already held exactly this site.');
+    return 0;
+  }
+  out(`To look at it: cd ${workdir} && npm run serve   (then open http://localhost:3000), or run: aik publish site --serve`);
+  out('This is a local preview only: nothing was pushed and no repository setting was changed. When you are happy with it, `aik publish site --deploy` asks you to confirm before it publishes anything.');
+  out(`NOTE: ${VISIBILITY_WARNING[1].trim().replace(/^- /, '')}`);
+  if (args.values.serve) {
+    out('Serving at http://localhost:3000 (press Ctrl-C to stop)...');
+    run('npm', ['run', 'serve', '--', '--port', '3000', '--no-open'], { cwd: workdir, stdio: 'inherit' });
+  }
+  return 0;
+}
+
+function gitIdentity(ws, run) {
+  const get = (k) => { const r = run('git', ['-C', ws, 'config', k]); return r.status === 0 ? r.stdout.trim() : ''; };
+  return { name: get('user.name'), email: get('user.email') };
+}
+
+export async function runPublish(argv, { out = (s) => console.log(s), fetchImpl, run, ask, isTty } = {}) {
   const args = parseArgs({
     args: argv,
     allowPositionals: true,
     strict: true,
     options: {
-      workspace: { type: 'string' }, out: { type: 'string' }, template: { type: 'string' },
+      workspace: { type: 'string' }, out: { type: 'string' }, template: { type: 'string' }, serve: { type: 'boolean' }, deploy: { type: 'boolean' },
       apply: { type: 'boolean' }, overwrite: { type: 'boolean' }, help: { type: 'boolean' },
     },
   });
   if (args.values.help || args.positionals.length === 0) { out(USAGE); return 0; }
-  const [target, extra] = args.positionals;
-  if (!['markdown', 'pages', 'confluence', 'template'].includes(target)) throw new Error(`Unknown target "${target}". Use markdown, pages, confluence or template.\n\n${USAGE}`);
+  const [target] = args.positionals;
+  if (!['markdown', 'site', 'confluence'].includes(target)) throw new Error(`Unknown target "${target}". Use markdown, site or confluence.\n\n${USAGE}`);
   const ws = resolveWorkspace(args.values.workspace);
-
-  if (target === 'template') {
-    if (!extra) throw new Error('Give the template a name: node scripts/publish.mjs template <name>');
-    const dir = startTemplate(ws, extra);
-    out(`Created ${dir.slice(ws.length + 1)}/ from the default template. Edit template.html, style.css and settings.yaml, then set "template: ${extra}" on the pages entry under publish: in aik.config.yaml. Commit the folder: it is yours and "aik update" never touches it.`);
-    return 0;
-  }
 
   const config = loadConfig(ws);
   const entry = (config.publish ?? []).find((e) => e.target === target) ?? { target };
+  if (target === 'site') return publishSite(ws, config, entry, args, { out, run, ask, isTty });
   const include = entry.include ?? DEFAULT_INCLUDE;
   const exclude = entry.exclude ?? DEFAULT_EXCLUDE;
 
@@ -96,18 +192,6 @@ export async function runPublish(argv, { out = (s) => console.log(s), fetchImpl 
     out(`Wrote ${pages.length} page(s) to ${r.out}/ (plus a README). Each page keeps its review banner.`);
     printLeft(left);
     out(`Nothing was pushed or sent anywhere. The folder is a generated copy: add ${r.out}/ to .gitignore unless you mean to commit it.`);
-    return 0;
-  }
-
-  if (target === 'pages') {
-    const name = args.values.template ?? entry.template ?? 'default';
-    const template = loadTemplate(ws, name);
-    const r = buildSite(ws, { pages, left, outRel: args.values.out ?? entry.out ?? '_site', template, team: config.team, commit });
-    out(`Built ${r.written} page(s) into ${r.out}/ with the ${name === 'default' ? 'default' : `"${name}"`} template. Each page keeps its review banner.`);
-    printLeft(left);
-    printLinks(r.unresolved);
-    out(PUBLIC_NOTE);
-    out(`Nothing was pushed, and no repository setting was changed. To put the site online see .aik/docs/publishing.md (an optional workflow is in .aik/publishers/pages-workflow.yml).`);
     return 0;
   }
 
