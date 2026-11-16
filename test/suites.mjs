@@ -14,6 +14,7 @@ export const GATE_FILES = [
   'test/mermaid.test.mjs',
   'test/pr-since-lock.test.mjs',
   'test/migration-0002.test.mjs',
+  'test/onboard-progress.test.mjs',
   'test/personal-data.test.mjs',
   'test/readme.test.mjs',
   'test/repo-ingest.test.mjs',

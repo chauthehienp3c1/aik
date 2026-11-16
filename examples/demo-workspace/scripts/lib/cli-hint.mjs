@@ -18,6 +18,7 @@ export const VERBS = {
   review: 'review',
   publish: 'publish',
   explore: 'explore',
+  onboard: 'onboard',
   adapters: 'adapters',
   own: 'own',
 };

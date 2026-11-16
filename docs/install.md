@@ -1,12 +1,12 @@
 # Installing aik
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.12.0/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.12.1/install.sh | bash
 ```
 
 Run it once per machine. It works on macOS, Linux and WSL. **Native Windows is not covered**: use WSL. It needs Node.js 18.17 or newer and git, and says plainly which is missing.
 
-The release is in the URL (`v0.12.0`), so what you run is exactly the file at that tag, and it installs that same release. To read it first: `curl -fsSL <url> | less`. To see what it would do without doing it: `curl -fsSL <url> | bash -s -- --dry-run`.
+The release is in the URL (`v0.12.1`), so what you run is exactly the file at that tag, and it installs that same release. To read it first: `curl -fsSL <url> | less`. To see what it would do without doing it: `curl -fsSL <url> | bash -s -- --dry-run`.
 
 ## What it does
 
@@ -14,7 +14,7 @@ It prints this before doing anything:
 
 ```text
 aik installer
-  release:   v0.12.0  (from https://github.com/chauthehienp3c1/aik.git)
+  release:   v0.12.1  (from https://github.com/chauthehienp3c1/aik.git)
 
 This will, and nothing else:
   1. put the engine in              ~/.aik/engine   (a git checkout; no sudo)
@@ -25,7 +25,7 @@ This will, and nothing else:
 /opt/homebrew/bin is already on your PATH, so no shell startup file is edited. Nothing uses sudo.
 ```
 
-Then it does those three things (the third installs `/aik` and the eleven `/aik-<verb>` commands), runs `aik --version` to check, and ends with either `aik is ready` or exactly one command to run in the current terminal.
+Then it does those three things (the third installs `/aik` and the twelve `/aik-<verb>` commands), runs `aik --version` to check, and ends with either `aik is ready` or exactly one command to run in the current terminal.
 
 ## Why `aik` works right after installing
 
@@ -69,7 +69,7 @@ aik update --to v0.4.1      # a named release (an older one only when you ask fo
 aik update --no-workspaces  # the engine and the Cursor commands only; the workspaces wait for the next run
 ```
 
-One run does three things, in this order. It moves `~/.aik/engine` to the latest release; it installs or refreshes `/aik` and the eleven `/aik-<verb>` commands **from the new engine** (the command starts the new `bin/aik` for this part, so one run is enough); and it brings every workspace in `aik list` up to that engine, with the logic and safety of `aik upgrade` ([upgrading.md](upgrading.md)). Each workspace gets one line: `upgraded from X to Y`, `already current`, or `skipped` with the reason. A recorded folder that is gone, is not a workspace, or fails is reported and does not stop the others; the exit status is 1 if any workspace was not brought level, otherwise 0. It never runs git in a workspace: the refreshed files are ordinary uncommitted changes there, to commit when convenient (a team may still review them as a pull request). It is safe to repeat: with the engine already current it still levels a lagging workspace and restores a missing command, and a second run changes nothing. It refuses if the installed engine has local changes, and it only manages the engine in `~/.aik/engine`; a clone you keep elsewhere you update with git, then `aik upgrade <folder>` in each workspace. A workspace you have just cloned is recorded first (`aik add <folder>`), then `aik update` reaches it (or `aik upgrade <folder>` for that one alone). The old command `self-update` no longer exists; the one-time step for a machine that still has 0.9.x is in [upgrading.md](upgrading.md).
+One run does three things, in this order. It moves `~/.aik/engine` to the latest release; it installs or refreshes `/aik` and the twelve `/aik-<verb>` commands **from the new engine** (the command starts the new `bin/aik` for this part, so one run is enough); and it brings every workspace in `aik list` up to that engine, with the logic and safety of `aik upgrade` ([upgrading.md](upgrading.md)). Each workspace gets one line: `upgraded from X to Y`, `already current`, or `skipped` with the reason. A recorded folder that is gone, is not a workspace, or fails is reported and does not stop the others; the exit status is 1 if any workspace was not brought level, otherwise 0. It never runs git in a workspace: the refreshed files are ordinary uncommitted changes there, to commit when convenient (a team may still review them as a pull request). It is safe to repeat: with the engine already current it still levels a lagging workspace and restores a missing command, and a second run changes nothing. It refuses if the installed engine has local changes, and it only manages the engine in `~/.aik/engine`; a clone you keep elsewhere you update with git, then `aik upgrade <folder>` in each workspace. A workspace you have just cloned is recorded first (`aik add <folder>`), then `aik update` reaches it (or `aik upgrade <folder>` for that one alone). The old command `self-update` no longer exists; the one-time step for a machine that still has 0.9.x is in [upgrading.md](upgrading.md).
 
 ## What lives where
 
@@ -82,9 +82,9 @@ One run does three things, in this order. It moves `~/.aik/engine` to the latest
 | `~/.aik/repos/<workspace>/<id>/` | the clones `aik ingest repo <git URL>` makes (a normal git clone: delete one and the next ingest of that URL makes it again) | `aik ingest repo` |
 | `~/.aik/defaults.json` | the default workspace saved for a folder by `aik use`: folder and workspace folder, nothing else | `aik use` |
 | `~/.cursor/skills/aik/SKILL.md` | the `/aik` skill: `/aik [@workspace] <verb>` dispatches to a command; with no verb it explains aik and finds or creates a workspace | the installer, `aik update` |
-| `~/.cursor/skills/aik-<verb>/SKILL.md` (11) | one thin router per verb, generated from one template: it finds the workspace (`aik resolve`) and follows that workspace's own `.aik/skills/<verb>/SKILL.md` | the installer, `aik update` |
+| `~/.cursor/skills/aik-<verb>/SKILL.md` (12) | one thin router per verb, generated from one template: it finds the workspace (`aik resolve`) and follows that workspace's own `.aik/skills/<verb>/SKILL.md` | the installer, `aik update` |
 
-The instructions of the eleven skills are **not** installed globally. Each workspace carries its own copy under `.aik/skills/`, pinned to that workspace's engine version, because they run that workspace's scripts; Cursor does not scan that folder, so the routers are the only skills with those names, and they work from any folder. A skill folder under `~/.cursor/skills` is ours only if it holds just a `SKILL.md` carrying the `aik-global-skill` marker; install and `update` write and remove only such folders. Remote and cloud agents do not receive machine-wide skills (see the README).
+The instructions of the twelve skills are **not** installed globally. Each workspace carries its own copy under `.aik/skills/`, pinned to that workspace's engine version, because they run that workspace's scripts; Cursor does not scan that folder, so the routers are the only skills with those names, and they work from any folder. A skill folder under `~/.cursor/skills` is ours only if it holds just a `SKILL.md` carrying the `aik-global-skill` marker; install and `update` write and remove only such folders. Remote and cloud agents do not receive machine-wide skills (see the README).
 
 ## Removing it
 

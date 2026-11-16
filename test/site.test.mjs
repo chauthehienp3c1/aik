@@ -511,12 +511,23 @@ test('aik doctor warns about Node and npm only when a site is configured', () =>
   assert.match(withNpm.stdout, /can build the Docusaurus site/);
 });
 
-test('/aik can run `aik publish site` for a person and relay the preview, but never --deploy', () => {
+test('/aik publish dispatches to the publish verb (one source of truth), and that skill builds and previews but never deploys', () => {
   const door = readFile(path.join(ROOT, 'global', 'skills', 'aik', 'SKILL.md'));
-  assert.match(door, /\*\*First word is `publish`\*\* \(`\/aik @pebble publish`\): not a skill but a command\. Find the workspace as in step 1, then run `aik publish site`/);
-  assert.match(door, /ask once in one question card: the bundled default \(Recommended\), a GitHub repository \(owner\/name\), or a folder; then run it again with `--template <choice>`/);
-  assert.match(door, /\*\*Never run `--deploy`:\*\* it puts the site on the internet and needs the person at their own terminal to type the repository name\./);
-  assert.match(door, /`aik publish site` \(never with `--deploy`\)/);
+  assert.match(door, /The verbs are `ask`, `brief`, `check`, `explore`, `ingest`, `onboard`, `own`, `publish`, `reconcile`, `refresh`, `shape` and `verify`\./);
+  assert.doesNotMatch(door, /First word is `publish`|Never run `--deploy`/, 'the front door no longer carries its own publish logic');
+  assert.doesNotMatch(door, /`aik publish site` \(never with `--deploy`\)/);
+  const skill = readFile(path.join(ROOT, 'engine', 'skills', 'aik-publish', 'SKILL.md'));
+  assert.match(skill, /\*\*Never run `--deploy`\.\*\* It puts the site on the internet, and it needs the person at their own terminal to type the repository name\./);
+  assert.match(skill, /ask once in \*\*one Cursor question card\*\*/);
+  assert.match(skill, /\*\*The bundled default template\*\* \(Recommended\)/);
+  assert.match(skill, /node scripts\/publish\.mjs site --template <default \| owner\/name \| folder>/);
+  assert.match(skill, /cd <that folder> && npm run serve/);
+  assert.match(skill, /<http:\/\/localhost:3000>/);
+  assert.match(skill, /`aik publish site --deploy`, run in this workspace, which asks them to confirm before it publishes anything/);
+  assert.match(skill, /Pages for a private repository needs GitHub Pro, Team or Enterprise at all; and that only Enterprise Cloud can make a Pages site private/);
+  assert.match(skill, /node scripts\/publish\.mjs markdown/);
+  assert.match(skill, /node scripts\/publish\.mjs confluence/);
+  assert.doesNotMatch(skill, /node scripts\/publish\.mjs site --deploy/, 'it never tells the agent to run the deploy');
   assert.match(aik(['help']).stdout, /publish markdown\|site\|confluence {3}one-way copies; site is built here, --deploy asks first/);
 });
 

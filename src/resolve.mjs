@@ -19,6 +19,7 @@ import { loadConfig } from '../engine/scripts/lib/workspace.mjs';
 import { readLock } from '../engine/scripts/lib/lock.mjs';
 import { locateSkill, legacyNestedSkills } from '../engine/scripts/lib/skill-layout.mjs';
 import { aikHome, describeWorkspaces } from './home.mjs';
+import { compareVersions } from './managed.mjs';
 import { skillVerbs } from './globalskills.mjs';
 
 /** Exit statuses of `aik resolve`. */
@@ -280,7 +281,7 @@ export function skillFor(workspace, verb) {
   const pinned = workspace.engine_version ? ` (it is on engine ${workspace.engine_version})` : '';
   if (found.layout === 'current') return { layout: 'current', file: found.file, message: null };
   if (found.layout === 'legacy') return { layout: 'legacy', file: found.file, message: `${workspace.name}${pinned} still keeps this skill in .cursor/skills/aik-${verb}/, the layout before 0.10.0. Following it for now; run ${upgrade}, to move it to .aik/skills/ (the nested copy can hide the global /aik-${verb} command in Cursor).` };
-  return { layout: 'missing', file: null, message: `${workspace.name}${pinned} has no ${verb} skill: its engine predates .aik/skills/. Run ${upgrade}, then try again. Nothing was done.` };
+  return { layout: 'missing', file: null, message: `${workspace.name}${pinned} has no ${verb} skill: its engine predates ${compareVersions(workspace.engine_version ?? '0.0.0', '0.10.0') < 0 ? '.aik/skills/' : `the ${verb} skill`}. Run ${upgrade}, then try again. Nothing was done.` };
 }
 
 /** What `aik resolve` reports, as one object. `exit` is the status the command ends with. */

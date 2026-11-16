@@ -24,6 +24,10 @@ everything below. The reasoning behind the main rules, so you can handle cases t
 
 ## Step 0: Read the workspace before doing anything
 
+**Resume first.** Run `node scripts/onboard.mjs status`. It reads this person's progress file (`.aik/onboard/progress.json`: per person, git-ignored, the roles and first task come from the `/aik-explore` record). If it says progress is recorded, do not start over: say in one line where they stopped (its `Next:` line, for example "after stage 2; next is stage 3, solution-designer, chunk 2"), then ask in **one question card** (a numbered list in chat if the card is unavailable): **continue from there** (Recommended) / **start a stage again** (they name it: `node scripts/onboard.mjs reset --stage N`) / **start over** (`node scripts/onboard.mjs reset`). Continue means: skip the intake and every stage already marked, and carry on at `Next:`. The status also re-checks reality: a `No longer true:` line names a page the progress says was written that is now missing, a placeholder again, or out of date; say so and redo only those pages (its `Next:` then starts with `redo`), then continue. With no progress file (a first session, or a teammate who cloned a workspace that already has content), go on with the three situations below.
+
+Record progress as you go, with `node scripts/onboard.mjs mark ...`: after the intake `mark intake --answered role,background,first-task,time,repos,outside-sources` (name only the questions that were asked); at each stage's stop point `mark stage <n> --pages <the kb/ or roles/ pages it wrote>`; after each Stage 3 chunk `mark chunk <role> <n> --pages <pages>`; when the person closes Stage 3 `mark stage 3`; at the end `mark finish` (see Finish). It records dates, numbers and page paths, never an answer. If another agent is working in this workspace it refuses, as described above.
+
 Before you write, check whether another agent is working in this workspace: if a script refuses with "another aik command is writing to this workspace", stop and tell the person, do not retry in a loop (two writers overwrite each other's marks and findings).
 
 1. Read `aik.config.yaml` (roles, declared sources), `sources/manifest.yaml` and `kb/index.md`.
@@ -49,7 +53,7 @@ Read what is already known first: `node scripts/explore.mjs status` (a recorded 
 5. **Other code repositories**. When the manifest already lists code repositories, name them and ask once whether that is **every** code repository the team has: offer "these are all for now" and "I will add more"; for "I will add more", take one pasted list (paths or URLs) for a **single** `node scripts/ingest.mjs repo <repo> <repo> ...` call (ids come from the names, a URL is cloned for you under the aik home; follow `aik-ingest`). When none is registered, ask for the list the same way: **every** code repository of the team, because you cannot verify anything without the code. If the manifest already lists a repository (a member cloning a workspace the team has), do not re-ingest it (that would replace the snapshot the existing pages cite): write the clone's path into `.aik/local.yaml` (`repo_paths: {<source id>: <path>}`, git-ignored; or `node scripts/ingest.mjs locate <id> <path>`) and run `node scripts/lint-kb.mjs` to see the code citations resolve.
 6. **Sources outside the code** (multi-select): Confluence, OneDrive or SharePoint, Jira or Rally, meeting recordings or transcripts, shared drives, "I will provide them later", "none". Skip the kinds the manifest already holds.
 
-Once you have the roles (and the first task, if they gave one), record them: `node scripts/explore.mjs role <role> [<role> ...] --first-task "<one line>"` (one role is the same command with one id). It is kept on this machine only (git-ignored, per person), and it is what lets `/aik-explore` start without asking the same question again. Record what the person said, not what you infer.
+Once the card is answered, record that the intake was asked (`node scripts/onboard.mjs mark intake --answered ...`). Once you have the roles (and the first task, if they gave one), record them: `node scripts/explore.mjs role <role> [<role> ...] --first-task "<one line>"` (one role is the same command with one id). It is kept on this machine only (git-ignored, per person), and it is what lets `/aik-explore` start without asking the same question again. Record what the person said, not what you infer.
 
 For each source, follow the `aik-ingest` skill (`.aik/skills/ingest/SKILL.md`) so it lands in `sources/normalized/`
 with a manifest entry. If a source cannot be reached (no access, no adapter yet), say so plainly and carry on; do not fill
@@ -71,7 +75,7 @@ Report which docs are worth reading, which are stale, which to ignore, and what 
 `node scripts/ingest.mjs mark <source-id> --reliability reliable|mixed|stale|unverified --note "<what you checked>"`, and
 file every contradiction you found as a finding (`node scripts/findings.mjs new ...`: what the doc says and what the code does, each side cited with a citation from `node scripts/cite.mjs`, never a line number typed from memory; `kb/doc-vs-code.md` is generated from these and never edited by hand). A person decides whether the doc is stale or the code is unfinished.
 
-**Stop.** Present the inventory and verdicts; ask whether to continue or adjust.
+**Stop.** Present the inventory and verdicts; ask whether to continue or adjust. Record it: `node scripts/onboard.mjs mark stage 1`.
 
 ## Stage 2: One-page orientation, readable in ten minutes
 
@@ -90,7 +94,7 @@ transcript time), not as a definition, until the code or a doc confirms it; a na
 For "what the team is working on now", use git history and PRs first (they show what is actually active), tickets second (intent),
 and transcripts last (discussion). Say which is which, citing each (the repo snapshot's commit list, a PR, a ticket export, a transcript turn). Do not summarise a direction or theme the sources do not state.
 
-**Stop.** Ask whether the orientation matches the person's expectations and where they want to go deeper. Offer `/aik-explore` in one line for a person who does not yet know what to ask: it plays a curious newcomer in their role, proposes the questions this system raises, and answers them from the sources. It is an offer, not a stage: the stages below still stand.
+**Stop.** Ask whether the orientation matches the person's expectations and where they want to go deeper. Offer `/aik-explore` in one line for a person who does not yet know what to ask: it plays a curious newcomer in their role, proposes the questions this system raises, and answers them from the sources. It is an offer, not a stage: the stages below still stand. Record it: `node scripts/onboard.mjs mark stage 2 --pages <the pages you wrote>`.
 
 ## Stage 3: Depth for the role
 
@@ -113,9 +117,11 @@ General rules for this stage:
 - Things only people know (why, what is about to change) go on `kb/open-questions.md` with a suggested person to ask. A decision page states the reason only if a source records it (attributed, quoted); otherwise it says no record was found.
 
 Work in this order and **stop after each chunk** the role guide defines (not after every page): the person's time budget from the
-intake decides how many chunks you do now.
+intake decides how many chunks you do now. After each chunk record it: `node scripts/onboard.mjs mark chunk <role> <n> --pages <the pages it wrote>` (the chunk number is the number in the role's guide, as `node scripts/explore.mjs candidates` lists them), so a later session resumes at the next chunk of the next role. With several roles, work through the main role's chunks first, then the next role's, and write a page two roles share once. When the person closes the stage (their time is used, or the chunks are done) record `node scripts/onboard.mjs mark stage 3`.
 
 ## Stage 4: The first task (only if one was named)
+
+When it is done record it: `node scripts/onboard.mjs mark stage 4`.
 
 Cover: the code and docs it touches; the pattern similar past changes followed (find one or two example PRs with
 `git log --follow` or `gh pr list --search`, and say what they changed); who to ask (from history and review comments); and what
@@ -157,4 +163,6 @@ A previous joiner or the team has been here. The pages are an asset and also a l
 - Add entries under `## Unreleased` in `CHANGELOG.md` for the pages you added or changed.
 - Offer to put the changes on a branch (`aik/onboard-<name>`) and commit them, for a current team member to review as a pull request. The reviewer confirms pages with `node scripts/review.mjs` (you never run it).
   Do not push or open the PR unless asked.
+- **Offer a site preview, once.** Run `node scripts/onboard.mjs status --json` and read `site.state` and `progress.site`. If `progress.site` is already set, or the site was already started (`site.state` is `published`, `previewed` or `configured`), say so in one line (for example "a site preview was already built in .aik/site/build") and do not ask; run `node scripts/onboard.mjs mark site already`. Otherwise (`site.state` is `never` and the question was not asked yet) ask in **one question card**: **build a site preview now** / **later**. For "now", follow the `aik-publish` skill (`.aik/skills/publish/SKILL.md`: the template question, `aik publish site`, then relay where to look at it) and run `mark site built`. For "later", `mark site later`: it is not asked again unless the person asks for it. **Never deploy from onboarding**: deploying is the person's own terminal step (`aik publish site --deploy`).
+- Run `node scripts/onboard.mjs mark finish`.
 - Tell the person what you could not verify, what you removed or turned into questions because the sources did not support it, and what is on the open-questions list. Say which pages are still unreviewed by a human: all of them, until a teammate runs the review.

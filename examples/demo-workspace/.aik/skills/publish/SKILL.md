@@ -1,0 +1,59 @@
+---
+name: aik-publish
+description: Publishes the team knowledge base as a Docusaurus website the person can look at on their own machine first (`aik publish site`), and can also write a plain Markdown copy or Confluence pages. Asks which site template to use the first time (the bundled default, a GitHub repository, or a folder), builds, and says where to look at the result. Never deploys, because putting the site on the internet is a step the person takes themselves at a terminal. Use when someone wants to publish, share, preview or put the knowledge base on a website, GitHub Pages or Confluence.
+disable-model-invocation: true
+---
+
+# Aik publish
+
+Publishing makes a **one-way copy** of the pages. The workspace in git stays the only place anyone edits; a copy is never read back. You build and preview; **you never deploy**.
+
+Work from the workspace root. `AGENTS.md` and `.aik/publishers/README.md` hold the rules the publishers keep.
+
+Before you write, check whether another agent is working in this workspace: if a script refuses with "another aik command is writing to this workspace", stop and tell the person, do not retry in a loop.
+
+## 1. What do they want?
+
+- A **website** (the default, and what "publish", "preview" or "GitHub Pages" mean): steps 2 to 5.
+- A **plain Markdown copy**: `node scripts/publish.mjs markdown`, then say where it is (`_markdown/`) and that it is a generated copy to leave out of git unless they mean to commit it.
+- **Confluence pages**: needs a space and a token the person sets in their own environment. Run `node scripts/publish.mjs confluence` (it only shows a plan and sends nothing), read them the plan, and tell them that sending is `aik publish confluence --apply`, run by them; the token is never written anywhere. Details: `.aik/docs/publishing.md`.
+
+If it is not clear, ask in one question card: website (Recommended) / Markdown copy / Confluence.
+
+## 2. The site template, first time only
+
+Read `publish:` in `aik.config.yaml`. If the `site` entry already has a `template`, use it and say which. If not, ask once in **one Cursor question card** (the `AskQuestion` tool; a numbered list in chat if the card is unavailable):
+
+1. **The bundled default template** (Recommended).
+2. **A template from a GitHub repository**: the person types `owner/name` in Other. It is cloned with their own git login and pinned to a commit.
+3. **A folder of their own**: the person types the path in Other.
+
+**A template is code that npm runs while the site builds.** For choices 2 and 3, say so plainly and only go on if the person trusts the source. Then record the choice by building with it: `node scripts/publish.mjs site --template <default | owner/name | folder>` (it records the choice in `aik.config.yaml` once the template passes the contract; a template that does not is refused with the list of what is missing, and nothing is recorded: report that list).
+
+## 3. Build
+
+```bash
+node scripts/publish.mjs site
+```
+
+It needs Node.js 20+ and npm on this machine; if either is missing the output says so, and you tell the person to install Node.js (https://nodejs.org) and run it again. The first build installs the site's dependencies (about a minute); later builds skip that. It checks `lint-kb` first and refuses with the problems if the knowledge base does not lint clean: report them, do not try to publish around them.
+
+## 4. Relay the preview
+
+Read the output to the person: how many pages were built, what was left out on purpose (`kb/open-questions.md` and `kb/doc-vs-code.md` by default, and pages not filled in yet), how many links point at pages that are not published (they show as plain text), and any Docusaurus warning. Then give them exactly how to look at it: the folder printed after "To look at it" (by default `.aik/site`) and the command
+
+```bash
+cd <that folder> && npm run serve
+```
+
+then open <http://localhost:3000>. (`aik publish site --serve` builds and serves in the foreground.) The preview is for localhost only: opening the HTML file directly does not render it.
+
+## 5. Deploying is theirs
+
+**Never run `--deploy`.** It puts the site on the internet, and it needs the person at their own terminal to type the repository name. Tell them, in your own words, once they have looked at the preview:
+
+- the command: `aik publish site --deploy`, run in this workspace, which asks them to confirm before it publishes anything;
+- that on most GitHub plans a Pages site is public even when the repository is private; that Pages for a private repository needs GitHub Pro, Team or Enterprise at all; and that only Enterprise Cloud can make a Pages site private;
+- that it pushes a `gh-pages` branch of the workspace's own remote, changes no repository setting, and afterwards tells them the one setting to switch on (Settings > Pages > Source: Deploy from a branch > `gh-pages`).
+
+Never edit the generated site or `.aik/site/` by hand, and never change `include` / `exclude` under `publish:` for the person: if they want a page that is left out included, show them the setting in `aik.config.yaml` and let them decide.
