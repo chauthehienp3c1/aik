@@ -50,6 +50,8 @@ test('a router resolves the workspace, shows one question card with a remember c
   assert.match(t, /aik resolve --json --verb ask/);
   for (const form of ['@pebble', '@pebble-aik', 'pebble:', '--ws pebble']) assert.ok(t.includes(form), form);
   assert.match(t, /Take that token out of the input/);
+  // a git or web address is part of the request, never a workspace token (`git@github.com:org/name.git` has an @ and a colon)
+  assert.match(t, /A token is only a word that starts with `@`, or a word that ends in a colon \(`pebble:`\)\. A git or web address \(`git@github\.com:org\/name\.git`, `https:\/\/github\.com\/org\/name`, `ssh:\/\/\.\.\.`\) is part of the request, never a workspace token/);
   // (b) one card, workspaces plus remember, then aik use
   assert.match(t, /ONE question card/);
   assert.match(t, /Remember it for this folder\?/);

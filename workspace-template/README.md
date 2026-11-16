@@ -67,10 +67,10 @@ No `aik` command? Every `aik <verb>` here is also `node scripts/<script>.mjs`. T
 > Everything you ingest is committed here: check your company's policy first.
 
 1. **Put exports in one folder**, for example `sources/exports/` (never committed).
-2. **Import the code:**
+2. **Import the code** (paths or git URLs):
 
    ```bash
-   aik ingest repo ~/code/my-repo --id my-repo
+   aik ingest repo ~/code/api ~/code/web
    ```
 
 3. **Import everything else:**

@@ -79,6 +79,7 @@ One run does three things, in this order. It moves `~/.aik/engine` to the latest
 | `~/.aik/workspaces.json` | name, team, folder and date of each workspace `aik init` or `aik add` recorded. Nothing else. | `aik init`, `aik add` |
 | `aik` in a PATH folder (above) | a symbolic link to `~/.aik/engine/bin/aik` | the installer |
 | one marked line in your shell startup file | only when no PATH folder was writable (above) | the installer, `aik update` |
+| `~/.aik/repos/<workspace>/<id>/` | the clones `aik ingest repo <git URL>` makes (a normal git clone: delete one and the next ingest of that URL makes it again) | `aik ingest repo` |
 | `~/.aik/defaults.json` | the default workspace saved for a folder by `aik use`: folder and workspace folder, nothing else | `aik use` |
 | `~/.cursor/skills/aik/SKILL.md` | the `/aik` skill: `/aik [@workspace] <verb>` dispatches to a command; with no verb it explains aik and finds or creates a workspace | the installer, `aik update` |
 | `~/.cursor/skills/aik-<verb>/SKILL.md` (11) | one thin router per verb, generated from one template: it finds the workspace (`aik resolve`) and follows that workspace's own `.aik/skills/<verb>/SKILL.md` | the installer, `aik update` |
@@ -90,7 +91,7 @@ The instructions of the eleven skills are **not** installed globally. Each works
 ```bash
 rm -rf ~/.aik/engine "$(command -v aik)"
 grep -l aik-global-skill ~/.cursor/skills/aik*/SKILL.md | xargs -n1 dirname | xargs rm -rf
-rm -f ~/.aik/workspaces.json ~/.aik/defaults.json && rmdir ~/.aik
+rm -rf ~/.aik/repos && rm -f ~/.aik/workspaces.json ~/.aik/defaults.json && rmdir ~/.aik
 ```
 
 The second line removes `/aik` and the `/aik-<verb>` folders that carry the aik marker, and no other folder (one of someone else's named `aik-something` stays).

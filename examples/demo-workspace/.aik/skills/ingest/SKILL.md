@@ -1,6 +1,6 @@
 ---
 name: aik-ingest
-description: Registers a new source (code repo, Markdown, PDF, meeting transcript, GitHub pull requests) in the team knowledge-base workspace, normalizes it through the matching adapter, updates the manifest, and judges how reliable the source is by spot-checking it. Use when someone wants to add a source, import a document or transcript, connect a repo, or has an export from Confluence, OneDrive, SharePoint or Rally.
+description: Registers new sources (one or several code repos given as paths or git URLs, Markdown, PDF, meeting transcript, GitHub pull requests) in the team knowledge-base workspace, normalizes it through the matching adapter, updates the manifest, and judges how reliable the source is by spot-checking it. Use when someone wants to add a source, import a document or transcript, connect a repo, or has an export from Confluence, OneDrive, SharePoint or Rally.
 disable-model-invocation: true
 ---
 
@@ -40,12 +40,22 @@ Manual is the default. Run `aik adapters` (or `node scripts/adapters.mjs`) befor
 
 If the person has a pile of exports, put them in `sources/exports/` and run `node scripts/ingest.mjs folder` (or `... folder <path>`) instead of one command per file. It picks the adapter by file type and prints one line per file. **Read that report to the user**: it names every file it skipped and why (Word, slides, web pages, video and audio need converting first; a file that looks like it holds a credential is refused), and for each file what it could not tell. It never claims what it cannot know: a document is stored at trust `ai-or-undated` unless the person says people wrote them (`--trust human-docs`), and a transcript without a date in its file name gets the file's own date, which may only be the download date (`--date`, or rename the file). Ask the person about those two things for the files that matter, then continue with steps 4 to 7 below for the new sources. The per-kind "how do I get it out of Confluence, OneDrive, Teams, Zoom" steps are in `.aik/docs/sources.md`; point the person there instead of improvising them.
 
+## Code repositories: one command for all of them
+
+When the person gives code repositories (`/aik-ingest @pebble ~/code/api https://github.com/acme/web.git`, or a pasted list, one per line), they are **one** command, from the workspace root: every local clone path and every git URL (https, ssh, `git@host:org/name.git`) after `repo`, with no `--id`:
+
+```bash
+node scripts/ingest.mjs repo ~/code/pebble-api https://github.com/acme/pebble-web.git git@github.com:acme/ledger.git
+```
+
+Each repository gets the id of its name (`pebble-api`, `pebble-web`, `ledger`). A URL is cloned once into a folder under the aik home on this machine (never into the workspace; git never asks for a password: a repository that needs one fails with git's message), and the workspace records the remote in the manifest and the clone's path in the git-ignored `.aik/local.yaml`. It prints one line per repository and exits non-zero if any failed; a failure does not stop the others. **Read those lines to the person**: for a failed repository say why, and when the reason is an id clash (two repositories with the same name, or the id belongs to a different source) run that repository alone with `--id <another id>`. `--id` is only for one repository. A repository already in the manifest is refreshed to the clone's current commit: say so, because pages cite the snapshot, and the new commit changes it. If the person gave nothing, ask what to bring in, and for code ask for the paths or URLs of every repository the team's code lives in, in one list. Then do steps 4, 6 and 7 below for each new source (a repository has no reliability verdict, so skip step 5 for it).
+
 ## Steps
 
-1. **Pick an id**: lowercase letters, digits and hyphens (`app-repo`, `kitchen-sync-2026-09-03`). Pages cite sources by this id, so keep it stable.
+1. **Pick an id** (not for repositories, which are named by the command): lowercase letters, digits and hyphens (`app-repo`, `kitchen-sync-2026-09-03`). Pages cite sources by this id, so keep it stable.
 2. **Run the adapter**, from the workspace root:
    ```bash
-   node scripts/ingest.mjs repo ../app-repo --id app-repo            # local clone: referenced by URL/commit, never copied
+   node scripts/ingest.mjs repo ../app-repo ../app-web              # local clones or git URLs, ids from their names; referenced by URL/commit, never copied
    node scripts/ingest.mjs markdown sources/exports/design.md --id design-doc
    node scripts/ingest.mjs pdf sources/exports/spec.pdf --id requirements-spec
    node scripts/ingest.mjs transcript sources/exports/sync.vtt --id kitchen-sync --date 2026-09-03
@@ -73,7 +83,7 @@ If the person has a pile of exports, put them in `sources/exports/` and run `nod
 
 - **repo**: the normalized file is an orientation snapshot (layout, file types, recent commits, high-churn files), not a copy of the code. The manifest stores the remote URL and
   the commit; the path of your local clone goes in `.aik/local.yaml` (git-ignored) because it differs per machine. `check-stale` needs that clone to say which files changed.
-  With `--url <remote>` and no path you get a reference-only entry.
+  A URL is cloned for you under the aik home (`<aik home>/repos/<workspace>/<id>`); `aik sync --pull` moves such a clone forward like any other. With `--url <remote>` and no path you get a reference-only entry (nothing cloned, no snapshot).
 - **transcript**: a record of one discussion. Its facts about *why* and *who* are valuable; its claims about *what was built* need confirming against code, PRs or tickets.
   Speech-to-text mangles names, numbers and product terms, so tell the user which of those in the transcript look doubtful (a product name that matches nothing in the code, a figure that seems off) and confirm them elsewhere before any page states them. Pages cite a turn by its timestamp
   (`@00:12:31`) with a verbatim quote, so keep timestamps: ask for the `.vtt` export rather than a `.txt` where you can. Pass `--date` so the meeting date is recorded.

@@ -75,7 +75,7 @@ export function workspaceStatus(ws) {
 
   let next;
   if (manifest.sources.length === 0 && pending.length === 0) {
-    next = { here: 'Nothing has been brought in yet.', do: hint('ingest', 'repo <path to your clone of the team\'s code> --id <short name>'), then: `Documents, exports and transcripts: put them in one folder (sources/exports/ if you like), then run: ${hint('ingest', 'folder [<folder>]')}` };
+    next = { here: 'Nothing has been brought in yet.', do: hint('ingest', 'repo <clone path or git URL> [<another> ...]'), then: `Documents, exports and transcripts: put them in one folder (sources/exports/ if you like), then run: ${hint('ingest', 'folder [<folder>]')}` };
   } else if (pending.length) {
     next = { here: `${pending.length} file${pending.length === 1 ? '' : 's'} in sources/exports/ ${pending.length === 1 ? 'has' : 'have'} not been imported.`, do: hint('ingest', 'folder'), then: 'Its report names anything it skipped or refused, and why.' };
   } else if (noClone.length) {

@@ -263,7 +263,7 @@ test('status on an empty workspace: nothing in, so bring the code in', () => {
   assert.match(r.stdout, /Sources\s+0\b/);
   assert.match(r.stdout, /Pages\s+0 written, 11 still placeholders/);
   assert.match(r.stdout, /You are here: Nothing has been brought in yet\./);
-  assert.match(r.stdout, /Next: aik ingest repo <path to your clone/);
+  assert.match(r.stdout, /Next: aik ingest repo <clone path or git URL>/);
   assert.match(r.stdout, /sources\/exports\/.*aik ingest folder/);
   assert.equal((r.stdout.match(/^Next/gm) ?? []).length, 1, 'one next thing');
   assert.equal(status(ws).stdout, r.stdout, 'reads only: the same answer twice');
