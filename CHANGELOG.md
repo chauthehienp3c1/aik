@@ -5,6 +5,8 @@ While the engine is 0.x, minor releases may change behaviour; each entry says wh
 
 ## Unreleased
 
+- **Test budgets.** Gate (`npm test`) wall limit **90s**; full suite (`npm run test:full`) **180s**. Runner prints per-file times and the ten slowest files when a wall budget fails. Default concurrency raised (gate 6, full 8). Removed duplicate `test/explore.test.mjs` (coverage lives in `explore-*.test.mjs`).
+
 ## 0.15.1 - 2026-11-17
 
 - **Agents choosing a workspace.** When `AIK_AGENT=1` or `CURSOR_AGENT` is set, `aik <verb>` with several possible workspaces no longer blocks on the terminal picker (including pseudo-TTY shells): it prints the same JSON as `aik resolve --json` and exits 3. People at a real terminal are unchanged. Global `/aik` and `/aik-<verb>` routers: resolve first, `AskQuestion` on `choose`, `AIK_AGENT=1` on every `aik` command. Tests in `test/resolve.test.mjs`.

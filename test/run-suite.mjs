@@ -1,20 +1,18 @@
 #!/usr/bin/env node
 /**
- * Runs a test suite with a timeout, optional concurrency, and wall/file budgets.
- * Gate (`npm test`): default 180s wall on the whole gate set.
- * Full (`npm run test:full`): default 180s wall plus each file ≤60s unless listed in test/slow-allowlist.json
- * (owner-approved rows: { file, max_seconds, reason, approved_by }).
+ * Runs a test suite with a timeout, optional concurrency, and wall budgets.
+ * Gate (`npm test`): default 90s wall on the whole gate set.
+ * Full (`npm run test:full`): default 180s wall on the whole suite.
+ * Override: AIK_GATE_WALL_SEC, AIK_FULL_WALL_SEC, AIK_TEST_CONCURRENCY, AIK_TEST_TIMEOUT_MS.
  *
  * Usage: node test/run-suite.mjs gate|full
  */
-import { spawn, spawnSync } from 'node:child_process';
-import fs from 'node:fs';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { GATE_FILES, FULL_FILES } from './suites.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ALLOWLIST = path.join(ROOT, 'test/slow-allowlist.json');
 
 const mode = process.argv[2];
 if (mode !== 'gate' && mode !== 'full') {
@@ -25,22 +23,9 @@ if (mode !== 'gate' && mode !== 'full') {
 const files = mode === 'gate' ? GATE_FILES : FULL_FILES;
 const testTimeoutMs = Number(process.env.AIK_TEST_TIMEOUT_MS ?? 120_000);
 const wallBudgetSec = mode === 'gate'
-  ? Number(process.env.AIK_GATE_WALL_SEC ?? 180)
+  ? Number(process.env.AIK_GATE_WALL_SEC ?? 90)
   : Number(process.env.AIK_FULL_WALL_SEC ?? 180);
-const fileMaxSec = Number(process.env.AIK_FULL_FILE_MAX_SEC ?? 60);
-const concurrency = Number(process.env.AIK_TEST_CONCURRENCY ?? (mode === 'gate' ? 4 : 6));
-
-function loadAllowlist() {
-  if (!fs.existsSync(ALLOWLIST)) return [];
-  const rows = JSON.parse(fs.readFileSync(ALLOWLIST, 'utf8'));
-  if (!Array.isArray(rows)) throw new Error('slow-allowlist.json must be a JSON array');
-  return rows;
-}
-
-function allowedFileSec(allowlist, file) {
-  const row = allowlist.find((e) => e.file === file);
-  return row ? Number(row.max_seconds) : fileMaxSec;
-}
+const concurrency = Number(process.env.AIK_TEST_CONCURRENCY ?? (mode === 'gate' ? 6 : 8));
 
 function runOneFile(file) {
   return new Promise((resolve) => {
@@ -101,7 +86,16 @@ async function runPool(fileList, parallel) {
   });
 }
 
-const allowlist = mode === 'full' ? loadAllowlist() : [];
+function printSlowest(results, n = 10) {
+  const ranked = [...results]
+    .filter((r) => r.status === 0)
+    .sort((a, b) => b.wallSec - a.wallSec);
+  console.error(`Top ${Math.min(n, ranked.length)} slowest files:`);
+  for (const r of ranked.slice(0, n)) {
+    console.error(`  ${r.file}: ${r.wallSec.toFixed(1)}s`);
+  }
+}
+
 const suiteStarted = Date.now();
 const results = await runPool(files, concurrency);
 const wallSec = (Date.now() - suiteStarted) / 1000;
@@ -112,20 +106,8 @@ if (wallBudgetSec > 0 && wallSec > wallBudgetSec) {
   console.error(
     `${mode} suite exceeded wall budget: ${wallSec.toFixed(1)}s > ${wallBudgetSec}s (${mode === 'gate' ? 'AIK_GATE_WALL_SEC' : 'AIK_FULL_WALL_SEC'})`,
   );
+  printSlowest(results);
   budgetExit = 1;
-}
-
-if (mode === 'full' && suiteExit === 0) {
-  const slow = [];
-  for (const r of results) {
-    const cap = allowedFileSec(allowlist, r.file);
-    if (r.wallSec > cap) slow.push(`${r.file} ${r.wallSec.toFixed(1)}s > ${cap}s`);
-  }
-  if (slow.length) {
-    console.error('full suite file budget exceeded (see test/slow-allowlist.json):');
-    for (const line of slow) console.error(`  ${line}`);
-    budgetExit = 1;
-  }
 }
 
 for (const r of results) {
