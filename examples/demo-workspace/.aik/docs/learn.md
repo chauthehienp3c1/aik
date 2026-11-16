@@ -50,6 +50,6 @@ Same from the workspace scripts folder: `node scripts/learn.mjs <subcommand> …
 
 Exit codes: `0` ok, `1` error, `2` check found problems.
 
-Scripts list facts and edges from static analysis. The agent writes short cited prose and diagrams on top — it does not invent payloads, draw ambiguous edges, or state unresolved channel names as facts. Samples are labelled **real** or **derived from the class, not observed**; gaps go to `kb/open-questions.md`.
+Scripts list facts and edges from static analysis. The agent writes short cited prose and diagrams on top — it does not invent payloads, draw ambiguous edges, or state unresolved channel names as facts. REST extraction treats method-less `@RequestMapping` on controllers as **ANY**; the same on Feign clients stays unresolved. Samples are labelled **real** or **derived from the class, not observed**; gaps go to `kb/open-questions.md`.
 
 Publishing is unchanged: **`/aik-publish`** when you want a site or bundle.

@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Someone needs **short, true** pages about what each service does and how services connect. Scripts read the registered clones and list facts and edges; **you write plain prose and diagrams only on top of that output**. `AGENTS.md` governs citations, diagrams, samples, and review.
 
-**Scripts find; you describe.** Every sentence about the team's system needs a footnote from `node scripts/cite.mjs code <source-id> <path> --lines a-b`. A fact with `resolved: false`, or an edge that is `unmatched`, `unresolved`, or `ambiguous`, is **not** drawn and **not** stated as truth — it becomes a row on `kb/open-questions.md` (or the template's "Not drawn" table on the map).
+**Scripts find; you describe.** Every sentence about the team's system needs a footnote from `node scripts/cite.mjs code <source-id> <path> --lines a-b`. A fact with `resolved: false`, or an edge that is `unmatched`, `unresolved`, or `ambiguous`, is **not** drawn and **not** stated as truth — it becomes a row on `kb/open-questions.md` (or the template's "Not drawn" table on the map). On a `@RestController`, a method-level `@RequestMapping` with no HTTP method is treated as **ANY** (all methods); method-less Feign mappings stay unresolved.
 
 ## Budgets
 

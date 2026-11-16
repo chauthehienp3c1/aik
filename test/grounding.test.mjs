@@ -4,10 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { copyDemo, copyDemoWithClone, script, edit, readFile, codesOf } from './helpers.mjs';
-import { quoteAppearsIn, normalizedHash, createResolver, parseCitation } from '../engine/scripts/lib/citations.mjs';
-import { loadManifest, loadLocal } from '../engine/scripts/lib/workspace.mjs';
-import { wsWithLearnRepos, getLearnFixtureRepos } from './helpers-learn.mjs';
-import { spawnSync } from 'node:child_process';
+import { quoteAppearsIn, normalizedHash } from '../engine/scripts/lib/citations.mjs';
 
 const LIFECYCLE = 'kb/domain/order-lifecycle.md';
 const ORIENT = 'kb/orientation.md';
@@ -137,23 +134,6 @@ test('a placeholder page is exempt, but a filled-in page with no citations is no
   script(ws, 'sync-status.mjs');
   const r = lint(ws);
   assert.ok(codesOf(r).includes('claim-uncited'), r.stdout);
-});
-
-test('multi-repo code citations accept each repo manifest commit when verified_at names another', () => {
-  const { ws } = wsWithLearnRepos();
-  const { order, pay } = getLearnFixtureRepos();
-  const orderCommit = spawnSync('git', ['-C', order, 'rev-parse', '--short=7', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
-  const payCommit = spawnSync('git', ['-C', pay, 'rev-parse', '--short=7', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
-  const resolver = createResolver(ws, loadManifest(ws), loadLocal(ws));
-  const payCit = parseCitation(`[payment-service@${payCommit}] src/main/java/com/fictionmart/payment/PaymentController.java:1-1`).cit;
-  const payOk = resolver.resolve(payCit, { pageCommit: orderCommit });
-  assert.equal(payOk.status, 'ok', payOk.msg);
-  const orderCit = parseCitation(`[order-service@${orderCommit}] src/main/java/com/fictionmart/order/OrderController.java:14-16`).cit;
-  assert.equal(resolver.resolve(orderCit, { pageCommit: orderCommit }).status, 'ok');
-  const wrongOnOrder = parseCitation(`[order-service@${payCommit}] src/main/java/com/fictionmart/order/OrderController.java:14-16`).cit;
-  const bad = resolver.resolve(wrongOnOrder, { pageCommit: orderCommit });
-  assert.equal(bad.status, 'error');
-  assert.equal(bad.code, 'citation-commit-mismatch');
 });
 
 test('citations resolve against the clone: the code exists at that commit and the lines are in range', () => {

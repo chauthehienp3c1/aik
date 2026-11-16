@@ -326,7 +326,11 @@ function extractJava(rel, repoId, commit, text, facts, globalConsts) {
           }
         }
       }
-      for (const parsed of parseMappingAnnotation(ann, inner, classPrefix)) {
+      for (let parsed of parseMappingAnnotation(ann, inner, classPrefix)) {
+        if (ann === 'Request' && parsed.method == null) {
+          if (isRest && !isFeign) parsed = { ...parsed, method: 'ANY', resolved: true };
+          else if (isFeign) parsed = { ...parsed, resolved: false };
+        }
         emitRest(facts, { repo: repoId, commit, file: rel, first, last, ...parsed, feignTarget }, isFeign, isRest);
       }
     }

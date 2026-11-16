@@ -85,6 +85,12 @@ function restKey(f) {
   return `${f.method.toUpperCase()} ${normPath(f.path)}`;
 }
 
+function inboundMatchesOutbound(inF, outMethod, outPath) {
+  if (inF.path == null || outPath == null || !outMethod) return false;
+  if (restKey(inF) === restKey({ method: outMethod, path: outPath })) return true;
+  return inF.method === 'ANY' && normPath(inF.path) === normPath(outPath);
+}
+
 function joinRest(facts, scopeRepos) {
   const edges = [];
   const seen = new Set();
@@ -104,7 +110,7 @@ function joinRest(facts, scopeRepos) {
 
   for (const p of outs.filter((f) => f.resolved && restKey(f))) {
     const key = restKey(p);
-    let candidates = ins.filter((l) => l.repo !== p.repo && restKey(l) === key);
+    let candidates = ins.filter((l) => l.repo !== p.repo && (restKey(l) === key || inboundMatchesOutbound(l, p.method, p.path)));
     if (p.feignTarget && scopeRepos.includes(p.feignTarget)) {
       candidates = candidates.filter((l) => l.repo === p.feignTarget);
     }

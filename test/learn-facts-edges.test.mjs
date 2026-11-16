@@ -31,7 +31,9 @@ const FIXTURE_EDGES = [
   { type: 'mq', what: 'payment.paid', status: 'matched', from: 'order-service', to: 'payment-service', basis: 'default-exchange routing key equals queue' },
   { type: 'mq', what: 'reconciliation.backlog', status: 'unmatched', from: null, to: 'payment-service' },
   { type: 'rest', what: '/billing/ping', status: 'unmatched', from: 'order-service', to: null },
+  { type: 'rest', what: '/catalog/methodless', status: 'unresolved', from: 'order-service', to: null },
   { type: 'rest', what: '/catalog/ping', status: 'unmatched', from: 'order-service', to: null },
+  { type: 'rest', what: '/fallback/portfolio', status: 'matched', from: 'order-service', to: 'payment-service' },
   { type: 'rest', what: '/nope', status: 'unmatched', from: 'order-service', to: null },
   { type: 'rest', what: '/payments/charge-ambiguous', status: 'ambiguous', from: 'order-service', to: null },
   { type: 'rest', what: '/payments/charge', status: 'matched', from: 'order-service', to: 'payment-service' },
@@ -75,6 +77,39 @@ test('same REST path with different HTTP method does not match', () => {
   const bad = edges.find((e) => e.type === 'rest' && e.what === '/payments/charge' && e.status === 'matched'
     && e.to?.file === 'src/main/java/com/fictionmart/payment/PaymentChargeGetController.java');
   assert.equal(bad, undefined);
+});
+
+test('method-less inbound RequestMapping on RestController resolves to ANY', () => {
+  const { pay } = getLearnFixtureRepos();
+  const facts = extractSpringFacts('payment-service', 'c2', pay);
+  const anyIn = facts.find((f) => f.file === 'src/main/java/com/fictionmart/payment/FallbackController.java' && f.method === 'ANY');
+  assert.ok(anyIn);
+  assert.equal(anyIn.path, '/fallback/portfolio');
+  assert.equal(anyIn.resolved, true);
+  assert.equal(anyIn.name, 'ANY /fallback/portfolio');
+  assert.equal(anyIn.first, 9);
+  assert.equal(anyIn.last, 9);
+});
+
+test('POST outbound matches inbound ANY handler on the same path', () => {
+  const edges = joinEdges(fixtureFacts(), ['order-service', 'payment-service']);
+  const m = edges.find((e) => e.type === 'rest' && e.what === '/fallback/portfolio' && e.status === 'matched');
+  assert.ok(m);
+  assert.equal(m.from?.file, 'src/main/java/com/fictionmart/order/FallbackPortClient.java');
+  assert.equal(m.from?.first, 8);
+  assert.equal(m.to?.file, 'src/main/java/com/fictionmart/payment/FallbackController.java');
+  assert.equal(m.to?.first, 9);
+});
+
+test('method-less RequestMapping on Feign client stays unresolved', () => {
+  const { order } = getLearnFixtureRepos();
+  const facts = extractSpringFacts('order-service', 'c1', order);
+  const feign = facts.find((f) => f.file === 'src/main/java/com/fictionmart/order/MethodlessFeignClient.java' && f.kind === 'out');
+  assert.ok(feign);
+  assert.equal(feign.resolved, false);
+  assert.equal(feign.path, '/catalog/methodless');
+  const edges = joinEdges(fixtureFacts(), ['order-service', 'payment-service']);
+  assert.ok(edges.some((e) => e.type === 'rest' && e.what === '/catalog/methodless' && e.status === 'unresolved'));
 });
 
 test('Feign POST /payments/charge matches one inbound handler', () => {
