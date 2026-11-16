@@ -394,11 +394,17 @@ export function buildSite(workdir, { run = defaultRun, log = () => {}, buildEnv 
   return { installed, output };
 }
 
+/** Benign npm notices (for example minimum-release-age from a template's .npmrc) — not site build failures. */
+export function isBenignNpmOutputLine(line) {
+  return /npm warn/i.test(line) && /unknown project config/i.test(line) && /minimum-release-age/i.test(line);
+}
+
 /** The warnings of a Docusaurus build that matter to a reader of the site: broken links and anything else it flagged. */
 export function buildWarnings(output) {
   const out = [];
   const lines = String(output).split('\n');
   lines.forEach((l, i) => {
+    if (isBenignNpmOutputLine(l)) return;
     if (/\[WARNING\]/.test(l) && !/deprecated/i.test(`${l} ${lines[i + 1] ?? ''}`)) out.push(l.replace(/^.*?\[WARNING\]\s*/, '').trim());
     if (/-> linking to /.test(l)) out.push(`broken link ${l.trim()} (${(lines[i - 1] ?? '').trim()})`);
   });

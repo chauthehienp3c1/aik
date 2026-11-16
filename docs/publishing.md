@@ -45,7 +45,7 @@ The site is built in `.aik/site/` (git-ignored; `--out` picks another folder). I
 
 A team can use its own Docusaurus template instead of the bundled one. **A template is code that npm runs while the site builds: only use one you trust.**
 
-1. Point at any Docusaurus 3 project with `package.json`, a `build` script, `@docusaurus/core`, and docs enabled (`@docusaurus/preset-classic` or the docs plugin). You do **not** have to wire `aik-site.json` or `sidebars.generated.json` yourself: aik adapts a stock template in the git-ignored staging folder (see `engine/publishers/docusaurus.md`). The bundled default is still the recommended model.
+1. Point at any Docusaurus 3 project with `package.json`, a `build` script, `@docusaurus/core`, and docs enabled (`@docusaurus/preset-classic` or the docs plugin). You do **not** have to wire `aik-site.json` or `sidebars.generated.json` yourself: aik adapts a stock template in the git-ignored staging folder (see `engine/publishers/docusaurus.md`). The bundled default is still the recommended model. An npm warning about `minimum-release-age` from the template's `.npmrc` is harmless and is not treated as a build failure.
 2. Put it in a GitHub repository, or a folder.
 3. Choose it once:
 
@@ -72,6 +72,23 @@ A team can use its own Docusaurus template instead of the bundled one. **A templ
    ```
 
    A failed build does not publish anything; fix the template or env and run again.
+6. **Bring your own publisher (optional).** If you maintain a non-Docusaurus pipeline (or your own `npm run build` plus a Cursor skill), set a shell command under the `site` entry. aik stages `docs/` (plain Markdown), `sidebars.generated.json`, and `aik-site.json`, then runs your command with:
+
+   | Variable | Meaning |
+   |---|---|
+   | `AIK_SITE_DOCS_DIR` | folder of staged `.md` pages |
+   | `AIK_SITE_SIDEBAR` | path to `sidebars.generated.json` |
+   | `AIK_SITE_OUT` | folder your command should write the built site into (`build/` by default) |
+   | `AIK_SITE_SETTINGS` | path to `aik-site.json` |
+
+   ```yaml
+   publish:
+     - target: site
+       command: npm run build-site
+       skill: my-github-pages   # optional hint for /aik-publish
+   ```
+
+   When `command` is set, aik does not copy or build a Docusaurus template. Your command must leave `index.html` under `AIK_SITE_OUT`.
 
 ## Confluence
 

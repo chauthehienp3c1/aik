@@ -76,8 +76,20 @@
           "title_prefix": { "type": "string", "maxLength": 80 },
           "env": {
             "type": "object",
-            "description": "Optional. Environment variables passed to npm run build for a custom Docusaurus template (names the template reads in docusaurus.config).",
+            "description": "Optional. Environment variables passed to npm run build for a custom Docusaurus template (names the template reads in docusaurus.config), or to publish.site.command.",
             "additionalProperties": { "type": "string" }
+          },
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Optional. Bring-your-own publisher: aik stages docs/, sidebars.generated.json, and aik-site.json, then runs this shell command with AIK_SITE_DOCS_DIR, AIK_SITE_SIDEBAR, AIK_SITE_OUT, and AIK_SITE_SETTINGS."
+          },
+          "skill": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Optional. Cursor skill name or path the /aik-publish skill may run when command is set (for example a GitHub Pages skill)."
           }
         }
       }
