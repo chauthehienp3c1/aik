@@ -417,18 +417,20 @@ test('aik will not edit an MCP file git tracks, will not write through invalid J
 
 // ---- CODEOWNERS ------------------------------------------------------------------------------------------------------------------
 
-test('a new workspace has a CODEOWNERS that covers the adapter files with a placeholder owner, and status warns until it is replaced', () => {
+test('a new workspace has a CODEOWNERS that covers the adapter files with a placeholder owner, and doctor warns until it is replaced (status never does)', () => {
   const { dir } = initWs();
   const file = path.join(dir, '.github', 'CODEOWNERS');
   const rules = readFile(file).split('\n').filter((l) => l.trim() && !l.startsWith('#'));
   assert.deepEqual(rules.map((l) => l.split(/\s+/)[0]), ['/adapters/', '/aik.config.yaml', '/.cursor/mcp.json']);
   for (const l of rules) assert.match(l, / @<team>\/aik-owners$/);
   assert.match(readFile(file), /Require review from Code Owners/);
-  assert.match(aik(['status'], { cwd: dir }).stdout, /Warning: \.github\/CODEOWNERS still has the placeholder owner @<team>\/aik-owners/);
+  assert.doesNotMatch(aik(['status'], { cwd: dir }).stdout, /CODEOWNERS/, 'status does not repeat it on every call');
+  assert.match(aik(['doctor', '--skip-tools'], { cwd: dir }).stdout, /warn {2}\.github\/CODEOWNERS still has the placeholder owner @<team>\/aik-owners/);
   fs.writeFileSync(file, readFile(file).replace(/@<team>\/aik-owners/g, '@acme/aik-owners'));
-  assert.doesNotMatch(aik(['status'], { cwd: dir }).stdout, /CODEOWNERS/);
+  assert.doesNotMatch(aik(['doctor', '--skip-tools'], { cwd: dir }).stdout, /CODEOWNERS/);
   // an older workspace with no CODEOWNERS is the team's business: no warning
   fs.rmSync(file);
+  assert.doesNotMatch(aik(['doctor', '--skip-tools'], { cwd: dir }).stdout, /CODEOWNERS/);
   assert.doesNotMatch(aik(['status'], { cwd: dir }).stdout, /CODEOWNERS/);
 });
 

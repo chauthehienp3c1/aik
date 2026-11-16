@@ -44,7 +44,7 @@ The terminal brings material in. **Cursor is required for the catch-up part**: t
    /aik-onboard
    ```
 
-   Several workspaces? `/aik-onboard @<name>`. Answer its five questions in one message (role, background, first task, time, where your clone is). Say "continue" after each stage.
+   Several workspaces? `/aik-onboard @<name>`. Answer its one question card (roles, background, first task, time, your repos). Say "continue" after each stage.
 
 5. **Read and ask.** Your path is a file in `roles/`: developer, tech-lead, solution-designer, ba-product, designer or qa. Then, in Cursor chat (not the terminal):
 

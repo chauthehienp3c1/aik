@@ -41,7 +41,7 @@ const oneLine = (v, what, max) => {
   return t;
 };
 
-export const emptyState = () => ({ version: 1, role: null, mode: 'guided', started: today(), updated: today(), questions: [] });
+export const emptyState = () => ({ version: 1, role: null, roles: [], mode: 'guided', started: today(), updated: today(), questions: [] });
 
 /** The state, or null when the person has not started. Throws with a one-line reason when the file is not valid. */
 export function loadExplore(ws) {
@@ -50,6 +50,10 @@ export function loadExplore(ws) {
   let raw;
   try { raw = parse(fs.readFileSync(file, 'utf8'), { numbers: false }); } catch (e) { throw new Error(`${STATE_FILE}: ${e.message}`); }
   const s = { ...emptyState(), ...(raw ?? {}) };
+  // a file written by an earlier engine holds one `role`; `roles` is the whole list and `role` its first (the main one)
+  if (!Array.isArray(s.roles)) s.roles = [];
+  if (s.role !== null && !s.roles.length) s.roles = [s.role];
+  if (s.roles.length) s.role = s.roles[0];
   validateState(s);
   return s;
 }
@@ -61,6 +65,7 @@ export function loadExploreQuietly(ws) {
 
 export function validateState(s) {
   if (s.role !== null && !ROLE_RE.test(String(s.role))) throw new Error(`${STATE_FILE}: role "${s.role}" is not a role id (lowercase letters, digits, hyphens)`);
+  for (const r of s.roles ?? []) if (!ROLE_RE.test(String(r))) throw new Error(`${STATE_FILE}: role "${r}" is not a role id (lowercase letters, digits, hyphens)`);
   if (!MODES.includes(s.mode)) throw new Error(`${STATE_FILE}: mode must be guided or unattended`);
   if (!Array.isArray(s.questions)) throw new Error(`${STATE_FILE}: questions must be a list`);
   const seen = new Set();
@@ -77,7 +82,7 @@ export function validateState(s) {
 
 export function summarize(s) {
   const n = (st) => s.questions.filter((q) => q.status === st).length;
-  return { role: s.role, mode: s.mode, total: s.questions.length, planned: n('planned'), covered: n('covered'), unanswered: n('unanswered'), skipped: n('skipped'), updated: s.updated };
+  return { role: s.role, roles: s.roles?.length ? s.roles : s.role ? [s.role] : [], mode: s.mode, total: s.questions.length, planned: n('planned'), covered: n('covered'), unanswered: n('unanswered'), skipped: n('skipped'), updated: s.updated };
 }
 
 /** The next question to ask: the first planned one, in agenda order. */
@@ -116,7 +121,7 @@ export function saveExplore(ws, s) {
   validateState(s);
   const note = ensureIgnored(ws);
   s.updated = today();
-  const out = { version: 1, role: s.role, ...(s.first_task ? { first_task: s.first_task } : {}), mode: s.mode, started: s.started, updated: s.updated, questions: s.questions.map(cleanQuestion) };
+  const out = { version: 1, role: s.role, ...(s.roles?.length > 1 ? { roles: s.roles } : {}), ...(s.first_task ? { first_task: s.first_task } : {}), mode: s.mode, started: s.started, updated: s.updated, questions: s.questions.map(cleanQuestion) };
   writeFileEnsured(safeJoin(ws, STATE_FILE), HEADER + stringify(out));
   return note;
 }
@@ -128,9 +133,13 @@ const cleanQuestion = (q) => ({
 
 // ---- changes -----------------------------------------------------------------------------------------------------
 
+/** One role id or several (a person can be a developer and a solution designer): the list is kept in order, once each, and the first is the main one. */
 export function setRole(s, role, firstTask) {
-  if (!ROLE_RE.test(String(role))) throw new Error(`"${role}" is not a role id: lowercase letters, digits and hyphens (for example solution-designer)`);
-  s.role = role;
+  const list = [...new Set([role].flat().map(String))];
+  if (!list.length) throw new Error('give at least one role id');
+  for (const r of list) if (!ROLE_RE.test(r)) throw new Error(`"${r}" is not a role id: lowercase letters, digits and hyphens (for example solution-designer)`);
+  s.role = list[0];
+  s.roles = list;
   if (firstTask !== undefined) s.first_task = oneLine(firstTask, 'the first task', LIMITS.firstTask);
 }
 

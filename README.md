@@ -22,7 +22,7 @@ When you hand over something AI helped write, `/aik-own` asks a few questions an
 
 You need Node 18.17+, git, [Cursor](https://cursor.com), and a Mac, Linux or WSL.
 
-Status: working draft, v0.11.0. [What is and is not built](docs/status.md)
+Status: working draft, v0.11.1. [What is and is not built](docs/status.md)
 
 ## You have just joined Pebble Pizza as a solution designer
 
@@ -31,7 +31,7 @@ Status: working draft, v0.11.0. [What is and is not built](docs/status.md)
 1. **Install, once**
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.11.0/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.11.1/install.sh | bash
    aik --version
    ```
 
@@ -82,7 +82,7 @@ Status: working draft, v0.11.0. [What is and is not built](docs/status.md)
    /aik-onboard
    ```
 
-   Answer its five questions in one message (role: solution designer). Say "continue" after each stage. With several workspaces on this machine, add the name: `/aik-onboard @pebble`.
+   Answer its one question card (role: solution designer; pick several roles if you have them). Say "continue" after each stage. With several workspaces on this machine, add the name: `/aik-onboard @pebble`.
 
 6. **What you get**
 
@@ -165,7 +165,7 @@ aik update
 
 `aik list` shows them. The workspace is picked in this order, stopping at the first step that gives exactly one:
 
-1. **Named:** `--ws <name>`, `AIK_WORKSPACE=<name>`, or `@pebble` or `pebble:` first in a chat command (the name, without `-aik`, or the team; any case)
+1. **Named:** `--ws <name>`, `AIK_WORKSPACE=<name>`, or `@pebble` or `pebble:` as the first word of a chat command (the name, without `-aik`, or the team; whole, any case)
 2. **Where you are:** the folder or open file is inside a workspace
 3. **Under this folder:** exactly one registered workspace is below it
 4. **Your default:** saved with `aik use <name>`; it applies below that folder

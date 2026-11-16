@@ -4,7 +4,7 @@
 
 > Start here, then open only the pages you need. Pick your reading path in [`roles/`](../roles/).
 
-15 page(s): 4 verified, 5 documented only, 0 inferred, 5 not filled in yet.
+15 page(s) (1 generated): 4 verified, 5 documented only, 0 inferred, 5 not filled in yet.
 
 Review status of the 9 filled-in page(s): 0 confirmed by a human, 0 checked by a second agent only, 9 neither. Each page shows its own status under its title; a page nobody on the team has reviewed is an agent draft.
 

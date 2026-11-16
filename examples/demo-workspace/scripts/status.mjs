@@ -44,13 +44,14 @@ export function workspaceStatus(ws) {
   const pending = pendingExports(ws, manifest);
 
   let written = 0;
+  let generated = 0;
   let placeholders = 0;
   let reviewed = 0;
   let orientationPlaceholder = false;
   for (const p of listPages(ws)) {
     if (p.error || !p.data) continue;
     if (isPlaceholder(p)) { placeholders++; if (p.rel === 'kb/orientation.md') orientationPlaceholder = true; continue; }
-    if (isGenerated(p)) continue;
+    if (isGenerated(p)) { generated++; continue; }
     written++;
     if (reviewState(p.data, p.body).human === 'current') reviewed++;
   }
@@ -61,10 +62,6 @@ export function workspaceStatus(ws) {
     active: found.rows.filter((r) => r.provider.kind !== 'manual' && r.origin !== 'default').map((r) => ({ key: r.key, provider: providerLabel(r.provider), origin: r.origin, level: r.status.level })),
     nudges: found.nudges,
   };
-
-  // CODEOWNERS ships with a placeholder owner; until a team fills it in, nobody is actually required to review adapters/ or the config.
-  let ownersPlaceholder = false;
-  try { ownersPlaceholder = /^[^#\n]*@<[^>\n]*>/m.test(fs.readFileSync(path.join(ws, '.github', 'CODEOWNERS'), 'utf8')); } catch { /* no CODEOWNERS: the team's choice */ }
 
   const stateOfExplore = loadExploreQuietly(ws);
   const explore = stateOfExplore ? summarize(stateOfExplore) : null;
@@ -97,8 +94,8 @@ export function workspaceStatus(ws) {
   return {
     workspace: config.workspace, team: config.team, engine: config.engine_version,
     sources: { total: manifest.sources.length, byType, noClone, pendingExports: pending.length },
-    pages: { written, placeholders, reviewed },
-    outOfDate, openFindings: open, explore, adapters, ownersPlaceholder, next,
+    pages: { written, placeholders, generated, reviewed },
+    outOfDate, openFindings: open, explore, adapters, next,
   };
 }
 
@@ -108,7 +105,7 @@ export function renderStatus(s) {
   L.push(`${s.workspace} (${s.team})   engine ${s.engine}`);
   L.push('');
   L.push(`  Sources      ${s.sources.total}${types ? ` (${types})` : ''}`);
-  L.push(`  Pages        ${s.pages.written} written, ${s.pages.placeholders} still placeholders; ${s.pages.reviewed} of ${s.pages.written} confirmed by a person`);
+  L.push(`  Pages        ${s.pages.written} written, ${s.pages.placeholders} still placeholders${s.pages.generated ? `, ${s.pages.generated} generated` : ''}; ${s.pages.reviewed} of ${s.pages.written} confirmed by a person`);
   L.push(`  Out of date  ${s.outOfDate} page${s.outOfDate === 1 ? '' : 's'}`);
   L.push(`  Findings     ${s.openFindings} open (documents and code that disagree)`);
   if (s.explore?.total) L.push(`  Explore      ${s.explore.covered + s.explore.unanswered + s.explore.skipped} of ${s.explore.total} questions dealt with (yours, not shared)`);
@@ -118,7 +115,6 @@ export function renderStatus(s) {
   L.push(s.next.cursor ? `Next, in Cursor chat (not the terminal): ${s.next.cursor}` : `Next: ${s.next.do}`);
   if (s.next.then) L.push(`  ${s.next.then}`);
   if (s.next.also) L.push(`Also: ${s.next.also}`);
-  if (s.ownersPlaceholder) L.push('Warning: .github/CODEOWNERS still has the placeholder owner @<team>/aik-owners, so nobody is required to review changes to adapters/ or aik.config.yaml. Put your team there, then turn on "Require review from Code Owners" for the default branch.');
   for (const n of s.adapters.nudges.slice(0, 2)) L.push(`Tip: ${n.kind === 'mcp' ? 'an MCP server' : 'a skill'} "${n.name}" (${n.where}) could bring ${n.key} in automatically. To use it: ${n.command} (nothing changes unless you run that)`);
   return L.join('\n');
 }

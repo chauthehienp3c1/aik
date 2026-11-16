@@ -13,6 +13,6 @@ What it records:
 
 - **Manifest**: `location` (the `origin` URL with any credentials stripped, or `--url`), `commit` (HEAD), `fetched`, trust tier `code`.
 - **Machine-local** (`.aik/local.yaml`, git-ignored): where your clone is. It differs per machine, so it does not belong in the committed manifest. `check-stale` uses it to see which files changed.
-- **Normalized file**: an orientation snapshot: top-level layout, file types, the most-changed files over 90 days, the last 30 commits. A starting point for the agent, not a substitute for reading code.
+- **Normalized file**: an orientation snapshot: top-level layout, file types, the most-changed files over 90 days, the last 30 commits (hash, date and subject as written; author names are left out, because they are personal data). A starting point for the agent, not a substitute for reading code.
 
 Limits: it summarises the repository that contains the given path (the whole repo, not a subfolder); uncommitted changes are noted but not recorded (the commit is HEAD); reference-only entries (`--url` without a path) have no snapshot and `check-stale` cannot give confirmed answers for them.

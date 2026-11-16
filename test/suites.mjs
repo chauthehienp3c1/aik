@@ -9,6 +9,7 @@ export const GATE_FILES = [
   'test/grounding.test.mjs',
   'test/install.test.mjs',
   'test/lint.test.mjs',
+  'test/live-check.test.mjs',
   'test/mermaid.test.mjs',
   'test/migration-0002.test.mjs',
   'test/readme.test.mjs',

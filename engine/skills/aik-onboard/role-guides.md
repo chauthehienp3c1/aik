@@ -1,6 +1,6 @@
 # Role guides for stage 3
 
-Pick the person's role. Do the "everyone" block too. Each bullet names the page that should hold the finding (paths are
+Pick the person's role, or each of their roles when they have several (do the "everyone" block once, and write a page two roles share once). Do the "everyone" block too. Each bullet names the page that should hold the finding (paths are
 suggestions: reuse an existing page when one covers it). Every page: template from `templates/`, a footnote citation on every statement
 (definitions in the evidence section at the bottom), one diagram at most. If the kb already has a page, update it instead of adding a second.
 
@@ -105,6 +105,17 @@ Someone who designs how a change fits the existing system and has to get boundar
 4. **Dependencies on other teams and systems**: which other teams or services this system calls or is called by, as imports, deployment config, CODEOWNERS or PR reviewers from other teams show, and who to ask about each (from history, never guessed). -> `kb/system/dependencies.md`.
 5. **Where design documents and the code disagree**: take each design or architecture document, pick the checkable claims (components, flows, protocols, limits, retries, statuses) and check them in the code. File each difference as a finding with both sides cited (`node scripts/findings.mjs new`); a person decides which side is wrong. -> `kb/doc-vs-code.md` (generated).
 6. **Constraints as stated, and design work in flight**: limits, timeouts, retries, auth and deployment targets as config and code state them (cited); what the sources do not state becomes a question. Open pull requests and design notes (`work/`) that touch the boundaries above. -> `kb/system/constraints.md`, `kb/current/in-flight.md`.
+
+## Engineering manager
+
+Someone who answers for a team's delivery and people, and needs to know what the team owns, how work reaches production and what is at risk, without reading the code. Start from ownership and delivery, then what is in flight.
+
+1. **What the team owns and who to ask**: the repositories, services and areas, as CODEOWNERS, the repo snapshots and PR authors and reviewers show, each cited. Names come from those sources, never from guesses. -> `kb/system/ownership.md`.
+2. **How work reaches production**: release and CI definitions, tags, environments as the files define them (cited); never deploy or touch shared environments. -> `kb/delivery/release.md`, `kb/delivery/health.md`.
+3. **Work in flight**: open PRs, active branches and in-progress tickets, each cited to the `github-pr` source or the ticket export. -> `kb/current/in-flight.md`.
+4. **Risk and debt as the sources state it**: TODO/FIXME, known-issue docs, reverts, skipped tests, incident and postmortem notes. Do not rank them: a ranking is a judgement for the conversation. -> `kb/risks-and-debt.md`.
+5. **Dependencies on other teams**: who the team calls or is called by, and who to ask, as imports, deployment config, CODEOWNERS and PR reviewers show. -> `kb/system/dependencies.md`.
+6. **Where documents and code disagree**, as findings with both sides cited. -> `kb/doc-vs-code.md` (generated).
 
 ## Other roles
 

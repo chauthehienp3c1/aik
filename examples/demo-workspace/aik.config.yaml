@@ -7,7 +7,7 @@ workspace: demo-workspace
 team: "Pebble Pizza"
 
 # The engine release this workspace was initialised or last upgraded from (pinned; see README).
-engine_version: "0.11.0"
+engine_version: "0.11.1"
 engine_source: "https://github.com/chauthehienp3c1/aik"
 
 # Reading paths live in roles/<role>.md. To add a role, list it here and create roles/<role>.md.

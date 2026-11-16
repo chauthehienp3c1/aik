@@ -8,7 +8,7 @@ Four steps. You need a registered source and an orientation page; `aik status` t
    /aik-explore
    ```
 
-   It uses the role you gave `/aik-onboard` (it asks only if there is none) and asks you one thing: **guided** (the default) or **unattended**.
+   It uses the role or roles you gave `/aik-onboard` (it asks only if there is none) and asks you one thing: **guided** (the default) or **unattended**.
 2. **Choose from the agenda.** About ten questions about this system, grouped by topic, each with one line on why someone in your role cares. Pick, reorder, drop, or add your own.
 3. **Take them one at a time.** Each answer is a few lines, cited, with a link to the page for depth. After it come one or two follow-ups or concerns: go deeper, move on, or stop.
 4. **Read the recap.** What you now know (links to pages), what is still open, what to explore next time.
@@ -43,6 +43,8 @@ In `.aik/explore/` (your role, the agenda, which questions are covered, skipped 
 | `aik explore check` | Validates the progress file and the digest's length |
 
 The rest (`role`, `mode`, `add`, `move`, `mark`, `reset`) is what the skill uses; `aik explore --help` lists it.
+
+**Several roles.** `/aik-onboard` asks its intake as one Cursor question card, and the role question is multi-select: a person can be a developer and a solution designer, or an engineering manager and a solution designer. `aik explore role developer solution-designer` records them (the first is the main one; one role works as before), `/aik-explore` draws questions from each role's guide, and stage 3 of onboarding writes `roles/<role>.md` for each, a page two roles share once. An older progress file with one `role` still loads.
 
 ## What was and was not run
 

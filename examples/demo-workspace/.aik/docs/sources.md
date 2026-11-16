@@ -32,6 +32,11 @@ The command picks the adapter by file type: `.md` and text documents, `.pdf`, `.
 
 Running it again is safe: unchanged files are reported as unchanged and nothing is rewritten.
 
+## After any import
+
+- **Scan for secrets.** `aik ingest scan` (or `aik ingest scan <id> ...`) reads the imported text and lists file:line and the kind of every secret-shaped string, never the value; it exits 1 on a hit. It knows common token shapes only: read what came in for personal data too. Remove a secret from the raw export and import it again; never edit a normalized file.
+- **The changelog.** Each new or refreshed source gets its line under `## Unreleased` in `CHANGELOG.md` (`Added source <id> (<type>)`, or `Refreshed source <id> (<type>) at <commit>`). Importing the same thing again adds nothing.
+
 ## Code repositories
 
 One command takes all of them: each is a local clone or a git URL (https, ssh, or `git@host:org/name.git`), mixed freely.
@@ -54,6 +59,7 @@ How it works:
 - **The id** is the repository's name, lowercased, with `.git` and any character an id cannot hold removed or turned into `-` (`Pebble_Web.git` is `pebble-web`). `--id <id>` is for exactly one repository.
 - **A URL** is cloned once into `<aik home>/repos/<workspace>/<id>` (`~/.aik/repos/...`): never into the workspace, never with a password stored, and git never asks for one: a private repository your own git cannot reach fails with git's message. The manifest records the remote; `.aik/local.yaml` (git-ignored) records the clone, as it does for a clone you made yourself. `aik sync --pull` moves it forward.
 - **A name already taken.** The same repository again (same remote, or the same clone) is refreshed to the clone's current commit, as ingesting a source again always was: pages cite that snapshot, so a new commit changes it. A different source with that name, or two repositories in one command with the same name, fail with a hint to run them one at a time with `--id`.
+- **What the snapshot holds.** Layout, file types, the most-changed files of the last 90 days and the last 30 commits as hash, date and subject exactly as written. **Author names are left out**: they are personal data, and `AGENTS.md` keeps personal data out of the knowledge base. A subject can still hold a name or a ticket number someone typed, so read the snapshot before you commit it. Snapshots made by an earlier engine keep their author names until the repository is ingested or synced again.
 - **Without cloning.** `aik ingest repo --url <remote>` stays as a reference-only entry (no snapshot, no clone).
 
 Do the code first: everything else is checked against it. The clone is only read. On another machine, `aik ingest locate pebble-api ~/code/pebble-api` records where your clone is.

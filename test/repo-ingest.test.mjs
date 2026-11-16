@@ -298,9 +298,9 @@ test('the ingest and onboard skills hand several repositories to ONE command, an
   assert.match(ingest, /If the person gave nothing, ask what to bring in, and for code ask for the paths or URLs of every repository/);
   assert.match(ingest, /skip step 5 for it/, 'the spot-check rules for other kinds are kept');
   const onboard = readFile(path.join(ROOT, 'engine/skills/aik-onboard/SKILL.md'));
-  assert.match(onboard, /every code repository of the team, as local clone paths or git URLs, in one list/);
-  assert.match(onboard, /ONE command, `node scripts\/ingest\.mjs repo <repo> <repo> \.\.\.`/);
+  assert.match(onboard, /Other code repositories\*\*[\s\S]*every\*\* code repository of the team/);
+  assert.match(onboard, /single\*\* `node scripts\/ingest\.mjs repo <repo> <repo> \.\.\.` call/);
   assert.doesNotMatch(onboard + ingest, /ingest\.mjs repo [^\n]*--id [^\n]*(\.\.\/|~\/)[^\n]*(\.\.\/|~\/)/);
   const door = readFile(path.join(ROOT, 'global/skills/aik/SKILL.md'));
-  assert.match(door, /never a git or web address such as `git@github\.com:org\/name\.git`/);
+  assert.match(door, /Everything else is the request, untouched: a git or web address \(`git@github\.com:org\/name\.git`\)/);
 });

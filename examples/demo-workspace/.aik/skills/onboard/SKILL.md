@@ -1,6 +1,6 @@
 ---
 name: aik-onboard
-description: Walks a new team member through catching up on the team's system, tailored to their role (developer, tech lead, solution designer or architect, BA/product, designer, QA or other), and builds that knowledge into the workspace knowledge base. Use when someone joins the team, asks to be onboarded, wants a role-specific reading path, or runs /aik-onboard.
+description: Walks a new team member through catching up on the team's system, tailored to their role (developer, tech lead, engineering manager, solution designer or architect, BA/product, designer, QA or other; one or several roles), and builds that knowledge into the workspace knowledge base. Use when someone joins the team, asks to be onboarded, wants a role-specific reading path, or runs /aik-onboard.
 disable-model-invocation: true
 ---
 
@@ -28,6 +28,7 @@ everything below. The reasoning behind the main rules, so you can handle cases t
 2. Decide which situation you are in:
    - **Empty knowledge base**: every page under `kb/` has `status: placeholder`, and the manifest has no sources. You are the first
      joiner; you will build the pages as you go (stages 1-3 below say which).
+   - **Sources registered, every page still a placeholder**: the normal path when sources were ingested first (`aik status` recommends it). Treat it as an empty knowledge base whose sources are already registered: do not ingest them again (that would replace the snapshots the pages will cite), and go to the intake, then Stage 1.
    - **Knowledge base has content**: a previous joiner or the team has been here. Follow "When the knowledge base already has
      content" at the end, instead of re-investigating from scratch.
 3. Check the tools: `node scripts/doctor.mjs`. Missing tools matter only for the sources the person actually has.
@@ -37,16 +38,16 @@ everything below. The reasoning behind the main rules, so you can handle cases t
 
 ## Intake
 
-Ask these before starting, in one message, skipping anything the person has already said, and skipping sources that are already in `sources/manifest.yaml` (check it first, and ask only about what is missing):
+Read what is already known first: `node scripts/explore.mjs status` (a recorded role is not asked again), `sources/manifest.yaml` (a kind of source that is already in it is not asked about), and what the person already said. Then ask what is left **once, in ONE Cursor question card** (the `AskQuestion` tool, several questions on the one card), not as a list of open questions in chat. If the card is not available, put the same questions in chat as a numbered list with lettered options, answered like `1 A,C  2 B  3 skip  4 C  5 A  6 A,B`. Every question also takes free text (the card's built-in Other). **Combine** what was picked with what was typed, never drop either: roles `developer` + `tech lead` and the text "and I am on call" are two roles and a note you keep for the conversation; a typed role that is not in `roles:` is one more role (see "Other roles" in [role-guides.md](role-guides.md)).
 
-1. **Role**: developer, tech lead, solution designer (or architect), BA or product, designer, QA, or something else.
-2. **Background**: what they already know (the domain, the tech stack, similar systems). This sets how much to explain.
-3. **First task or area** they will own, if known.
-4. **Time available** to catch up (a day? two weeks?). This decides how deep stage 3 goes.
-5. **Sources outside the repo**: Confluence, OneDrive/SharePoint, Rally or Jira, shared drives, meeting recordings, anything else.
-   Also ask for **every code repository of the team, as local clone paths or git URLs, in one list**; you cannot verify anything without the code. Register all the new ones with ONE command, `node scripts/ingest.mjs repo <repo> <repo> ...` (ids come from the names, a URL is cloned for you under the aik home; follow `aik-ingest`). If the manifest already lists a repository (a member cloning a workspace the team has), do not re-ingest it (that would replace the snapshot the existing pages cite): write the clone's path into `.aik/local.yaml` (`repo_paths: {<source id>: <path>}`, git-ignored; or `node scripts/ingest.mjs locate <id> <path>`) and run `node scripts/lint-kb.mjs` to see the code citations resolve.
+1. **Role** (multi-select). One option per entry of `roles:` in `aik.config.yaml`, in words (developer, tech lead, solution designer or architect, BA or product, designer, QA), plus **engineering manager**, which has a guide in [role-guides.md](role-guides.md) even where `roles:` does not list it. A person may pick several (developer and solution designer; engineering manager and solution designer); the first picked is the main one.
+2. **Background** (multi-select): what they already know, which sets how much to explain. Options from what the sources show: read the manifest and the `## File types` of each repository snapshot in `sources/normalized/`, and offer the languages and frameworks they point to (at most five); always also "the business domain", "similar systems" and "new to all of it".
+3. **First task or area** they will own: options "none yet / skip", and the person types it in Other.
+4. **Time available** (single choice: half a day, 1 day, 3 days, 1 week, 2 weeks or more). This decides how deep stage 3 goes.
+5. **Other code repositories**. When the manifest already lists code repositories, name them and ask once whether that is **every** code repository the team has: offer "these are all for now" and "I will add more"; for "I will add more", take one pasted list (paths or URLs) for a **single** `node scripts/ingest.mjs repo <repo> <repo> ...` call (ids come from the names, a URL is cloned for you under the aik home; follow `aik-ingest`). When none is registered, ask for the list the same way: **every** code repository of the team, because you cannot verify anything without the code. If the manifest already lists a repository (a member cloning a workspace the team has), do not re-ingest it (that would replace the snapshot the existing pages cite): write the clone's path into `.aik/local.yaml` (`repo_paths: {<source id>: <path>}`, git-ignored; or `node scripts/ingest.mjs locate <id> <path>`) and run `node scripts/lint-kb.mjs` to see the code citations resolve.
+6. **Sources outside the code** (multi-select): Confluence, OneDrive or SharePoint, Jira or Rally, meeting recordings or transcripts, shared drives, "I will provide them later", "none". Skip the kinds the manifest already holds.
 
-Once you have the role (and the first task, if they gave one), record it: `node scripts/explore.mjs role <role> --first-task "<one line>"`. It is kept on this machine only (git-ignored, per person), and it is what lets `/aik-explore` start without asking the same question again. Record what the person said, not what you infer.
+Once you have the roles (and the first task, if they gave one), record them: `node scripts/explore.mjs role <role> [<role> ...] --first-task "<one line>"` (one role is the same command with one id). It is kept on this machine only (git-ignored, per person), and it is what lets `/aik-explore` start without asking the same question again. Record what the person said, not what you infer.
 
 For each source, follow the `aik-ingest` skill (`.aik/skills/ingest/SKILL.md`) so it lands in `sources/normalized/`
 with a manifest entry. If a source cannot be reached (no access, no adapter yet), say so plainly and carry on; do not fill
@@ -89,8 +90,8 @@ and transcripts last (discussion). Say which is which, citing each (the repo sna
 
 ## Stage 3: Depth for the role
 
-Read [role-guides.md](role-guides.md) and follow the section for the person's role. It lists, per role, what to cover, how to
-gather it, and which `kb/` page to write it into. Everyone also gets: the glossary, the system map, who owns what (from commit and
+Read [role-guides.md](role-guides.md) and follow the section for each of the person's roles. It lists, per role, what to cover, how to
+gather it, and which `kb/` page to write it into. With several roles, do the "everyone" block once, then each role's chunks (the main role first), and where two roles' chunks name the same `kb/` page write that page once and extend it rather than adding a second; split the person's time budget across the roles, shared chunks first. Everyone also gets: the glossary, the system map, who owns what (from commit and
 review history), and current priorities.
 
 General rules for this stage:
@@ -103,7 +104,7 @@ General rules for this stage:
   `kb/open-questions.md` as a question with a person to ask.
 - Write the findings into `kb/` as pages (not only into the chat) so they outlive this conversation. Use the templates, one
   Mermaid diagram per page at most, of the fixed type for the page kind.
-- Create `roles/<role>.md` as a reading path: an ordered list of links into `kb/` with one line on why each matters. Never copy
+- Create `roles/<role>.md` as a reading path, one per role the person picked: an ordered list of links into `kb/` with one line on why each matters. Never copy
   content into it. If the role already has a path, extend it only with what this person's role needs.
 - Things only people know (why, what is about to change) go on `kb/open-questions.md` with a suggested person to ask. A decision page states the reason only if a source records it (attributed, quoted); otherwise it says no record was found.
 

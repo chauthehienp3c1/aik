@@ -68,7 +68,7 @@ Each repository gets the id of its name (`pebble-api`, `pebble-web`, `ledger`). 
    will record only its file name.
 4. **Read what was produced.** Open `sources/normalized/<id>.md` and the new manifest entry. Check the adapter's notes it printed (truncated PRs, no text
    extracted from a scanned PDF, uncommitted changes in a repo). If the extraction is poor (garbled tables, empty text), say so and consider an alternative route
-   (export to Markdown from the source tool). **Check the file for secrets or personal data** before it is committed. If there are any, remove them from the raw export and re-ingest (so the recorded hash matches), or do not commit the normalized file, and tell the user.
+   (export to Markdown from the source tool). **Run `node scripts/ingest.mjs scan <id> ...`** (every source it just registered): it lists file:line and the kind of each secret-shaped string, never the value, and exits non-zero on a hit. It knows common token shapes only, so also read the file for personal data (names, e-mail addresses, phone numbers; a repository snapshot already leaves out commit author names). If there is anything, remove them from the raw export and re-ingest (so the recorded hash matches), or do not commit the normalized file, and tell the user.
    Do not redact the normalized file in place: the lint will then report it as edited after ingest.
 5. **Judge reliability by spot-checking** (skip for `repo`, which is the reference for the others):
    - Pick five to ten specific claims (file paths, service names, endpoints, config keys, command lines, dates) and look for them in the code.
@@ -77,7 +77,7 @@ Each repository gets the id of its name (`pebble-api`, `pebble-web`, `ledger`). 
    - Record it: `node scripts/ingest.mjs mark <id> --reliability <verdict> --note "<what you checked and found>"`.
    - File a finding for each contradiction between this source and the code (or another source), each side cited with a citation from `node scripts/cite.mjs`, never a line number typed from memory: `node scripts/findings.mjs new ...` (`node scripts/findings.mjs list` first). Do not edit either side and do not decide which is right; a person closes the finding.
 6. **Report** to the user: what was registered, the tier, the verdict with the evidence behind it, and anything that could not be read.
-7. Add a line under `## Unreleased` in `CHANGELOG.md` (`Added source <id> (<type>)`) and run `node scripts/lint-kb.mjs` so any page citing the source still resolves.
+7. Run `node scripts/lint-kb.mjs` so any page citing the source still resolves. Do not edit `CHANGELOG.md` for the source: ingest already added its `Added source <id> (<type>)` (or `Refreshed source ...`) line under `## Unreleased`, once.
 
 ## Notes on specific adapters
 

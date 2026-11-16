@@ -296,7 +296,7 @@ test('status on the demo without a clone: the code is registered but this machin
   const ws = copyDemo();
   const r = status(ws).stdout;
   assert.match(r, /Sources\s+6 \(2 transcript, 3 markdown, 1 repo\)/);
-  assert.match(r, /Pages\s+9 written, 5 still placeholders; 0 of 9 confirmed by a person/);
+  assert.match(r, /Pages\s+9 written, 5 still placeholders, 1 generated; 0 of 9 confirmed by a person/);
   assert.match(r, /Findings\s+7 open/);
   assert.match(r, /The code \(pebble-api\) is registered, but this machine does not know where your clone is\./);
   assert.match(r, /Next: aik ingest locate pebble-api <path to your clone>/);

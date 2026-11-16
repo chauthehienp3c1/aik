@@ -341,3 +341,57 @@ test('upgrading a 0.6.1 workspace delivers the skill and script, leaves everythi
   assert.equal(s.status, 0, s.stderr);
   assert.equal(git(ws, 'check-ignore', '-q', '.aik/explore/state.yaml').status, 0);
 });
+
+// ---- several roles --------------------------------------------------------------------------------------------------------
+
+test('a person can have several roles: recorded in order once each, the first is the main one, one role writes the file it always did', () => {
+  const ws = copyDemoWithClone();
+  const one = ok(exp(ws, 'role', 'developer'));
+  assert.match(one, /Recorded role developer for \/aik-explore/);
+  assert.doesNotMatch(readFile(stateFile(ws)), /^roles:/m, 'one role: the file has only `role`, as before');
+  const many = ok(exp(ws, 'role', 'developer', 'solution-designer', 'tech-lead', 'developer', '--first-task', 'Own the ticket flow'));
+  assert.match(many, /Recorded roles developer \+ solution-designer \+ tech-lead and your first task/);
+  assert.match(ok(exp(ws, 'status')), /roles developer \+ solution-designer \+ tech-lead, guided\n {2}First task: Own the ticket flow/);
+  const state = loadExplore(ws);
+  assert.equal(state.role, 'developer');
+  assert.deepEqual(state.roles, ['developer', 'solution-designer', 'tech-lead']);
+  assert.deepEqual(JSON.parse(ok(exp(ws, 'status', '--json'))).roles, ['developer', 'solution-designer', 'tech-lead']);
+  refused(exp(ws, 'role', 'developer', 'Not A Role'), /"Not A Role" is not a role id/);
+  assert.deepEqual(loadExplore(ws).roles, ['developer', 'solution-designer', 'tech-lead'], 'a refused call changes nothing');
+  refused(exp(ws, 'role'), /role takes one or more role ids/);
+  // back to one
+  ok(exp(ws, 'role', 'qa'));
+  assert.deepEqual(loadExplore(ws).roles, ['qa']);
+  assert.match(ok(exp(ws, 'status')), /role qa, guided/);
+});
+
+test('a progress file from an engine that knew one role still loads, and the role becomes the list', () => {
+  const ws = copyDemoWithClone();
+  write(stateFile(ws), 'version: 1\nrole: solution-designer\nmode: guided\nstarted: 2026-11-01\nupdated: 2026-11-01\nquestions: []\n');
+  const s = loadExplore(ws);
+  assert.equal(s.role, 'solution-designer');
+  assert.deepEqual(s.roles, ['solution-designer']);
+  assert.match(ok(exp(ws, 'status')), /role solution-designer, guided/);
+  assert.match(ok(exp(ws, 'candidates')), /for a solution-designer/);
+});
+
+test('candidates for several roles take each role\'s guide, label the chunks, list a shared page once, and --role a,b overrides', () => {
+  const ws = copyDemoWithClone();
+  ok(exp(ws, 'role', 'solution-designer', 'tech-lead', 'engineering-manager'));
+  const c = JSON.parse(ok(exp(ws, 'candidates', '--json')));
+  assert.equal(c.role, 'solution-designer');
+  assert.deepEqual(c.roles, ['solution-designer', 'tech-lead', 'engineering-manager']);
+  assert.deepEqual([...new Set(c.guide.chunks.map((x) => x.role))], ['solution-designer', 'tech-lead', 'engineering-manager']);
+  assert.equal(c.readingPaths['solution-designer'], 'roles/solution-designer.md');
+  assert.equal(c.readingPaths['engineering-manager'], null, 'no reading path yet for a role the workspace has not met');
+  const paths = c.placeholders.map((p) => p.path);
+  assert.equal(new Set(paths).size, paths.length, 'a page two roles need is listed once');
+  const out = ok(exp(ws, 'candidates'));
+  assert.match(out, /for a person who is solution-designer \+ tech-lead \+ engineering-manager/);
+  assert.match(out, /No reading path for engineering-manager yet\./);
+  assert.match(out, /\n {3}tech-lead: 1\. Architecture and boundaries/);
+  assert.match(out, /\n {3}engineering-manager: 1\. What the team owns and who to ask/);
+  const only = JSON.parse(ok(exp(ws, 'candidates', '--role', 'qa,designer', '--json')));
+  assert.deepEqual(only.roles, ['qa', 'designer']);
+  assert.deepEqual(JSON.parse(ok(exp(ws, 'candidates', '--role', 'developer', '--json'))).roles, ['developer']);
+});
