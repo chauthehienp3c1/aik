@@ -26,6 +26,15 @@ import { cliUsage } from './lib/cli-hint.mjs';
 import { renderStamp } from './lib/publish.mjs';
 import { publishAttributionOptions, finalizePublication, writeConfluenceBundle } from './lib/provenance.mjs';
 import { stagePublishPayload, runCustomSiteCommand } from './lib/site-custom-publish.mjs';
+import {
+  DEFAULT_HANDOVER_DIR,
+  exportSiteHandover,
+  formatHandoverLines,
+  handoverAdapterActive,
+  refuseHandoverIncompatibleFlags,
+  assertHandoverAdapterUsable,
+  resolvePublishSiteAdapter,
+} from './lib/site-publish-handover.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/publish.mjs <target> [options]
 
@@ -101,6 +110,29 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   const aikVersion = config.engine_version;
   const stampOpts = attr.stamp ? { version: aikVersion, team: config.team } : null;
   const siteStamp = stampOpts ? renderStamp('site', stampOpts) : null;
+
+  const siteAdapter = resolvePublishSiteAdapter(ws, { config });
+  if (handoverAdapterActive(siteAdapter)) {
+    refuseHandoverIncompatibleFlags(args);
+    assertHandoverAdapterUsable(ws, siteAdapter);
+    const handoverOut = args.values.out ?? entry.handover_out ?? DEFAULT_HANDOVER_DIR;
+    const result = exportSiteHandover(ws, {
+      pages,
+      left,
+      outRel: handoverOut,
+      team: config.team,
+      commit,
+      stamp: stampOpts,
+      config,
+      adapter: siteAdapter,
+      roleOrder: config.roles ?? [],
+    });
+    finalizePublication(result.abs, { target: 'site', version: aikVersion, signing: attr.signing, key: attr.key, warn: out });
+    out(`Exported ${result.pageCount} page(s) as Markdown plus sidebar and index manifest for your team publisher.`);
+    printLeft(left);
+    for (const line of formatHandoverLines(result, ws)) out(line);
+    return 0;
+  }
 
   const customCommand = typeof entry.command === 'string' ? entry.command.trim() : '';
   if (customCommand) {

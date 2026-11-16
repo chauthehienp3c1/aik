@@ -72,7 +72,19 @@ A team can use its own Docusaurus template instead of the bundled one. **A templ
    ```
 
    A failed build does not publish anything; fix the template or env and run again.
-6. **Bring your own publisher (optional).** If you maintain a non-Docusaurus pipeline (or your own `npm run build` plus a Cursor skill), set a shell command under the `site` entry. aik stages `docs/` (plain Markdown), `sidebars.generated.json`, and `aik-site.json`, then runs your command with:
+6. **Your own GitHub Pages / site publisher (recommended override).** If your team maintains a Cursor skill for Pages (or another static site pipeline), register it like other adapters:
+
+   ```bash
+   aik adapters set publish-site skill:github-pages
+   ```
+
+   Put the skill in `adapters/github-pages/` with `provides: [site.publish]` in `SKILL.md` frontmatter (see `engine/adapters/publish-site.md`). Commit the choice in `aik.config.yaml` `adapters:`.
+
+   Then `aik publish site` (and `/aik-publish` for a website) **hand over completely**: aik does not pick a Docusaurus template or run npm. It exports plain Markdown (same shape as `aik publish markdown`), plus `sidebars.generated.json` and `aik-publish-index.json` under `_site-handover/` by default, and prints the adapter name, export folder, and workspace path. An agent should read your skill and finish build, preview, and deploy using that export.
+
+   `aik adapters discover --repos <sibling-repos>` can suggest skills whose names look like GitHub Pages publishers. `aik adapters` and `aik status` list `publish-site` like other types.
+
+7. **Docusaurus staging + custom shell command (shortcut).** If you still want aik to stage Docusaurus-shaped files and run one command (without the full bundled template flow), set `publish.site.command` on the `site` entry. aik stages `docs/`, `sidebars.generated.json`, and `aik-site.json`, then runs your command with:
 
    | Variable | Meaning |
    |---|---|
@@ -85,10 +97,9 @@ A team can use its own Docusaurus template instead of the bundled one. **A templ
    publish:
      - target: site
        command: npm run build-site
-       skill: my-github-pages   # optional hint for /aik-publish
    ```
 
-   When `command` is set, aik does not copy or build a Docusaurus template. Your command must leave `index.html` under `AIK_SITE_OUT`.
+   This path is ignored when `publish-site` adapter is set. Your command must leave `index.html` under `AIK_SITE_OUT`.
 
 ## Confluence
 

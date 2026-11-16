@@ -36,12 +36,13 @@ export const ADAPTER_KEYS = {
   markdown: { capability: 'files.fetch', label: 'Markdown files', nudge: false },
   pdf: { capability: 'files.fetch', label: 'PDF files', nudge: false },
   repo: { capability: null, label: 'Code repositories', nudge: false },
+  'publish-site': { capability: 'site.publish', label: 'Website / GitHub Pages', nudge: true },
 };
 /** What `aik adapters` always lists; the others appear when somebody has set them. */
-export const LISTED_KEYS = ['confluence', 'onedrive', 'rally', 'transcript.teams', 'transcript.zoom', 'github-pr'];
-export const CAPABILITIES = ['docs.fetch', 'docs.search', 'files.fetch', 'transcripts.get', 'tickets.get', 'code.prs'];
+export const LISTED_KEYS = ['confluence', 'onedrive', 'rally', 'transcript.teams', 'transcript.zoom', 'github-pr', 'publish-site'];
+export const CAPABILITIES = ['docs.fetch', 'docs.search', 'files.fetch', 'transcripts.get', 'tickets.get', 'code.prs', 'site.publish'];
 /** Detectable key -> what `set` is told. Both transcript providers share one provider when detected. */
-const DETECT_KEYS = ['confluence', 'onedrive', 'rally', 'transcript', 'github-pr'];
+const DETECT_KEYS = ['confluence', 'onedrive', 'rally', 'transcript', 'github-pr', 'publish-site'];
 
 const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const WORD = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -51,7 +52,7 @@ export const envName = (key) => `AIK_ADAPTER_${key.toUpperCase().replace(/[.-]/g
 /** Accepts a key as typed (`transcript.zoom`, `github-pr`) or `transcript`; returns it or throws. */
 export function assertKey(key) {
   if (key === 'transcript' || Object.hasOwn(ADAPTER_KEYS, key)) return key;
-  throw new Error(`"${key}" is not a source type with adapters. Choose one of: ${[...Object.keys(ADAPTER_KEYS).filter((k) => !k.startsWith('transcript.')), 'transcript', 'transcript.teams', 'transcript.zoom'].join(', ')}`);
+  throw new Error(`"${key}" is not a source type with adapters. Choose one of: ${[...Object.keys(ADAPTER_KEYS).filter((k) => !k.startsWith('transcript.')), 'transcript', 'transcript.teams', 'transcript.zoom'].sort().join(', ')}`);
 }
 
 /** Keys an entry for `key` answers for (a bare `transcript` answers for both providers). */
@@ -183,7 +184,14 @@ const MCP_HINTS = [
   ['transcript', /zoom/i],
   ['github-pr', /github/i],
 ];
-const CAPABILITY_KEYS = { 'docs.fetch': 'confluence', 'files.fetch': 'onedrive', 'tickets.get': 'rally', 'transcripts.get': 'transcript', 'code.prs': 'github-pr' };
+const CAPABILITY_KEYS = {
+  'docs.fetch': 'confluence',
+  'files.fetch': 'onedrive',
+  'tickets.get': 'rally',
+  'transcripts.get': 'transcript',
+  'code.prs': 'github-pr',
+  'site.publish': 'publish-site',
+};
 
 /** Providers that already exist: [{ key, kind: 'mcp'|'skill', name, where }]. A suggestion only; choosing one is `aik adapters set`. */
 export function detectAvailable(ws, { env = process.env } = {}) {
@@ -327,7 +335,10 @@ export function onPath(command, env = process.env) {
 export function providerStatus(ws, key, provider, { env = process.env } = {}) {
   const cap = capabilityOf(key);
   switch (provider.kind) {
-    case 'manual': return { level: 'info', text: 'export the files, then aik ingest folder' };
+    case 'manual':
+      return key === 'publish-site'
+        ? { level: 'info', text: "aik's Docusaurus publisher (aik adapters set publish-site skill:<name> to hand off to your team)" }
+        : { level: 'info', text: 'export the files, then aik ingest folder' };
     case 'off': return { level: 'info', text: 'switched off' };
     case 'own': return provider.todo
       ? { level: 'todo', text: `TODO: your team plans its own adapter (skill under adapters/, then ${hint('adapters', 'set <type> skill:<name>')}); until then, manual` }
