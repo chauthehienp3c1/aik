@@ -7,6 +7,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig, loadManifest, engineSchemaVersion, resolveWorkspace } from './lib/workspace.mjs';
 import { readLock, isManagedPath } from './lib/lock.mjs';
+import { legacyNestedSkills } from './lib/skill-layout.mjs';
 import { sha256File, isInside, isMain } from './lib/fs-safe.mjs';
 import { hasCommand, run } from './lib/git.mjs';
 const USAGE = `Usage: node scripts/doctor.mjs [--workspace <dir>] [--skip-tools] [--require-sources]
@@ -65,6 +66,10 @@ export function runDoctor(ws, engine, { skipTools = false, requireSources = fals
       }
     }
   }
+
+  // Skills that Cursor would show next to (and instead of) the global /aik-* commands of the same name
+  const nested = legacyNestedSkills(ws);
+  if (nested.length) warn(`skills still in .cursor/skills/ (${nested.join(', ')}): Cursor shows them instead of the global /aik-* commands of the same name. \`aik upgrade\` moves the engine's copies to .aik/skills/`);
 
   // .gitignore
   const gi = path.join(ws, '.gitignore');

@@ -26,7 +26,7 @@ A checker with no access to that reasoning has only the page and the sources, wh
    lines of context around them), and every diagram box and arrow with the statements that are supposed to back it. Note the packet path.
 2. **Launch the verifier**: one new subagent, a capable model (a different model from the one that wrote the page is better if you can choose). Give it only this, with the packet path filled in:
 
-   > Read `.cursor/skills/aik-verify/verifier-brief.md` and follow it exactly. Your packet is `.aik/verify/<name>.packet.md`. Write your report to `.aik/verify/<name>.report.json`. You may read only the files the packet names. Reply with a two-line summary of your counts.
+   > Read `.aik/skills/verify/verifier-brief.md` and follow it exactly. Your packet is `.aik/verify/<name>.packet.md`. Write your report to `.aik/verify/<name>.report.json`. You may read only the files the packet names. Reply with a two-line summary of your counts.
 
    Give it nothing else: not the conversation, not your notes, not other pages, not which statements you are unsure about, not how many problems to expect. Any of those lets your reasoning leak into the check.
 3. **Read the report** (`.aik/verify/<name>.report.json`). Do not edit it. For every item that is not `supported`:
@@ -50,7 +50,7 @@ A checker with no access to that reasoning has only the page and the sources, wh
 2. `node scripts/verify-packet.mjs work/<ID>/<file>.md --completeness` writes `.aik/verify/<name>.completeness.packet.md`: the artifact, and every block of the original it does not cite, as B1..Bn.
 3. Launch **one new subagent** (a different model from the writer if you can choose) with only this, the packet path filled in:
 
-   > Read `.cursor/skills/aik-verify/completeness-brief.md` and follow it exactly. Your packet is `.aik/verify/<name>.completeness.packet.md`. Write your report to `.aik/verify/<name>.completeness.report.json`. You may read only the files the packet names. Reply with a two-line summary of your counts.
+   > Read `.aik/skills/verify/completeness-brief.md` and follow it exactly. Your packet is `.aik/verify/<name>.completeness.packet.md`. Write your report to `.aik/verify/<name>.completeness.report.json`. You may read only the files the packet names. Reply with a two-line summary of your counts.
 
    Give it nothing else: not the conversation, not what you think matters, not which blocks you are unsure about.
 4. Read the report; do not edit it. For each block judged `missing`: add the line to the artifact with its citation, or ask the owner whether it is out of scope. A block that changes what is built, for whom, what is excluded or when it is done is not "not relevant", however it is worded. Do not reword the report or argue the block away.

@@ -40,7 +40,7 @@ Progress is yours alone: .aik/explore/ is git-ignored. It holds pointers to kb/ 
 Budgets it enforces: at most ${LIMITS.agenda} questions waiting (${LIMITS.ownExtra} more of your own), ${LIMITS.followUps} follow-ups per question, a question under ${LIMITS.ask} characters,
 a digest under ${LIMITS.digestWords} words. Exit status: 0 ok, 1 error or refused, 2 (check) a budget is exceeded.`);
 
-const GUIDE = '.cursor/skills/aik-onboard/role-guides.md';
+const GUIDE = '.aik/skills/onboard/role-guides.md';
 const GUIDE_HEADING = { developer: 'Developer', 'tech-lead': 'Tech lead', 'ba-product': 'BA or product', designer: 'Designer', qa: 'QA', 'solution-designer': 'Solution designer' };
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const words = (t) => t.trim().split(/\s+/).filter(Boolean).length;
