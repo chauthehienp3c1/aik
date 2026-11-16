@@ -17,10 +17,20 @@ export function tmp(prefix = 'aik-test-') {
   return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
 }
 
+/** One canonical demo tree per process; copies are taken from here instead of `examples/demo-workspace` each time. */
+let demoTemplateDir;
+function demoTemplate() {
+  if (!demoTemplateDir) {
+    demoTemplateDir = path.join(tmp('demo-template-'), 'ws');
+    fs.cpSync(DEMO, demoTemplateDir, { recursive: true });
+    fs.rmSync(path.join(demoTemplateDir, '.aik', 'local.yaml'), { force: true });
+  }
+  return demoTemplateDir;
+}
+
 export function copyDemo() {
   const dir = path.join(tmp(), 'ws');
-  fs.cpSync(DEMO, dir, { recursive: true });
-  fs.rmSync(path.join(dir, '.aik', 'local.yaml'), { force: true });
+  fs.cpSync(demoTemplate(), dir, { recursive: true });
   return dir;
 }
 

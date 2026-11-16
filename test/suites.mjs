@@ -1,13 +1,18 @@
 /**
  * Release gate (`npm test`) vs full suite (`npm run test:full`).
  * Gate: critical paths only, wall budget enforced by run-suite.mjs (default 180s).
+ * Full: per-file wall budget (default 20s) unless allowlisted in test/slow-allowlist.json.
  */
 export const GATE_FILES = [
   'test/add-starter.test.mjs',
   'test/cli.test.mjs',
   'test/global-skills.test.mjs',
   'test/grounding.test.mjs',
-  'test/install.test.mjs',
+  'test/grounding-unit.test.mjs',
+  'test/install-shell.test.mjs',
+  'test/install-guards.test.mjs',
+  'test/install-lifecycle.test.mjs',
+  'test/install-record.test.mjs',
   'test/lint.test.mjs',
   'test/lock-after-confirm.test.mjs',
   'test/live-check.test.mjs',
@@ -33,7 +38,10 @@ export const FULL_ONLY_FILES = [
   'test/adapters-consent.test.mjs',
   'test/adapters-lint.test.mjs',
   'test/adapters.test.mjs',
-  'test/explore.test.mjs',
+  'test/explore-agenda.test.mjs',
+  'test/explore-core.test.mjs',
+  'test/explore-roles.test.mjs',
+  'test/explore-status.test.mjs',
   'test/ingest-stale.test.mjs',
   'test/own.test.mjs',
   'test/pathsetup.test.mjs',

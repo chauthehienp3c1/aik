@@ -26,7 +26,7 @@ npm run demo:check    # demo workspace in sync with engine
 - **`npm test` is the release gate** — must finish in **≤180s** wall time and exit 0 before any `vX.Y.Z` tag.
 - **Gate** files are listed in `test/suites.mjs`; they cover CLI core, config/manifest, lint/citations, install/update, README contract. Details: [docs/testing.md](docs/testing.md).
 - **New tests** default to the full suite unless they protect a gate path; edit `test/suites.mjs` deliberately when promoting a test into the gate.
-- **`npm run test:full`** runs gate + slow end-to-end tests (publish, explore, work, adapters, …). PRs to `main` run both in CI.
+- **`npm run test:full`** runs gate + slow end-to-end tests (publish, explore, work, adapters, …). Enforces 180s wall + 20s per file unless `test/slow-allowlist.json` has an owner-approved row. PRs to `main` run both in CI.
 - Tests use `test/helpers.mjs` temp dirs and `minimalPath()` so a developer's installed `aik` is never picked up.
 - Check timing: `time npm test` or `time node --test --test-timeout=120000 test/<file>.test.mjs`.
 
