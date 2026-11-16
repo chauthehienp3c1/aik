@@ -46,7 +46,7 @@ The terminal brings material in. **Cursor is required for the catch-up part**: t
 
    Several workspaces? `/aik-onboard @<name>`. Answer its one question card (roles, background, first task, time, your repos). Say "continue" after each stage.
 
-5. **Read and ask.** Your path is a file in `roles/`: developer, tech-lead, solution-designer, ba-product, designer or qa. Then, in Cursor chat (not the terminal):
+5. **Read and ask.** Your path is a file in `roles/`: developer, tech-lead, solution-designer, engineering-manager, ba-product, designer or qa. Then, in Cursor chat (not the terminal):
 
    ```text
    /aik-ask

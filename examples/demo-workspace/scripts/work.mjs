@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { parseArgs } from 'node:util';
-import { isMain, safeJoin, today, NAME_RE } from './lib/fs-safe.mjs';
+import { isMain, safeJoin, today, NAME_RE, sha256File } from './lib/fs-safe.mjs';
 import { loadConfig, resolveWorkspace } from './lib/workspace.mjs';
 import { git } from './lib/git.mjs';
 import { stringify } from './lib/yaml-lite.mjs';
@@ -20,7 +20,7 @@ import { lintWork } from './lint-work.mjs';
 import { syncStatus } from './sync-status.mjs';
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 import { ownershipPolicy, isExpected, noteState, signNote, workNoteFile, OUTCOME } from './lib/own.mjs';
-import { lockOrExit } from './lib/workspace-lock.mjs';
+import { lockOrExit, lockWorkspace } from './lib/workspace-lock.mjs';
 
 const USAGE = cliUsage(`Usage:
   node scripts/work.mjs new <kind> <ID> [--role <role>] [--title "..."] [--owner "Name"] [--origin "..."]
@@ -100,6 +100,60 @@ function list(ws) {
   }
 }
 
+const askInTerminal = async (question) => {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try { return await rl.question(question); } finally { rl.close(); }
+};
+
+const fingerprint = (files) => files.map((f) => (f && fs.existsSync(f) ? sha256File(f) : 'none')).join(' ');
+
+/**
+ * Record that the owner approved an artifact, after they type its title. Nothing is locked while the question waits; once they have
+ * answered, the workspace write lock is taken and the files they were shown (the artifact, its left-out list, an ownership note
+ * signed in the same step) are checked again: if any changed meanwhile nothing is written. `ask(question)` returns the answer;
+ * `onLocked` runs once the lock is held (a seam for tests).
+ */
+export async function approveWithAnswer(ws, relArg, { by, ask, onLocked = () => {} }) {
+  const rel = path.relative(ws, path.resolve(ws, relArg)).split(path.sep).join('/');
+  if (!/^work\/[^/]+\/[^/]+\.md$/.test(rel) || !fs.existsSync(path.join(ws, rel))) throw new Error('give an existing artifact like work/PEB-42/story.md');
+  const name = whoAmI(ws, by);
+  if (!name) throw new Error('say who you are: --by "Your Name"');
+  const lc = resolveLifecycle(loadConfig(ws));
+  const art = listWork(ws, lc).find((a) => a.rel === rel);
+  if (!art || !isArtifact(art) || !art.data) throw new Error(`${rel} is not a readable artifact`);
+  const lint = lintWork(ws);
+  const own = lint.findings.filter((f) => f.file === rel && f.level === 'error');
+  if (own.length) { throw new Error(`${rel} has lint errors; fix them before approving:\n${own.map((f) => `  line ${f.line} [${f.code}] ${f.msg}`).join('\n')}`); }
+  let seen = '';
+  if (art.data.derived_from) {
+    const lo = leftOutState(ws, art);
+    if (lo.state !== 'current') { throw new Error(`${rel} is a slim artifact: approve it only after reading what it left out. ${lo.state === 'missing' ? 'There is no left-out list.' : `The left-out list is out of date (${lo.why}).`} Run: ${hint('left-out', rel)}`); }
+    seen = `It leaves out ${lo.result.uncited.length} block(s) of the original (${lo.result.piles.cues.length} look like a rule, limit or number): see work/${art.id}/${leftOutFile(art.file)}.\n`;
+  }
+  // an ownership note of this owner's that is current and unsigned is signed in the same confirmation
+  const policy = ownershipPolicy(loadConfig(ws));
+  const noteFile = workNoteFile(ws, rel);
+  const note = noteFile ? noteState(ws, noteFile) : null;
+  const signs = note && !note.broken && note.signed === 'none' && note.fresh === 'current' && String(note.parsed.data.owner).trim().toLowerCase() === name.toLowerCase() ? note.parsed.items : null;
+  if (signs) seen += `This also signs your ownership note (${signs.length} answers, ${signs.filter((i) => i.outcome === OUTCOME.unsure).length} not sure).\n`;
+  const shown = () => fingerprint([path.join(ws, rel), art.data.derived_from ? path.join(ws, 'work', art.id, leftOutFile(art.file)) : null, noteFile]);
+  const shownAt = shown();
+  const answer = await ask(`You are about to record that ${name} has read ${rel} and stands behind it.\n${seen}Type the title ("${art.data.title}") to confirm: `);
+  if (answer.trim() !== art.data.title) throw new Error('Title did not match; nothing recorded.');
+  const release = lockWorkspace(ws, 'work approve');
+  try {
+    onLocked();
+    if (shown() !== shownAt) throw new Error(`${rel} (or the left-out list or ownership note shown with it) changed while you were deciding, so nothing was recorded. Read it again and run the command again.`);
+    recordApproval(ws, rel, name);
+    if (signs) { signNote(ws, noteFile, name); syncStatus(ws); }
+    console.log(`Recorded: ${rel} approved by ${name} on ${today()}${signs ? ', and your ownership note signed' : ''}. Commit the change as part of your pull request.`);
+    const hasCurrentNote = note && !note.broken && note.signed === 'current' && note.fresh === 'current';
+    if (!signs && !hasCurrentNote && isExpected(policy, art, lc.kinds[art.kind])) console.log(`The team expects an ownership note for this ${art.kind}: ${inCursor('/aik-own')} ${rel} when you can. Nothing is blocked.`);
+  } finally {
+    release();
+  }
+}
+
 async function main() {
   let args;
   try { args = parseArgs({ options: { workspace: { type: 'string' }, role: { type: 'string' }, title: { type: 'string' }, owner: { type: 'string' }, origin: { type: 'string' }, parent: { type: 'string' }, 'derived-from': { type: 'string' }, tier: { type: 'string' }, by: { type: 'string' }, help: { type: 'boolean' } }, allowPositionals: true, strict: true }); } catch (e) { console.error(`${e.message}\n\n${USAGE}`); process.exit(1); }
@@ -108,7 +162,7 @@ async function main() {
   const ws = resolveWorkspace(args.values.workspace);
   const v = args.values;
   if (cmd === 'list') { list(ws); return; }
-  if (cmd === 'new' || cmd === 'approve') lockOrExit(ws, `work ${cmd}`);
+  if (cmd === 'new') lockOrExit(ws, 'work new'); // approve locks only after the owner has confirmed
   if (cmd === 'new') {
     if (rest.length !== 2) { console.error(USAGE); process.exit(1); }
     const rel = newArtifact(ws, { kind: rest[0], id: rest[1], role: v.role, title: v.title, owner: v.owner ?? whoAmI(ws), origin: v.origin, parent: v.parent, derivedFrom: v['derived-from'], tier: v.tier });
@@ -121,37 +175,7 @@ async function main() {
       console.error('This command records that a person approved an artifact, so it only runs in an interactive terminal. If you are an agent: do not run it, and do not edit approval yourself; ask the owner to run it.');
       process.exit(1);
     }
-    const rel = path.relative(ws, path.resolve(ws, rest[0])).split(path.sep).join('/');
-    if (!/^work\/[^/]+\/[^/]+\.md$/.test(rel) || !fs.existsSync(path.join(ws, rel))) throw new Error('give an existing artifact like work/PEB-42/story.md');
-    const name = whoAmI(ws, v.by);
-    if (!name) throw new Error('say who you are: --by "Your Name"');
-    const lc = resolveLifecycle(loadConfig(ws));
-    const art = listWork(ws, lc).find((a) => a.rel === rel);
-    if (!art || !isArtifact(art) || !art.data) throw new Error(`${rel} is not a readable artifact`);
-    const lint = lintWork(ws);
-    const own = lint.findings.filter((f) => f.file === rel && f.level === 'error');
-    if (own.length) { console.error(`${rel} has lint errors; fix them before approving:\n${own.map((f) => `  line ${f.line} [${f.code}] ${f.msg}`).join('\n')}`); process.exit(1); }
-    let seen = '';
-    if (art.data.derived_from) {
-      const lo = leftOutState(ws, art);
-      if (lo.state !== 'current') { console.error(`${rel} is a slim artifact: approve it only after reading what it left out. ${lo.state === 'missing' ? 'There is no left-out list.' : `The left-out list is out of date (${lo.why}).`} Run: ${hint('left-out', rel)}`); process.exit(1); }
-      seen = `It leaves out ${lo.result.uncited.length} block(s) of the original (${lo.result.piles.cues.length} look like a rule, limit or number): see work/${art.id}/${leftOutFile(art.file)}.\n`;
-    }
-    // an ownership note of this owner's that is current and unsigned is signed in the same confirmation
-    const policy = ownershipPolicy(loadConfig(ws));
-    const noteFile = workNoteFile(ws, rel);
-    const note = noteFile ? noteState(ws, noteFile) : null;
-    const signs = note && !note.broken && note.signed === 'none' && note.fresh === 'current' && String(note.parsed.data.owner).trim().toLowerCase() === name.toLowerCase() ? note.parsed.items : null;
-    if (signs) seen += `This also signs your ownership note (${signs.length} answers, ${signs.filter((i) => i.outcome === OUTCOME.unsure).length} not sure).\n`;
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    const answer = await rl.question(`You are about to record that ${name} has read ${rel} and stands behind it.\n${seen}Type the title ("${art.data.title}") to confirm: `);
-    rl.close();
-    if (answer.trim() !== art.data.title) { console.error('Title did not match; nothing recorded.'); process.exit(1); }
-    recordApproval(ws, rel, name);
-    if (signs) { signNote(ws, noteFile, name); syncStatus(ws); }
-    console.log(`Recorded: ${rel} approved by ${name} on ${today()}${signs ? ', and your ownership note signed' : ''}. Commit the change as part of your pull request.`);
-    const hasCurrentNote = note && !note.broken && note.signed === 'current' && note.fresh === 'current';
-    if (!signs && !hasCurrentNote && isExpected(policy, art, lc.kinds[art.kind])) console.log(`The team expects an ownership note for this ${art.kind}: ${inCursor('/aik-own')} ${rel} when you can. Nothing is blocked.`);
+    await approveWithAnswer(ws, rest[0], { by: v.by, ask: askInTerminal });
     return;
   }
   console.error(`Unknown command "${cmd}".\n\n${USAGE}`);

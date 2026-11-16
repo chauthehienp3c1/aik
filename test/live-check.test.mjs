@@ -158,7 +158,7 @@ test('`aik ingest scan` reports file:line and the kind of a secret-shaped string
   assert.equal(t.ingest(['repo', repoWith(code, 'clean-repo')]).status, 0);
   const clean = t.ingest(['scan']);
   assert.equal(clean.status, 0, clean.stderr + clean.stdout);
-  assert.match(clean.stdout, /No secret-shaped strings in 1 normalized source file\(s\)\. This looks for common token shapes only: read the files for personal data too\./);
+  assert.match(clean.stdout, /Nothing found in 1 normalized source file\(s\): no secret-shaped strings, e-mail addresses or phone numbers\. This looks for common shapes only: read the files too\./);
   // a repository whose commit subject holds a token ends up in its snapshot
   const token = `ghp_${'a1B2c3D4e5'.repeat(4)}`;
   const leaky = repoWith(code, 'leaky-repo', `deploy with ${token}`);
@@ -170,7 +170,7 @@ test('`aik ingest scan` reports file:line and the kind of a secret-shaped string
   assert.equal(hit.status, 1);
   assert.match(hit.stdout, new RegExp(`^sources/normalized/leaky-repo\\.md:${line} {2}GitHub token$`, 'm'));
   assert.ok(!hit.stdout.includes(token) && !hit.stderr.includes(token), 'the value is never printed');
-  assert.match(hit.stdout, /1 secret-shaped string\(s\) in 1 file\(s\) \(values not shown\)\./);
+  assert.match(hit.stdout, /1 finding\(s\) in 1 file\(s\) \(values not shown\): 1 secret-shaped, 0 personal data\./);
   assert.equal(t.ingest(['scan', 'clean-repo']).status, 0, 'one id at a time');
   assert.equal(t.ingest(['scan']).status, 1, 'every source when none is named');
   const unknown = t.ingest(['scan', 'nope']);
@@ -181,6 +181,7 @@ test('`aik ingest scan` reports file:line and the kind of a secret-shaped string
   assert.doesNotMatch(readFile(path.join(ROOT, 'engine/scripts/lib/source-scan.mjs')), /AKIA|ghp_|BEGIN/);
   const skill = readFile(path.join(ROOT, 'engine/skills/aik-ingest/SKILL.md'));
   assert.match(skill, /\*\*Run `node scripts\/ingest\.mjs scan <id> \.\.\.`\*\*/);
+  assert.match(skill, /\*\*A hit is reported to the person, who decides\*\*[^\n]*never edit a normalized file yourself/);
 });
 
 // ---- 4c. no author names in a repository snapshot -------------------------------------------------------------------------

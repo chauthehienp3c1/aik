@@ -34,7 +34,7 @@ Running it again is safe: unchanged files are reported as unchanged and nothing 
 
 ## After any import
 
-- **Scan for secrets.** `aik ingest scan` (or `aik ingest scan <id> ...`) reads the imported text and lists file:line and the kind of every secret-shaped string, never the value; it exits 1 on a hit. It knows common token shapes only: read what came in for personal data too. Remove a secret from the raw export and import it again; never edit a normalized file.
+- **Scan for secrets and personal data.** `aik ingest scan` (or `aik ingest scan <id> ...`) reads the imported text and lists file:line and the kind of every secret-shaped string, **e-mail address** and **phone number**, never the value; it exits 1 on a hit. A hit is for a person to judge (a real secret, a colleague's address, a support line): remove what must not be committed from the raw export and import it again; never edit a normalized file. Phone numbers must have a plausible shape (a `+` country code, or grouped or parenthesised digits, 9 to 15 digits) and commit hashes, dates, versions, IP addresses with ports, UUIDs and long ids are skipped; mailboxes such as `noreply@`, `git@` in a git URL and `example.com` addresses are skipped; any other address is reported. `lint-kb` does not flag personal data: it runs on every pull request, and a team's pages may name an owner's address on purpose. The scan also knows only common shapes: read what came in.
 - **The changelog.** Each new or refreshed source gets its line under `## Unreleased` in `CHANGELOG.md` (`Added source <id> (<type>)`, or `Refreshed source <id> (<type>) at <commit>`). Importing the same thing again adds nothing.
 
 ## Code repositories
