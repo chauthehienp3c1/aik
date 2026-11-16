@@ -10,7 +10,7 @@ import { AIK_VERBS } from '../engine/scripts/lib/skill-layout.mjs';
 import { SKILL_MARKER } from '../src/home.mjs';
 import { skillVerbs, renderRouter, installGlobalSkills, removeGlobalSkills, globalSkillStatus, summarizeRows } from '../src/globalskills.mjs';
 
-const VERBS = ['ask', 'brief', 'check', 'explore', 'ingest', 'onboard', 'own', 'reconcile', 'refresh', 'shape', 'verify'];
+const VERBS = ['ask', 'brief', 'check', 'explore', 'ingest', 'onboard', 'own', 'publish', 'reconcile', 'refresh', 'shape', 'verify'];
 const fm = (text) => splitFrontmatter(text).data;
 const real = (verb) => fm(readFile(path.join(ROOT, 'engine', 'skills', `aik-${verb}`, 'SKILL.md')));
 const skills = () => tmp('cursor-skills-');
@@ -36,7 +36,7 @@ test('each router carries its real skill\'s name, description and disable-model-
   assert.equal(fm(renderRouter('onboard'))['disable-model-invocation'], true);
 });
 
-test('the twelve skills come from ONE template: stripped of the verb and the carried frontmatter, the eleven routers are identical', () => {
+test('the thirteen skills come from ONE template: stripped of the verb and the carried frontmatter, the twelve routers are identical', () => {
   const body = (verb) => renderRouter(verb).replace(/^---\n[\s\S]*?\n---\n/, '').replace(new RegExp(`aik-${verb}|--verb ${verb}|\`${verb}\`|aik ${verb} \\(router\\)`, 'g'), '<verb>');
   const first = body(VERBS[0]);
   for (const verb of VERBS.slice(1)) assert.equal(body(verb), first, verb);
@@ -110,7 +110,7 @@ test('the front door dispatches /aik <verb>, keeps the no-verb behaviour, says t
   assert.ok(t.includes(SKILL_MARKER));
 });
 
-test('install writes /aik and the eleven routers, a second run changes nothing, and a changed template refreshes only files that are ours', () => {
+test('install writes /aik and the twelve routers, a second run changes nothing, and a changed template refreshes only files that are ours', () => {
   const dir = skills();
   let rows = installGlobalSkills({ skillsDir: dir });
   assert.deepEqual(rows.map((r) => r.name), ['aik', ...VERBS.map((v) => `aik-${v}`)]);
@@ -120,14 +120,14 @@ test('install writes /aik and the eleven routers, a second run changes nothing, 
     assert.deepEqual(fs.readdirSync(path.join(dir, `aik-${verb}`)), ['SKILL.md'], 'one file per folder, as /aik has always been');
     assert.equal(readFile(path.join(dir, `aik-${verb}`, 'SKILL.md')), renderRouter(verb));
   }
-  assert.deepEqual(installGlobalSkills({ skillsDir: dir }).map((r) => r.action), Array(12).fill('unchanged'));
+  assert.deepEqual(installGlobalSkills({ skillsDir: dir }).map((r) => r.action), Array(13).fill('unchanged'));
   // an older release's router (still ours) is refreshed
   fs.appendFileSync(path.join(dir, 'aik-ask', 'SKILL.md'), '\nstale text from an older release\n');
   rows = installGlobalSkills({ skillsDir: dir });
   assert.deepEqual(rows.filter((r) => r.action !== 'unchanged'), [{ name: 'aik-ask', action: 'updated' }]);
   assert.equal(readFile(path.join(dir, 'aik-ask', 'SKILL.md')), renderRouter('ask'));
   assert.deepEqual(summarizeRows(rows).notes, []);
-  assert.match(summarizeRows(rows).line, /updated: \/aik-ask; 11 already current/);
+  assert.match(summarizeRows(rows).line, /updated: \/aik-ask; 12 already current/);
 });
 
 test('install leaves alone what it does not own: another tool\'s aik-<verb>, a folder with extra files, and any other skill; and it removes only its own stale routers', () => {
@@ -157,7 +157,7 @@ test('install leaves alone what it does not own: another tool\'s aik-<verb>, a f
 
 test('status reports what is installed, missing or foreign; remove deletes only our own folders', () => {
   const dir = skills();
-  assert.equal(globalSkillStatus({ skillsDir: dir }).missing.length, 12);
+  assert.equal(globalSkillStatus({ skillsDir: dir }).missing.length, 13);
   installGlobalSkills({ skillsDir: dir });
   write(path.join(dir, 'aik-check', 'SKILL.md'), 'foreign now\n');
   fs.rmSync(path.join(dir, 'aik-shape'), { recursive: true });
@@ -165,9 +165,9 @@ test('status reports what is installed, missing or foreign; remove deletes only 
   const st = globalSkillStatus({ skillsDir: dir });
   assert.deepEqual(st.foreign, ['aik-check']);
   assert.deepEqual(st.missing, ['aik-shape']);
-  assert.equal(st.installed.length, 10);
+  assert.equal(st.installed.length, 11);
   const removed = removeGlobalSkills({ skillsDir: dir });
-  assert.equal(removed.length, 10);
+  assert.equal(removed.length, 11);
   assert.ok(!removed.includes('aik-check'));
   assert.deepEqual(fs.readdirSync(dir).sort(), ['aik-check', 'my-skill']);
 });

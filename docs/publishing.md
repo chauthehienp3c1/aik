@@ -2,6 +2,8 @@
 
 > **A GitHub Pages site is public on most GitHub plans, even when the repository is private.** Decide who may read it before you turn Pages on.
 
+In Cursor, `/aik-publish` does the building and the previewing for you from any folder: it asks which template to use the first time, builds with `aik publish site`, and tells you where to look. It never deploys; that stays a step you take at your own terminal.
+
 Publishing makes a one-way copy of the pages. The workspace in git stays the only place anyone edits; a copy is never read back, and the next publish replaces it.
 
 ## Markdown files

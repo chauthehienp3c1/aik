@@ -2,7 +2,7 @@
 //
 // Each router is generated from ONE template (global/router.template.md) plus the `description` and
 // `disable-model-invocation` lines of the real skill in engine/skills/aik-<verb>/SKILL.md, so what Cursor shows in
-// autocomplete stays accurate and nothing is hand-maintained twelve times. A router only finds the workspace
+// autocomplete stays accurate and nothing is hand-maintained thirteen times. A router only finds the workspace
 // (`aik resolve`) and sends the agent to the workspace's own copy of the instructions, `.aik/skills/<verb>/SKILL.md`.
 //
 // Ownership: a folder under ~/.cursor/skills is ours only if it holds just SKILL.md and that file carries the marker.

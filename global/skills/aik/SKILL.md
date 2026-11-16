@@ -15,10 +15,9 @@ The commands work from any folder: an umbrella folder holding many repositories,
 
 Look at the input after `/aik`. Only the first word of the input can name a workspace (`@pebble`, `pebble:`, or `--ws pebble` as the first two words), and only as a bare name of letters, digits, `-` and `_`; it matches a registered name, that name without `-aik`, or the team name, whole and in any case, never a prefix. Ignore such a leading token when you look for the verb. Everything else is the request, untouched: a git or web address (`git@github.com:org/name.git`), a Cursor mention such as `@api-gateway/README.md`, an opening word like `Note:`.
 
-The verbs are `ask`, `brief`, `check`, `explore`, `ingest`, `onboard`, `own`, `reconcile`, `refresh`, `shape` and `verify`.
+The verbs are `ask`, `brief`, `check`, `explore`, `ingest`, `onboard`, `own`, `publish`, `reconcile`, `refresh`, `shape` and `verify`.
 
 - **First word is a verb** (`/aik @pebble ask how does ordering work?`): this is a dispatch. Read `~/.cursor/skills/aik-<verb>/SKILL.md` and follow it exactly, with everything after the verb as the input and the workspace token (if any) kept in front of it, as if the person had typed `/aik-<verb> @pebble how does ordering work?`. If that file does not exist, the machine-wide commands are not installed yet: tell the person to run `aik update` or to run the installer again, and stop.
-- **First word is `publish`** (`/aik @pebble publish`): not a skill but a command. Find the workspace as in step 1, then run `aik publish site` (add `--ws <name>` when one was named) in the terminal. It builds a Docusaurus site on the person's machine to look at; tell them where (its last lines name the folder and the `npm run serve` command, or they can run `aik publish site --serve`). If it says no template is chosen yet, ask once in one question card: the bundled default (Recommended), a GitHub repository (owner/name), or a folder; then run it again with `--template <choice>` and remind them that a template is code npm runs, so only one they trust. **Never run `--deploy`:** it puts the site on the internet and needs the person at their own terminal to type the repository name. Tell them to run `aik publish site --deploy` once they have looked at the preview, and relay its warning: on most GitHub plans a Pages site is public even when the repository is private.
 - **No verb, or the first word is not one**: go on to step 1.
 
 ## Step 1: which workspace, if any?
@@ -46,7 +45,7 @@ Read `workspace` and `how`. Say in a few lines: which team this is (`using_line`
 - a new member -> `/aik-onboard`
 - a question -> `/aik-ask`
 - read the orientation but unsure what to ask -> `/aik-explore` (it acts as a curious newcomer in their role and proposes the questions this system raises)
-- stale pages -> `/aik-refresh`; a long requirement or story -> `/aik-shape`; documents and code that disagree -> `/aik-reconcile`
+- stale pages -> `/aik-refresh`; put the knowledge base on a website to look at -> `/aik-publish` (it builds a preview; deploying is the person's own step); a long requirement or story -> `/aik-shape`; documents and code that disagree -> `/aik-reconcile`
 
 If the workspace's engine is older than the installed one (`aik list` shows it), tell the person that `aik update` brings it up to date (the changed files stay uncommitted in the workspace for them to commit). Do not run it yourself. If `legacy_nested_skills` is not empty, say that the workspace still has old skill folders in `.cursor/skills/` that can hide these commands, and that the same update removes them.
 
@@ -70,7 +69,7 @@ Then find out which of these applies, by asking, and act on only that one:
 
 - Never write into `kb/`, ingest anything, or run another workspace's scripts from here.
 - Never edit a workspace's engine files (`AGENTS.md`, `scripts/`, `templates/`, `.aik/skills/`, `.aik/docs/`, or the old `.cursor/skills/aik-*`).
-- Only run `aik init`, `aik add`, `aik list`, `aik status`, `aik resolve`, `aik use`, `aik publish site` (never with `--deploy`) and `aik --version`. Never run `aik update` or `aik upgrade` for the person; tell them the command.
+- Only run `aik init`, `aik add`, `aik list`, `aik status`, `aik resolve`, `aik use` and `aik --version`. Never run `aik update` or `aik upgrade` for the person; tell them the command.
 - Never create a workspace inside another workspace or inside another git repository.
 - One workspace per team, and one workspace per run. A second team gets a second workspace, never a copy of the engine, and two teams' knowledge is never mixed.
 - Remote and cloud agents do not receive machine-wide skills. If you are one, read the workspace's `AGENTS.md`: it lists each verb with its instructions under `.aik/skills/<verb>/SKILL.md`.

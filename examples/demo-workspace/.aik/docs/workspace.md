@@ -98,6 +98,7 @@ Run `aik <verb>` from the workspace, from any folder inside it, or from anywhere
 | `aik review <page>` | A person records that they reviewed a page (interactive terminal only) |
 | `aik findings list\|new\|decide\|index` | Mismatches between two layers. `decide` is for a person at a terminal |
 | `aik work new\|list\|approve` | Work artifacts. `approve` is for the owner at a terminal |
+| `aik onboard status\|mark\|reset` | Where you are in `/aik-onboard` (stage reached, chunks done per role, whether the site preview was offered): `/aik-onboard` reads it to continue exactly there. Yours alone: `.aik/onboard/progress.json`, git-ignored |
 | `aik use [<name>\|--clear]` | Saves, shows or removes the default workspace for the current folder and everything below it (kept in `~/.aik`, never in a repository) |
 | `aik resolve [--json]` | Shows which workspace would be used from here, and how it was chosen. Changes nothing |
 

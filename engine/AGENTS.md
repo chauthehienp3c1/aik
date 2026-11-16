@@ -34,6 +34,7 @@ checked (the page's review banner says exactly that).
 | `aik.config.yaml` | Engine version pin, roles, declared sources, publish targets, grounding mode, optional lifecycle. | the team |
 | `.aik/verify/` | Verification packets and reports. Git-ignored, regenerated. | `scripts/verify-packet.mjs` and the verifier |
 | `.aik/explore/` | One person's `/aik-explore` progress (role, agenda, which questions are covered) and digest. Git-ignored, per person; pointers to `kb/` pages, never answers. | `scripts/explore.mjs` |
+| `.aik/onboard/` | One person's `/aik-onboard` progress (stage reached, chunks done per role, whether the site preview was offered), written by `scripts/onboard.mjs`. Git-ignored, per person; dates, numbers and page paths only, never an answer. | `/aik-onboard` through `scripts/onboard.mjs` |
 | `AGENTS.md`, `WORKING-AGREEMENT.md`, `.aik/skills/`, `templates/`, `scripts/`, `.aik/` | Engine-managed. | `aik update` only |
 
 Skills. Each verb's instructions are a file in this workspace, `.aik/skills/<verb>/SKILL.md` (some have companion files beside it), pinned to this workspace's engine version. Cursor does not scan `.aik/`, so the only `/aik-<verb>` commands it shows are the machine-wide ones that `aik` installs once per machine: they find a workspace (`aik resolve`) and follow that file. When you have no such commands (a cloud or remote agent, a teammate without aik installed), "run onboard" means: read `.aik/skills/onboard/SKILL.md` and follow it with this workspace as the working directory; every path in it is relative to this workspace. Never copy a skill into `.cursor/skills/`: a skill there with the same name hides the machine-wide command.
@@ -50,6 +51,7 @@ Skills. Each verb's instructions are a file in this workspace, `.aik/skills/<ver
 | `check` | `.aik/skills/check/SKILL.md` | compare a story with its parent, a change with its story and brief, a release note with what merged |
 | `reconcile` | `.aik/skills/reconcile/SKILL.md` | compare any two layers and file findings |
 | `explore` | `.aik/skills/explore/SKILL.md` | a newcomer who does not know what to ask: you play a curious newcomer in their role, they get questions and cited answers |
+| `publish` | `.aik/skills/publish/SKILL.md` | build the website to preview it on the person's machine (or a Markdown or Confluence copy); you never deploy, the person does, at a terminal |
 | `own` | `.aik/skills/own/SKILL.md` | the owner of an artifact, a document or a pull request answers a few evidence-backed questions about it; you record the note, they sign it |
 
 People in a terminal type `aik <verb>` (`aik status` says where the workspace stands and the one next thing to do); each verb runs one of the scripts below, which you can call directly as `node scripts/<name>.mjs`. A verb is its script's name except `sync` (`sync-sources`), `stale` (`check-stale`), `lint` (`lint-kb`), `index` (`build-index`) and `banners` (`sync-status`); `aik run <script>` reaches the rest. The skills run only in an agent chat, so when a step needs one, tell the person to type `/aik-<verb>` there (from any folder).
