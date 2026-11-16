@@ -87,7 +87,7 @@ Run `aik <verb>` from the workspace, from any folder inside it, or from anywhere
 | `aik ingest repo <repo> [<repo> ...]` | Registers code repositories: each a local clone or a git URL, ids from the repository names (a URL is cloned under the aik home) |
 | `aik ingest <type> <input> [--id <id>]` | Registers and normalizes one other source (`--help` for all adapters) |
 | `aik ingest locate <id> <clone>` | Records where your clone of a code repo is |
-| `aik sync [--pull]` | Brings sources up to date, then lists pages out of date |
+| `aik sync [--no-pull]` | Brings sources up to date (pulls clean clones by default), then lists pages out of date |
 | `aik stale [--format markdown\|json]` | Lists pages out of date relative to their sources |
 | `aik publish markdown\|site\|confluence` | One-way copies of the pages; `site` builds a Docusaurus site here to look at, `site --deploy` publishes it to GitHub Pages after you confirm |
 | `aik index [--check]` | Regenerates (or checks) `kb/index.md` |
