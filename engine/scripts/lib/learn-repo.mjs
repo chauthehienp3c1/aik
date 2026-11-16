@@ -15,7 +15,7 @@ export function repoSource(ws, id) {
   const norm = src.normalized ?? `sources/normalized/${id}.md`;
   if (!fs.existsSync(path.join(ws, norm))) return { error: 'not-ingested', id, src };
   const root = loadLocal(ws).repo_paths?.[id];
-  if (!root || !fs.existsSync(root)) return { error: 'no-clone', id, src };
+  if (!root || !fs.existsSync(root)) return { error: 'no-clone', id, src, hint: hint('ingest', `locate ${id} <path-to-clone>`) };
   let commit = src.commit;
   try {
     commit = git(['rev-parse', '--short=7', 'HEAD'], { cwd: root }).trim();
@@ -35,14 +35,9 @@ export function resolveScopeRepos(ws, ids) {
     if (r.error) {
       failed = true;
       if (r.error === 'unknown') console.error(`error: no source "${id}" with type repo in sources/manifest.yaml; ${hint('ingest', `repo <url or clone path> --id ${id}`)}`);
+      else if (r.error === 'no-clone') console.error(`error: no local clone of "${id}" in .aik/local.yaml; ${r.hint}`);
       else console.error(`error: "${id}" is not ready for learn (register and ingest it first): ${hint('ingest', `repo <url or clone path> --id ${id}`)}`);
     } else out.push({ id: r.id, commit: r.commit, normalized: r.normalized });
   }
   return { repos: out, failed };
-}
-
-export function readRepoFile(root, rel) {
-  const file = path.join(root, rel.replace(/\\/g, '/'));
-  if (!file.startsWith(root) || rel.includes('..')) throw new Error(`invalid path ${rel}`);
-  return fs.readFileSync(file, 'utf8').split('\n');
 }

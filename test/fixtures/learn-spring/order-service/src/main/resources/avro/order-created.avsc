@@ -1,0 +1,1 @@
+{"type":"record","name":"OrderCreated","fields":[{"name":"orderId","type":"string"}]}

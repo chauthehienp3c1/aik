@@ -37,6 +37,7 @@ export function cmdFacts(ws, id, { json = false } = {}) {
   const r = repoSource(ws, id);
   if (r.error) {
     if (r.error === 'unknown') throw new Error(`no source "${id}" with type repo in sources/manifest.yaml`);
+    if (r.error === 'no-clone') throw new Error(`no local clone of "${id}" in .aik/local.yaml; ${r.hint}`);
     throw new Error(`"${id}" is not ready for learn: ${hint('ingest', `repo <url or clone path> --id ${id}`)}`);
   }
   const facts = extractSpringFacts(r.id, r.commit, r.root);
@@ -54,7 +55,7 @@ export function cmdEdges(ws, ids, { json = false } = {}) {
     const r = repoSource(ws, row.id);
     allFacts.push(...extractSpringFacts(r.id, r.commit, r.root));
   }
-  const edges = joinEdges(allFacts);
+  const edges = joinEdges(allFacts, repos.map((r) => r.id));
   const out = { repos: repos.map((r) => r.id), edges };
   if (json) console.log(JSON.stringify(out, null, 2));
   else console.log(JSON.stringify(out));

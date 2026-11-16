@@ -22,4 +22,8 @@ public class OrderEventProducer {
   public void dynamicTopic(String orderId) {
     kafkaTemplate.send(KafkaTopics.ORDER_CREATED, orderId);
   }
+
+  public void missingConstant(String payload) {
+    kafkaTemplate.send(KafkaTopics.MISSING_TOPIC, payload);
+  }
 }

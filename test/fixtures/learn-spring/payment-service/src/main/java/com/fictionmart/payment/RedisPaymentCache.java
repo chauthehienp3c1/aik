@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 public class RedisPaymentCache {
   public void remember(String orderId) {
     redisTemplate().opsForValue().set("order:cache", "paid");
+    redisTemplate().opsForValue().set("payment:notify", "ok");
   }
 
   private RedisTemplate<String, String> redisTemplate() {
