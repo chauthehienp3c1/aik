@@ -1,5 +1,7 @@
 # Schemas
 
+`provenance.schema.json` describes `aik-provenance.json` in a publish output folder (not workspace config; not migrated with `schema_version`).
+
 Six file formats are versioned together by `schema_version` (see `version.json`):
 
 | File | Format | Owned by |

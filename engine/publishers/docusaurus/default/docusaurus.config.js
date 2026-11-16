@@ -7,6 +7,7 @@ const site = JSON.parse(fs.readFileSync(path.join(__dirname, 'aik-site.json'), '
 
 module.exports = {
   title: site.title,
+  favicon: 'img/favicon.svg',
   tagline: site.tagline,
   url: site.url,
   baseUrl: site.baseUrl,
@@ -31,7 +32,10 @@ module.exports = {
     ],
   ],
   themeConfig: {
-    navbar: { title: site.title },
+    navbar: {
+      title: site.title,
+      logo: { alt: 'aik', src: 'img/logo.svg' },
+    },
     footer: { style: 'light', copyright: site.footer },
     docs: { sidebar: { hideable: true } },
     colorMode: { respectPrefersColorScheme: true },

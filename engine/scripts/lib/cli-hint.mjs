@@ -17,6 +17,8 @@ export const VERBS = {
   work: 'work',
   review: 'review',
   publish: 'publish',
+  sign: 'sign',
+  verify: 'verify',
   explore: 'explore',
   onboard: 'onboard',
   adapters: 'adapters',

@@ -13,7 +13,9 @@ Publishing makes a one-way copy of the pages. The workspace in git stays the onl
    ```bash
    aik publish markdown
    ```
-2. Open `_markdown/`: the pages, each with its review banner, and a README saying it is a copy.
+2. Open `_markdown/`: the pages, each with its review banner, and a README saying it is a copy. By default each page ends with an aik attribution line and a hidden `<!-- aik:stamp v… -->` comment. Turn that off with `stamp.enabled: false` in `aik.config.yaml` or `aik publish markdown --no-stamp`.
+
+When `signing.key` (or the `AIK_SIGNING_KEY` environment variable) points at an SSH private key, the output folder also gets `aik-provenance.json` (every file and its SHA-256) and `aik-provenance.json.sig`. Without a key, publish prints a warning and still succeeds. Check a copy later with `aik verify _markdown/`; sign again with `aik sign _markdown/`.
 
 ## A website (Docusaurus, GitHub Pages)
 

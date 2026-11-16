@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "aik-provenance.json",
+  "description": "Manifest of files in a publish output folder, with SHA-256 hashes. Signed with ssh-keygen -Y sign -n aik-doc when a signing key is configured.",
+  "type": "object",
+  "required": ["aik_version", "generated_at", "target", "files"],
+  "additionalProperties": false,
+  "properties": {
+    "aik_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "target": { "enum": ["markdown", "site", "confluence", "unknown"] },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}
