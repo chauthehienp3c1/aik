@@ -157,6 +157,28 @@
         }
       }
     },
+    "stamp": {
+      "type": "object",
+      "description": "Optional. Attribution stamp on published copies (footer on each page). Absent means enabled.",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true }
+      }
+    },
+    "signing": {
+      "type": "object",
+      "description": "Optional. SSH signing of publish output (aik-provenance.json). Absent means enabled when a key is available.",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Path to an SSH private key for ssh-keygen -Y sign; overrides AIK_SIGNING_KEY."
+        }
+      }
+    },
     "lifecycle": {
       "type": "object",
       "description": "Optional. The stages and artifact kinds of the working agreement. Absent means the engine defaults (see docs/lifecycle.md); present means overrides merged over them.",

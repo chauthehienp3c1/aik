@@ -38,6 +38,7 @@ export const FULL_ONLY_FILES = [
   'test/own.test.mjs',
   'test/pathsetup.test.mjs',
   'test/publish.test.mjs',
+  'test/stamp-signing.test.mjs',
   'test/readme-refresh.test.mjs',
   'test/render.test.mjs',
   'test/run.test.mjs',

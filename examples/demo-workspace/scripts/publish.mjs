@@ -20,6 +20,8 @@ import { VISIBILITY_WARNING, needsTerminal, planDeploy, confirmationWord, pushSi
 import { ensureLocallyIgnored, lockWorkspace } from './lib/workspace-lock.mjs';
 import { STATE_FILE, loadState, checkBaseUrl, planPages, diffPlan, applyPlan } from './lib/confluence.mjs';
 import { cliUsage } from './lib/cli-hint.mjs';
+import { renderStamp } from './lib/publish.mjs';
+import { publishAttributionOptions, finalizePublication, writeConfluenceBundle } from './lib/provenance.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/publish.mjs <target> [options]
 
@@ -35,6 +37,7 @@ Options
   --deploy           site: push the build to the gh-pages branch of this workspace's remote (terminal only; you type the repository name)
   --apply            confluence: really create/update pages (without it nothing is sent)
   --overwrite        confluence: replace a page someone edited in Confluence
+  --no-stamp         do not add the aik attribution stamp to published pages
   --workspace <dir>  workspace root (default: the current folder)
 
 Settings live in the "publish:" list of aik.config.yaml (include, exclude, template, out, and for
@@ -89,6 +92,10 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   const secrets = scanForSecrets(pages);
   if (secrets.length) throw new Error(`Not publishing: secret-shaped text in ${secrets.join('; ')}`);
   const commit = currentCommit(ws);
+  const attr = publishAttributionOptions(config, { noStamp: Boolean(args.values['no-stamp']) });
+  const aikVersion = config.engine_version;
+  const stampOpts = attr.stamp ? { version: aikVersion, team: config.team } : null;
+  const siteStamp = stampOpts ? renderStamp('site', stampOpts) : null;
 
   // which template: the flag, else the one recorded, else ask once at a terminal (without one: the bundled default, not recorded)
   let choice;
@@ -106,7 +113,7 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
     out(`Recorded the template (${choiceLabel(materialised.choice)}) in aik.config.yaml.`);
   }
 
-  const { docs, pages: all, unresolved } = convertPages(pages, { workspace: config.workspace, team: config.team, commit });
+  const { docs, pages: all, unresolved } = convertPages(pages, { workspace: config.workspace, team: config.team, commit, stamp: siteStamp });
   const sidebar = buildSidebar(all, { roleOrder: config.roles ?? [] });
   const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
   const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
@@ -127,6 +134,7 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   const relWork = workdir.startsWith(`${ws}/`) ? workdir.slice(ws.length + 1) : null;
   if (relWork) ensureLocallyIgnored(ws, `${relWork}/`, 'aik site build folder (added by aik)');
   assembleSite(workdir, materialised.dir, { docs, sidebar, settings });
+  finalizePublication(workdir, { target: 'site', version: aikVersion, signing: attr.signing, key: attr.key, warn: out });
   const built = buildSite(workdir, { run, log: out });
   out(`Built ${docs.length} page(s) into ${workdir}/build with Docusaurus${materialised.choice === 'default' ? ' (the bundled default template)' : ''}. Each page keeps its review banner, evidence line and footnotes.`);
   printLeft(left);
@@ -161,7 +169,7 @@ export async function runPublish(argv, { out = (s) => console.log(s), fetchImpl,
     strict: true,
     options: {
       workspace: { type: 'string' }, out: { type: 'string' }, template: { type: 'string' }, serve: { type: 'boolean' }, deploy: { type: 'boolean' },
-      apply: { type: 'boolean' }, overwrite: { type: 'boolean' }, help: { type: 'boolean' },
+      apply: { type: 'boolean' }, overwrite: { type: 'boolean' }, help: { type: 'boolean' }, 'no-stamp': { type: 'boolean' },
     },
   });
   if (args.values.help || args.positionals.length === 0) { out(USAGE); return 0; }
@@ -186,9 +194,15 @@ export async function runPublish(argv, { out = (s) => console.log(s), fetchImpl,
   const secrets = scanForSecrets(pages);
   if (secrets.length) throw new Error(`Not publishing: secret-shaped text in ${secrets.join('; ')}`);
   const commit = currentCommit(ws);
+  const attr = publishAttributionOptions(config, { noStamp: Boolean(args.values['no-stamp']) });
+  const aikVersion = config.engine_version;
+  const stampOpts = attr.stamp ? { version: aikVersion, team: config.team } : null;
 
   if (target === 'markdown') {
-    const r = buildMarkdownBundle(ws, { pages, left, outRel: args.values.out ?? entry.out ?? '_markdown', team: config.team, commit });
+    const r = buildMarkdownBundle(ws, {
+      pages, left, outRel: args.values.out ?? entry.out ?? '_markdown', team: config.team, commit, stamp: stampOpts,
+    });
+    finalizePublication(r.abs, { target: 'markdown', version: aikVersion, signing: attr.signing, key: attr.key, warn: out });
     out(`Wrote ${pages.length} page(s) to ${r.out}/ (plus a README). Each page keeps its review banner.`);
     printLeft(left);
     out(`Nothing was pushed or sent anywhere. The folder is a generated copy: add ${r.out}/ to .gitignore unless you mean to commit it.`);
@@ -202,7 +216,9 @@ export async function runPublish(argv, { out = (s) => console.log(s), fetchImpl,
   if (state.base_url && (state.base_url !== base || state.space !== entry.space) && Object.keys(state.pages).length) {
     throw new Error(`${STATE_FILE} records pages in ${state.base_url} space ${state.space}, but the settings now say ${base} space ${entry.space}. Pages are only updated where they were created; use a new state file by hand if you really are moving.`);
   }
-  const { planned, unresolved } = planPages(ws, pages, { titlePrefix: entry.title_prefix ?? '', team: config.team, workspaceName: config.workspace });
+  const { planned, unresolved } = planPages(ws, pages, {
+    titlePrefix: entry.title_prefix ?? '', team: config.team, workspaceName: config.workspace, stamp: stampOpts,
+  });
   const plan = diffPlan(planned, state);
   const count = (a) => plan.rows.filter((r) => r.action === a).length;
   out(`Confluence plan for ${base}, space ${entry.space}: ${count('create')} to create, ${count('update')} to update, ${count('unchanged')} unchanged.`);
@@ -223,6 +239,10 @@ export async function runPublish(argv, { out = (s) => console.log(s), fetchImpl,
   for (const s of result.skipped) out(`  skipped ${s.rel}: ${s.why}`);
   for (const f of result.failed) out(`  failed  ${f.rel}: ${f.why}`);
   if (result.stopped) { out(`Stopped early: ${result.stopped}`); return 1; }
+  if (!result.stopped && (result.created.length || result.updated.length)) {
+    const bundleDir = writeConfluenceBundle(ws, planned);
+    finalizePublication(bundleDir, { target: 'confluence', version: aikVersion, signing: attr.signing, key: attr.key, warn: out });
+  }
   return result.skipped.length || result.failed.length ? 2 : 0;
 }
 

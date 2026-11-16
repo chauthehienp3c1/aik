@@ -32,7 +32,7 @@ checked (the page's review banner says exactly that).
 | `findings/` | One small file per mismatch between two layers, plus a generated `index.md`. `kb/doc-vs-code.md` is generated from it. | you raise (`scripts/findings.mjs new`); only a person decides |
 | `ownership/` | Ownership notes: an owner's answers to a few questions about something they hand over, each with the line it rests on, plus a generated `index.md`. A note for a file of a registered repo may instead live in that repo's own `ownership/`, if the person chose that. | you record (`scripts/own.mjs record`); only a person signs |
 | `WORKING-AGREEMENT.md` | How the team works: stages, tiers, budgets, who decides what. | engine-managed |
-| `aik.config.yaml` | Engine version pin, roles, declared sources, publish targets, grounding mode, optional lifecycle. | the team |
+| `aik.config.yaml` | Engine version pin, roles, declared sources, publish targets, optional `stamp` / `signing`, grounding mode, optional lifecycle. | the team |
 | `.aik/verify/` | Verification packets and reports. Git-ignored, regenerated. | `scripts/verify-packet.mjs` and the verifier |
 | `.aik/explore/` | One person's `/aik-explore` progress (role, agenda, which questions are covered) and digest. Git-ignored, per person; pointers to `kb/` pages, never answers. | `scripts/explore.mjs` |
 | `.aik/onboard/` | One person's `/aik-onboard` progress (stage reached, chunks done per role, whether the site preview was offered), written by `scripts/onboard.mjs`. Git-ignored, per person; dates, numbers and page paths only, never an answer. | `/aik-onboard` through `scripts/onboard.mjs` |

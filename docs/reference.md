@@ -31,7 +31,7 @@ flowchart LR
 ```
 
 - **Inputs are independent.** Every source type has an adapter with the same contract: produce Markdown with metadata in `sources/normalized/` and record the source in `sources/manifest.yaml`.
-- **Markdown and Mermaid in git are the single source of truth.** Publishers (Markdown bundle, static site, Confluence) make one-way copies; nothing published is read back. See [publishing.md](publishing.md).
+- **Markdown and Mermaid in git are the single source of truth.** Publishers (Markdown bundle, static site, Confluence) make one-way copies; nothing published is read back. See [publishing.md](publishing.md). Published copies can carry an attribution stamp and an `aik-provenance.json` manifest (optionally signed with SSH: `aik sign`, `aik verify`). The page-verification skill `/aik-verify` is separate: it uses `aik run verify-packet` and `verify-stamp`, not `aik verify`.
 - **Teams are isolated.** A skill reads and writes only inside the workspace it runs in. Raw exports stay out of git. Nothing flows from a workspace back into this repository.
 
 ## Choosing a workspace

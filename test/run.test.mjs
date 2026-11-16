@@ -223,7 +223,7 @@ test('<verb> --help passes through to the script', () => {
 test('help fits one screen, is grouped by what you are trying to do, and shows the Cursor commands', () => {
   const out = aik(['help']).stdout;
   const lines = out.trimEnd().split('\n');
-  assert.ok(lines.length <= 34, `${lines.length} lines`); // 30 before the WHICH WORKSPACE group
+  assert.ok(lines.length <= 35, `${lines.length} lines`); // +1 for sign|verify in MORE
   assert.ok(Math.max(...lines.map((l) => l.length)) <= 100);
   const order = ['SET UP', 'BRING MATERIAL IN', 'CATCH UP', 'KEEP CURRENT', 'SHARE'].map((h) => out.indexOf(`\n${h}\n`));
   assert.ok(order.every((n, i) => n > 0 && (i === 0 || n > order[i - 1])), 'groups in order');

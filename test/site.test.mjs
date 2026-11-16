@@ -529,6 +529,7 @@ test('/aik publish dispatches to the publish verb (one source of truth), and tha
   assert.match(skill, /node scripts\/publish\.mjs confluence/);
   assert.doesNotMatch(skill, /node scripts\/publish\.mjs site --deploy/, 'it never tells the agent to run the deploy');
   assert.match(aik(['help']).stdout, /publish markdown\|site\|confluence {3}one-way copies; site is built here, --deploy asks first/);
+  assert.match(aik(['help']).stdout, /sign\|verify <dir>/);
 });
 
 test('the docs say what the site needs and how it deploys, and the template config and .gitignore know the new folder', () => {

@@ -43,7 +43,7 @@ A template must:
 - have a `sidebars.(js|cjs|mjs|ts)` that **reads `sidebars.generated.json`**;
 - stay under 20 MB (without `node_modules` and `build`) and contain no symbolic links.
 
-Everything else (theme, CSS, navbar, plugins, extra pages in `src/`) is the template's. `docs/`, `sidebars.generated.json` and `aik-site.json` in the template are samples so it builds on its own; aik replaces them. A template that fails the contract is refused with the list of what is missing. Mermaid diagrams are drawn in the browser by `@docusaurus/theme-mermaid` (the default template includes it).
+Everything else (theme, CSS, navbar, favicon, logo, plugins, extra pages in `src/`) is the template's. The bundled default includes `static/img/favicon.svg` and `static/img/logo.svg` (aik monogram). `docs/`, `sidebars.generated.json` and `aik-site.json` in the template are samples so it builds on its own; aik replaces them. A template that fails the contract is refused with the list of what is missing. Mermaid diagrams are drawn in the browser by `@docusaurus/theme-mermaid` (the default template includes it).
 
 ## Files here
 

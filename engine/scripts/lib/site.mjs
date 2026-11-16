@@ -101,7 +101,7 @@ export function protectUrls(body) {
  * pointed at the new places, the evidence line under the title, and a note that the page is a generated copy. The review banner is part of
  * the page body already and stays. Returns { path, text }.
  */
-export function convertPage(page, { byRel, unresolved, workspace, commit, date }) {
+export function convertPage(page, { byRel, unresolved, workspace, commit, date, stamp }) {
   const here = docPathOf(page.rel);
   const link = makeLinker(byRel, page.rel, {
     unresolved,
@@ -118,12 +118,14 @@ export function convertPage(page, { byRel, unresolved, workspace, commit, date }
   if (typeof page.data?.summary === 'string' && page.data.summary.trim()) fm.push(`description: ${JSON.stringify(page.data.summary.trim().slice(0, 300))}`);
   if (page.rel === 'kb/index.md') fm.push('slug: /');
   fm.push('---');
-  const note = `*Generated from \`${page.rel}\` in the ${workspace} workspace at commit ${commit} on ${date}. This is a copy: do not edit it; edit the workspace and publish again.*`;
-  return { path: here, text: `${fm.join('\n')}\n${lines.join('\n').replace(/\s*$/, '')}\n\n---\n\n${note}\n` };
+  let note = `*Generated from \`${page.rel}\` in the ${workspace} workspace at commit ${commit} on ${date}. This is a copy: do not edit it; edit the workspace and publish again.*`;
+  if (stamp) note = `${note}\n\n*${stamp.line}*`;
+  const hidden = stamp?.hidden ? `\n${stamp.hidden}` : '';
+  return { path: here, text: `${fm.join('\n')}\n${lines.join('\n').replace(/\s*$/, '')}\n\n---\n\n${note}${hidden}\n` };
 }
 
 /** Every page as a document, with a front page when kb/index.md is not published. */
-export function convertPages(pages, { workspace, team, commit, date = today() }) {
+export function convertPages(pages, { workspace, team, commit, date = today(), stamp }) {
   const byRel = new Map(pages.map((p) => [p.rel, p]));
   const list = pages.slice();
   if (!byRel.has('kb/index.md')) {
@@ -133,7 +135,7 @@ export function convertPages(pages, { workspace, team, commit, date = today() })
     byRel.set(home.rel, home);
   }
   const unresolved = [];
-  const docs = list.map((p) => convertPage(p, { byRel, unresolved, workspace, commit, date }));
+  const docs = list.map((p) => convertPage(p, { byRel, unresolved, workspace, commit, date, stamp }));
   const seen = new Set();
   for (const d of docs) { if (seen.has(d.path)) throw new Error(`two pages would both be published as docs/${d.path}`); seen.add(d.path); }
   return { docs, pages: list, unresolved };
