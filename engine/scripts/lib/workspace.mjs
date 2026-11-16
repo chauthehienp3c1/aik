@@ -84,9 +84,9 @@ export function saveManifest(ws, manifest) {
  */
 export function loadLocal(ws) {
   const file = path.join(ws, '.aik', 'local.yaml');
-  if (!fs.existsSync(file)) return { repo_paths: {}, export_paths: {}, adapters: {}, connectors: {}, ownership: {} };
+  if (!fs.existsSync(file)) return { repo_paths: {}, export_paths: {}, adapters: {}, connectors: {}, ownership: {}, break_glass: {} };
   const v = readYamlFile(file, { numbers: false }) ?? {};
-  return { repo_paths: v.repo_paths ?? {}, export_paths: v.export_paths ?? {}, adapters: v.adapters ?? {}, connectors: v.connectors ?? {}, ownership: v.ownership ?? {} };
+  return { repo_paths: v.repo_paths ?? {}, export_paths: v.export_paths ?? {}, adapters: v.adapters ?? {}, connectors: v.connectors ?? {}, ownership: v.ownership ?? {}, break_glass: v.break_glass ?? {} };
 }
 
 export function saveLocal(ws, local) {
@@ -98,6 +98,7 @@ export function saveLocal(ws, local) {
         repo_paths: local.repo_paths ?? {},
         ...(Object.keys(local.export_paths ?? {}).length ? { export_paths: local.export_paths } : {}),
         ...(Object.keys(local.adapters ?? {}).length ? { adapters: local.adapters } : {}),
+        ...(Object.keys(local.break_glass ?? {}).length ? { break_glass: local.break_glass } : {}),
         ...(Object.keys(local.connectors ?? {}).length ? { connectors: local.connectors } : {}),
         ...(Object.keys(local.ownership ?? {}).length ? { ownership: local.ownership } : {}),
       }),

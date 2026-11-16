@@ -189,10 +189,22 @@ export function installConnector(ws, c, { env = process.env } = {}) {
  * Take back what installConnector wrote for `key`: remove that one entry from .cursor/mcp.json, only if it is still exactly what aik
  * wrote (a hand-edited entry is left alone), and forget the record. -> { removed: boolean, server?, note? }
  */
-export function uninstallConnector(ws, key) {
+export function uninstallConnector(ws, key, { keep = false } = {}) {
   const local = loadLocal(ws);
   const rec = local.connectors?.[key];
-  if (!rec) return { removed: false };
+  if (!rec) {
+    if (!keep) return { removed: false };
+    for (const c of connectorsFor(key)) {
+      const { json } = readMcp(ws);
+      const have = json.mcpServers[c.server];
+      if (have === undefined) continue;
+      if (JSON.stringify(have) !== JSON.stringify(c.entry())) {
+        return { removed: false, server: c.server, note: `"${c.server}" in ${MCP_FILE} was changed after aik wrote it, so it was left alone; delete it yourself if you do not want it` };
+      }
+      return { removed: false, server: c.server };
+    }
+    return { removed: false };
+  }
   const c = connectorById(rec.id);
   const rest = { ...local.connectors };
   delete rest[key];
@@ -205,6 +217,7 @@ export function uninstallConnector(ws, key) {
   const shared = Object.keys(rest).some((k) => rest[k].server === c.server);
   if (shared) return { removed: false, server: c.server, note: `"${c.server}" is still used for another source type, so it stays in ${MCP_FILE}` };
   if (JSON.stringify(have) !== JSON.stringify(c.entry())) return { removed: false, server: c.server, note: `"${c.server}" in ${MCP_FILE} was changed after aik wrote it, so it was left alone; delete it yourself if you do not want it` };
+  if (keep) return { removed: false, server: c.server };
   delete json.mcpServers[c.server];
   if (Object.keys(json).length === 1 && Object.keys(json.mcpServers).length === 0) fs.rmSync(file); // the file only held what aik wrote
   else writeFileEnsured(file, `${JSON.stringify(json, null, 2)}\n`);

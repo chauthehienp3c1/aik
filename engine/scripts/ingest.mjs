@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { loadManifest, saveManifest, loadLocal, saveLocal, resolveWorkspace, replaceTopLevelBlock, readYamlFile } from './lib/workspace.mjs';
+import { loadManifest, saveManifest, loadLocal, saveLocal, loadConfig, resolveWorkspace, replaceTopLevelBlock, readYamlFile } from './lib/workspace.mjs';
 import { stringify } from './lib/yaml-lite.mjs';
 import { git, stripCredentials } from './lib/git.mjs';
 import { assertName, safeJoin, writeFileEnsured, today, isMain } from './lib/fs-safe.mjs';
@@ -17,6 +17,7 @@ import { scanSources } from './lib/source-scan.mjs';
 import { SOURCE_TYPES, IMPLEMENTED_TYPES, TRUST_TIERS, DEFAULT_TRUST } from './lib/constants.mjs';
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 import { lockOrExit } from './lib/workspace-lock.mjs';
+import { archiveRevision } from './lib/source-history.mjs';
 
 const USAGE = cliUsage(`Usage:
   node scripts/ingest.mjs repo <repo> [<repo> ...] [--id ID]                    code repos: each a local clone or a git URL; the id is the repo's name
@@ -29,6 +30,7 @@ const USAGE = cliUsage(`Usage:
   node scripts/ingest.mjs folder [dir] [--trust TIER] [--date YYYY-MM-DD]       every .md/.pdf/.vtt/.txt in a folder (default sources/exports)
   node scripts/ingest.mjs locate <id> <path-to-clone>                           tell this machine where a repo source's clone is (changes nothing else)
   node scripts/ingest.mjs scan [<id> ...]                                       read-only: secret-shaped strings, e-mail addresses and phone numbers in the normalized sources (file:line and kind, never the value); exit 1 on a hit
+  node scripts/ingest.mjs url <https://...> [--id ID]                           needs ingest.fetch_urls: true in aik.config.yaml
   node scripts/ingest.mjs mark <id> --reliability reliable|mixed|stale|unverified [--note TEXT]
 
 Common options: --workspace DIR, --trust ${TRUST_TIERS.join('|')}, --ai-generated, --note TEXT
@@ -65,22 +67,41 @@ export async function ingestSource(ws, type, input, opts) {
   }
   const trust = opts.trust ?? (opts['ai-generated'] ? 'ai-or-undated' : DEFAULT_TRUST[type]);
   if (!TRUST_TIERS.includes(trust)) throw new Error(`--trust must be one of ${TRUST_TIERS.join(', ')}`);
-  const id = assertName(opts.id ?? slugify(path.basename(input ?? opts.url ?? type)), 'source id');
+  let id = assertName(opts.id ?? slugify(path.basename(input ?? opts.url ?? type)), 'source id');
 
+  const cfg = loadConfig(ws, { check: false });
+  if (type === 'url' && !cfg.ingest?.fetch_urls) {
+    throw new Error('ingest.fetch_urls is false in aik.config.yaml; set it to true or export offline and use aik ingest folder');
+  }
   const adapter = await import(`./adapters/${type}.mjs`); // type is validated against a fixed list above
-  const res = await adapter.ingest({ input, ...opts });
+  const res = await adapter.ingest({ input, ...opts, ws, config: cfg });
   if (opts.guard) opts.guard(res.markdown); // lets a caller refuse before anything is written
   const manifest = loadManifest(ws);
-  const existing = manifest.sources.find((s) => s.id === id);
+  let existing = manifest.sources.find((s) => s.id === id);
   if (existing && existing.type !== type) throw new Error(`Source id "${id}" is already used by a ${existing.type} source; choose another --id`);
 
   const date = today();
   const m = res.metadata;
   const contentChanged = !existing || existing.content_hash !== m.contentHash;
+  let aliasFromMerge = null;
+  const sameHashElsewhere = !['repo', 'github-pr'].includes(type)
+    ? manifest.sources.find((s) => s.id !== id && s.content_hash === m.contentHash)
+    : null;
+  if (!existing && sameHashElsewhere) {
+    aliasFromMerge = id;
+    id = sameHashElsewhere.id;
+    existing = sameHashElsewhere;
+  }
   if (opts.onlyIfChanged && existing && !contentChanged && existing.trust === trust) {
     // nothing to say about this source: write nothing, so a routine refresh leaves no diff
     return { id, entry: existing, normalized: existing.normalized, notes: [], created: false, changed: false, previousCommit: existing.commit };
   }
+  const revisions = [...(existing?.revisions ?? [])];
+  if (existing && contentChanged && existing.normalized && fs.existsSync(safeJoin(ws, existing.normalized))) {
+    const prevBody = fs.readFileSync(safeJoin(ws, existing.normalized), 'utf8');
+    revisions.push(archiveRevision(ws, id, existing.content_hash, existing.normalized, prevBody, existing.fetched ?? date));
+  }
+  const aliasList = [...new Set([...(existing?.aliases ?? []), ...(aliasFromMerge ? [aliasFromMerge] : []), ...(opts.id && opts.id !== id ? [opts.id] : [])])];
   const entry = {
     id, type, location: m.location, trust,
     ...(m.commit ? { commit: m.commit } : {}),
@@ -88,6 +109,10 @@ export async function ingestSource(ws, type, input, opts) {
     modified: contentChanged ? (m.modified ?? date) : existing.modified ?? existing.fetched,
     content_hash: m.contentHash,
     normalized: `sources/normalized/${id}.md`,
+    canonical_key: m.contentHash,
+    ...(revisions.length ? { revisions } : {}),
+    ...(aliasFromMerge ? { supersedes: aliasFromMerge } : {}),
+    ...(aliasList.length ? { aliases: aliasList } : {}),
     ...(opts['ai-generated'] ? { ai_generated: true } : existing?.ai_generated ? { ai_generated: true } : {}),
     // Code is the reference the other sources are judged against, so a repo gets no reliability verdict.
     ...(type === 'repo' ? {} : { reliability: existing && !contentChanged && existing.reliability ? existing.reliability : 'unverified' }),
@@ -95,6 +120,7 @@ export async function ingestSource(ws, type, input, opts) {
     ...(opts.note ? { note: opts.note } : existing?.note ? { note: existing.note } : {}),
     // what was asked of gh, so a later refresh fetches the same thing
     ...(type === 'github-pr' ? { fetch_args: { limit: String(opts.limit ?? 30), state: opts.state ?? 'merged', ...(opts.since ? { since: opts.since } : {}) } } : {}),
+    ...(m.source_url ? { source_url: m.source_url, ...(m.etag ? { etag: m.etag } : {}), ...(m.last_modified ? { last_modified: m.last_modified } : {}), last_checked: date } : existing?.source_url ? { source_url: existing.source_url, last_checked: existing.last_checked } : {}),
   };
 
   const front = {

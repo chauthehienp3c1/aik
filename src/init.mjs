@@ -9,6 +9,9 @@ import { ENGINE_ROOT, engineInfo, managedFileMap, managedHashes } from './manage
 import { recordPlaceholders } from './placeholders.mjs';
 import { recordRendered } from './readme.mjs';
 import { classifyWorkspaceFolder, errorNotStarterForInit } from './starter-workspace.mjs';
+import { parseKbTemplateArg, applyKbTemplate } from '../engine/scripts/lib/kb-template.mjs';
+import { replaceTopLevelBlock } from '../engine/scripts/lib/workspace.mjs';
+import { stringify } from '../engine/scripts/lib/yaml-lite.mjs';
 
 export function defaultTeam(name) {
   const base = name.replace(/-aik$/, '');
@@ -112,7 +115,7 @@ export function scaffoldInto(target, { name, team, engineRoot = ENGINE_ROOT } = 
   return { created, kept, mergedGitignore, teamName, info, files, lock, name };
 }
 
-export function initWorkspace(name, targetArg, { team, git = true, engineRoot = ENGINE_ROOT } = {}) {
+export function initWorkspace(name, targetArg, { team, git = true, kbTemplate, engineRoot = ENGINE_ROOT } = {}) {
   assertName(name, 'workspace name');
   const target = path.resolve(targetArg ?? name);
   const kind = classifyWorkspaceFolder(target);
@@ -127,6 +130,14 @@ export function initWorkspace(name, targetArg, { team, git = true, engineRoot = 
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: target, stdio: 'ignore' });
   }
   execFileSync(process.execPath, [path.join(target, 'scripts', 'build-index.mjs'), '--workspace', target], { stdio: 'pipe' });
+
+  if (kbTemplate) {
+    const spec = parseKbTemplateArg(kbTemplate);
+    const recorded = applyKbTemplate(target, spec);
+    const cfgFile = path.join(target, 'aik.config.yaml');
+    const text = fs.readFileSync(cfgFile, 'utf8');
+    fs.writeFileSync(cfgFile, replaceTopLevelBlock(text, 'kb', stringify({ kb: { template: recorded } })));
+  }
 
   const doctor = runDoctor(target);
   return {

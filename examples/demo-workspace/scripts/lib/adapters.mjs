@@ -1,11 +1,13 @@
 // Source adapters: which provider brings each source type in, who chose it, and whether it can be used.
 //
-// The default for every type is `manual`: export, then `aik ingest folder`. Anything else is a choice somebody made,
-// in one of three places (first match wins):
-//   1. the environment            AIK_ADAPTER_<TYPE>=skill:<name> | mcp:<server> | cli:<command> | own | off | manual
-//   2. .aik/local.yaml          `adapters:`  (this machine, git-ignored)
-//   3. aik.config.yaml          `adapters:`  (the team's, committed)
-//   4. the engine's default       manual
+// The default for every type is `manual`: export, then `aik ingest folder`. Anything else is a choice somebody made.
+// Precedence (first match wins):
+//   1. aik.config.yaml `adapters:` with required:true (or adapters_policy.enforce_team on skill/mcp/cli team entries)
+//   2. aik.config.yaml `adapters:` without required
+//   3. a built-in connector already in .cursor/mcp.json (consented earlier)
+//   4. personal: AIK_ADAPTER_<TYPE> then .aik/local.yaml (only where the team did not require one; overrides need --break-glass)
+//   5. manual
+// A required team provider that does not work on this machine falls back to manual export only (no connector substitute).
 // This file only reads, validates, describes and edits that block. It never installs or runs a provider, and nothing in a
 // config file or an environment variable can cause an install (see connectors.mjs: only a person confirming does).
 import fs from 'node:fs';
@@ -18,6 +20,7 @@ import { isInside } from './fs-safe.mjs';
 import { isManagedPath } from './lock.mjs';
 import { SECRET_PATTERNS } from './secrets.mjs';
 import { hint } from './cli-hint.mjs';
+import { CONNECTORS, connectorsFor } from './connectors.mjs';
 
 /**
  * The adapter keys. `capability` is what a provider must offer (see .aik/adapters/README.md); `nudge` says whether
@@ -68,11 +71,35 @@ export function entryErrors(raw) {
 /** A raw entry as the resolver hands it on: { kind: 'manual'|'own'|'skill'|'mcp'|'cli'|'off', ... }. Assumes it passed entryErrors. */
 export function normalizeEntry(raw) {
   if (raw === 'manual') return { kind: 'manual' };
-  if (raw.use === 'own') return { kind: 'own', todo: raw.todo === true, ...(raw.approved_by ? { approved_by: raw.approved_by } : {}) };
+  if (raw.use === 'own') return { kind: 'own', todo: raw.todo === true, ...(raw.required === true ? { required: true } : {}), ...(raw.approved_by ? { approved_by: raw.approved_by } : {}) };
   if (raw.enabled === false) return { kind: 'off', ...(raw.approved_by ? { approved_by: raw.approved_by } : {}) };
   const out = { kind: raw.kind, write: raw.write === true };
-  for (const f of ['name', 'path', 'server', 'command', 'approved_by']) if (raw[f] !== undefined) out[f] = raw[f];
+  for (const f of ['name', 'path', 'server', 'command', 'approved_by', 'required']) if (raw[f] !== undefined) out[f] = raw[f];
   return out;
+}
+
+export const isCiEnv = (env = process.env) => env.CI === 'true' || env.CI === '1' || env.GITHUB_ACTIONS === 'true';
+
+/** Team entry is required explicitly or by adapters_policy.enforce_team on a skill/mcp/cli. */
+export function entryRequired(raw, config) {
+  if (!raw || raw === 'manual' || typeof raw !== 'object') return false;
+  if (raw.required === true) return true;
+  if (raw.enabled === false || raw.use === 'own') return false;
+  if (config?.adapters_policy?.enforce_team && (raw.kind === 'skill' || raw.kind === 'mcp' || raw.kind === 'cli')) return true;
+  return false;
+}
+
+export function breakGlassValid(bg) {
+  return bg && typeof bg === 'object' && typeof bg.approved_by === 'string' && bg.approved_by.length > 0
+    && typeof bg.reason === 'string' && bg.reason.length > 0
+    && typeof bg.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(bg.date);
+}
+
+function teamBlock(ws, warnings) {
+  try {
+    const cfg = readYamlFile(path.join(ws, 'aik.config.yaml'));
+    return { adapters: cfg?.adapters ?? {}, policy: cfg?.adapters_policy, full: cfg };
+  } catch (e) { warnings.push(`aik.config.yaml: ${e.message}`); return { adapters: {}, policy: {}, full: {} }; }
 }
 
 /** How a provider is written on screen and on the command line: manual, own, off, skill:<name>, mcp:<server>, cli:<command>. */
@@ -188,7 +215,7 @@ function readProvidesSafe(file) {
 
 // ---- the resolver ---------------------------------------------------------------------------------------------------------
 
-function lookup(block, key) {
+export function lookup(block, key) {
   if (!block || typeof block !== 'object') return undefined;
   if (!key.startsWith('transcript.')) return block[key];
   const t = block.transcript;
@@ -197,32 +224,85 @@ function lookup(block, key) {
   return t?.[key.slice('transcript.'.length)];
 }
 
+function resolveBuiltinConnector(ws, key, { env = process.env } = {}) {
+  const servers = listMcpServers(ws, { env });
+  for (const c of connectorsFor(key)) {
+    if (servers.some((s) => s.name === c.server)) {
+      return {
+        key,
+        provider: normalizeEntry({ kind: 'mcp', server: c.server }),
+        origin: 'connector',
+        from: `built-in connector (${c.id})`,
+        warnings: [],
+      };
+    }
+  }
+  return null;
+}
+
+function pickLayer(raw, origin, from, key, ws, env, warnings) {
+  const errs = entryErrors(raw);
+  if (errs.length) { warnings.push(`${from}: ${key} ignored: ${errs[0].replace(/^adapter: /, '')}`); return null; }
+  const provider = normalizeEntry(raw);
+  const st = providerStatus(ws, key, provider, { env });
+  return { key, provider, origin, from, warnings, status: st };
+}
+
 /**
- * Who provides `key`, and where that was decided. Order: environment > .aik/local.yaml > aik.config.yaml > engine default.
- * A value that does not validate is skipped (with a warning), so a typo cannot silently turn into something else.
- * -> { key, provider: { kind, ... }, origin: 'default'|'team'|'personal', from, warnings[] }
+ * Who provides `key`, and where that was decided (see precedence at top of file).
+ * -> { key, provider, origin, from, warnings[], required?, break_glass? }
  */
 export function resolveAdapter(ws, key, { env = process.env, config, local } = {}) {
   assertKey(key);
   const warnings = [];
-  const layers = [];
+  local ??= loadLocalSafe(ws, warnings);
+  const teamCfg = config ? { adapters: config?.adapters ?? config, policy: config?.adapters_policy, full: config } : teamBlock(ws, warnings);
+  const adapters = typeof teamCfg.adapters === 'object' && !Array.isArray(teamCfg.adapters) ? teamCfg.adapters : teamCfg.adapters;
+  const policy = teamCfg.policy ?? teamCfg.full?.adapters_policy;
+  const cfgForReq = { adapters_policy: policy };
+  const tv = lookup(adapters, key);
+  const teamPick = tv !== undefined ? pickLayer(tv, 'team', 'aik.config.yaml', key, ws, env, warnings) : null;
+  const teamRequired = tv !== undefined && entryErrors(tv).length === 0 && entryRequired(tv, cfgForReq);
+  const bg = local.break_glass?.[key] ?? local.break_glass?.[key.replace('.', '_')];
+  const localPick = lookup(local.adapters, key);
+  if (teamRequired && breakGlassValid(bg) && localPick !== undefined) {
+    const bgLayer = pickLayer(localPick, 'personal', '.aik/local.yaml', key, ws, env, warnings);
+    if (bgLayer) return { ...bgLayer, required: true, break_glass: bg, warnings };
+  }
+
+  if (teamRequired && teamPick) {
+    if (teamPick.status.level === 'warn' || (teamPick.provider.kind === 'own' && teamPick.provider.todo)) {
+      warnings.push(`${key}: required team provider is not usable here; manual export only (no connector substitute)`);
+      return { key, provider: { kind: 'manual' }, origin: 'default', from: 'manual export (required team provider unusable)', warnings, required: true };
+    }
+    return { ...teamPick, required: true, warnings };
+  }
+  if (teamPick && !teamRequired) return { ...teamPick, warnings };
+
+  const built = resolveBuiltinConnector(ws, key, { env });
+  if (built) return built;
+
+  const personalLayers = [];
   const names = key.startsWith('transcript.') ? [envName(key), envName('transcript')] : [envName(key)];
   for (const n of names) if (env[n] !== undefined && env[n] !== '') {
     let raw;
     try { raw = parseValue(env[n]); } catch (e) { warnings.push(`${n}: ${e.message}`); continue; }
-    layers.push({ raw, origin: 'personal', from: `environment ${n}` });
+    personalLayers.push({ raw, from: `environment ${n}` });
   }
-  local ??= loadLocalSafe(ws, warnings);
-  config ??= loadConfigAdaptersSafe(ws, warnings);
   const lv = lookup(local.adapters, key);
-  if (lv !== undefined) layers.push({ raw: lv, origin: 'personal', from: '.aik/local.yaml' });
-  const cv = lookup(config, key);
-  if (cv !== undefined) layers.push({ raw: cv, origin: 'team', from: 'aik.config.yaml' });
-  for (const l of layers) {
-    const errs = entryErrors(l.raw);
-    if (errs.length) { warnings.push(`${l.from}: ${key} ignored: ${errs[0].replace(/^adapter: /, '')}`); continue; }
-    return { key, provider: normalizeEntry(l.raw), origin: l.origin, from: l.from, warnings };
+  if (lv !== undefined) personalLayers.push({ raw: lv, from: '.aik/local.yaml' });
+
+  for (const l of personalLayers) {
+    const pick = pickLayer(l.raw, 'personal', l.from, key, ws, env, warnings);
+    if (!pick) continue;
+    if (teamRequired && !breakGlassValid(bg)) { // bg computed above for break-glass personal override
+      warnings.push(`personal ${l.from} ignored: team requires ${key} (use aik adapters set --personal --break-glass … to override)`);
+      continue;
+    }
+    return { ...pick, ...(breakGlassValid(bg) ? { break_glass: bg } : {}), warnings };
   }
+
+  if (teamPick) return { ...teamPick, warnings };
   return { key, provider: { kind: 'manual' }, origin: 'default', from: 'engine default', warnings };
 }
 
@@ -272,7 +352,8 @@ export function providerStatus(ws, key, provider, { env = process.env } = {}) {
 export function describeAdapters(ws, { env = process.env } = {}) {
   const warnings = [];
   const local = loadLocalSafe(ws, warnings);
-  const config = loadConfigAdaptersSafe(ws, warnings);
+  let config;
+  try { config = readYamlFile(path.join(ws, 'aik.config.yaml')); } catch (e) { warnings.push(`aik.config.yaml: ${e.message}`); config = {}; }
   const rows = [];
   for (const key of Object.keys(ADAPTER_KEYS)) {
     const r = resolveAdapter(ws, key, { env, config, local });
@@ -454,6 +535,19 @@ export function adapterFindings(ws, config) {
     if (r.ok) continue;
     const engineOwned = /engine-owned|leaves the workspace|inside the workspace/.test(r.problem);
     add('aik.config.yaml', (range?.[0] ?? 0) + 1, engineOwned ? 'error' : 'warning', engineOwned ? 'adapter-skill-path' : 'adapter-skill', `adapters.${key}: ${r.problem}`);
+  }
+  let local = { adapters: {}, break_glass: {} };
+  try { local = loadLocal(ws); } catch { /* unreadable */ }
+  const cfgPol = config.adapters_policy;
+  for (const [key, v] of flat) {
+    if (!entryRequired(v, { adapters_policy: cfgPol })) continue;
+    const envN = envName(key);
+    const hasEnv = process.env[envN] !== undefined && process.env[envN] !== '';
+    const hasLocal = lookup(local.adapters, key) !== undefined;
+    const bg = local.break_glass?.[key] ?? local.break_glass?.[key.replace('.', '_')];
+    if ((hasEnv || hasLocal) && !breakGlassValid(bg)) {
+      add('.aik/local.yaml', 1, 'error', 'adapter-override', `adapters.${key} is required by the team but a personal override is set without break_glass (approved_by, reason, date)`);
+    }
   }
   return out;
 }

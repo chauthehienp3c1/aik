@@ -59,6 +59,8 @@ For each source, follow the `aik-ingest` skill (`.aik/skills/ingest/SKILL.md`) s
 with a manifest entry. If a source cannot be reached (no access, no adapter yet), say so plainly and carry on; do not fill
 the gap from imagination. Raw exports go in `sources/exports/` (never committed).
 
+If the workspace was created with a **kb template** (`aik init … --kb-template`), pages under `kb/` may already exist from that template; treat them like any other content (verify against sources, do not assume they are true). To find adapter skills the organization already maintains in other repositories, suggest `aik adapters discover` (or that the team ran `aik init --discover-repos` at creation); nothing changes until someone runs `aik adapters apply-discover` or `aik adapters set`.
+
 ## Stage 1: Map the sources (keep it short)
 
 Inventory what exists: code repos, doc sets, tickets, transcripts, PRs. Then judge how far each doc set can be trusted by

@@ -93,7 +93,7 @@ async function main() {
     try { process.exit(runWorkspaceScript(script, args, { verb: cmd, wsName })); } catch (e) { console.error(e.message.startsWith('aik:') ? e.message : `aik ${cmd}: ${e.message}`); process.exit(1); }
   }
   const spec = {
-    init: { team: { type: 'string' }, 'no-git': { type: 'boolean' }, adapters: { type: 'string' }, 'yes-install': { type: 'string', multiple: true } },
+    init: { team: { type: 'string' }, 'no-git': { type: 'boolean' }, adapters: { type: 'string' }, 'discover-repos': { type: 'string' }, 'kb-template': { type: 'string' }, 'yes-install': { type: 'string', multiple: true } },
     upgrade: { check: { type: 'boolean' } },
     doctor: { 'skip-tools': { type: 'boolean' }, 'require-sources': { type: 'boolean' } },
     resolve: { json: { type: 'boolean' }, from: { type: 'string' }, verb: { type: 'string' }, help: { type: 'boolean' } },
@@ -111,10 +111,17 @@ async function main() {
     if (positionals.length < 1 || positionals.length > 2) { console.error(`init takes <name> and an optional [path].\n\n${USAGE}`); process.exit(1); }
     let wanted;
     try { wanted = checkAdapterFlags({ adapters: values.adapters, yesInstall: values['yes-install'] }); } catch (e) { console.error(`aik init: ${e.message}`); process.exit(1); }
-    const r = initWorkspace(positionals[0], positionals[1], { team: values.team, git: !values['no-git'] });
+    const r = initWorkspace(positionals[0], positionals[1], { team: values.team, git: !values['no-git'], kbTemplate: values['kb-template'] });
     printScaffoldSummary(r);
     printDoctor(r.doctor);
     try { await runAdapterStep(r.target, { mode: values.adapters, yesInstall: wanted }); } catch (e) { console.error(`aik init: the workspace was created, but the adapter step stopped: ${e.message}\n  Sources stay manual; change that any time with: aik adapters`); process.exitCode = 1; }
+    if (values['discover-repos']) {
+      const { discoverRepos, writeDiscover, renderDiscoverReport } = await import('../engine/scripts/lib/adapter-discover.mjs');
+      const roots = String(values['discover-repos']).split(',').map((s) => s.trim()).filter(Boolean);
+      const suggestions = discoverRepos(roots);
+      writeDiscover(r.target, suggestions, { scanned: roots });
+      console.log(renderDiscoverReport(suggestions));
+    }
     try { registerWorkspace(r.target); } catch (e) { console.error(`note: could not record this workspace in ${aikHome()}: ${e.message}`); }
     console.log(`\nNext:\n  1. run: aik status    (it says what to do next, each time; from ${r.target} or, with --ws ${r.name}, from anywhere)\n  2. bring material in: aik ingest repo <clone paths or git URLs>, then aik ingest folder <folder of documents>; then, in Cursor chat from any folder, type /aik-onboard\n  3. when it is ready: git add -A && git commit, and push it to a repository your team can reach.`);
     if (r.doctor.failed) process.exit(1);

@@ -79,6 +79,15 @@ async function syncOne(ws, local, src, { pull }) {
     }
   }
 
+  if (src.type === 'url') {
+    try {
+      const r = await ingestSource(ws, 'url', src.source_url ?? src.location, { id: src.id, trust: src.trust, onlyIfChanged: true });
+      return { ...base, result: r.changed ? 'updated' : 'unchanged', msg: r.changed ? 're-fetched URL, content changed' : 'URL unchanged', notes: r.notes };
+    } catch (e) {
+      return { ...base, result: 'cannot', msg: `could not re-fetch URL (${e.message.split('\n')[0].slice(0, 160)})` };
+    }
+  }
+
   if (['markdown', 'pdf', 'transcript'].includes(src.type)) {
     const file = findExport(ws, local, src);
     const where = src.note ? `: ${src.note}` : '';

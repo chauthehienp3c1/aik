@@ -24,8 +24,9 @@ checked (the page's review banner says exactly that).
 |---|---|---|
 | `kb/` | The knowledge base people read. Start from `kb/index.md` (generated). | the team and you, via the skills |
 | `roles/` | Reading paths per role. They link into `kb/`; they never duplicate it and state no facts. | the team |
-| `sources/manifest.yaml` | Every source: type, location, trust tier, commit or fetch date, hash of its normalized file. | `scripts/ingest.mjs` |
+| `sources/manifest.yaml` | Every source: type, location, trust tier, commit or fetch date, hash of its normalized file; schema 4 adds `canonical_key`, optional `revisions`, `aliases`, `supersedes`, and URL `source_url` / `last_checked`. | `scripts/ingest.mjs` |
 | `sources/normalized/` | Every input converted to Markdown plus metadata. Citations point here. **Never edit these files**: a citation to an edited file fails the lint. | `scripts/ingest.mjs` |
+| `sources/history/<id>/` | Prior normalized snapshots when content changes (schema 4). | `scripts/ingest.mjs` |
 | `sources/exports/` | Raw files. **Never committed** (they can hold credentials, customer data, HR content). | the person who exported them |
 | `work/<ID>/` | One folder per work item: `opportunity.md`, `epic.md`, `feature.md`, `story.md`, `design-note.md` (owned by a person), and generated `brief-<role>.md`, `check.md`, `release-note.md`, and one `left-out-<artifact>.md` per slim artifact. Kinds and sections come from the `lifecycle` block of the config. | people own intent; you draft and check, via the skills |
 | `findings/` | One small file per mismatch between two layers, plus a generated `index.md`. `kb/doc-vs-code.md` is generated from it. | you raise (`scripts/findings.mjs new`); only a person decides |

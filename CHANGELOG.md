@@ -3,6 +3,14 @@
 Engine releases, following [semver](https://semver.org). A workspace pins the release it was initialised or upgraded from (`engine_version` in `aik.config.yaml`).
 While the engine is 0.x, minor releases may change behaviour; each entry says what a workspace maintainer needs to do.
 
+## Unreleased — schema 4 (0.13.0)
+
+- **Adapter precedence (schema 4).** Team `required: true` and `adapters_policy.enforce_team` beat personal env and `.aik/local.yaml`; then team optional; then a consented built-in connector in `.cursor/mcp.json`; then personal (with `--break-glass` when required; refused in CI). Required but unusable providers fall back to manual export only. Lint reports `adapter-override` when personal overrides required without break-glass.
+- **`aik adapters discover` / `apply-discover`.** Scans team repos for skills and MCP servers; writes `.aik/discover/suggestions.yaml` (git-ignored).
+- **Team KB template.** `aik init --kb-template <git-url@commit|folder>` validates and applies a team kb layout; recorded in `aik.config.yaml` `kb.template`; upgrade does not overwrite team kb content.
+- **Ingest revisions and URL fetch.** Prior normalized text in `sources/history/<id>/<hash>.md`; manifest `revisions`, `canonical_key`, aliases. `aik ingest url` behind `ingest.fetch_urls` (default false). `sync-sources` and `check-stale` use `max(modified, last_checked, fetched)` for URL sources.
+- **Migration `0003-from-3-to-4.mjs`** (non-destructive). Docs: adapters README, sources.md, status.md.
+
 ## 0.12.2 - 2026-11-16
 
 Two default roles for people who own the backlog and for stakeholders who need a high-level view without code detail.

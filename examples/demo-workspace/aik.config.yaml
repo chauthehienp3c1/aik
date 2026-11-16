@@ -2,12 +2,12 @@
 # The engine rewrites only engine_version and schema_version (during `aik upgrade`) and the
 # `sources` block (when a source is ingested). Everything else is yours; comments are preserved.
 
-schema_version: 3
+schema_version: 4
 workspace: demo-workspace
 team: "Pebble Pizza"
 
 # The engine release this workspace was initialised or last upgraded from (pinned; see README).
-engine_version: "0.12.2"
+engine_version: "0.13.0"
 engine_source: "https://github.com/chauthehienp3c1/aik"
 
 # Reading paths live in roles/<role>.md. To add a role, list it here and create roles/<role>.md.
@@ -72,3 +72,11 @@ grounding:
 #       sections: [Question, Findings, Open questions]
 #     release-note:
 #       enabled: false               # switch a default kind off
+
+# Engine 0.13.0 (schema 4). Optional; uncomment to change defaults.
+#
+# adapters_policy:
+#   enforce_team: true          # every team skill/mcp/cli adapter entry is required (beats personal env)
+#
+# ingest:
+#   fetch_urls: false           # aik ingest url needs true; offline export stays the default

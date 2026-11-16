@@ -34,11 +34,12 @@ If step 1 ends with "Nothing to refresh", stop there.
 | Code repo | Records the clone's current commit. **It does not pull.** The clone is as new as your last `git pull`. Pass `--pull` to have it run `git pull --ff-only` first. |
 | Pull requests | Fetches them again with the same settings as before (needs `gh`; read-only). |
 | An exported file (Markdown, PDF, transcript) | Re-ingests it if the saved file changed. |
+| URL source (`ingest.fetch_urls: true`) | Re-fetches the same `https://` URL (refused if credentials appear in the URL or the body matches secret patterns). |
 | Confluence, OneDrive, a recording | **Cannot.** It tells you which to export again, and what you noted about where it came from. |
 
 It leaves your code repositories alone. It only reads them, except for the `--pull` you ask for.
 
-Then it prints the freshness report and one line such as "2 of 9 filled-in pages need re-checking". Only pages that cite a source that changed (or have not been checked for `refresh.max_age_days`) are listed. The rest are not touched.
+Then it prints the freshness report and one line such as "2 of 9 filled-in pages need re-checking". Only pages that cite a source that changed (or have not been checked for `refresh.max_age_days`) are listed. The rest are not touched. For documents and URL sources, **stale** compares the page's `verified_at.date` to the latest of the source's `modified`, `last_checked`, and `fetched` dates in `sources/manifest.yaml`.
 
 ## The weekly check
 

@@ -27,6 +27,7 @@ way for a changed source to reach the pages built on it.
 | A PDF | `pdf` | script | `pdftotext` (poppler) |
 | A meeting transcript (`.vtt` or `.txt`) | `transcript` | script | nothing |
 | Pull requests of a GitHub repo | `github-pr` | script | `gh`, logged in with access |
+| A public HTTPS page | `url` | script | `ingest.fetch_urls: true` in `aik.config.yaml`; https only; export is still the default |
 | Confluence, OneDrive/SharePoint, Rally | not implemented yet | - | export first (PDF or Markdown), then use `folder`, `markdown` or `pdf` |
 
 Details, limits and the interim routes: `.aik/adapters/` (one short doc per adapter, including the three not yet implemented).
@@ -68,7 +69,9 @@ Register only the repositories and documents the person named. If a source you i
    node scripts/ingest.mjs pdf sources/exports/spec.pdf --id requirements-spec
    node scripts/ingest.mjs transcript sources/exports/sync.vtt --id kitchen-sync --date 2026-09-03
    node scripts/ingest.mjs github-pr owner/name --id app-repo-prs --limit 50 --since 2026-06-01
+   node scripts/ingest.mjs url https://example.com/design --id design-page   # only when ingest.fetch_urls is true
    ```
+   Re-ingesting the same `--id` archives the previous normalized file under `sources/history/<id>/` when content changes; the manifest keeps `revisions`, `canonical_key`, and may record `aliases` / `supersedes` when the same content is registered under another id.
    Add `--ai-generated` if the document is machine-written or you cannot tell (it sets the trust tier to `ai-or-undated`), `--trust <tier>` to override the default,
    `--note "<text>"` for context. Re-running with the same id refreshes that source.
 3. **Put raw files in `sources/exports/`** first when you can. That folder is git-ignored on purpose: Confluence, OneDrive and Rally exports often contain

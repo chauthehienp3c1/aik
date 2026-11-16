@@ -15,7 +15,7 @@
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$" },
-          "type": { "enum": ["repo", "markdown", "pdf", "transcript", "github-pr", "confluence", "onedrive", "rally"] },
+          "type": { "enum": ["repo", "markdown", "pdf", "transcript", "github-pr", "confluence", "onedrive", "rally", "url"] },
           "location": { "type": "string" },
           "trust": { "enum": ["code", "history", "tickets", "transcript", "human-docs", "ai-or-undated"] },
           "commit": { "type": "string", "pattern": "^[0-9a-f]{7,64}$", "patternHint": "a hex commit hash" },
@@ -29,6 +29,27 @@
           "reliability": { "enum": ["reliable", "mixed", "stale", "unverified"] },
           "reliability_note": { "type": "string" },
           "note": { "type": "string" },
+          "canonical_key": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "supersedes": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$" },
+          "superseded_by": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$" },
+          "aliases": { "type": "array", "items": { "type": "string" } },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["content_hash", "path", "fetched"],
+              "additionalProperties": false,
+              "properties": {
+                "content_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                "path": { "type": "string" },
+                "fetched": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+              }
+            }
+          },
+          "source_url": { "type": "string", "pattern": "^https://[^\\s]+$" },
+          "etag": { "type": "string" },
+          "last_modified": { "type": "string" },
+          "last_checked": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
           "fetch_args": {
             "type": "object",
             "additionalProperties": false,

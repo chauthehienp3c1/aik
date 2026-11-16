@@ -6,13 +6,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig, loadLocal, saveLocal, resolveWorkspace } from './lib/workspace.mjs';
-import { isMain } from './lib/fs-safe.mjs';
+import { isMain, today } from './lib/fs-safe.mjs';
 import { cliUsage, hint } from './lib/cli-hint.mjs';
 import { lockOrExit, lockWorkspace } from './lib/workspace-lock.mjs';
 import {
   ADAPTER_KEYS, assertKey, capabilityOf, entryErrors, normalizeEntry, parseValue, providerLabel, checkSkill, listMcpServers, onPath,
-  describeAdapters, resolveAdapter, editAdaptersBlock, editAdaptersObject,
+  describeAdapters, resolveAdapter, editAdaptersBlock, editAdaptersObject, entryRequired, isCiEnv, lookup,
 } from './lib/adapters.mjs';
+import { discoverRepos, writeDiscover, renderDiscoverReport, applyDiscoverSkill } from './lib/adapter-discover.mjs';
 import {
   CONNECTORS, connectorById, connectorsFor, disclosure, confirmConnector, installConnector, uninstallConnector, installPolicyNever, POLICY_MESSAGE, canPrompt,
 } from './lib/connectors.mjs';
@@ -21,6 +22,8 @@ const USAGE = cliUsage(`Usage:
   node scripts/adapters.mjs [list] [--json]
   node scripts/adapters.mjs set <type> <value> [--personal] [--path <dir>] [--approved-by "<name>"] [--yes-install <type>]
   node scripts/adapters.mjs remove <type> [--personal]
+  node scripts/adapters.mjs discover [--repos p1,p2]
+  node scripts/adapters.mjs apply-discover <key> [--from <suggestion-index>]
 
 <type>   confluence, onedrive, rally, github-pr, transcript (or transcript.teams, transcript.zoom), markdown, pdf, repo
 <value>  manual               export the files, then ingest them (the default; nothing to set up)
@@ -75,7 +78,10 @@ function writePersonal(ws, key, entry) {
 export async function setAdapter(ws, keyArg, valueArg, opts = {}) {
   let release = () => {};
   try {
-    return await applyAdapter(ws, keyArg, valueArg, { ...opts, lock: () => { release = lockWorkspace(ws, 'adapters set'); } });
+    return await applyAdapter(ws, keyArg, valueArg, {
+      ...opts,
+      lock: () => { release = lockWorkspace(ws, 'adapters set'); },
+    });
   } finally {
     release();
   }
@@ -84,7 +90,7 @@ export async function setAdapter(ws, keyArg, valueArg, opts = {}) {
 /** The shown state of one type: what a person confirmed is checked against it again once the lock is held. */
 const adapterState = (ws, key, env) => { const r = resolveAdapter(ws, key, { env }); return JSON.stringify({ provider: r.provider, origin: r.origin, from: r.from }); };
 
-async function applyAdapter(ws, keyArg, valueArg, { personal = false, skillPath, approvedBy, yesInstall = [], env = process.env, ask, out = () => {}, interactive = canPrompt(), lock }) {
+async function applyAdapter(ws, keyArg, valueArg, { personal = false, skillPath, approvedBy, yesInstall = [], breakGlass, reason, env = process.env, ask, out = () => {}, interactive = canPrompt(), lock }) {
   const key = assertKey(keyArg);
   const lines = [];
   let entry;
@@ -131,13 +137,27 @@ async function applyAdapter(ws, keyArg, valueArg, { personal = false, skillPath,
   if (entry.kind === 'cli' && !onPath(entry.command, env)) lines.push(`note: "${entry.command}" is not on PATH here.`);
   if (entry.write === true) lines.push('note: this provider is allowed to write. The contract is read-only unless write: true; keep it off unless you mean it.');
 
-  if (personal) { writePersonal(ws, key, entry); lines.push(`Saved for you only (.aik/local.yaml, git-ignored): ${key} = ${providerLabel(normalizeEntry(entry))}.`); }
+  if (personal) {
+    const cfg = loadConfig(ws, { check: false });
+    const tv = lookup(cfg.adapters, key);
+    const req = tv !== undefined && entryErrors(tv).length === 0 && entryRequired(tv, cfg);
+    if (req) {
+      if (isCiEnv(env)) throw new Error('personal adapter overrides are refused in CI when the team requires this type');
+      if (!breakGlass || !approvedBy || !reason) throw new Error(`${key} is required by the team: use --personal --break-glass with --approved-by and --reason (logged in .aik/local.yaml)`);
+      const local = loadLocal(ws);
+      local.break_glass = { ...(local.break_glass ?? {}), [key]: { approved_by: approvedBy, reason, date: today() } };
+      saveLocal(ws, local);
+      lines.push(`break-glass recorded for ${key} (approved_by: ${approvedBy})`);
+    }
+    writePersonal(ws, key, entry);
+    lines.push(`Saved for you only (.aik/local.yaml, git-ignored): ${key} = ${providerLabel(normalizeEntry(entry))}.`);
+  }
   else {
     const teamEntry = entry === 'manual' ? null : entry; // the default is not written down
     writeTeam(ws, key, teamEntry);
     lines.push(teamEntry === null ? `${key} is manual again: the entry was removed from aik.config.yaml.` : `Saved in aik.config.yaml (the team's file): ${key}. Open a pull request for it.`);
     const mine = resolveAdapter(ws, key, { env });
-    if (mine.origin === 'personal') lines.push(`note: your own setting (${mine.from}) still wins on this machine.`);
+    if (mine.origin === 'personal' && !mine.required) lines.push(`note: your own setting (${mine.from}) still wins on this machine when the team does not require this type.`);
   }
   return { changed: true, lines };
 }
@@ -152,11 +172,13 @@ export function removeAdapter(ws, keyArg, { personal = false, env = process.env 
   if (after.provider.kind !== 'manual') lines.push(`note: ${key} is still ${providerLabel(after.provider)} on this machine, from ${after.from}.`);
   const keys = key === 'transcript' ? [] : [key];
   for (const k of keys) {
-    const stillUsing = after.provider.kind === 'mcp' && loadLocal(ws).connectors?.[k]?.server === after.provider.server;
-    if (stillUsing) { lines.push(`The "${after.provider.server}" connector stays in .cursor/mcp.json because ${after.from} still uses it.`); continue; }
-    const u = uninstallConnector(ws, k);
+    const keep = after.provider.kind === 'mcp' && (after.origin === 'connector' || after.origin === 'personal');
+    const u = uninstallConnector(ws, k, { keep });
     if (u.removed) lines.push(`Removed the "${u.server}" entry aik had added to .cursor/mcp.json.`);
-    if (u.note) lines.push(`note: ${u.note}`);
+    else if (u.note) lines.push(`note: ${u.note}`);
+    else if (after.provider.kind === 'mcp' && after.provider.server) {
+      lines.push(`The "${after.provider.server}" connector stays in .cursor/mcp.json because ${after.from} still uses it.`);
+    }
   }
   return { changed: true, lines };
 }
@@ -164,7 +186,7 @@ export function removeAdapter(ws, keyArg, { personal = false, env = process.env 
 async function main() {
   let args;
   try {
-    args = parseArgs({ options: { workspace: { type: 'string' }, json: { type: 'boolean' }, personal: { type: 'boolean' }, path: { type: 'string' }, 'approved-by': { type: 'string' }, 'yes-install': { type: 'string', multiple: true }, help: { type: 'boolean' } }, allowPositionals: true, strict: true });
+    args = parseArgs({ options: { workspace: { type: 'string' }, json: { type: 'boolean' }, personal: { type: 'boolean' }, 'break-glass': { type: 'boolean' }, reason: { type: 'string' }, path: { type: 'string' }, 'approved-by': { type: 'string' }, repos: { type: 'string' }, from: { type: 'string' }, 'yes-install': { type: 'string', multiple: true }, help: { type: 'boolean' } }, allowPositionals: true, strict: true });
   } catch (e) { console.error(`${e.message}\n\n${USAGE}`); process.exit(1); }
   const { values, positionals } = args;
   if (values.help) { console.log(USAGE); return; }
@@ -177,9 +199,33 @@ async function main() {
     console.log(renderList(ws));
     return;
   }
+  if (cmd === 'discover') {
+    const repos = (values.repos ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    const roots = repos.length ? repos : [ws, path.dirname(ws)];
+    const suggestions = discoverRepos(roots);
+    writeDiscover(ws, suggestions, { scanned: roots });
+    console.log(renderDiscoverReport(suggestions));
+    return;
+  }
+  if (cmd === 'apply-discover') {
+    lockOrExit(ws, 'adapters apply-discover');
+    if (!rest.length) { console.error(`apply-discover takes <key>.\n\n${USAGE}`); process.exit(1); }
+    const file = path.join(ws, '.aik', 'discover', 'suggestions.yaml');
+    const { parse } = await import('./lib/yaml-lite.mjs');
+    const bag = parse(fs.readFileSync(file, 'utf8'));
+    const ix = values.from !== undefined ? Number(values.from) : bag.suggestions.findIndex((s) => s.key === rest[0]);
+    const s = bag.suggestions[ix];
+    if (!s) throw new Error('no matching discover suggestion; run aik adapters discover first');
+    if (s.value.startsWith('skill:')) {
+      const name = s.value.slice('skill:'.length);
+      applyDiscoverSkill(ws, { ...s, name, path: s.path ?? `adapters/${name}` });
+      await setAdapter(ws, rest[0], s.value, { skillPath: `adapters/${name}`, out: console.log, yesInstall: [] });
+    } else await setAdapter(ws, rest[0], s.value, { out: console.log });
+    return;
+  }
   if (cmd === 'set') {
     if (rest.length !== 2) { console.error(`set takes <type> and <value>.\n\n${USAGE}`); process.exit(1); }
-    const r = await setAdapter(ws, rest[0], rest[1], { personal: values.personal, skillPath: values.path, approvedBy: values['approved-by'], yesInstall: values['yes-install'] ?? [], out: console.log });
+    const r = await setAdapter(ws, rest[0], rest[1], { personal: values.personal, breakGlass: values['break-glass'], reason: values.reason, skillPath: values.path, approvedBy: values['approved-by'], yesInstall: values['yes-install'] ?? [], out: console.log });
     for (const l of r.lines) console.log(l);
     return;
   }
