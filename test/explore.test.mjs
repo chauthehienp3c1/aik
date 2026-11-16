@@ -395,3 +395,14 @@ test('candidates for several roles take each role\'s guide, label the chunks, li
   assert.deepEqual(only.roles, ['qa', 'designer']);
   assert.deepEqual(JSON.parse(ok(exp(ws, 'candidates', '--role', 'developer', '--json'))).roles, ['developer']);
 });
+
+test('product-owner and stakeholder roles record, expose guide chunks, and resolve reading paths on a new workspace', () => {
+  const ws = initWs();
+  assert.match(ok(exp(ws, 'role', 'product-owner', '--first-task', 'Prioritise the checkout epic')), /Recorded role product-owner/);
+  assert.match(ok(exp(ws, 'candidates')), /for a product-owner/);
+  assert.match(ok(exp(ws, 'candidates')), /product-owner: 1\. Backlog and priorities/);
+  assert.equal(JSON.parse(ok(exp(ws, 'candidates', '--json'))).readingPaths['product-owner'], 'roles/product-owner.md');
+  ok(exp(ws, 'role', 'stakeholder'));
+  assert.match(ok(exp(ws, 'candidates')), /stakeholder: 1\. Orientation and vocabulary/);
+  assert.equal(JSON.parse(ok(exp(ws, 'candidates', '--json'))).readingPaths['stakeholder'], 'roles/stakeholder.md');
+});

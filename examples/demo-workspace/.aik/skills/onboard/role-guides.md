@@ -106,6 +106,28 @@ Someone who designs how a change fits the existing system and has to get boundar
 5. **Where design documents and the code disagree**: take each design or architecture document, pick the checkable claims (components, flows, protocols, limits, retries, statuses) and check them in the code. File each difference as a finding with both sides cited (`node scripts/findings.mjs new`); a person decides which side is wrong. -> `kb/doc-vs-code.md` (generated).
 6. **Constraints as stated, and design work in flight**: limits, timeouts, retries, auth and deployment targets as config and code state them (cited); what the sources do not state becomes a question. Open pull requests and design notes (`work/`) that touch the boundaries above. -> `kb/system/constraints.md`, `kb/current/in-flight.md`.
 
+## Product owner
+
+Someone who owns the backlog, writes and prioritises stories, and needs acceptance criteria, scope, priorities and domain rules grounded in what the sources state. Plain language in conversation where the guide asks for product-facing text; every kb page keeps citations in its evidence section.
+
+1. **Backlog and priorities as sources state them**: open work items, in-progress tickets, and recent commits or pull requests that show what the team is doing now, each cited and marked by source kind. -> `kb/current/overview.md`, `kb/current/in-flight.md`.
+2. **Stories, epics and acceptance criteria as written**: work artifacts under `work/` (stories, features, epics) and ticket exports, with scope and acceptance-criteria sections cited from the artifact or export file. -> `work/README.md` (orientation to artifacts), `kb/domain/built-vs-planned.md`.
+3. **Scope: in flight, built and planned**: cross-check tickets, `work/` artifacts and what the code or feature flags show. -> `kb/domain/built-vs-planned.md`.
+4. **Domain rules the product must honour**, as implemented and as documented; a mismatch with requirements is a finding. -> `kb/domain/business-rules.md`, `kb/glossary.md`.
+5. **Open product decisions**: questions that need a product or stakeholder answer, with who could answer. -> `kb/open-questions.md`.
+6. **Where requirements and implementation differ** (for scope conversations). -> `kb/doc-vs-code.md` (generated).
+
+## Stakeholder
+
+Someone who needs a high-level picture of the team, the system, progress and risk without code-level detail: orientation, the system map as sources describe it, glossary, progress signals and open decisions. There is no separate roadmap store in the engine; roadmap-like signals come from `kb/current/`, release tags, ticket exports and `github-pr` sources only, as cited.
+
+1. **Orientation and vocabulary**: what the system is for, in plain language, and the terms stakeholders use. -> `kb/orientation.md`, `kb/glossary.md`.
+2. **System map at a high level**: what the main parts are and how they connect, as diagrams and overview pages state (not file-level layout). -> `kb/system/map.md`.
+3. **Progress and roadmap signals**: what is in flight, recent releases or tags, and stated priorities from commit history, pull requests, tickets or `kb/current/` pages, each cited; do not state a roadmap the sources do not record. -> `kb/current/overview.md`, `kb/current/in-flight.md`, `kb/delivery/release.md` (how releases are tagged and named, not deploy commands).
+4. **Decisions that affect direction**: recorded decisions and rationale where sources exist. -> `kb/decisions/overview.md`.
+5. **Risks, debt and disagreements**: risks as sources state them; where documents and code disagree. -> `kb/risks-and-debt.md`, `kb/doc-vs-code.md` (generated).
+6. **Open questions and ownership**: who owns which areas, and what is still unknown. -> `kb/system/ownership.md`, `kb/open-questions.md`.
+
 ## Engineering manager
 
 Someone who answers for a team's delivery and people, and needs to know what the team owns, how work reaches production and what is at risk, without reading the code. Start from ownership and delivery, then what is in flight.

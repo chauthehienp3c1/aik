@@ -338,23 +338,30 @@ test('status on a workspace it cannot read says so plainly (exit 1, one line)', 
 
 // ---- the solution designer role --------------------------------------------------------------------------------
 
-test('a new workspace has the solution designer and engineering manager roles, their reading paths, and a role guide that onboarding reads', () => {
+test('a new workspace has the default roles, their reading paths, and role guides that onboarding reads', () => {
   const ws = initWs();
-  assert.match(readFile(path.join(ws, 'aik.config.yaml')), /^roles: \[developer, tech-lead, ba-product, designer, qa, solution-designer, engineering-manager\]$/m);
+  assert.match(readFile(path.join(ws, 'aik.config.yaml')), /^roles: \[developer, tech-lead, ba-product, product-owner, designer, qa, solution-designer, engineering-manager, stakeholder\]$/m);
   const path1 = readFile(path.join(ws, 'roles', 'solution-designer.md'));
   assert.match(path1, /^# Solution designer: reading path/);
   assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /^## Solution designer \(or architect\)/m);
   assert.match(readFile(path.join(ws, 'roles', 'engineering-manager.md')), /^# Engineering manager: reading path/);
   assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /^## Engineering manager$/m);
+  assert.match(readFile(path.join(ws, 'roles', 'product-owner.md')), /^# Product owner: reading path/);
+  assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /^## Product owner$/m);
+  assert.match(readFile(path.join(ws, 'roles', 'stakeholder.md')), /^# Stakeholder: reading path/);
+  assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /^## Stakeholder$/m);
   assert.equal(aik(['lint'], { cwd: ws }).status, 0, 'its links resolve');
 });
 
 test('upgrading a workspace that predates the role leaves its roles and role files alone, and still delivers the guide', async () => {
   const ws = initWs();
   const cfgFile = path.join(ws, 'aik.config.yaml');
-  fs.writeFileSync(cfgFile, readFile(cfgFile).replace(', solution-designer, engineering-manager]', ']'));
+  const strip = (s) => s.replace(', product-owner', '').replace(', solution-designer', '').replace(', engineering-manager', '').replace(', stakeholder', '');
+  fs.writeFileSync(cfgFile, strip(readFile(cfgFile)));
   fs.rmSync(path.join(ws, 'roles', 'solution-designer.md'));
   fs.rmSync(path.join(ws, 'roles', 'engineering-manager.md'));
+  fs.rmSync(path.join(ws, 'roles', 'product-owner.md'));
+  fs.rmSync(path.join(ws, 'roles', 'stakeholder.md'));
   fs.appendFileSync(path.join(ws, 'roles', 'developer.md'), '\nTEAM EDIT\n');
   fs.rmSync(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md'));
   const r = aik(['upgrade'], { cwd: ws });
@@ -362,8 +369,11 @@ test('upgrading a workspace that predates the role leaves its roles and role fil
   assert.match(readFile(cfgFile), /^roles: \[developer, tech-lead, ba-product, designer, qa\]$/m, 'the team\'s role list is theirs');
   assert.ok(!fs.existsSync(path.join(ws, 'roles', 'solution-designer.md')), 'no team-owned file is created');
   assert.ok(!fs.existsSync(path.join(ws, 'roles', 'engineering-manager.md')), 'the engineering manager is not added to a workspace that does not list it');
+  assert.ok(!fs.existsSync(path.join(ws, 'roles', 'product-owner.md')), 'product owner is not added to a workspace that does not list it');
+  assert.ok(!fs.existsSync(path.join(ws, 'roles', 'stakeholder.md')), 'stakeholder is not added to a workspace that does not list it');
   assert.match(readFile(path.join(ws, 'roles', 'developer.md')), /TEAM EDIT/);
-  assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /Solution designer/);
+  assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /Product owner/);
+  assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /Stakeholder/);
 });
 
 test('a team\'s own roles/solution-designer.md survives an upgrade untouched', () => {

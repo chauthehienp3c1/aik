@@ -138,7 +138,7 @@ test('workspace README: tasks in order, numbered one-line steps, and the way to 
   }
   assert.match(workspaceReadme, /No `aik` command\? Every `aik <verb>` here is also `node scripts\/<script>\.mjs`/);
   assert.match(workspaceReadme, /`aik sync` is `sync-sources`, `aik stale` is `check-stale`, `aik lint` is `lint-kb`/);
-  for (const role of ['developer', 'tech-lead', 'solution-designer', 'engineering-manager', 'ba-product', 'designer', 'qa']) assert.ok(workspaceReadme.includes(role), role);
+  for (const role of ['developer', 'tech-lead', 'product-owner', 'stakeholder', 'solution-designer', 'engineering-manager', 'ba-product', 'designer', 'qa']) assert.ok(workspaceReadme.includes(role), role);
 });
 
 test('engine README: nothing stale is left: no opening the workspace folder, no self-update, no routine upgrade, no upgrade by pull request, no required --id', () => {

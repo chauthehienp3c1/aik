@@ -151,6 +151,10 @@ No file format changes that need a migration and nothing is switched on. Run `ai
 
 No file format changes. Run `aik update`. New workspaces list `engineering-manager` in `roles:` and get `roles/engineering-manager.md`; **an existing workspace keeps its own `roles:` list and roles files** (they are the team's). To add the role by hand, put `engineering-manager` in `roles:` of `aik.config.yaml` and copy `workspace-template/roles/engineering-manager.md` from the engine to `roles/`; the onboarding guide for it is already delivered by the update, and `/aik-onboard` also adds it when a person picks it. The write lock's stale limit is now thirty minutes, and `work approve`, `own sign` and `adapters set` take the lock only after you confirm.
 
+## Upgrading from 0.12.1 to 0.12.2 (schema 3, no migration)
+
+No file format changes. Run `aik update`. New workspaces list `product-owner` and `stakeholder` in `roles:` and get `roles/product-owner.md` and `roles/stakeholder.md`; **an existing workspace keeps its own `roles:` list and roles files** (they are the team's). To add either role by hand, put its id in `roles:` of `aik.config.yaml` and copy the matching file from `workspace-template/roles/` in the engine to `roles/`; the onboarding guide for it is delivered by the update, and `/aik-onboard` offers it when the role is in `roles:`.
+
 ## Upgrading from 0.9.x to 0.10.0 and 0.11.0 (schema 3, no migration)
 
 No file format changes and no migration. 0.10.0 was merged to the main branch but never tagged or released, so a 0.9.x machine goes straight to 0.11.0, which holds everything below plus `aik update`. Follow [the one-time path above](#the-one-time-path-for-a-machine-that-still-has-09x-no-aik-update-yet), then run `aik doctor`.
