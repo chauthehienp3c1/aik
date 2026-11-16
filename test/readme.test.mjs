@@ -103,7 +103,7 @@ for (const [name, text] of [['engine README', engineReadme], ['workspace README'
     for (const m of text.matchAll(/\/(aik-[a-z]+)/g)) assert.ok(fs.existsSync(path.join(ROOT, 'engine', 'skills', m[1], 'SKILL.md')), m[1]);
     const ingest = node([path.join(ROOT, 'engine', 'scripts', 'ingest.mjs'), '--help']).stdout;
     for (const sub of ['folder', 'locate', 'repo']) assert.match(ingest, new RegExp(`ingest\\.mjs ${sub}`));
-    assert.match(node([path.join(ROOT, 'engine', 'scripts', 'publish.mjs'), '--help']).stdout, /markdown[\s\S]*pages[\s\S]*confluence/);
+    assert.match(node([path.join(ROOT, 'engine', 'scripts', 'publish.mjs'), '--help']).stdout, /markdown[\s\S]*site[\s\S]*confluence/);
   });
 }
 

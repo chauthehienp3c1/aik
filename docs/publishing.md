@@ -13,45 +13,50 @@ Publishing makes a one-way copy of the pages. The workspace in git stays the onl
    ```
 2. Open `_markdown/`: the pages, each with its review banner, and a README saying it is a copy.
 
-## A website (GitHub Pages or any web host)
+## A website (Docusaurus, GitHub Pages)
 
-1. **Build the site:**
+You build it on your own machine first and look at it; nothing goes online until you confirm. It needs Node.js 20+ and npm (`aik doctor` checks).
+
+1. **Build and look:**
 
    ```bash
-   aik publish pages
+   aik publish site
+   cd .aik/site && npm run serve
    ```
-2. **Look at it:** open `_site/index.html` in a browser.
-3. **Decide who may see it** (see the warning above). The command builds the site and stops: it never pushes, never switches on GitHub Pages and never changes a repository setting.
-4. **Put it online.** Upload `_site/` to any web host, or have a person with admin rights:
-   - copy `.aik/publishers/pages-workflow.yml` to `.github/workflows/`
-   - switch on Pages (Settings > Pages > Source: GitHub Actions)
-   - run the workflow by hand
 
-Add `_site/` and `_markdown/` to `.gitignore` unless you mean to commit them.
+   The first run asks which template to use (Enter = the one that comes with aik; or a GitHub repository `owner/name`, or a folder), records the answer in `aik.config.yaml`, installs the site's dependencies (about a minute, once) and builds. Then open <http://localhost:3000>. `aik publish site --serve` builds and serves in one go until you press Ctrl-C.
+2. **Decide who may see it.** On most GitHub plans a Pages site is public even when the repository is private. Pages for a private repository needs GitHub Pro, Team or Enterprise at all, and only Enterprise Cloud can make a Pages site private.
+3. **Publish**, at a terminal:
+
+   ```bash
+   aik publish site --deploy
+   ```
+
+   It repeats that warning, asks you to type the repository name (`owner/name`), builds again with the address GitHub Pages will use, and pushes the result to the `gh-pages` branch of this workspace's own remote with your existing git login. It refuses to run without a terminal, refuses to overwrite a `gh-pages` branch that holds anything aik did not publish, and **never changes a repository setting**.
+4. **Switch Pages on yourself:** on GitHub, Settings > Pages > Source: Deploy from a branch > `gh-pages`, folder `/` > Save. The site is then at `https://<owner>.github.io/<repository>/`.
+
+The site is built in `.aik/site/` (git-ignored; `--out` picks another folder). It keeps each page's review banner, evidence line, footnotes and diagrams; a link to a page that is not published shows as plain text, and the command says how many.
 
 ### Your own look
 
-A team that has its own site template keeps it in its workspace, and `aik update` never touches it.
+A team can use its own Docusaurus template instead of the bundled one. **A template is code that npm runs while the site builds: only use one you trust.**
 
-1. `aik publish template acme` copies the default into `publish/acme/`. Or put your own files there.
-2. Edit them.
-3. In `aik.config.yaml`, under `publish:` add
+1. Make a Docusaurus 3 project that meets the contract in `.aik/publishers/docusaurus.md` (the bundled one, `.aik/publishers/docusaurus/default/`, is the model; the owner of aik also keeps it as a GitHub template repository you can copy). In short: it reads `aik-site.json`, sets `markdown.format` to `'md'`, serves the docs at the site root and reads `sidebars.generated.json`.
+2. Put it in a GitHub repository, or a folder.
+3. Choose it once:
+
+   ```bash
+   aik publish site --template acme/our-site-template
+   ```
+
+   or `--template ../our-site-template` for a folder. A repository is cloned with your own git login into your aik home and pinned to a commit, recorded in `aik.config.yaml`:
 
    ```yaml
    publish:
-     - target: pages
-       template: acme
+     - target: site
+       template: { repo: acme/our-site-template, commit: 3f2a9c1 }
    ```
-4. `aik publish pages`, then commit `publish/acme/`.
-
-A template is a folder of data, never code to run:
-
-- `template.html`: the page, with placeholders `{{content}}` (required), `{{page_title}}`, `{{site_title}}`, `{{nav}}`, `{{meta}}`, `{{footer}}`, `{{root}}` (path back to the site's top), `{{mermaid}}` and `{{generated}}`. Nothing else is allowed, and a typo is an error that names it. Text values are escaped for you.
-- `style.css`: copied to `assets/style.css`.
-- `settings.yaml` (optional): `title`, `footer`, and `mermaid_script` (an `https://` address of a script that draws diagrams; off by default, so diagrams show as their source text).
-- `assets/` (optional): images, fonts and `.css` only. Scripts and SVG are not copied.
-
-The site keeps each page's review banner, evidence label and check date, footnotes with their back links, and diagrams.
+4. A template that does not meet the contract is refused with the list of what is missing. To move to a newer version of a template repository, choose it again with `--template`.
 
 ## Confluence
 
@@ -90,7 +95,7 @@ Only `kb/` and `roles/`, and never a page that is still a placeholder. `kb/open-
 
 ```yaml
 publish:
-  - target: pages
+  - target: site
     include: [kb/**, roles/**]
     exclude: [kb/open-questions.md]
 ```
@@ -100,8 +105,8 @@ publish:
 ## Safety checks
 
 - It refuses to run unless `aik lint` is clean, which includes the secrets check, and it scans what it is about to send again.
-- Output goes into a folder inside the workspace that is not part of the workspace itself (`--out` to choose), and an existing folder is only emptied if an earlier publish made it.
-- Raw HTML, HTML comments and links such as `javascript:` in a page are dropped or shown as plain text.
+- Output goes into a folder that is not part of the workspace itself (`--out` to choose), and an existing folder is only reused if an earlier publish made it.
+- Raw HTML and HTML comments in a page are dropped or shown as plain text, and links such as `javascript:` never become links.
 - A link to a page that is not published shows as plain text, and the command says how many.
 
 ## Sending it automatically

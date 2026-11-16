@@ -39,7 +39,7 @@ KEEP CURRENT
   Cursor: /aik-refresh       re-check stale pages     /aik-verify  a second agent checks a page
   own due                      what waits for you   Cursor: /aik-own  explain what you hand over
 SHARE
-  publish markdown|pages|confluence   one-way copies of the pages; nothing is pushed
+  publish markdown|site|confluence   one-way copies; site is built here, --deploy asks first
   review <page>  findings decide  work approve  own sign   a person confirms; needs a real terminal
 WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywhere?)
   --ws <name>  or  AIK_WORKSPACE=<name>   else: the one you are in, one under this folder, a saved

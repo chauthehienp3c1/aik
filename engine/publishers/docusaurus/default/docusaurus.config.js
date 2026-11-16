@@ -1,0 +1,40 @@
+// The default aik template. It reads the one settings file aik generates (aik-site.json) and nothing else from aik.
+// Pages are plain Markdown (markdown.format "md", not MDX), so "{", "<" and footnotes in a knowledge-base page cannot break the build.
+const fs = require('fs');
+const path = require('path');
+
+const site = JSON.parse(fs.readFileSync(path.join(__dirname, 'aik-site.json'), 'utf8'));
+
+module.exports = {
+  title: site.title,
+  tagline: site.tagline,
+  url: site.url,
+  baseUrl: site.baseUrl,
+  organizationName: site.organizationName,
+  projectName: site.projectName,
+  trailingSlash: false,
+  onBrokenLinks: 'warn',
+  markdown: {
+    format: 'md',
+    mermaid: true,
+    hooks: { onBrokenMarkdownLinks: 'warn' },
+  },
+  themes: ['@docusaurus/theme-mermaid'],
+  presets: [
+    [
+      'classic',
+      {
+        docs: { routeBasePath: '/', sidebarPath: require.resolve('./sidebars.js') },
+        blog: false,
+        theme: { customCss: [require.resolve('./src/css/custom.css')] },
+      },
+    ],
+  ],
+  themeConfig: {
+    navbar: { title: site.title },
+    footer: { style: 'light', copyright: site.footer },
+    docs: { sidebar: { hideable: true } },
+    colorMode: { respectPrefersColorScheme: true },
+    mermaid: { theme: { light: 'neutral', dark: 'dark' } },
+  },
+};

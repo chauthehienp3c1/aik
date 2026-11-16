@@ -217,7 +217,7 @@ test('<verb> --help passes through to the script', () => {
   const r = aik(['ingest', '--help'], { cwd: ws });
   assert.equal(r.status, 0);
   assert.match(r.stdout, /aik ingest folder/);
-  assert.match(aik(['publish', '--help'], { cwd: ws }).stdout, /markdown[\s\S]*pages[\s\S]*confluence/);
+  assert.match(aik(['publish', '--help'], { cwd: ws }).stdout, /markdown[\s\S]*site[\s\S]*confluence/);
 });
 
 test('help fits one screen, is grouped by what you are trying to do, and shows the Cursor commands', () => {

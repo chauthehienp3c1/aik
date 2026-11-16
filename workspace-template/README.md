@@ -160,10 +160,10 @@ Manual is the default: you export, then `aik ingest folder`. Nothing is switched
    aik publish markdown
    ```
 
-2. **A website**, written to `_site/`:
+2. **A website** (Docusaurus, needs npm; `--deploy` asks first):
 
    ```bash
-   aik publish pages
+   aik publish site
    ```
 
 3. **Confluence.** This shows a plan; add `--apply` to send it:
@@ -172,7 +172,7 @@ Manual is the default: you export, then `aik ingest folder`. Nothing is switched
    aik publish confluence
    ```
 
-[Templates, Confluence setup, safety](.aik/docs/publishing.md)
+[Templates, deploying, Confluence, safety](.aik/docs/publishing.md)
 
 ## Everyday
 

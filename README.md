@@ -22,7 +22,7 @@ When you hand over something AI helped write, `/aik-own` asks a few questions an
 
 You need Node 18.17+, git, [Cursor](https://cursor.com), and a Mac, Linux or WSL.
 
-Status: working draft, v0.11.3. [What is and is not built](docs/status.md)
+Status: working draft, v0.12.0. [What is and is not built](docs/status.md)
 
 ## You have just joined Pebble Pizza as a solution designer
 
@@ -31,7 +31,7 @@ Status: working draft, v0.11.3. [What is and is not built](docs/status.md)
 1. **Install, once**
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.11.3/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.12.0/install.sh | bash
    aik --version
    ```
 
@@ -143,11 +143,11 @@ Type these in Cursor chat, from any folder; each follows the workspace's own cop
 | `/aik-refresh` | re-check the pages that went stale |
 | `/aik-verify` | have a second agent check a page, statement by statement |
 
-Share a copy, from the terminal:
+Share a copy, from the terminal (`site` builds a Docusaurus site here to look at; `--deploy` publishes it only after you type the repository name):
 
 ```bash
 aik publish markdown
-aik publish pages
+aik publish site
 ```
 
 > A GitHub Pages site is public on most plans, even for a private repository.

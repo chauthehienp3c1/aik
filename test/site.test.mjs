@@ -1,0 +1,534 @@
+// `aik publish site`: the knowledge base as a Docusaurus site, built locally, deployed to gh-pages only after a typed confirmation.
+// Nothing here needs the network or a real npm: `npm` is a stand-in script on PATH that records what it was asked and writes a build/,
+// and GitHub is a local bare repository reached through git's own `url.<base>.insteadOf`. (The real build, with real npm, is run by
+// hand: see docs/status.md.) Throwaway HOME and aik home.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { ROOT, tmp, write, readFile, copyDemo, node, aik, edit } from './helpers.mjs';
+import {
+  docPathOf, convertPage, convertPages, buildSidebar, siteSettings, parseChoice, recordTemplate, templateProblems, assertTemplate,
+  materialiseTemplate, siteDir, assembleSite, buildSite, buildWarnings, defaultRun,
+} from '../engine/scripts/lib/site.mjs';
+import { DEPLOY_BRANCH, DEPLOY_MARKER } from '../engine/scripts/lib/site-deploy.mjs';
+import { runPublish } from '../engine/scripts/publish.mjs';
+import { loadConfig } from '../engine/scripts/lib/workspace.mjs';
+
+const BUNDLED = path.join(ROOT, 'engine', 'publishers', 'docusaurus', 'default');
+const publish = (ws, args, opts = {}) => node([path.join(ws, 'scripts', 'publish.mjs'), '--workspace', ws, ...args], opts);
+const g = (cwd, ...args) => { const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };
+
+/** `npm` as a script on PATH: records "<cwd> <args>", and builds a build/ that copies what the template was given. */
+function npmStub() {
+  const bin = tmp('npm-bin-');
+  const log = path.join(bin, 'npm.log');
+  write(path.join(bin, 'npm'), `#!/bin/sh
+printf '%s %s\\n' "$(pwd)" "$*" >> "${log}"
+case "$1" in
+  install) mkdir -p node_modules ;;
+  run) case "$2" in
+    build) mkdir -p build && echo '<html>built</html>' > build/index.html && cp aik-site.json build/aik-site.json && cp -R docs build/docs && cp sidebars.generated.json build/ ;;
+    serve) echo serving ;;
+  esac ;;
+esac
+`);
+  fs.chmodSync(path.join(bin, 'npm'), 0o755);
+  return { env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` }, calls: () => (fs.existsSync(log) ? readFile(log).trim().split('\n') : []) };
+}
+
+/** A stand-in for the real runner: the same, plus npm answered in-process and GitHub redirected to a local bare repository. */
+function fakeRun({ bare, buildFiles = { 'index.html': '<html>built</html>' } } = {}) {
+  const calls = [];
+  const run = (cmd, args, opts = {}) => {
+    calls.push([cmd, ...args].join(' '));
+    if (cmd === 'npm') {
+      const cwd = opts.cwd;
+      if (args[0] === 'install') fs.mkdirSync(path.join(cwd, 'node_modules'), { recursive: true });
+      else if (args[1] === 'build') {
+        fs.mkdirSync(path.join(cwd, 'build'), { recursive: true });
+        for (const [f, t] of Object.entries(buildFiles)) write(path.join(cwd, 'build', f), t);
+        fs.copyFileSync(path.join(cwd, 'aik-site.json'), path.join(cwd, 'build', 'aik-site.json'));
+      }
+      return { status: 0, stdout: '', stderr: '' };
+    }
+    const env = bare ? { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.file://${bare}.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/o/r.git', ...opts.env } : opts.env;
+    return defaultRun(cmd, args, { ...opts, env });
+  };
+  return { run, calls };
+}
+
+// ---- the pages ---------------------------------------------------------------------------------------------------------------------
+
+const page = (rel, body, data = null, title) => ({ rel, text: '', data, body, title: title ?? /^#\s+(.+)$/m.exec(body)?.[1] ?? rel });
+
+test('a page becomes plain Markdown for Docusaurus: braces, angle brackets and comments are inert, footnotes and diagrams kept, the banner and evidence line shown, a generated note at the end', () => {
+  const body = [
+    '# Placing an order', '',
+    '> **Review status.** Not reviewed by a human. An agent drafted this page.', '',
+    'A statement with a footnote.[^1] Braces {like this} and a < b and List<String> and <thing> and <script>alert(1)</script> stay text.',
+    '<!-- a comment that must not reach the site -->', '',
+    '```mermaid', 'flowchart LR', '  A --> B', '```', '',
+    '```ts', 'const x = {a: 1}; // <div> in code', '```', '',
+    'Inline `code <b>` is untouched, and so is `[x](y.md)` in code.', '',
+    '[^1]: [pebble-api@2d462c2] src/a.ts:1-2 "quote {x} <y>"',
+  ].join('\n');
+  const data = { evidence: 'verified', verified_at: { date: '2026-10-20', commit: '75319f4' }, summary: 'How an order is placed.' };
+  const p = page('kb/flows/place-order.md', body, data);
+  const out = convertPage(p, { byRel: new Map([[p.rel, p]]), unresolved: [], workspace: 'pebble-aik', commit: 'abc1234', date: '2026-11-16' });
+  assert.equal(out.path, 'flows/place-order.md');
+  const t = out.text;
+  assert.match(t, /^---\nid: "place-order"\ntitle: "Placing an order"\ndescription: "How an order is placed\."\n---\n# Placing an order\n\n\*\*Verified\*\* · checked 2026-10-20 at commit 75319f4\n\n> \*\*Review status\.\*\* Not reviewed by a human\./);
+  assert.match(t, /footnote\.\[\^1\] Braces \{like this\} and a < b|footnote\.\[\^1\] Braces \{like this\} and a &lt; b/);
+  assert.match(t, /List&lt;String> and &lt;thing> and &lt;script>alert\(1\)<\/script>|List&lt;String> and &lt;thing> and &lt;script>alert\(1\)&lt;\/script>/);
+  assert.doesNotMatch(t, /<script>|<thing>|a comment that must not reach/);
+  assert.match(t, /```mermaid\nflowchart LR\n {2}A --> B\n```/);
+  assert.match(t, /const x = \{a: 1\}; \/\/ <div> in code/, 'a code block is left exactly as it is');
+  assert.match(t, /`code <b>`.*`\[x\]\(y\.md\)`/);
+  assert.match(t, /\[\^1\]: \[pebble-api@2d462c2\] src\/a\.ts:1-2 "quote \{x\} <y>"|\[\^1\]: \[pebble-api@2d462c2\] src\/a\.ts:1-2 "quote \{x\} &lt;y>"/);
+  assert.match(t, /\n---\n\n\*Generated from `kb\/flows\/place-order\.md` in the pebble-aik workspace at commit abc1234 on 2026-11-16\. This is a copy: do not edit it; edit the workspace and publish again\.\*\n$/);
+});
+
+test('links: to another published page they point at its new place; to one that is not published they become plain text and are counted; code, external links and images are left alone', () => {
+  const a = page('kb/system/map.md', '# Map\n\nSee [the glossary](../glossary.md#terms), [the reading path](../../roles/developer.md), [`kb/`](../index.md), [not there](../delivery/overview.md) and [out](https://example.invalid/x) and ![pic](../img.png) and `[code](../glossary.md)`.\n\n```md\n[fenced](../glossary.md)\n```\n');
+  const pages = [page('kb/index.md', '# Home\n\nHi.\n'), page('kb/glossary.md', '# Glossary\n'), page('roles/developer.md', '# Developer\n'), a];
+  const { docs, unresolved } = convertPages(pages, { workspace: 'w', team: 'T', commit: 'c', date: '2026-11-16' });
+  const map = docs.find((d) => d.path === 'system/map.md').text;
+  assert.match(map, /\[the glossary\]\(\.\.\/glossary\.md#terms\)/);
+  assert.match(map, /\[the reading path\]\(\.\.\/roles\/developer\.md\)/);
+  assert.match(map, /\[`kb\/`\]\(\.\.\/index\.md\)/, 'a link whose text is code is still rewritten');
+  assert.doesNotMatch(map, /\]\(\.\.\/delivery\/overview\.md\)/);
+  assert.match(map, /, not there and /);
+  assert.match(map, /\[out\]\(https:\/\/example\.invalid\/x\)/);
+  assert.match(map, /!\[pic\]\(\.\.\/img\.png\)/);
+  assert.match(map, /`\[code\]\(\.\.\/glossary\.md\)`/);
+  assert.match(map, /\[fenced\]\(\.\.\/glossary\.md\)/, 'inside a fence nothing is rewritten');
+  assert.deepEqual(unresolved.map((u) => u.href), ['../delivery/overview.md']);
+  assert.deepEqual(docs.map((d) => d.path).sort(), ['glossary.md', 'index.md', 'roles/developer.md', 'system/map.md']);
+});
+
+test('a front page is made when kb/index.md is not published, the home page has slug /, and two pages cannot land on one path', () => {
+  const { docs } = convertPages([page('kb/glossary.md', '# Glossary\n')], { workspace: 'w', team: 'Acme', commit: 'c' });
+  const home = docs.find((d) => d.path === 'index.md');
+  assert.match(home.text, /slug: \//);
+  assert.match(home.text, /# Acme knowledge base\n\n- \[Glossary\]\(glossary\.md\)/);
+  assert.equal(docPathOf('kb/index.md'), 'index.md');
+  assert.equal(docPathOf('roles/qa.md'), 'roles/qa.md');
+  assert.equal(docPathOf('work/PEB-1/story.md'), 'work/PEB-1/story.md');
+  assert.throws(() => convertPages([page('kb/roles/x.md', '# X\n'), page('roles/x.md', '# Y\n')].map((p) => ({ ...p, rel: p.rel === 'kb/roles/x.md' ? 'kb/x.md' : p.rel })).concat(page('kb/x.md', '# Z\n')), { workspace: 'w', team: 'T', commit: 'c' }), /two pages would both be published/);
+});
+
+test('the sidebar: home first, the knowledge base in the order kb/index.md lists it with folders as categories, then reading paths in the order of roles:', () => {
+  const index = page('kb/index.md', '# Home\n\n- [Glossary](glossary.md)\n- [Orientation](orientation.md)\n- [Map](system/map.md)\n');
+  const pages = [
+    index, page('kb/zebra.md', '# Z\n'), page('kb/orientation.md', '# O\n'), page('kb/glossary.md', '# G\n'),
+    page('kb/system/map.md', '# M\n'), page('kb/system/deep/x.md', '# X\n'), page('kb/decisions/0001-queue.md', '# D\n'),
+    page('roles/qa.md', '# QA\n'), page('roles/developer.md', '# Dev\n'), page('roles/zz-extra.md', '# E\n'),
+    page('work/PEB-1/story.md', '# S\n'), page('findings/F-0001.md', '# F\n'),
+  ];
+  const s = buildSidebar(pages, { roleOrder: ['developer', 'qa'] });
+  assert.equal(s[0], 'index');
+  const kb = s[1];
+  assert.deepEqual([kb.type, kb.label], ['category', 'Knowledge base']);
+  assert.deepEqual(kb.items.slice(0, 3), ['glossary', 'orientation', 'zebra'], 'index order first, the rest by name');
+  assert.deepEqual(kb.items[3], { type: 'category', label: 'Decisions', collapsed: true, items: ['decisions/0001-queue'] });
+  assert.deepEqual(kb.items[4], { type: 'category', label: 'System', collapsed: true, items: ['system/map', { type: 'category', label: 'Deep', collapsed: true, items: ['system/deep/x'] }] });
+  assert.deepEqual(s[2], { type: 'category', label: 'Reading paths', collapsed: false, items: ['roles/developer', 'roles/qa', 'roles/zz-extra'] });
+  assert.deepEqual(s.slice(3).map((c) => c.label), ['Work', 'Findings']);
+  assert.deepEqual(buildSidebar([page('kb/index.md', '# H\n')]), ['index']);
+});
+
+test('the settings file: title and footer from the team, the Pages address from the git remote (https, ssh, scp-style, .git or not), the site root for <owner>.github.io, localhost for a preview', () => {
+  const base = { team: 'Pebble Pizza', workspace: 'pebble-aik', commit: 'abc1234', date: '2026-11-16' };
+  for (const remote of ['https://github.com/Acme/Pebble-AIK.git', 'git@github.com:acme/pebble-aik.git', 'ssh://git@github.com/acme/pebble-aik', 'https://tok@github.com/acme/pebble-aik/']) {
+    const s = siteSettings({ ...base, remote, mode: 'deploy' });
+    assert.deepEqual([s.url, s.baseUrl, s.organizationName, s.projectName], ['https://acme.github.io', '/pebble-aik/', 'acme', 'pebble-aik'], remote);
+    assert.equal(s.title, 'Pebble Pizza knowledge base');
+    assert.match(s.footer, /Generated by aik from the pebble-aik workspace at commit abc1234 on 2026-11-16\. This is a copy: edit the workspace, not this site\./);
+    assert.equal(s.generated, '2026-11-16');
+  }
+  assert.equal(siteSettings({ ...base, remote: 'git@github.com:acme/acme.github.io.git', mode: 'deploy' }).baseUrl, '/');
+  const local = siteSettings({ ...base, remote: 'git@github.com:acme/pebble-aik.git', mode: 'local' });
+  assert.deepEqual([local.url, local.baseUrl, local.organizationName], ['http://localhost:3000', '/', 'acme']);
+  assert.equal(siteSettings({ ...base, remote: '', mode: 'local' }).projectName, 'pebble-aik', 'no remote: still builds a preview');
+  assert.equal(siteSettings({ ...base, remote: '', mode: 'deploy' }), null);
+  assert.equal(siteSettings({ ...base, remote: 'https://gitlab.com/acme/x.git', mode: 'deploy' }), null, 'GitHub Pages needs a github.com repository');
+});
+
+// ---- the template ------------------------------------------------------------------------------------------------------------------
+
+test('the bundled default template meets the contract, includes Mermaid, and pins what it depends on', () => {
+  assert.deepEqual(templateProblems(BUNDLED), []);
+  const pkg = JSON.parse(readFile(path.join(BUNDLED, 'package.json')));
+  assert.match(pkg.scripts.build, /docusaurus build/);
+  for (const dep of ['@docusaurus/core', '@docusaurus/preset-classic', '@docusaurus/theme-mermaid']) assert.match(pkg.dependencies[dep], /^\d+\.\d+\.\d+$/, `${dep} is pinned`);
+  const cfg = readFile(path.join(BUNDLED, 'docusaurus.config.js'));
+  assert.match(cfg, /format: 'md'/);
+  assert.match(cfg, /mermaid: true/);
+  assert.match(cfg, /aik-site\.json/);
+  assert.match(readFile(path.join(BUNDLED, 'sidebars.js')), /sidebars\.generated\.json/);
+  assert.ok(fs.existsSync(path.join(BUNDLED, 'static', '.nojekyll')));
+  assert.ok(!fs.existsSync(path.join(BUNDLED, 'node_modules')));
+});
+
+test('template validation names everything that is missing, and a folder that meets the contract is accepted', () => {
+  const dir = tmp('tpl-');
+  let problems = templateProblems(dir);
+  assert.equal(problems.length, 3, problems.join('\n'));
+  assert.match(problems.join('\n'), /package\.json is missing or is not valid JSON/);
+  assert.match(problems.join('\n'), /no docusaurus\.config file/);
+  assert.match(problems.join('\n'), /no sidebars file/);
+  write(path.join(dir, 'package.json'), JSON.stringify({ name: 'x', scripts: {}, dependencies: {} }));
+  write(path.join(dir, 'docusaurus.config.js'), 'module.exports = { markdown: { format: "mdx" } };\n');
+  write(path.join(dir, 'sidebars.js'), 'module.exports = {};\n');
+  problems = templateProblems(dir);
+  const all = problems.join('\n');
+  assert.match(all, /no "build" script/);
+  assert.match(all, /does not depend on @docusaurus\/core/);
+  assert.match(all, /does not read aik-site\.json/);
+  assert.match(all, /does not set markdown\.format to 'md'.*MDX/);
+  assert.match(all, /does not serve the docs at the site root/);
+  assert.match(all, /does not read sidebars\.generated\.json/);
+  assert.throws(() => assertTemplate(dir, 'the template acme/x'), /the template acme\/x does not meet the template contract:\n {2}- [\s\S]*\nThe contract is in \.aik\/publishers\/docusaurus\.md\./);
+  // a good one: the bundled default copied elsewhere
+  const good = tmp('tpl-good-');
+  fs.cpSync(BUNDLED, good, { recursive: true });
+  assert.deepEqual(templateProblems(good), []);
+  fs.symlinkSync('/etc/hosts', path.join(good, 'link'));
+  assert.match(templateProblems(good).join('\n'), /link is a symbolic link/);
+  assert.match(templateProblems(path.join(dir, 'nope')).join('\n'), /is not a folder/);
+});
+
+test('a template choice: default, owner/name, a git address or a folder; recorded in aik.config.yaml in the shape the schema allows', () => {
+  const ws = copyDemo();
+  fs.mkdirSync(path.join(ws, 'my-template'));
+  assert.equal(parseChoice('', ws), 'default');
+  assert.equal(parseChoice('default', ws), 'default');
+  assert.deepEqual(parseChoice('acme/site-template', ws), { repo: 'acme/site-template' });
+  assert.deepEqual(parseChoice('git@github.com:acme/site-template.git', ws), { repo: 'git@github.com:acme/site-template.git' });
+  assert.deepEqual(parseChoice('https://github.com/acme/site-template.git', ws), { repo: 'https://github.com/acme/site-template.git' });
+  assert.deepEqual(parseChoice('../elsewhere', ws), { path: '../elsewhere' });
+  assert.deepEqual(parseChoice('my-template', ws), { path: 'my-template' }, 'a folder that exists wins over owner/name');
+  assert.throws(() => parseChoice('not a template', ws), /is not a template/);
+  assert.throws(() => parseChoice('--help', ws), /is not a template/);
+  for (const choice of ['default', { repo: 'acme/site-template', commit: '3f2a9c1' }, { path: '../my-template' }]) {
+    recordTemplate(ws, choice);
+    const cfg = loadConfig(ws);
+    assert.deepEqual(cfg.publish.find((e) => e.target === 'site').template, choice);
+    assert.equal(cfg.publish.filter((e) => e.target === 'site').length, 1, 'one site entry, updated in place');
+  }
+  assert.match(readFile(path.join(ws, 'aik.config.yaml')), /^schema_version:/m, 'the rest of the config is kept');
+  assert.throws(() => recordTemplate(ws, { repo: 'a/b', commit: 'not-a-sha' }), /would leave aik\.config\.yaml invalid/);
+  assert.deepEqual(loadConfig(ws).publish.find((e) => e.target === 'site').template, { path: '../my-template' }, 'a refused record changes nothing');
+});
+
+test('a template repository is cloned with git into the aik home and pinned to a commit; a later commit does not move the pin; a credential in the address is refused', () => {
+  const home = tmp('aik-home-');
+  const env = { AIK_HOME: home };
+  const upstream = path.join(tmp('upstream-'), 'site-template');
+  fs.cpSync(BUNDLED, upstream, { recursive: true });
+  g(path.dirname(upstream), 'init', '-q', upstream);
+  g(upstream, 'add', '-A');
+  g(upstream, 'commit', '-q', '-m', 'first');
+  const first = g(upstream, 'rev-parse', 'HEAD');
+  const ws = copyDemo();
+  const a = materialiseTemplate(ws, { repo: `file://${upstream}` }, { env });
+  assert.equal(a.choice.commit, first, 'the first time: the current head, to be recorded');
+  assert.ok(a.dir.startsWith(path.join(home, 'templates')), 'cloned under the aik home, never into the workspace');
+  assert.deepEqual(templateProblems(a.dir), []);
+  write(path.join(upstream, 'README.md'), 'changed upstream\n');
+  g(upstream, 'commit', '-q', '-am', 'second');
+  const b = materialiseTemplate(ws, a.choice, { env });
+  assert.equal(b.choice.commit, first, 'pinned: the next run uses the recorded commit');
+  assert.notEqual(readFile(path.join(b.dir, 'README.md')), 'changed upstream\n');
+  const second = g(upstream, 'rev-parse', 'HEAD');
+  const c = materialiseTemplate(ws, { repo: `file://${upstream}`, commit: second }, { env });
+  assert.equal(readFile(path.join(c.dir, 'README.md')), 'changed upstream\n', 'a commit pinned later is fetched and used');
+  assert.throws(() => materialiseTemplate(ws, { repo: `file://${upstream}`, commit: 'f'.repeat(40) }, { env }), /has no commit f{40}, the one this workspace pinned/);
+  assert.throws(() => materialiseTemplate(ws, { repo: 'https://user:secret@github.com/acme/t.git' }, { env }), /carries a user name, password or token; aik never stores one/);
+  assert.throws(() => materialiseTemplate(ws, { path: 'no-such-folder' }, { env }), /the template folder no-such-folder does not exist/);
+});
+
+// ---- assembling and building ---------------------------------------------------------------------------------------------------------
+
+test('the working folder: only what aik writes is replaced, node_modules is kept so npm install runs once, a folder aik did not make is never reused', () => {
+  const ws = copyDemo();
+  const out = tmp('site-out-');
+  const { run, calls } = fakeRun();
+  const docs = [{ path: 'index.md', text: '---\nid: "index"\n---\n# Home\n' }];
+  const settings = { title: 'T', url: 'http://localhost:3000', baseUrl: '/', organizationName: 'o', projectName: 'p', footer: 'f' };
+  const dir = siteDir(ws, out);
+  assembleSite(dir, BUNDLED, { docs, sidebar: ['index'], settings });
+  assert.ok(fs.existsSync(path.join(dir, '.aik-publish')));
+  assert.equal(readFile(path.join(dir, 'docs', 'index.md')), docs[0].text, 'the sample page of the template is gone, aik\'s is there');
+  assert.deepEqual(JSON.parse(readFile(path.join(dir, 'sidebars.generated.json'))), ['index']);
+  assert.equal(JSON.parse(readFile(path.join(dir, 'aik-site.json'))).title, 'T');
+  assert.ok(fs.existsSync(path.join(dir, 'docusaurus.config.js')) && fs.existsSync(path.join(dir, 'static', '.nojekyll')));
+  const first = buildSite(dir, { run });
+  assert.equal(first.installed, true);
+  assert.deepEqual(calls, ['npm install --no-audit --no-fund', 'npm run build']);
+  write(path.join(dir, 'docs', 'stale.md'), 'old');
+  assembleSite(dir, BUNDLED, { docs, sidebar: ['index'], settings });
+  assert.ok(!fs.existsSync(path.join(dir, 'docs', 'stale.md')), 'what an earlier run wrote is replaced');
+  assert.ok(fs.existsSync(path.join(dir, 'node_modules')), 'node_modules is kept');
+  assert.ok(!fs.existsSync(path.join(dir, 'build')), 'the old build is dropped before a new one');
+  const second = buildSite(dir, { run });
+  assert.equal(second.installed, false, 'the template did not change: no second install');
+  assert.deepEqual(calls.slice(2), ['npm run build']);
+  // a template whose package.json changed installs again
+  fs.cpSync(BUNDLED, path.join(tmp('t2-'), 'x'), { recursive: true });
+  const other = tmp('tpl2-');
+  fs.cpSync(BUNDLED, other, { recursive: true });
+  write(path.join(other, 'package.json'), readFile(path.join(other, 'package.json')).replace('"0.0.0"', '"0.0.1"'));
+  assembleSite(dir, other, { docs, sidebar: ['index'], settings });
+  assert.equal(buildSite(dir, { run }).installed, true);
+  // somebody else's folder
+  const mine = tmp('mine-');
+  write(path.join(mine, 'precious.txt'), 'keep');
+  assert.throws(() => siteDir(ws, mine), /already has files that a publish did not create/);
+  assert.equal(readFile(path.join(mine, 'precious.txt')), 'keep');
+  for (const bad of ['kb', 'roles', '.', 'sources/x', 'scripts', '.aik/skills', '.aik', '.aik/publishers/docusaurus']) assert.throws(() => siteDir(ws, bad), /part of the workspace itself/, bad);
+  assert.equal(siteDir(ws, undefined), path.join(ws, '.aik', 'site'));
+  assert.equal(siteDir(ws, '_preview'), path.join(ws, '_preview'));
+});
+
+test('a failing npm is reported with the tail of its output, a missing npm says what to install, and Docusaurus warnings are picked out', () => {
+  const dir = tmp('site-fail-');
+  assembleSite(dir, BUNDLED, { docs: [{ path: 'index.md', text: '# H\n' }], sidebar: ['index'], settings: { title: 'T', url: 'u', baseUrl: '/', organizationName: 'o', projectName: 'p', footer: 'f' } });
+  const failing = (cmd, args) => (args[0] === 'install' ? { status: 0, stdout: '', stderr: '' } : { status: 1, stdout: 'x\n'.repeat(50), stderr: 'Module not found: Error: Can\'t resolve \'left-pad\'' });
+  assert.throws(() => buildSite(dir, { run: failing }), /the site build failed \(npm run build\):[\s\S]*Can't resolve 'left-pad'/);
+  fs.rmSync(path.join(dir, 'node_modules'), { recursive: true, force: true });
+  assert.throws(() => buildSite(dir, { run: () => ({ status: null, error: Object.assign(new Error('x'), { code: 'ENOENT' }), stdout: '', stderr: '' }) }), /npm is not installed or not on PATH \(install Node\.js 20 or newer/);
+  assert.throws(() => buildSite(dir, { run: (c, a) => ({ status: 1, stdout: '', stderr: 'ERESOLVE could not resolve' }) }), /npm install failed: ERESOLVE/);
+  const warnings = buildWarnings(['[WARNING] The `siteConfig.onBrokenMarkdownLinks` config option is deprecated', 'x', '[WARNING] Docusaurus found broken links!', '- Broken link on source page path = /a:', '   -> linking to nope.md (resolved as: /nope.md)', 'Please migrate and move this option'].join('\n'));
+  assert.deepEqual(warnings, ['Docusaurus found broken links!', 'broken link -> linking to nope.md (resolved as: /nope.md) (- Broken link on source page path = /a:)']);
+  const noIndex = (c, a) => ({ status: 0, stdout: '', stderr: '' });
+  fs.rmSync(path.join(dir, 'node_modules'), { recursive: true, force: true });
+  assert.throws(() => buildSite(dir, { run: noIndex }), /finished without build\/index\.html/);
+});
+
+// ---- the command ------------------------------------------------------------------------------------------------------------------
+
+test('aik publish site: builds the demo into .aik/site with the bundled template, keeps it out of git, prints how to look at it, and pushes nothing', () => {
+  const ws = copyDemo();
+  g(ws, 'init', '-q');
+  const npm = npmStub();
+  const r = publish(ws, ['site'], { env: { ...process.env, ...npm.env } });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const dir = path.join(ws, '.aik', 'site');
+  assert.ok(fs.existsSync(path.join(dir, 'build', 'index.html')));
+  assert.deepEqual(npm.calls().map((c) => c.replace(dir, '<site>')), ['<site> install --no-audit --no-fund', '<site> run build']);
+  const settings = JSON.parse(readFile(path.join(dir, 'aik-site.json')));
+  assert.deepEqual([settings.title, settings.url, settings.baseUrl], ['Pebble Pizza knowledge base', 'http://localhost:3000', '/']);
+  const docs = fs.readdirSync(path.join(dir, 'docs'), { recursive: true }).filter((f) => f.endsWith('.md')).sort();
+  assert.ok(docs.includes('index.md') && docs.includes(path.join('flows', 'place-order.md')) && docs.includes(path.join('roles', 'developer.md')));
+  assert.ok(!docs.includes('open-questions.md') && !docs.includes('doc-vs-code.md'), 'the cautious defaults still apply');
+  const order = readFile(path.join(dir, 'docs', 'flows', 'place-order.md'));
+  assert.match(order, /Review status\./);
+  assert.match(order, /\*\*Verified\*\* · checked 2026-10-20 at commit 75319f4/);
+  assert.match(order, /```mermaid\nsequenceDiagram/);
+  assert.match(order, /\[\^1\]: /);
+  const sidebar = JSON.parse(readFile(path.join(dir, 'sidebars.generated.json')));
+  assert.equal(sidebar[0], 'index');
+  assert.match(r.stdout, /Built \d+ page\(s\) into .*\.aik\/site\/build with Docusaurus \(the bundled default template\)/);
+  assert.match(r.stdout, /To look at it: cd .*\.aik\/site && npm run serve {3}\(then open http:\/\/localhost:3000\), or run: aik publish site --serve/);
+  assert.match(r.stdout, /This is a local preview only: nothing was pushed and no repository setting was changed\./);
+  assert.match(r.stdout, /NOTE: On most GitHub plans a GitHub Pages site is public even when the repository is private\./);
+  assert.match(r.stdout, /note: no site template is chosen for this workspace, so the bundled default is used/);
+  assert.equal(spawnSync('git', ['-C', ws, 'check-ignore', '-q', '.aik/site/'], {}).status, 0, 'this clone ignores the build folder');
+  assert.doesNotMatch(readFile(path.join(ws, 'aik.config.yaml')), /target: site/, 'no choice was made, so none is recorded');
+  // a second run reuses node_modules
+  const again = publish(ws, ['site'], { env: { ...process.env, ...npm.env } });
+  assert.equal(again.status, 0, again.stderr);
+  assert.equal(npm.calls().filter((c) => /install/.test(c)).length, 1);
+});
+
+test('the first publish at a terminal asks for a template once and records it; the flag records one without a terminal; a template that breaks the contract is refused and not recorded', async () => {
+  const ws = copyDemo();
+  const { run } = fakeRun();
+  const asked = [];
+  const out = [];
+  const options = (extra = {}) => ({ out: (s) => out.push(s), run, isTty: () => true, ask: async (q) => { asked.push(q); return ''; }, ...extra });
+  const go = (argv, o) => runPublish(['site', '--workspace', ws, '--out', path.join(ws, '..', 'site-out'), ...argv], o);
+  assert.equal(await go([], options()), 0);
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /No site template is chosen for this workspace yet\..*A template is code: npm runs it while the site builds, so only use one you trust\.\nTemplate \(Enter = the bundled default\): $/s);
+  assert.deepEqual(loadConfig(ws).publish.find((e) => e.target === 'site').template, 'default');
+  assert.equal(await go([], options()), 0);
+  assert.equal(asked.length, 1, 'asked once, not every time');
+  // without a terminal and without a choice: the default, nothing recorded
+  const ws2 = copyDemo();
+  const quiet = [];
+  assert.equal(await runPublish(['site', '--workspace', ws2, '--out', path.join(ws2, '..', 'site2')], { out: (s) => quiet.push(s), run, isTty: () => false, ask: async () => { throw new Error('must not ask'); } }), 0);
+  assert.ok(!/target: site/.test(readFile(path.join(ws2, 'aik.config.yaml'))));
+  // the flag
+  const good = tmp('tpl-flag-');
+  fs.cpSync(BUNDLED, good, { recursive: true });
+  const ws3 = copyDemo();
+  const o3 = [];
+  assert.equal(await runPublish(['site', '--workspace', ws3, '--out', path.join(ws3, '..', 'site3'), '--template', good], { out: (s) => o3.push(s), run, isTty: () => false }), 0);
+  assert.deepEqual(loadConfig(ws3).publish.find((e) => e.target === 'site').template, { path: good });
+  assert.ok(o3.some((l) => /A template is code: npm runs it while the site builds, so only use one you trust\./.test(l)));
+  // a template that fails the contract: refused, nothing built, nothing recorded
+  const bad = tmp('tpl-bad-');
+  write(path.join(bad, 'package.json'), '{}');
+  const ws4 = copyDemo();
+  await assert.rejects(() => runPublish(['site', '--workspace', ws4, '--out', path.join(ws4, '..', 'site4'), '--template', bad], { out: () => {}, run, isTty: () => false }), /does not meet the template contract:\n {2}- .*no "build" script/s);
+  assert.ok(!/target: site/.test(readFile(path.join(ws4, 'aik.config.yaml'))));
+  assert.ok(!fs.existsSync(path.join(ws4, '..', 'site4')));
+});
+
+test('site is refused until the knowledge base lints clean, and builds nothing', () => {
+  const ws = copyDemo();
+  edit(ws, 'kb/glossary.md', '# Glossary', '# Glossary\n\nA token: ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCD\n');
+  const npm = npmStub();
+  const r = publish(ws, ['site'], { env: { ...process.env, ...npm.env } });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /does not lint clean/);
+  assert.deepEqual(npm.calls(), []);
+  assert.ok(!fs.existsSync(path.join(ws, '.aik', 'site')));
+});
+
+test('raw HTML in a page cannot reach the site: it is shown as text, and braces and angle brackets do not break the build input', () => {
+  const ws = copyDemo();
+  edit(ws, 'kb/system/map.md', 'Maps `POST /orders` to `placeOrder` in checkout.', 'Maps `POST /orders` to <script>alert(1)</script> <img src=x onerror=alert(2)> {not: jsx} in checkout.');
+  const npm = npmStub();
+  const r = publish(ws, ['site'], { env: { ...process.env, ...npm.env } });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const md = readFile(path.join(ws, '.aik', 'site', 'docs', 'system', 'map.md'));
+  assert.doesNotMatch(md, /<script|<img/);
+  assert.match(md, /&lt;script>alert\(1\)/);
+  assert.match(md, /\{not: jsx\}/);
+});
+
+// ---- deploying ---------------------------------------------------------------------------------------------------------------------------
+
+test('--deploy only runs at a terminal: without one it stops before anything is read or built', () => {
+  const ws = copyDemo();
+  const npm = npmStub();
+  const r = publish(ws, ['site', '--deploy'], { env: { ...process.env, ...npm.env } });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /--deploy puts the site on the internet, so it only runs in an interactive terminal, where a person types the repository name to confirm\. If you are an agent: do not run it/);
+  assert.deepEqual(npm.calls(), []);
+  assert.ok(!fs.existsSync(path.join(ws, '.aik', 'site')));
+});
+
+/** A workspace whose origin is github.com/o/r, with GitHub replaced by a local bare repository. */
+function deployFixture({ origin = 'https://github.com/o/r.git', ghPages } = {}) {
+  const ws = copyDemo();
+  recordTemplate(ws, 'default'); // the template question is asked once, before: not what these tests are about
+  g(ws, 'init', '-q');
+  if (origin) g(ws, 'remote', 'add', 'origin', origin);
+  const bare = path.join(tmp('github-'), 'r.git');
+  g(path.dirname(bare), 'init', '-q', '--bare', bare);
+  if (ghPages) {
+    const seed = tmp('seed-');
+    g(seed, 'init', '-q', '-b', DEPLOY_BRANCH);
+    for (const [f, t] of Object.entries(ghPages)) write(path.join(seed, f), t);
+    g(seed, 'add', '-A');
+    g(seed, 'commit', '-q', '-m', 'seed');
+    g(seed, 'push', '-q', bare, `${DEPLOY_BRANCH}:${DEPLOY_BRANCH}`);
+  }
+  return { ws, bare, ...fakeRun({ bare }) };
+}
+const deploy = (fx, { answer, out = [], ask } = {}) => runPublish(['site', '--deploy', '--workspace', fx.ws, '--out', path.join(fx.ws, '..', 'deploy-out')], { out: (s) => out.push(s), run: fx.run, isTty: () => true, ask: ask ?? (async (q) => { out.push(`ASKED: ${q}`); return answer; }) });
+const branchFiles = (bare) => g(bare, 'ls-tree', '-r', '--name-only', DEPLOY_BRANCH).split('\n').sort();
+
+test('--deploy: warns about visibility, needs the repository name typed, builds with the Pages address, pushes gh-pages, names the one setting to switch on, and changes no setting', async () => {
+  const fx = deployFixture();
+  fx.run('git', ['-C', fx.ws, 'config', 'user.name', 'Ada Example']);
+  const out = [];
+  // a wrong answer: nothing is built or pushed
+  assert.equal(await deploy(fx, { answer: 'yes', out }), 1);
+  assert.match(out.join('\n'), /On most GitHub plans a GitHub Pages site is public even when the repository is private\./);
+  assert.match(out.join('\n'), /Pages for a private repository needs GitHub Pro, Team or Enterprise at all\./);
+  assert.match(out.join('\n'), /Only GitHub Enterprise Cloud can make a Pages site private\./);
+  assert.match(out.join('\n'), /will push the built site to the gh-pages branch of o\/r \(a new branch\)\. No repository setting is changed\./);
+  assert.match(out.join('\n'), /ASKED: Type the repository name \(o\/r\) to publish, or anything else to stop: /);
+  assert.match(out.join('\n'), /Not confirmed: nothing was built for deployment and nothing was pushed\./);
+  assert.ok(!fs.existsSync(path.join(fx.ws, '..', 'deploy-out')));
+  assert.equal(spawnSync('git', ['-C', fx.bare, 'rev-parse', '--verify', '-q', DEPLOY_BRANCH]).status, 1, 'nothing reached the remote');
+  assert.deepEqual(fx.calls.filter((c) => /^npm/.test(c)), []);
+  // the right one
+  const done = [];
+  assert.equal(await deploy(fx, { answer: 'O/R', out: done }), 0, done.join('\n'));
+  const site = JSON.parse(readFile(path.join(fx.ws, '..', 'deploy-out', 'aik-site.json')));
+  assert.deepEqual([site.url, site.baseUrl], ['https://o.github.io', '/r/'], 'built with the address Pages will use');
+  assert.deepEqual(branchFiles(fx.bare), ['.aik-site', 'aik-site.json', 'index.html']);
+  assert.match(g(fx.bare, 'show', `${DEPLOY_BRANCH}:.aik-site`), /Published by "aik publish site --deploy"/);
+  assert.equal(g(fx.bare, 'log', '-1', '--format=%an', DEPLOY_BRANCH), 'Ada Example', 'the committer is the person\'s own git identity');
+  assert.match(done.join('\n'), /Pushed the site to the gh-pages branch of o\/r\. No repository setting was changed\./);
+  assert.match(done.join('\n'), /switch this on yourself: o\/r on GitHub > Settings > Pages > Build and deployment > Source: Deploy from a branch > Branch: gh-pages, folder \/ \(root\) > Save\./);
+  assert.match(done.join('\n'), /It will then be at https:\/\/o\.github\.io\/r\/ \./);
+  // again: a normal push on top, files that left the site are gone, history is kept (never forced)
+  const second = deployFixtureBuild(fx, { 'index.html': '<html>v2</html>', 'new.html': 'n' });
+  assert.equal(await deploy(second.fx, { answer: 'o/r' }), 0);
+  assert.deepEqual(branchFiles(fx.bare), ['.aik-site', 'aik-site.json', 'index.html', 'new.html']);
+  assert.equal(g(fx.bare, 'rev-list', '--count', DEPLOY_BRANCH), '2');
+  // no credential was written anywhere
+  assert.doesNotMatch(readFile(path.join(fx.ws, '.git', 'config')), /token|password|@github/i);
+  assert.doesNotMatch(readFile(path.join(fx.ws, 'aik.config.yaml')), /gh-pages|deploy/);
+});
+function deployFixtureBuild(fx, buildFiles) { return { fx: { ...fx, ...fakeRun({ bare: fx.bare, buildFiles }) } }; }
+
+test('--deploy refuses a gh-pages branch that holds files aik did not publish, an origin that carries a credential, a non-GitHub origin and a missing origin; none of them pushes', async () => {
+  const foreign = deployFixture({ ghPages: { 'index.html': 'somebody\'s own site' } });
+  const out = [];
+  await assert.rejects(() => deploy(foreign, { answer: 'o/r', out }), /the gh-pages branch of o\/r already holds files that aik did not publish \(it has no \.aik-site marker\), so aik will not overwrite them/);
+  assert.ok(!out.some((l) => l.startsWith('ASKED')), 'refused before anything was asked');
+  assert.deepEqual(branchFiles(foreign.bare), ['index.html'], 'the remote is as it was');
+  const ours = deployFixture({ ghPages: { 'index.html': 'old', '.aik-site': 'marker' } });
+  assert.equal(await deploy(ours, { answer: 'o/r' }), 0, 'a branch that holds only an earlier aik publish is replaced');
+  assert.ok(!branchFiles(ours.bare).includes('stale'));
+  await assert.rejects(() => deploy(deployFixture({ origin: 'https://ada:ghp_secret@github.com/o/r.git' }), { answer: 'o/r' }), /the "origin" address carries a user name, password or token; aik will not copy it anywhere/);
+  await assert.rejects(() => deploy(deployFixture({ origin: 'https://gitlab.com/o/r.git' }), { answer: 'o/r' }), /is not a github\.com repository; GitHub Pages needs one/);
+  await assert.rejects(() => deploy(deployFixture({ origin: null }), { answer: 'o/r' }), /this workspace has no "origin" remote, so there is nowhere to deploy to/);
+  assert.equal(DEPLOY_MARKER, '.aik-site');
+});
+
+test('a deploy whose build fails pushes nothing', async () => {
+  const fx = deployFixture();
+  const failing = { ...fx, run: (cmd, args, opts) => (cmd === 'npm' && args[0] === 'run' ? { status: 1, stdout: '', stderr: 'boom' } : fx.run(cmd, args, opts)) };
+  await assert.rejects(() => deploy(failing, { answer: 'o/r' }), /the site build failed/);
+  assert.equal(spawnSync('git', ['-C', fx.bare, 'rev-parse', '--verify', '-q', DEPLOY_BRANCH]).status, 1);
+});
+
+// ---- doctor, the router, the old HTML publisher ---------------------------------------------------------------------------------------
+
+test('aik doctor warns about Node and npm only when a site is configured', () => {
+  const ws = copyDemo();
+  const npm = npmStub();
+  const noNpm = { ...process.env, PATH: path.dirname(process.execPath) === '/usr/bin' ? '/usr/bin' : '/usr/bin:/bin' };
+  const base = node([path.join(ws, 'scripts', 'doctor.mjs'), '--workspace', ws], { env: noNpm });
+  assert.doesNotMatch(base.stdout, /npm/, 'no site configured: nothing about npm');
+  edit(ws, 'aik.config.yaml', /publish: \[\]/.exec(readFile(path.join(ws, 'aik.config.yaml')))[0], 'publish:\n  - target: site\n');
+  const without = node([path.join(ws, 'scripts', 'doctor.mjs'), '--workspace', ws], { env: noNpm });
+  assert.match(without.stdout, /warn {2}npm not found: aik publish site builds the Docusaurus site with it\. Install Node\.js 20 or newer/);
+  assert.equal(without.status === 0 || /FAIL/.test(without.stdout), true);
+  const withNpm = node([path.join(ws, 'scripts', 'doctor.mjs'), '--workspace', ws], { env: { ...process.env, ...npm.env } });
+  assert.match(withNpm.stdout, /ok {4}npm is installed \(for aik publish site\)/);
+  assert.match(withNpm.stdout, /can build the Docusaurus site/);
+});
+
+test('/aik can run `aik publish site` for a person and relay the preview, but never --deploy', () => {
+  const door = readFile(path.join(ROOT, 'global', 'skills', 'aik', 'SKILL.md'));
+  assert.match(door, /\*\*First word is `publish`\*\* \(`\/aik @pebble publish`\): not a skill but a command\. Find the workspace as in step 1, then run `aik publish site`/);
+  assert.match(door, /ask once in one question card: the bundled default \(Recommended\), a GitHub repository \(owner\/name\), or a folder; then run it again with `--template <choice>`/);
+  assert.match(door, /\*\*Never run `--deploy`:\*\* it puts the site on the internet and needs the person at their own terminal to type the repository name\./);
+  assert.match(door, /`aik publish site` \(never with `--deploy`\)/);
+  assert.match(aik(['help']).stdout, /publish markdown\|site\|confluence {3}one-way copies; site is built here, --deploy asks first/);
+});
+
+test('the docs say what the site needs and how it deploys, and the template config and .gitignore know the new folder', () => {
+  const doc = readFile(path.join(ROOT, 'engine', 'publishers', 'docusaurus.md'));
+  assert.match(doc, /\*\*npm runs the template's code during the build\*\*, so only use a template you trust\./);
+  assert.match(doc, /\*\*It never changes a repository setting\*\*/);
+  assert.match(doc, /A template must:/);
+  const pub = readFile(path.join(ROOT, 'docs', 'publishing.md'));
+  assert.match(pub, /Pages for a private repository needs GitHub Pro, Team or Enterprise at all, and only Enterprise Cloud can make a Pages site private\./);
+  assert.match(pub, /\*\*A template is code that npm runs while the site builds: only use one you trust\.\*\*/);
+  assert.match(readFile(path.join(ROOT, 'workspace-template', '.gitignore')), /^\.aik\/site\/$/m);
+  assert.doesNotMatch(readFile(path.join(ROOT, 'workspace-template', '.gitignore')), /^_site\/$/m);
+  assert.match(readFile(path.join(ROOT, 'workspace-template', 'aik.config.yaml')), /target: site\n#     template: default/);
+});

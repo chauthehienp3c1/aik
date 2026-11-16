@@ -16,10 +16,10 @@ roles: [developer, tech-lead, ba-product, designer, qa, solution-designer, engin
 # Sources the team keeps in this knowledge base. Filled by scripts/ingest.mjs (details live in sources/manifest.yaml).
 sources: []
 
-# Publish settings (optional). `node scripts/publish.mjs pages|markdown|confluence` works without any, with cautious defaults.
-# To set your own site template or a Confluence space, list them here, for example:
-#   - target: pages
-#     template: acme        # a folder under publish/ (start one with: node scripts/publish.mjs template acme)
+# Publish settings (optional). `node scripts/publish.mjs site|markdown|confluence` works without any, with cautious defaults.
+# The first `aik publish site` asks which Docusaurus template to use and records it here. To set it yourself, or a Confluence space:
+#   - target: site
+#     template: default     # or { repo: owner/name, commit: <sha> } or { path: my-template }; npm runs a template's code
 #   - target: confluence
 #     base_url: https://yourteam.atlassian.net/wiki
 #     space: PAY

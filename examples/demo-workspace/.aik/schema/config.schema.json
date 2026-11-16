@@ -51,11 +51,25 @@
         "required": ["target"],
         "additionalProperties": false,
         "properties": {
-          "target": { "enum": ["markdown", "pages", "confluence"] },
+          "target": { "enum": ["markdown", "site", "confluence"] },
           "include": { "type": "array", "items": { "type": "string" } },
           "exclude": { "type": "array", "items": { "type": "string" } },
           "out": { "type": "string" },
-          "template": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$" },
+          "template": {
+            "oneOf": [
+              { "const": "default" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "repo": { "type": "string", "minLength": 1, "maxLength": 300 },
+                  "commit": { "type": "string", "pattern": "^[0-9a-f]{7,64}$" },
+                  "path": { "type": "string", "minLength": 1, "maxLength": 500 }
+                },
+                "oneOf": [{ "required": ["repo"] }, { "required": ["path"] }]
+              }
+            ]
+          },
           "base_url": { "type": "string" },
           "space": { "type": "string", "pattern": "^[A-Za-z0-9~_-]{1,255}$" },
           "parent": { "type": ["string", "integer"] },

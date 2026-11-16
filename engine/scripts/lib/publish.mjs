@@ -1,17 +1,13 @@
 // Shared by the publishers: which pages go out, the checks that must pass first, and the
-// Markdown bundle and static site targets. (Confluence is in lib/confluence.mjs.)
+// Markdown bundle target. (The Docusaurus site is lib/site.mjs, Confluence is lib/confluence.mjs.)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { walk, safeJoin, writeFileEnsured, isInside, today } from './fs-safe.mjs';
 import { splitFrontmatter } from './frontmatter.mjs';
-import { parse } from './yaml-lite.mjs';
 import { SECRET_PATTERNS } from './secrets.mjs';
 import { git } from './git.mjs';
-import { parseMarkdown, renderHtml, escapeHtml, neutraliseMarkdown, isSafeHref } from './render.mjs';
-
-const HERE = path.dirname(fileURLToPath(import.meta.url));
+import { neutraliseMarkdown, isSafeHref } from './render.mjs';
 
 /** Only these top-level folders can be published. sources/ and .aik/ never are. */
 export const PUBLISHABLE_ROOTS = ['kb', 'roles', 'work', 'findings'];
@@ -25,7 +21,6 @@ export const DEFAULT_EXCLUDE = ['kb/open-questions.md', 'kb/doc-vs-code.md'];
 
 const MARKER_FILE = '.aik-publish';
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
-const NAME_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
 
 export function globToRegExp(glob) {
   let re = '';
@@ -166,172 +161,4 @@ export function buildMarkdownBundle(ws, { pages, left, outRel, team, commit }) {
     '',
   ].join('\n'));
   return { out: outRel, written: pages.length + 2, left };
-}
-
-// ---- static site ----
-
-const TEMPLATE_VARS = ['site_title', 'page_title', 'content', 'nav', 'meta', 'footer', 'root', 'mermaid', 'generated'];
-const RAW_VARS = new Set(['content', 'nav', 'meta', 'mermaid', 'generated']); // built by the engine and already escaped
-const ASSET_EXT = new Set(['.css', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.woff', '.woff2', '.txt']);
-const SETTINGS_KEYS = ['title', 'footer', 'mermaid_script'];
-const LIMITS = { template: 200 * 1024, css: 500 * 1024, asset: 5 * 1024 * 1024, assets: 20 * 1024 * 1024 };
-
-export const DEFAULT_TEMPLATE_DIR = '.aik/publishers/pages/default';
-
-/** Folder of a template: "default" is the engine's; any other name is a team folder at publish/<name>/. */
-export function templateDir(ws, name) {
-  if (name === 'default') return safeJoin(ws, DEFAULT_TEMPLATE_DIR);
-  if (!NAME_RE.test(name)) throw new Error(`Template name "${name}" must be lowercase letters, digits and hyphens`);
-  return safeJoin(ws, 'publish', name);
-}
-
-function readLimited(file, max, what) {
-  const st = fs.lstatSync(file);
-  if (!st.isFile()) throw new Error(`${what} must be a regular file (symlinks are not followed)`);
-  if (st.size > max) throw new Error(`${what} is larger than ${Math.round(max / 1024)} KB`);
-  return fs.readFileSync(file);
-}
-
-export function loadTemplate(ws, name) {
-  const dir = templateDir(ws, name);
-  if (!fs.existsSync(dir)) {
-    throw new Error(name === 'default'
-      ? `The default template is missing (${DEFAULT_TEMPLATE_DIR}). Run "aik update" or "aik doctor".`
-      : `Template "${name}" not found. Expected a folder publish/${name}/ with template.html (start one with: node scripts/publish.mjs template ${name}).`);
-  }
-  const where = name === 'default' ? 'the default template' : `publish/${name}`;
-  const htmlFile = path.join(dir, 'template.html');
-  if (!fs.existsSync(htmlFile)) throw new Error(`${where} has no template.html`);
-  const html = readLimited(htmlFile, LIMITS.template, `${where}/template.html`).toString('utf8');
-  const used = [...html.matchAll(/\{\{\s*([^}]*?)\s*\}\}/g)].map((m) => m[1]);
-  const unknown = [...new Set(used.filter((v) => !TEMPLATE_VARS.includes(v)))];
-  if (unknown.length) throw new Error(`${where}/template.html uses unknown placeholder(s): ${unknown.map((u) => `{{${u}}}`).join(', ')}. Allowed: ${TEMPLATE_VARS.map((v) => `{{${v}}}`).join(' ')}`);
-  if (!used.includes('content')) throw new Error(`${where}/template.html must contain {{content}}`);
-
-  const cssFile = path.join(dir, 'style.css');
-  const css = fs.existsSync(cssFile) ? readLimited(cssFile, LIMITS.css, `${where}/style.css`) : Buffer.alloc(0);
-
-  let settings = {};
-  const setFile = path.join(dir, 'settings.yaml');
-  if (fs.existsSync(setFile)) {
-    const parsed = parse(readLimited(setFile, 20 * 1024, `${where}/settings.yaml`).toString('utf8')) ?? {};
-    if (typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(`${where}/settings.yaml must be a mapping`);
-    const bad = Object.keys(parsed).filter((k) => !SETTINGS_KEYS.includes(k));
-    if (bad.length) throw new Error(`${where}/settings.yaml: unknown setting(s) ${bad.join(', ')}. Allowed: ${SETTINGS_KEYS.join(', ')}`);
-    for (const k of ['title', 'footer']) if (parsed[k] !== undefined && (typeof parsed[k] !== 'string' || parsed[k].length > 200)) throw new Error(`${where}/settings.yaml: ${k} must be text up to 200 characters`);
-    if (parsed.mermaid_script !== undefined && !/^https:\/\/[^\s"'<>]+$/.test(String(parsed.mermaid_script))) throw new Error(`${where}/settings.yaml: mermaid_script must be an https:// address`);
-    settings = parsed;
-  }
-
-  const assets = [];
-  const assetsDir = path.join(dir, 'assets');
-  let total = 0;
-  for (const rel of walk(assetsDir)) {
-    const ext = path.extname(rel).toLowerCase();
-    if (!ASSET_EXT.has(ext)) throw new Error(`${where}/assets/${rel}: ${ext || 'this'} files are not copied. Allowed: ${[...ASSET_EXT].join(' ')} (no scripts or SVG).`);
-    const data = readLimited(path.join(assetsDir, rel), LIMITS.asset, `${where}/assets/${rel}`);
-    total += data.length;
-    if (total > LIMITS.assets) throw new Error(`${where}/assets is larger than 20 MB in total`);
-    assets.push({ rel, data });
-  }
-  return { name, html, css, settings, assets };
-}
-
-/** Copy the default template into publish/<name>/ so a team can edit its own. */
-export function startTemplate(ws, name) {
-  if (name === 'default') throw new Error('"default" is the engine\'s template and cannot be edited; choose another name');
-  const dest = templateDir(ws, name);
-  if (fs.existsSync(dest)) throw new Error(`publish/${name} already exists; nothing was changed`);
-  const src = templateDir(ws, 'default');
-  for (const rel of walk(src)) writeFileEnsured(safeJoin(dest, rel), fs.readFileSync(path.join(src, rel)));
-  return dest;
-}
-
-function fill(html, vars) {
-  return html.replace(/\{\{\s*([^}]*?)\s*\}\}/g, (_, k) => (RAW_VARS.has(k) ? vars[k] : escapeHtml(vars[k])));
-}
-
-const EVIDENCE_LABEL = { verified: 'Verified', 'documented-only': 'Documented only', inferred: 'Inferred' };
-
-function metaLine(data) {
-  if (!data?.evidence && !data?.verified_at) return '';
-  const parts = [];
-  if (data.evidence) parts.push(`<span class="evidence evidence-${escapeHtml(String(data.evidence).replace(/[^a-z-]/g, ''))}">${escapeHtml(EVIDENCE_LABEL[data.evidence] ?? data.evidence)}</span>`);
-  const v = data.verified_at;
-  if (v?.date) parts.push(`checked ${escapeHtml(String(v.date))}${v.commit ? ` at commit ${escapeHtml(String(v.commit))}` : ''}`);
-  return `<p class="meta">${parts.join(' &middot; ')}</p>`;
-}
-
-const outPathOf = (rel) => (rel === 'kb/index.md' ? 'index.html' : rel.replace(/\.md$/, '.html'));
-const relativeUrl = (fromOut, toOut) => {
-  const r = path.posix.relative(path.posix.dirname(fromOut), toOut);
-  return r === '' ? path.posix.basename(toOut) : r;
-};
-
-function navHtml(pages, fromOut) {
-  const groups = new Map();
-  for (const p of pages) {
-    const parts = p.rel.split('/');
-    const label = p.rel === 'kb/index.md' ? '' : parts.length > 2 ? parts.slice(0, -1).join('/') : parts[0];
-    if (!groups.has(label)) groups.set(label, []);
-    groups.get(label).push(p);
-  }
-  const out = ['<nav>'];
-  const rank = (l) => (l === '' ? 0 : l === 'kb' ? 1 : 2);
-  const ordered = [...groups].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]));
-  for (const [label, list] of ordered) {
-    if (label) out.push(`<h2>${escapeHtml(label)}</h2>`);
-    out.push('<ul>');
-    for (const p of list) out.push(`<li><a href="${escapeHtml(relativeUrl(fromOut, outPathOf(p.rel)))}">${escapeHtml(p.rel === 'kb/index.md' ? 'Home' : p.title)}</a></li>`);
-    out.push('</ul>');
-  }
-  out.push('</nav>');
-  return out.join('\n');
-}
-
-export function buildSite(ws, { pages, left, outRel, template, team, commit }) {
-  const abs = prepareOut(ws, outRel);
-  const byRel = new Map(pages.map((p) => [p.rel, p]));
-  const siteTitle = template.settings.title ?? `${team} knowledge base`;
-  const footer = template.settings.footer ?? '';
-  const unresolved = [];
-  const generated = `<p class="generated">Generated from the ${escapeHtml(path.basename(ws))} workspace at commit ${escapeHtml(commit)} on ${today()}. This is a copy: do not edit it; edit the workspace and publish again.</p>`;
-  const mermaid = template.settings.mermaid_script
-    ? `<script src="${escapeHtml(template.settings.mermaid_script)}"></script>\n<script>mermaid.initialize({ startOnLoad: true });</script>`
-    : '';
-
-  writeOut(abs, MARKER_FILE, markerText('pages'));
-  writeOut(abs, '.nojekyll', '');
-  writeOut(abs, 'assets/style.css', template.css);
-  for (const a of template.assets) writeOut(abs, `assets/${a.rel}`, a.data);
-
-  const pageList = pages.slice();
-  if (!byRel.has('kb/index.md')) {
-    // No index page selected: give the site a front page that lists what it has.
-    const links = pageList.map((p) => `- [${p.title.replace(/[[\]]/g, '')}](${path.posix.relative('kb', p.rel)})`).join('\n');
-    pageList.unshift({ rel: 'kb/index.md', title: 'Home', data: null, body: `# ${team} knowledge base\n\n${links}\n`, text: '' });
-    byRel.set('kb/index.md', pageList[0]);
-  }
-  for (const p of pageList) {
-    const here = outPathOf(p.rel);
-    const link = makeLinker(byRel, p.rel, {
-      unresolved,
-      onTarget: (page, frag) => ({ href: relativeUrl(here, outPathOf(page.rel)) + frag }),
-    });
-    const { html } = renderHtml(parseMarkdown(p.body), { link });
-    const depth = here.split('/').length - 1;
-    const doc = fill(template.html, {
-      site_title: siteTitle,
-      page_title: p.title,
-      content: html,
-      nav: navHtml(pageList, here),
-      meta: metaLine(p.data),
-      footer,
-      root: depth ? '../'.repeat(depth) : './',
-      mermaid: html.includes('class="mermaid"') ? mermaid : '',
-      generated,
-    });
-    writeOut(abs, here, `<!-- Generated by "aik publish pages" from ${p.rel}. Do not edit. -->\n${doc}`);
-  }
-  return { out: outRel, written: pageList.length, left, unresolved };
 }
