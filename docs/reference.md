@@ -69,14 +69,17 @@ The workspace records the engine version it came from (`engine_version` in `aik.
 
 ```bash
 aik update                            # move the installed engine, refresh the Cursor commands, and bring every workspace in `aik list` level
-aik update --check                    # report only; --no-workspaces skips the workspace pass; --to vX.Y.Z names a release
+aik update --main                     # follow the source clone on main (commit-to-commit; install records channel in ~/.aik/update-state.json)
+aik update --check                    # report only; --no-workspaces skips the workspace pass; --to vX.Y.Z pins release channel
 aik upgrade ../my-team-aik --check  # ONE workspace: show what would change (exit 1 if anything would)
 aik upgrade ../my-team-aik          # apply; the changes are left uncommitted, so review `git diff` and commit them when convenient
 ```
 
 `aik update` prints one line per workspace (`upgraded from X to Y`, `already current`, or `skipped` with the reason), keeps going when one fails, and exits 1 if any workspace was not brought level. It never runs git in a workspace. `aik upgrade <dir>` is the same step for one folder, for a workspace that is not recorded yet (a fresh clone: `aik add` it, then `aik update`).
 
-The engine step tries a short HTTP download first (about 5s connect, 20s total, one attempt). If that fails (403, timeout, DNS, blocked host, and so on) it prints one line and uses git instead: `${AIK_SRC_DIR:-$HOME/aik}` when present, else `git clone --depth 1` from `${AIK_REPO_URL:-https://github.com/chauthehienp3c1/aik.git}`, then installs from local files (`install.sh` + `AIK_INSTALL_SOURCE`) into a staging directory and swaps only after `aik --version` succeeds on the new tree. A dirty source clone skips `git pull`. When download has failed before, `~/.aik/update-state.json` records it so the next run skips the HTTP wait. Offline: see README / [install.md](install.md) (git archive).
+**Release channel** (curl, `bin/install vX.Y.Z`, or `aik update --to vX.Y.Z`): the engine step tries a short HTTP download first (about 5s connect, 20s total, one attempt). If that fails it uses git and the latest release tag (or the tag you named). **Main channel** (`bash ~/aik/bin/install` with no tag, or `aik update --main`): fetches and ff-only pulls `${AIK_SRC_DIR:-$HOME/aik}` (or `AIK_ENGINE_SOURCE`), compares **commits**, and moves the engine to that HEAD even when `package.json` version matches an existing tag. Each run prints `Update channel: main|release (…)`.
+
+Install and update record the channel, source path and engine commit in `~/.aik/update-state.json`. Older installs without a marker are detected: engine HEAD exactly on a release tag ⇒ release, otherwise main. Staged swap safety is unchanged: a new tree is installed beside the live engine and swapped only after `aik --version` succeeds. A dirty source clone skips `git pull`. When HTTP download has failed before, the state file skips the wait. Offline: see README / [install.md](install.md) (git archive).
 
 If you manage an engine clone yourself instead of installing with `install.sh`: `git fetch --tags && git checkout vX.Y.Z` in it, then `bin/aik upgrade <workspace>` in each (`aik update` only manages the installed engine). The engine is whichever checkout contains the `aik` you run.
 
