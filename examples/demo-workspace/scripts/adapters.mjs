@@ -8,7 +8,7 @@ import { parseArgs } from 'node:util';
 import { loadConfig, loadLocal, saveLocal, resolveWorkspace } from './lib/workspace.mjs';
 import { isMain } from './lib/fs-safe.mjs';
 import { cliUsage, hint } from './lib/cli-hint.mjs';
-import { lockOrExit } from './lib/workspace-lock.mjs';
+import { lockOrExit, lockWorkspace } from './lib/workspace-lock.mjs';
 import {
   ADAPTER_KEYS, assertKey, capabilityOf, entryErrors, normalizeEntry, parseValue, providerLabel, checkSkill, listMcpServers, onPath,
   describeAdapters, resolveAdapter, editAdaptersBlock, editAdaptersObject,
@@ -72,10 +72,28 @@ function writePersonal(ws, key, entry) {
  * Set the provider for one type. `confirm` is how a built-in connector gets its yes: yesInstall (types named on the command line)
  * or an interactive answer. -> { changed, lines[] }
  */
-export async function setAdapter(ws, keyArg, valueArg, { personal = false, skillPath, approvedBy, yesInstall = [], env = process.env, ask, out = () => {}, interactive = canPrompt() } = {}) {
+export async function setAdapter(ws, keyArg, valueArg, opts = {}) {
+  let release = () => {};
+  try {
+    return await applyAdapter(ws, keyArg, valueArg, { ...opts, lock: () => { release = lockWorkspace(ws, 'adapters set'); } });
+  } finally {
+    release();
+  }
+}
+
+/** The shown state of one type: what a person confirmed is checked against it again once the lock is held. */
+const adapterState = (ws, key, env) => { const r = resolveAdapter(ws, key, { env }); return JSON.stringify({ provider: r.provider, origin: r.origin, from: r.from }); };
+
+async function applyAdapter(ws, keyArg, valueArg, { personal = false, skillPath, approvedBy, yesInstall = [], env = process.env, ask, out = () => {}, interactive = canPrompt(), lock }) {
   const key = assertKey(keyArg);
   const lines = [];
   let entry;
+  const shownAt = adapterState(ws, key, env);
+  // The workspace write lock is taken after the person has said yes (a prompt can wait for a long time), and what they were shown is checked again.
+  const takeLock = () => {
+    lock();
+    if (adapterState(ws, key, env) !== shownAt) throw new Error(`the ${key} setting changed while you were deciding (someone else set it), so nothing was changed. Look at it again with \`aik adapters\` and run this again.`);
+  };
   const m = /^connector:(.+)$/.exec(String(valueArg ?? '').trim());
   if (m) {
     const c = connectorById(m[1]);
@@ -87,6 +105,7 @@ export async function setAdapter(ws, keyArg, valueArg, { personal = false, skill
     else if (interactive) answer = await confirmConnector(c, { ask, out });
     else throw new Error(`setting up ${c.name} needs your confirmation. Run this in a terminal and answer the question, or name the type explicitly: --yes-install ${key}. (A config file cannot confirm it for you.)`);
     if (answer === 'no') return { changed: false, lines: ['Nothing was set up and nothing changed.'] };
+    takeLock();
     if (answer === 'own') entry = { use: 'own', todo: true };
     else {
       const r = installConnector(ws, c, { env });
@@ -95,7 +114,7 @@ export async function setAdapter(ws, keyArg, valueArg, { personal = false, skill
       if (c.entry().env && Object.values(c.entry().env).some((v) => v.startsWith('${env:'))) lines.push(`Set the variables named under "Secrets" yourself, in your own environment; aik never writes them anywhere.`);
       entry = { kind: 'mcp', server: c.server };
     }
-  } else entry = parseValue(valueArg, { skillPath });
+  } else { takeLock(); entry = parseValue(valueArg, { skillPath }); }
   if (approvedBy !== undefined) {
     if (typeof entry === 'string') throw new Error('--approved-by goes with a skill, mcp, cli, own or off value');
     entry = { ...entry, approved_by: approvedBy };
@@ -151,7 +170,7 @@ async function main() {
   if (values.help) { console.log(USAGE); return; }
   const ws = resolveWorkspace(values.workspace);
   const [cmd = 'list', ...rest] = positionals;
-  if (cmd === 'set' || cmd === 'remove') lockOrExit(ws, `adapters ${cmd}`);
+  if (cmd === 'remove') lockOrExit(ws, 'adapters remove'); // set locks only after the person has confirmed
   if (cmd === 'list') {
     if (rest.length) { console.error(USAGE); process.exit(1); }
     if (values.json) { console.log(JSON.stringify(describeAdapters(ws), null, 2)); return; }

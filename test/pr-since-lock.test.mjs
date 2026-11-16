@@ -230,7 +230,15 @@ test('a stale lock is taken over with a one-line notice: its process is gone, or
   put({ pid: process.pid, host: 'another-machine.example', started: new Date(Date.now() - STALE_MS - 60000).toISOString(), command: 'sync-sources' });
   const b = script(ws, 'ingest', ['folder']);
   assert.equal(b.status, 0, b.stderr);
-  assert.match(b.stderr, /took over a stale write lock \(it was started \d+ hours ago, longer than any aik command runs\)/);
+  assert.match(b.stderr, /took over a stale write lock \(it was started 3\d minutes ago, longer than any aik command runs\)/);
+  // the limit is thirty minutes: 29 minutes old on another host is still respected, 31 is taken over
+  assert.equal(STALE_MS, 30 * 60 * 1000);
+  put({ pid: 1, host: 'another-machine.example', started: new Date(Date.now() - 29 * 60000).toISOString(), command: 'ingest repo ../api' });
+  const young = script(ws, 'ingest', ['folder']);
+  assert.equal(young.status, 1);
+  assert.match(young.stderr, /started 29 minutes ago/);
+  put({ pid: 1, host: 'another-machine.example', started: new Date(Date.now() - 31 * 60000).toISOString(), command: 'ingest repo ../api' });
+  assert.equal(script(ws, 'ingest', ['folder']).status, 0);
   // fresh, other host: cannot be checked, so respected
   put({ pid: 1, host: 'another-machine.example', started: new Date().toISOString(), command: 'work new story S-1' });
   const c = script(ws, 'ingest', ['folder']);

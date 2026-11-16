@@ -28,7 +28,7 @@ const USAGE = cliUsage(`Usage:
   node scripts/ingest.mjs github-pr <owner/name> [--id ID] [--limit N] [--state merged|open|closed|all] [--since YYYY-MM-DD]   needs gh
   node scripts/ingest.mjs folder [dir] [--trust TIER] [--date YYYY-MM-DD]       every .md/.pdf/.vtt/.txt in a folder (default sources/exports)
   node scripts/ingest.mjs locate <id> <path-to-clone>                           tell this machine where a repo source's clone is (changes nothing else)
-  node scripts/ingest.mjs scan [<id> ...]                                       read-only: secret-shaped strings in the normalized sources (file:line and kind, never the value); exit 1 on a hit
+  node scripts/ingest.mjs scan [<id> ...]                                       read-only: secret-shaped strings, e-mail addresses and phone numbers in the normalized sources (file:line and kind, never the value); exit 1 on a hit
   node scripts/ingest.mjs mark <id> --reliability reliable|mixed|stale|unverified [--note TEXT]
 
 Common options: --workspace DIR, --trust ${TRUST_TIERS.join('|')}, --ai-generated, --note TEXT
@@ -187,7 +187,11 @@ async function main() {
   if (type === 'scan') {
     const { checked, hits } = scanSources(ws, positionals.slice(1));
     for (const h of hits) console.log(`${h.file}:${h.line}  ${h.what}`);
-    console.log(hits.length ? `${hits.length} secret-shaped string(s) in ${new Set(hits.map((h) => h.file)).size} file(s) (values not shown). Remove them from the raw export and ingest it again; do not edit a normalized file by hand.` : `No secret-shaped strings in ${checked.length} normalized source file(s). This looks for common token shapes only: read the files for personal data too.`);
+    const secrets = hits.filter((h) => !h.personal).length;
+    const personal = hits.length - secrets;
+    console.log(hits.length
+      ? `${hits.length} finding(s) in ${new Set(hits.map((h) => h.file)).size} file(s) (values not shown): ${secrets} secret-shaped, ${personal} personal data. A person decides what each one is; remove a real one from the raw export and ingest it again, and never edit a normalized file by hand.`
+      : `Nothing found in ${checked.length} normalized source file(s): no secret-shaped strings, e-mail addresses or phone numbers. This looks for common shapes only: read the files too.`);
     if (hits.length) process.exitCode = 1;
     return;
   }

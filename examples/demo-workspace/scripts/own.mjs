@@ -18,7 +18,7 @@ import { listWork, isArtifact, workState } from './lib/work.mjs';
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 import { syncStatus } from './sync-status.mjs';
 import { whoAmI } from './work.mjs';
-import { lockOrExit } from './lib/workspace-lock.mjs';
+import { lockOrExit, lockWorkspace } from './lib/workspace-lock.mjs';
 import {
   OwnError, OUTCOME, ownershipPolicy, isExpected, placement, setPlacement, resolveInput, recordNote, locateNote,
   noteState, signNote, listNotes, writeIndex, stateWords, bannerInput, LETTERS,
@@ -146,11 +146,25 @@ function showItems(parsed) {
   return out.join('\n');
 }
 
+const askInTerminal = async (question) => {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try { return await rl.question(question); } finally { rl.close(); }
+};
+
 async function sign(ws, targetStr, by) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    console.error('This command records that a person signed their ownership note, so it only runs in an interactive terminal. If you are an agent: do not run it, and do not write a signature yourself; ask the owner to run it.');
+    console.error('This command records that a person signed their ownership note, so it only runs in an interactive terminal. If you are an agent: do not run it, and do not write a signature yourself, or tell a user a note is signed for them; ask the owner to run it.');
     process.exit(1);
   }
+  await signWithAnswer(ws, targetStr, { by, ask: askInTerminal });
+}
+
+/**
+ * Record the owner's signature on their note, after they type its title. Nothing is locked while the question waits; once they have
+ * answered, the workspace write lock is taken and the note is read again: if it changed (or its quoted lines went out of date) since it was
+ * shown, nothing is written. `ask(question)` returns the answer; `onLocked` runs once the lock is held (a seam for tests).
+ */
+export async function signWithAnswer(ws, targetStr, { by, ask, onLocked = () => {} }) {
   const loc = findNote(ws, targetStr);
   const name = whoAmI(ws, by);
   if (!name) throw new Error('say who you are: --by "Your Name"');
@@ -160,13 +174,20 @@ async function sign(ws, targetStr, by) {
   if (!ci(d.owner, name)) throw new OwnError(`this note belongs to ${d.owner}; only they sign it`);
   if (s.fresh === 'outdated') throw new OwnError(`lines the note quotes have changed (item ${s.staleItems.join(', ')}), so it cannot be signed as it is`, { hint: `Answer again: ${inCursor('/aik-own')} ${d.target}` });
   console.log(`${d.title}\n${showItems(s.parsed)}\n`);
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await rl.question(`You are about to record that ${name} gave these answers about ${d.target} in their own words and choices.\nType the note title ("${d.title}") to confirm: `);
-  rl.close();
-  if (answer.trim() !== d.title) { console.error('Title did not match; nothing recorded.'); process.exit(1); }
-  signNote(ws, loc.abs, name);
-  syncStatus(ws);
-  console.log(`Recorded: the ownership note for ${d.target} signed by ${name} on ${today()}. Commit the change as part of your pull request.`);
+  const textAtShow = fs.readFileSync(loc.abs, 'utf8');
+  const answer = await ask(`You are about to record that ${name} gave these answers about ${d.target} in their own words and choices.\nType the note title ("${d.title}") to confirm: `);
+  if (answer.trim() !== d.title) throw new Error('Title did not match; nothing recorded.');
+  const release = lockWorkspace(ws, 'own sign');
+  try {
+    onLocked();
+    const now = noteState(ws, loc.abs);
+    if (fs.readFileSync(loc.abs, 'utf8') !== textAtShow || now.broken || now.fresh !== 'current') throw new Error(`${loc.rel} changed while you were deciding (or the lines it quotes did), so nothing was signed. Read it again and run the command again.`);
+    signNote(ws, loc.abs, name);
+    syncStatus(ws);
+    console.log(`Recorded: the ownership note for ${d.target} signed by ${name} on ${today()}. Commit the change as part of your pull request.`);
+  } finally {
+    release();
+  }
 }
 
 function show(ws, targetStr, paste) {
@@ -208,7 +229,7 @@ async function main() {
   const ws = resolveWorkspace(v.workspace);
   const usage = () => { console.error(USAGE); process.exit(1); };
   try {
-    if (['place', 'record', 'sign'].includes(cmd) || (cmd === 'index' && !v.check)) lockOrExit(ws, `own ${cmd}`);
+    if (['place', 'record'].includes(cmd) || (cmd === 'index' && !v.check)) lockOrExit(ws, `own ${cmd}`);
     if (cmd === 'due') { if (rest.length) usage(); due(ws, { by: v.by, json: v.json }); return; }
     if (cmd === 'resolve') {
       if (rest.length !== 1) usage();

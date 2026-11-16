@@ -137,6 +137,10 @@ No file format changes that need a migration and nothing is switched on. Run `ai
 - **`.gitignore` is the team's and is not changed.** New workspaces list `.cursor/mcp.json` (one person's MCP servers; never committed). In an older workspace aik will not edit a `.cursor/mcp.json` that git tracks, and for one it does not track it adds the line to your clone's own ignore list (`.git/info/exclude`) before writing. To do it for everyone, add `.cursor/mcp.json` to `.gitignore`. The commented `adapters:` example in the new template config is not added to an existing config; the engine README and `.aik/adapters/README.md` show it.
 - **The README** is replaced only if it is an unedited release README (as above); the 0.7.0 one counts. Edited ones are left alone and reported.
 
+## Upgrading from 0.11.2 to 0.11.3 (schema 3, no migration)
+
+No file format changes. Run `aik update`. New workspaces list `engineering-manager` in `roles:` and get `roles/engineering-manager.md`; **an existing workspace keeps its own `roles:` list and roles files** (they are the team's). To add the role by hand, put `engineering-manager` in `roles:` of `aik.config.yaml` and copy `workspace-template/roles/engineering-manager.md` from the engine to `roles/`; the onboarding guide for it is already delivered by the update, and `/aik-onboard` also adds it when a person picks it. The write lock's stale limit is now thirty minutes, and `work approve`, `own sign` and `adapters set` take the lock only after you confirm.
+
 ## Upgrading from 0.9.x to 0.10.0 and 0.11.0 (schema 3, no migration)
 
 No file format changes and no migration. 0.10.0 was merged to the main branch but never tagged or released, so a 0.9.x machine goes straight to 0.11.0, which holds everything below plus `aik update`. Follow [the one-time path above](#the-one-time-path-for-a-machine-that-still-has-09x-no-aik-update-yet), then run `aik doctor`.

@@ -12,8 +12,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 export const LOCK_FILE = '.aik/write.lock';
-/** A lock this old is taken over whatever its pid says: no aik command writes for this long. */
-export const STALE_MS = 6 * 60 * 60 * 1000;
+/** A lock this old is taken over whatever its pid says: no aik command writes for this long (a prompt holds no lock: it is taken after the person answered). */
+export const STALE_MS = 30 * 60 * 1000;
 
 export class WorkspaceBusy extends Error {
   constructor(message, holder) { super(message); this.name = 'WorkspaceBusy'; this.holder = holder; }
