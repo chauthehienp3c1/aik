@@ -43,7 +43,6 @@ export const FULL_ONLY_FILES = [
   'test/explore-core.test.mjs',
   'test/explore-roles.test.mjs',
   'test/explore-status.test.mjs',
-  'test/explore.test.mjs',
   'test/ingest-stale.test.mjs',
   'test/own.test.mjs',
   'test/pathsetup.test.mjs',

@@ -16,7 +16,10 @@ The project is licensed under the [Apache License 2.0](LICENSE). Contributions a
 
 ## Test time budgets
 
-`npm run test:full` enforces a **180s** wall-clock budget for the whole suite and a **60s** budget per test file. A file that needs longer must be listed in `test/slow-allowlist.json` with `file`, `max_seconds`, `reason`, and `approved_by`. **Adding or raising an allowlist entry requires explicit approval from the repo owner (Cam Chau) in the PR** — CODEOWNERS routes that file to the owner.
+- **`npm test` (release gate):** **90s** wall-clock for the whole gate set (`AIK_GATE_WALL_SEC`).
+- **`npm run test:full`:** **180s** wall-clock for all test files (`AIK_FULL_WALL_SEC`).
+- On failure over budget, `test/run-suite.mjs` prints per-file timings and the ten slowest files.
+- **New tests** should stay fast: no network calls, no cloning real remotes—use local bare repos and fixtures in `test/helpers.mjs`. Anything that needs network or a long real clone belongs in the full suite only if unavoidable; longer per-file caps require an owner-approved row in `test/slow-allowlist.json` (**adding or raising entries needs Cam Chau's OK in the PR**).
 
 ## Signed commits
 
