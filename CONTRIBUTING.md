@@ -14,6 +14,10 @@ The project is licensed under the [Apache License 2.0](LICENSE). Contributions a
 2. Keep pull requests small and focused.
 3. Make sure the checks in CI pass before asking for review.
 
+## Test time budgets
+
+`npm run test:full` enforces a **180s** wall-clock budget for the whole suite and a **60s** budget per test file. A file that needs longer must be listed in `test/slow-allowlist.json` with `file`, `max_seconds`, `reason`, and `approved_by`. **Adding or raising an allowlist entry requires explicit approval from the repo owner (Cam Chau) in the PR** — CODEOWNERS routes that file to the owner.
+
 ## Signed commits
 
 Commits to `main` must be signed (GitHub shows them as "Verified"). See [GitHub: signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
