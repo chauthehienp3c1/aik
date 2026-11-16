@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { aik, tmp, write, readFile, copyDemoWithClone, ROOT } from './helpers.mjs';
-import { resolveWorkspaceChoice, usingLine, chooseInteractively, matchName, registeredWorkspaces, setDefault, clearDefault, defaultFor, readDefaults, EXIT } from '../src/resolve.mjs';
+import { resolveWorkspaceChoice, usingLine, chooseInteractively, matchName, registeredWorkspaces, setDefault, clearDefault, defaultFor, readDefaults, discoverLocalWorkspaces, EXIT } from '../src/resolve.mjs';
 import { takeWsFlag } from '../src/run.mjs';
 
 /** A fresh aik home and an umbrella folder; `ws(name, team, where)` creates and registers a workspace. */
@@ -79,24 +79,40 @@ test('step 1 beats step 2: --ws and AIK_WORKSPACE name a workspace even when the
   assert.equal(usingLine(resolve(m, { cwd: a, name: 'alpha-aik' })), null);
 });
 
-test('step 3 comes before the saved default (4), which comes before "the only one on the machine" (5)', () => {
+test('a saved default (3) beats an umbrella folder (3b); under the folder is never picked silently', () => {
   const m = machine();
   const umb = path.join(m.base, 'umb');
   const a = m.ws('alpha-aik', 'Alpha', umb);
   const b = m.ws('beta-aik', 'Beta', path.join(m.base, 'elsewhere'));
   setDefault(umb, b, m.home);
   let r = resolve(m, { cwd: umb });
-  assert.deepEqual([r.workspace.path, r.how], [a, 'under-folder'], 'one workspace under the folder wins over a saved default');
-  assert.equal(usingLine(r), 'Using workspace: alpha-aik (Alpha)');
-  // a second workspace under the folder: now the saved default decides
-  m.ws('gamma-aik', 'Gamma', umb);
-  r = resolve(m, { cwd: umb });
-  assert.deepEqual([r.workspace.path, r.how], [b, 'default']);
+  assert.deepEqual([r.workspace.path, r.how], [b, 'default'], 'a saved default wins over a sole workspace under the folder');
   clearDefault(umb, m.home);
   r = resolve(m, { cwd: umb });
-  assert.equal(r.status, 'choose', 'two under the folder and no default: a choice');
+  assert.equal(r.status, 'choose', 'one workspace under the folder and no default: still a choice');
+  assert.deepEqual(r.candidates.filter((c) => c.under_folder).map((c) => c.name), ['alpha-aik']);
+  // a second workspace under the folder: still choose until a default is set
+  m.ws('gamma-aik', 'Gamma', umb);
+  r = resolve(m, { cwd: umb });
+  assert.equal(r.status, 'choose');
   assert.deepEqual(r.candidates.filter((c) => c.under_folder).map((c) => c.name).sort(), ['alpha-aik', 'gamma-aik']);
   assert.equal(r.candidates[2].name, 'beta-aik', 'the ones under the folder are listed first');
+  setDefault(umb, b, m.home);
+  r = resolve(m, { cwd: umb });
+  assert.deepEqual([r.workspace.path, r.how], [b, 'default']);
+});
+
+test('discoverLocalWorkspaces finds an unregistered clone under an umbrella folder', () => {
+  const m = machine();
+  const umb = path.join(m.base, 'umb');
+  const a = m.ws('alpha-aik', 'Alpha', umb);
+  m.ws('beta-aik', 'Beta', path.join(m.base, 'elsewhere'));
+  const clone = path.join(umb, 'gamma-clone');
+  fs.cpSync(a, clone, { recursive: true });
+  assert.ok(discoverLocalWorkspaces(umb).map((p) => fs.realpathSync(p)).includes(fs.realpathSync(clone)));
+  const r = resolve(m, { cwd: umb });
+  assert.equal(r.status, 'choose');
+  assert.ok(r.candidates.some((c) => c.path === fs.realpathSync(clone)));
 });
 
 test('step 4: a default saved on an ancestor folder applies below it, the nearest one wins, and one whose workspace is gone is ignored', () => {

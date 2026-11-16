@@ -27,7 +27,7 @@ Run `aik resolve --json` in the terminal, from the folder this chat is open in. 
 Read `status`:
 
 - `ok`: go to "A workspace was found".
-- `choose`: several workspaces are registered and nothing says which one. Show `message` and the `candidates` (team, folder, engine version), then explain how to pick, below. Do not guess.
+- `choose`: more than one workspace could apply, or you are in an umbrella folder that holds workspaces but nothing names which one. Show `message` and the `candidates` (team, folder, engine version, `under_folder`), then explain how to pick, below. Do not guess.
 - `none`: go to "No workspace yet".
 - `unknown-name`, `ambiguous-name`: show `message` and stop.
 
@@ -35,7 +35,7 @@ Read `status`:
 
 - Name it in the command: `/aik-ask @pebble how does ordering work?` (the workspace name, that name without `-aik`, or the team name). In a terminal: `aik status --ws pebble`, or set `AIK_WORKSPACE=pebble`.
 - Or remember one for a folder and everything below it: `aik use pebble` (`aik use` shows it, `aik use --clear` removes it). It is kept on this machine, never in a repository.
-- A workspace you are standing in, or one under the open folder, is found without any of this.
+- A workspace you are standing in is found without any of this. From an umbrella folder that holds one or more workspaces, `aik resolve` always asks (`choose`) unless you named one or saved a default with `aik use`.
 
 ### A workspace was found
 
