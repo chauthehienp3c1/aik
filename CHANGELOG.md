@@ -5,6 +5,8 @@ While the engine is 0.x, minor releases may change behaviour; each entry says wh
 
 ## Unreleased
 
+## 0.15.1 - 2026-11-17
+
 - **Agents choosing a workspace.** When `AIK_AGENT=1` or `CURSOR_AGENT` is set, `aik <verb>` with several possible workspaces no longer blocks on the terminal picker (including pseudo-TTY shells): it prints the same JSON as `aik resolve --json` and exits 3. People at a real terminal are unchanged. Global `/aik` and `/aik-<verb>` routers: resolve first, `AskQuestion` on `choose`, `AIK_AGENT=1` on every `aik` command. Tests in `test/resolve.test.mjs`.
 
 ## 0.15.0 - 2026-11-16
