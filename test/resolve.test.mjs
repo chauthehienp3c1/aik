@@ -161,7 +161,7 @@ test('--from: a file the person has open decides like a folder does', () => {
 
 // ---- names ---------------------------------------------------------------------------------------------------------------
 
-test('a name is the registered name, that name without -aik, or the team, in any case; @ and a trailing colon are accepted', () => {
+test('a name is the registered name, that name without a known suffix, or the team, in any case; @ and a trailing colon are accepted', () => {
   const m = machine();
   const a = m.ws('pebble-aik', 'Pebble Pizza', path.join(m.base, 'x'));
   m.ws('payments-aik', 'Payments', path.join(m.base, 'y'));

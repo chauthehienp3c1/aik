@@ -6,7 +6,7 @@ You have joined a team, or maintain one, with a lot of code, documents, pull req
 
 Four terms:
 
-- A **workspace** is a team's knowledge-base folder, a git repository, named `<team>-aik` by convention (for example `pebble-aik`). This repository, `aik`, is the engine; each team has its own workspace.
+- A **workspace** is a team's knowledge-base folder (a git repository). Names like `pebble-aik` or `acme-workspace` are common, but any folder name works; `aik init <name> [--team "<Team>"]` derives the team from the name when `--team` is omitted (strips suffixes `-aik`, `-workspace`, `-kb`, `-knowledge` once). Examples: `aik init acme-aik` (team **Acme**), `aik init acme-workspace` (team **Acme**), `aik init knowledge-hub --team "Acme"` (free name; without `--team` the team would be **Knowledge Hub**). `--team` is optional but recommended when the name does not start with the team. This repository, `aik`, is the engine; each team has its own workspace.
 - A **source** is one thing brought in: a code repo, a document, a transcript.
 - A **page** is a short Markdown file under `kb/`.
 - A **finding** is a place where two sources disagree, left for a person to decide.

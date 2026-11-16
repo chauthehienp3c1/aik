@@ -81,7 +81,7 @@ test('outside a workspace, with none recorded on the machine, every workspace ve
     assert.equal(r.stdout, '', verb);
     const lines = r.stderr.trim().split('\n');
     assert.equal(lines.length, 1, `${verb}: ${r.stderr}`);
-    assert.match(lines[0], /aik init <team>-aik --team/);
+    assert.match(lines[0], /aik init <name> \[--team/);
     assert.match(lines[0], /aik list|aik add/);
     assert.doesNotMatch(r.stderr, /\n\s+at |node:internal|Error:/);
   }

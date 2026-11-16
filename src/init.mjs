@@ -12,10 +12,10 @@ import { classifyWorkspaceFolder, errorNotStarterForInit } from './starter-works
 import { parseKbTemplateArg, applyKbTemplate } from '../engine/scripts/lib/kb-template.mjs';
 import { replaceTopLevelBlock } from '../engine/scripts/lib/workspace.mjs';
 import { stringify } from '../engine/scripts/lib/yaml-lite.mjs';
+import { defaultTeamFromName } from '../engine/scripts/lib/workspace-name.mjs';
 
 export function defaultTeam(name) {
-  const base = name.replace(/-aik$/, '');
-  return base.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  return defaultTeamFromName(name);
 }
 
 export function assertTeam(team) {

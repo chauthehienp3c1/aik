@@ -3,7 +3,7 @@
 //
 // Order, stopping at the first step that yields exactly one workspace:
 //   1. named: --ws <name>, else the AIK_WORKSPACE environment variable. A name is the registered workspace name, that name
-//      without a trailing "-aik", or the team name, any case; a folder that holds a workspace also works. Unknown or
+//      without suffix -aik, -workspace, -kb, or -knowledge, or the team name, any case; a folder that holds a workspace also works. Unknown or
 //      ambiguous is an error that lists the choices; it is never guessed.
 //   2. context: the folder (or the file the person has open) is inside a workspace, however deep.
 //   3. the default saved for this folder with `aik use` (a default set on an ancestor folder applies below it).
@@ -22,6 +22,7 @@ import { locateSkill, legacyNestedSkills } from '../engine/scripts/lib/skill-lay
 import { aikHome, describeWorkspaces } from './home.mjs';
 import { compareVersions } from './managed.mjs';
 import { skillVerbs } from './globalskills.mjs';
+import { stripWorkspaceNameSuffix } from '../engine/scripts/lib/workspace-name.mjs';
 
 /** Exit statuses of `aik resolve`. */
 export const EXIT = { ok: 0, error: 1, choose: 3, badName: 4, none: 5 };
@@ -128,10 +129,11 @@ export function registeredWorkspaces(home = aikHome()) {
 
 const normalizeName = (raw) => String(raw).trim().replace(/^@/, '').replace(/:$/, '').trim().toLowerCase();
 
-/** The lower-case names a workspace answers to: its registered name, that name without "-aik", and its team. */
+/** The lower-case names a workspace answers to: its registered name, that name without a known suffix, and its team. */
 export function aliasesOf(w) {
   const name = String(w.name).toLowerCase();
-  return new Set([name, name.replace(/-aik$/, ''), String(w.team).toLowerCase()].filter(Boolean));
+  const short = stripWorkspaceNameSuffix(name).toLowerCase();
+  return new Set([name, short, String(w.team).toLowerCase()].filter(Boolean));
 }
 
 /** The workspaces of `pool` that `raw` names (see the header), one per folder. */
@@ -258,12 +260,12 @@ const describeLine = (w) => `  ${w.name}  (${w.team || 'no team name'})  ${w.pat
 /** The message when there is no single workspace to act on. `verb` names what was asked for, for the one-line "not in a workspace" case. */
 export function explainFailure(r, verb = 'this') {
   if (r.status === 'none') {
-    return `aik: "${verb}" runs inside a team workspace and this folder is not in one. Create one: aik init <team>-aik --team "<Team>". Or cd into your team's clone (aik list shows the ones on this machine; after a git clone, aik add <folder>).`;
+    return `aik: "${verb}" runs inside a team workspace and this folder is not in one. Create one: aik init <name> [--team "<Team>"] (any folder name works; suffixes -aik, -workspace, -kb, -knowledge yield a short name). Or cd into your team's clone (aik list shows the ones on this machine; after a git clone, aik add <folder>).`;
   }
   if (r.status === 'bad-name') {
     const head = r.reason === 'ambiguous'
       ? `aik: "${r.name}" (${r.via}) matches more than one workspace:`
-      : `aik: no workspace on this machine answers to "${r.name}" (${r.via}). A workspace answers to its registered name, that name without "-aik", or its team name.`;
+      : `aik: no workspace on this machine answers to "${r.name}" (${r.via}). A workspace answers to its registered name, that name without a known suffix (-aik, -workspace, -kb, -knowledge), or its team name.`;
     const tail = r.reason === 'ambiguous' ? '\nName its folder instead: --ws <folder>. (aik list shows them all.)' : '\nOne of these, or add yours with: aik add <folder>';
     return `${head}\n${r.candidates.map(describeLine).join('\n')}${tail}`;
   }

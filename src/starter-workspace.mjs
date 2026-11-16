@@ -34,7 +34,7 @@ export function errorNotStarterForAdd(dir) {
   return (
     `${dir} is not an aik workspace (no aik.config.yaml).\n` +
     `  aik add only sets up an empty repository automatically (.git, README, LICENSE, .gitignore, .gitattributes — not .github/).\n` +
-    `  To create a new workspace folder: aik init <team>-aik --team "Team"`
+    `  To create a new workspace folder: aik init <name> [--team "Team"]`
   );
 }
 

@@ -24,6 +24,7 @@ export const GATE_FILES = [
   'test/readme.test.mjs',
   'test/repo-ingest.test.mjs',
   'test/resolve.test.mjs',
+  'test/workspace-name.test.mjs',
   'test/site.test.mjs',
   'test/skill-layout.test.mjs',
   'test/skills.test.mjs',

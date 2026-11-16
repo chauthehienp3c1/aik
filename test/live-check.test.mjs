@@ -64,7 +64,7 @@ test('every router and the /aik front door carry the same token rule: only the f
   }
 });
 
-test('how a name matches a workspace: registered name, that name without -aik, or team; whole, any case; never a prefix; ambiguity is reported', () => {
+test('how a name matches a workspace: registered name, short name (suffix stripped), or team; whole, any case; never a prefix; ambiguity is reported', () => {
   const pool = [
     { name: 'pebble-aik', team: 'Pebble Pizza', path: '/w/pebble-aik' },
     { name: 'ledger-aik', team: 'Ledger', path: '/w/ledger-aik' },
@@ -88,12 +88,12 @@ test('how a name matches a workspace: registered name, that name without -aik, o
 test('the matching rule is stated in the router, in `aik help`, in `aik resolve --help` and in docs/reference.md, and `peb` really matches nothing from the command line', () => {
   assert.match(renderRouter('ask'), /the whole name, in any case, never a prefix \(`pebble` and `pebble-aik` match `pebble-aik`; `peb` matches nothing\)/);
   const help = aik(['help']).stdout;
-  assert.match(help, /<name> = a workspace name, that name without -aik, or its team: whole, any case, no prefix/);
+  assert.match(help, /<name> = workspace name, short name \(-aik\/-workspace\/-kb\/-knowledge\), or team: whole, any case/);
   const lines = help.trimEnd().split('\n');
   assert.ok(lines.length <= 35 && Math.max(...lines.map((l) => l.length)) <= 100, 'the help screen cap holds');
   const r = aik(['resolve', '--help']);
   assert.equal(r.status, 0);
-  assert.match(r.stdout, /matches a registered workspace by its name, that name\nwithout a trailing -aik, or its team name: the whole name, in any case\. There is no prefix matching/);
+  assert.match(r.stdout, /matches a registered workspace by its name, that name\nwithout suffix -aik, -workspace, -kb, or -knowledge, or its team name: the whole name, in any case\. There is no prefix matching/);
   assert.match(readFile(path.join(ROOT, 'docs/reference.md')), /\*\*There is no prefix matching\*\* \(`pebble` matches `pebble-aik`, `peb` matches nothing/);
   const t = setup();
   const miss = aik(['resolve', '--ws', 'tea'], { cwd: t.base, env: t.env });
