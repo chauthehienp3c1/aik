@@ -1,5 +1,5 @@
 // aik update: keep everything on this machine current in one run.
-//   1. move the installed engine (a git checkout in $AIK_HOME/engine) to a release tag;
+//   1. move the installed engine (a git checkout in $AIK_HOME/engine) to a release tag or main HEAD;
 //   2. install or refresh the machine-wide Cursor skills (/aik and one /aik-<verb> router per verb, only the folders it owns);
 //   3. bring every workspace in the record (`aik list`) up to that engine, with the logic and the safety of `aik upgrade`.
 // Steps 2 and 3 run from the NEW engine: after the checkout the command starts the new `bin/aik` with the hidden
@@ -13,8 +13,8 @@ import { aikHome, describeWorkspaces } from './home.mjs';
 import { installGlobalSkills, summarizeRows } from './globalskills.mjs';
 import { diagnosePath, describeProblem, repairPath } from './pathsetup.mjs';
 import { upgradeWorkspace } from './upgrade.mjs';
-import { applyReleaseUpdate } from './engine-release.mjs';
-import { readUpdateState } from './update-state.mjs';
+import { applyReleaseUpdate, applyMainChannelUpdate, gitHead } from './engine-release.mjs';
+import { readUpdateState, writeInstallChannel } from './update-state.mjs';
 
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 const ANY_TAG = /^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/;
@@ -29,6 +29,10 @@ function git(args, cwd, viaGh = false) {
 function ghLoggedIn() {
   const r = spawnSync('gh', ['auth', 'status'], { encoding: 'utf8' });
   return !r.error && r.status === 0;
+}
+
+function shortSha(commit) {
+  return commit ? commit.slice(0, 7) : '?';
 }
 
 function listReleaseTags(root) {
@@ -159,20 +163,73 @@ function resolveTargetTag({ to, root, check }) {
   return tags[tags.length - 1];
 }
 
-function updateEngine({ to, check = false, log = console.log, engineRoot = ENGINE_ROOT, home = aikHome(), env = process.env } = {}) {
+function engineHeadExactlyOnTag(root) {
+  if (!fs.existsSync(path.join(root, '.git'))) return false;
+  return git(['describe', '--tags', '--exact-match', 'HEAD'], root).status === 0;
+}
+
+function resolveUpdateChannel({ home, engineRoot, env, state, to, main }) {
+  if (main && to) throw new Error('Use only one of --main and --to.');
+  if (main) return { channel: 'main', reason: '--main' };
+  if (to) return { channel: 'release', reason: `--to ${to}` };
+  if (state.channel === 'main' || state.channel === 'release') {
+    return { channel: state.channel, reason: 'saved channel in ~/.aik/update-state.json' };
+  }
+  const onTag = engineHeadExactlyOnTag(engineRoot);
+  return {
+    channel: onTag ? 'release' : 'main',
+    reason: onTag ? 'engine HEAD is exactly on a release tag' : 'engine HEAD is not a release tag',
+  };
+}
+
+function channelLine(channel, reason) {
+  return `Update channel: ${channel} (${reason}).`;
+}
+
+function updateEngine({ to, main, check = false, log = console.log, engineRoot = ENGINE_ROOT, home = aikHome(), env = process.env } = {}) {
   const root = fs.realpathSync(engineRoot);
   const installed = path.join(fs.existsSync(home) ? fs.realpathSync(home) : home, 'engine');
   if (root !== installed) {
     throw new Error(`This engine is at ${root}, not in the aik home (${installed}), so update will not touch it. If it is a clone you manage yourself, update it with git (git fetch --tags; git checkout vX.Y.Z), then run \`aik upgrade\` in each workspace.`);
-  }
-  if (!fs.existsSync(path.join(root, '.git')) && !check) {
-    // non-git engine dirs are replaced via staged install only
   }
   if (to !== undefined && !ANY_TAG.test(to)) throw new Error(`--to takes a release tag like v0.4.0, not "${to}"`);
 
   const dirty = fs.existsSync(path.join(root, '.git')) ? git(['status', '--porcelain'], root).stdout.trim() : '';
   if (dirty) throw new Error(`The installed engine has local changes (${root}); update will not discard them. Remove or commit them, or run the installer again.`);
 
+  const state = readUpdateState(home);
+  const { channel, reason } = resolveUpdateChannel({ home, engineRoot: root, env, state, to, main });
+  log(channelLine(channel, reason));
+
+  if (channel === 'main') {
+    return updateEngineMain({ check, log, engineRoot: root, home, env, state });
+  }
+  return updateEngineRelease({ to, check, log, engineRoot: root, home, env, state });
+}
+
+function updateEngineMain({ check, log, engineRoot, home, env }) {
+  const current = engineInfo(engineRoot).version;
+  const before = gitHead(engineRoot);
+  if (check) {
+    log(`aik ${current} at ${shortSha(before)} (main channel); run without --check to pull the source clone and refresh.`);
+    return { changed: false, from: current, to: current, available: true };
+  }
+  try {
+    const applied = applyMainChannelUpdate({ home, env, log, engineRoot });
+    if (!applied.changed) {
+      log(`aik is already at ${shortSha(applied.commit)} (main).`);
+      return { changed: false, from: current, to: applied.version ?? current };
+    }
+    const now = applied.now ?? engineInfo(path.join(home, 'engine')).version;
+    log(`aik ${applied.previous ?? current} -> ${now} (${shortSha(applied.commit)} on main).`);
+    return { changed: true, from: applied.previous ?? current, to: now };
+  } catch (e) {
+    throw new Error(`Could not update the engine from main; the previous version (${current}) is still installed.\n${String(e.message).trim()}`);
+  }
+}
+
+function updateEngineRelease({ to, check, log, engineRoot, home, env, state }) {
+  const root = engineRoot;
   const current = engineInfo(root).version;
   if (fs.existsSync(path.join(root, '.git'))) {
     try {
@@ -195,6 +252,8 @@ function updateEngine({ to, check = false, log = console.log, engineRoot = ENGIN
 
   const targetVersion = target ? target.slice(1) : null;
   if (targetVersion && compareVersions(targetVersion, current) === 0) {
+    const commit = gitHead(root);
+    if (commit) writeInstallChannel(home, { channel: 'release', engineCommit: commit, releaseTag: target });
     log(`aik is already at ${current}.`);
     return { changed: false, from: current, to: current };
   }
@@ -217,20 +276,22 @@ function updateEngine({ to, check = false, log = console.log, engineRoot = ENGIN
     const co = git(['checkout', '--quiet', '--detach', `refs/tags/${target}`], root);
     if (co.status !== 0) throw new Error(`git checkout of ${target} failed:\n  ${scrub(co.stderr).trim()}`);
     const now = engineInfo(root).version;
+    const commit = gitHead(root);
+    if (commit) writeInstallChannel(home, { channel: 'release', engineCommit: commit, releaseTag: target });
     log(`aik ${current} -> ${now}`);
     return { changed: true, from: current, to: now };
   }
 
-  const state = readUpdateState(home);
   try {
     const applied = applyReleaseUpdate({
       tag: target,
       home,
-      env,
+      env: { ...env, AIK_INSTALL_CHANNEL: 'release' },
       log,
       engineRoot: root,
       downloadBlocked: Boolean(state.downloadBlocked),
     });
+    if (to) writeInstallChannel(home, { channel: 'release', releaseTag: target });
     log(`aik ${applied.previous ?? current} -> ${applied.now}`);
     return { changed: true, from: applied.previous ?? current, to: applied.now };
   } catch (e) {

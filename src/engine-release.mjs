@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { engineInfo } from './managed.mjs';
-import { writeDownloadBlocked } from './update-state.mjs';
+import { writeDownloadBlocked, writeInstallChannel } from './update-state.mjs';
 
 const DEFAULT_REPO = 'chauthehienp3c1/aik';
 const CONNECT_SEC = 5;
@@ -157,7 +157,51 @@ function shimBinDir(home, env = process.env) {
   return path.join(env.HOME ?? home, '.local', 'bin');
 }
 
-export function installEngineStaged({ sourceDir, version, home, env = process.env }) {
+export function gitHead(root) {
+  if (!root || !fs.existsSync(path.join(root, '.git'))) return null;
+  const r = git(['rev-parse', 'HEAD'], root, process.env);
+  return r.status === 0 ? r.stdout.trim() : null;
+}
+
+export function applyMainChannelUpdate({ home, env, log, engineRoot }) {
+  const liveEngine = path.join(home, 'engine');
+  const srcDir = srcDirFromEnv(env, engineRoot);
+  const workDir = gitSourceWorkDir({ srcDir, liveEngine, home });
+  if (path.resolve(workDir) === path.resolve(liveEngine)) {
+    throw new Error('internal error: source work dir must not be the live engine');
+  }
+  if (path.resolve(srcDir) === path.resolve(liveEngine)) {
+    seedSourceClone({ workDir, liveEngine, env });
+  }
+  const before = gitHead(liveEngine);
+  const src = syncGitSource({
+    srcDir: workDir,
+    tag: undefined,
+    repoUrl: env.AIK_REPO_URL,
+    env,
+    log,
+    pullMain: true,
+  });
+  const target = gitHead(src);
+  if (!target) throw new Error('Could not read commit from the aik source clone.');
+  if (before && before === target) {
+    return { changed: false, commit: target, version: engineInfo(liveEngine).version, previous: engineInfo(liveEngine).version };
+  }
+  const version = `v${engineInfo(src).version}`;
+  const applied = installEngineStaged({
+    sourceDir: src,
+    version,
+    home,
+    env: { ...env, AIK_INSTALL_CHANNEL: 'main' },
+    installChannel: 'main',
+    sourceDirForState: srcDir,
+  });
+  const nowCommit = gitHead(path.join(home, 'engine')) ?? target;
+  writeInstallChannel(home, { channel: 'main', sourceDir: srcDir, engineCommit: nowCommit });
+  return { changed: true, commit: nowCommit, ...applied };
+}
+
+export function installEngineStaged({ sourceDir, version, home, env = process.env, installChannel, sourceDirForState } = {}) {
   const stageHome = path.join(home, `stage-home.${process.pid}`);
   const stagedEngine = path.join(stageHome, 'engine');
   const liveEngine = path.join(home, 'engine');
@@ -173,6 +217,7 @@ export function installEngineStaged({ sourceDir, version, home, env = process.en
       ...env,
       AIK_HOME: stageHome,
       AIK_INSTALL_SOURCE: sourceDir,
+      AIK_INSTALL_CHANNEL: installChannel ?? env.AIK_INSTALL_CHANNEL ?? 'release',
       AIK_VERSION: version,
       AIK_NO_MODIFY_PATH: '1',
       AIK_INSTALL_ENGINE_ONLY: '1',
@@ -202,6 +247,16 @@ export function installEngineStaged({ sourceDir, version, home, env = process.en
     fs.symlinkSync(path.join(liveEngine, 'bin', 'aik'), shim);
     fs.rmSync(backup, { recursive: true, force: true });
     fs.rmSync(stageHome, { recursive: true, force: true });
+    const channel = installChannel ?? String(env.AIK_INSTALL_CHANNEL ?? 'release');
+    const commit = gitHead(liveEngine);
+    if (commit) {
+      writeInstallChannel(home, {
+        channel,
+        sourceDir: sourceDirForState ?? (String(env.AIK_ENGINE_SOURCE ?? env.AIK_SRC_DIR ?? '').trim() || undefined),
+        engineCommit: commit,
+        ...(channel === 'release' ? { releaseTag: version } : {}),
+      });
+    }
     return { previous, now: ver.stdout.trim() };
   } catch (e) {
     if (fs.existsSync(backup) && !fs.existsSync(liveEngine)) fs.renameSync(backup, liveEngine);
@@ -281,5 +336,12 @@ export function applyReleaseUpdate({
     pullMain: !resolvedTag,
   });
   const version = resolvedTag ?? `v${engineInfo(src).version}`;
-  return installEngineStaged({ sourceDir: src, version, home, env });
+  return installEngineStaged({
+    sourceDir: src,
+    version,
+    home,
+    env: { ...env, AIK_INSTALL_CHANNEL: 'release' },
+    installChannel: 'release',
+    sourceDirForState: srcDir,
+  });
 }

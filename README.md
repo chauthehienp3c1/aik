@@ -157,10 +157,11 @@ aik publish site
 ## Keep it current
 
 1. **The code moved.** `aik sync` pulls clean registered clones (fast-forward only), warns and skips dirty ones; `--no-pull` records commits only. It lists stale pages; then run `/aik-refresh`. [Details](docs/refresh.md)
-2. **A new release.** One command updates the engine, the Cursor commands and every workspace in `aik list`; commit when convenient. [Details](docs/upgrading.md) (HTTP/git fallback, `AIK_SRC_DIR`). Clone install: `bash ~/aik/bin/install`.
+2. **A new release.** One command updates the engine, the Cursor commands and every workspace in `aik list`; commit when convenient. [Details](docs/upgrading.md) (HTTP/git fallback, `AIK_SRC_DIR`). Clone install: `bash ~/aik/bin/install` tracks **main** (commit-to-commit); curl or `bin/install vX.Y.Z` tracks **release tags**. Use `aik update --main` to switch back to main; `aik update --to vX.Y.Z` for a named release.
 
 ```bash
-aik update
+aik update              # same channel as install (main or release)
+aik update --main       # follow ~/aik main (ff-only pull, then refresh)
 ```
 
 ## Several workspaces on one machine

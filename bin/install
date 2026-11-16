@@ -58,6 +58,7 @@ if [ -z "$REF" ]; then
     || die "git pull --ff-only failed on $branch (merge or diverge locally first)"
   VERSION="v$(node -p "require(process.argv[1]).version" "$AIK_SRC_DIR/package.json")"
   INSTALL_ARGS=(--version "$VERSION")
+  INSTALL_CHANNEL=main
 else
   case "$REF" in [0-9]*) REF="v$REF" ;; esac
   printf '%s' "$REF" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+' || die "release tag must look like v0.15.0, not: $REF"
@@ -66,12 +67,14 @@ else
   git -C "$AIK_SRC_DIR" checkout --quiet --detach "refs/tags/$REF"
   VERSION="$REF"
   INSTALL_ARGS=(--version "$VERSION")
+  INSTALL_CHANNEL=release
 fi
 
 [ -x "$AIK_SRC_DIR/install.sh" ] || die "missing install.sh in $AIK_SRC_DIR"
 
 say "installing from $AIK_SRC_DIR at $VERSION"
 export AIK_INSTALL_SOURCE="$AIK_SRC_DIR"
+export AIK_INSTALL_CHANNEL="${INSTALL_CHANNEL:-release}"
 export AIK_VERSION="$VERSION"
 bash "$AIK_SRC_DIR/install.sh" "${INSTALL_ARGS[@]}"
 

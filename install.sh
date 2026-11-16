@@ -208,6 +208,7 @@ main() {
     say "  ok  engine at $VERSION ($ENGINE)"
   fi
   [ -f "$ENGINE/global/skills/aik/SKILL.md" ] || die "this release has no global skill file; nothing more was done."
+  record_install_channel
 
   # ---- 2. the command ---------------------------------------------------------------------------------------------
   mkdir -p "$BIN_DIR"
@@ -397,21 +398,41 @@ git_clone() {
   return 1
 }
 
-# Checkout VERSION in an engine dir: release tag, or (with AIK_INSTALL_SOURCE) the source tree's HEAD when versions match.
+# Checkout VERSION in an engine dir: with AIK_INSTALL_SOURCE and matching package versions, the source HEAD (main tip);
+# otherwise the release tag when it exists.
 engine_checkout_version() {
   _dir="$1"
+  if [ -n "${INSTALL_SOURCE:-}" ]; then
+    _src_ver="$(node -p 'require(process.argv[1]).version' "$INSTALL_SOURCE/package.json" 2>/dev/null || echo '')"
+    if [ "v$_src_ver" = "$VERSION" ]; then
+      _rev="$(git -C "$INSTALL_SOURCE" rev-parse HEAD 2>/dev/null)" || return 1
+      git -C "$_dir" checkout --quiet --detach "$_rev"
+      return 0
+    fi
+  fi
   if git -C "$_dir" rev-parse --verify --quiet "refs/tags/$VERSION^{commit}" >/dev/null 2>&1; then
     git -C "$_dir" checkout --quiet --detach "refs/tags/$VERSION"
     return 0
   fi
-  if [ -n "${INSTALL_SOURCE:-}" ]; then
-    _src_ver="$(node -p 'require(process.argv[1]).version' "$INSTALL_SOURCE/package.json" 2>/dev/null || echo '')"
-    [ "v$_src_ver" = "$VERSION" ] || return 1
-    _rev="$(git -C "$INSTALL_SOURCE" rev-parse HEAD 2>/dev/null)" || return 1
-    git -C "$_dir" checkout --quiet --detach "$_rev"
-    return 0
-  fi
   return 1
+}
+
+record_install_channel() {
+  _ch="${AIK_INSTALL_CHANNEL:-release}"
+  [ -d "$ENGINE" ] || return 0
+  ( cd "$ENGINE" && AIK_HOME="$AIK_HOME" ENGINE="$ENGINE" INSTALL_SOURCE="${INSTALL_SOURCE:-}" AIK_INSTALL_CHANNEL="$_ch" VERSION="$VERSION" \
+    node --input-type=module -e "
+import { spawnSync } from 'node:child_process';
+import { writeInstallChannel } from './src/update-state.mjs';
+const commit = spawnSync('git', ['-C', process.env.ENGINE, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+if (!commit) process.exit(0);
+writeInstallChannel(process.env.AIK_HOME, {
+  channel: process.env.AIK_INSTALL_CHANNEL || 'release',
+  sourceDir: process.env.INSTALL_SOURCE || undefined,
+  engineCommit: commit,
+  ...(process.env.AIK_INSTALL_CHANNEL === 'release' ? { releaseTag: process.env.VERSION } : {}),
+});
+" ) 2>/dev/null || true
 }
 
 git_clone_local() {

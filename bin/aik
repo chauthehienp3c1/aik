@@ -47,7 +47,7 @@ WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywher
 MORE
   sign|verify <dir>     provenance manifest for a publish output folder
   search index banners work run  corpus search; index: kb list + FTS db; banners; scripts
-  update  list  add  upgrade <dir>  --version   update: engine, commands, every workspace
+  update  list  add  upgrade <dir>  --version   update: engine, commands, every workspace (--main or --to)
 Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.`;
 
 const RESOLVE_HELP = `Usage: aik resolve [--ws <name>] [--from <file or folder>] [--verb <verb>] [--json]
@@ -103,7 +103,7 @@ async function main() {
     use: { clear: { type: 'boolean' }, folder: { type: 'string' } },
     list: {},
     add: { team: { type: 'string' } },
-    update: { to: { type: 'string' }, check: { type: 'boolean' }, 'no-workspaces': { type: 'boolean' }, 'after-move': { type: 'string' } },
+    update: { to: { type: 'string' }, main: { type: 'boolean' }, check: { type: 'boolean' }, 'no-workspaces': { type: 'boolean' }, 'after-move': { type: 'string' } },
   }[cmd];
   if (!spec) { console.error(`aik: unknown command "${cmd}". \`aik help\` lists them.`); process.exit(1); }
   let parsed;
@@ -201,7 +201,7 @@ async function main() {
   }
   if (cmd === 'update') {
     if (positionals.length) { console.error(USAGE); process.exit(1); }
-    const r = await update({ to: values.to, check: values.check, workspaces: !values['no-workspaces'], movedFrom: values['after-move'] });
+    const r = await update({ to: values.to, main: values.main, check: values.check, workspaces: !values['no-workspaces'], movedFrom: values['after-move'] });
     process.exitCode = r.exit ?? 0;
     return;
   }
