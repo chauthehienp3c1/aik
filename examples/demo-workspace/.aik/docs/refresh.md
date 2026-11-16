@@ -31,13 +31,13 @@ If step 1 ends with "Nothing to refresh", stop there.
 
 | Source | What `sync-sources` does on its own |
 |---|---|
-| Code repo | Records the clone's current commit. **It does not pull.** The clone is as new as your last `git pull`. Pass `--pull` to have it run `git pull --ff-only` first. |
+| Code repo | Runs `git fetch` and `git pull --ff-only` on each registered clone when the working tree is clean, you are on a branch with an upstream, and you have no unpushed or diverging commits. Otherwise it warns, skips that repo, and does not refresh its snapshot. Pass `--no-pull` to only record each clone's current commit (old behaviour). `--pull` is accepted but is the default. |
 | Pull requests | Fetches them again with the same settings as before (needs `gh`; read-only). |
 | An exported file (Markdown, PDF, transcript) | Re-ingests it if the saved file changed. |
 | URL source (`ingest.fetch_urls: true`) | Re-fetches the same `https://` URL (refused if credentials appear in the URL or the body matches secret patterns). |
 | Confluence, OneDrive, a recording | **Cannot.** It tells you which to export again, and what you noted about where it came from. |
 
-It leaves your code repositories alone. It only reads them, except for the `--pull` you ask for.
+With the default, it may fast-forward your clones when they are clean. It never merges, rebase, or run a non-fast-forward pull. Use `--no-pull` if you only want to record commits without touching the clone.
 
 Then it prints the freshness report and one line such as "2 of 9 filled-in pages need re-checking". Only pages that cite a source that changed (or have not been checked for `refresh.max_age_days`) are listed. The rest are not touched. For documents and URL sources, **stale** compares the page's `verified_at.date` to the latest of the source's `modified`, `last_checked`, and `fetched` dates in `sources/manifest.yaml`.
 

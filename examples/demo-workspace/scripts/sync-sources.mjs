@@ -2,14 +2,15 @@
 // Bring every source in the manifest up to date where this machine can do it on its own, say
 // plainly what it could not do, then show which pages that leaves out of date.
 //
-//   code repo     record the clone's current commit (the clone is NOT pulled unless you pass --pull)
+//   code repo     fetch + fast-forward pull on clean clones (skip when dirty or unsafe); else record only with --no-pull
 //   pull requests fetch them again with the same settings (needs gh, read-only)
 //   exported file re-ingest it if the file on disk changed
 //   Confluence, OneDrive, recordings   cannot be fetched from here: they have to be exported again
 //
-// It never changes the team's code repositories, except for `git pull --ff-only` on a clone when
-// you pass --pull. It ends with the freshness report; the pages it lists are what /aik-refresh
-// then re-checks. Pages whose sources did not change are not touched.
+// Registered clones are pulled only when the working tree is clean, you are on a branch with an
+// upstream, and the branch is not ahead of or diverged from that upstream. Otherwise it warns and
+// skips that repo (no pull, no snapshot refresh). Ends with the freshness report; the pages it
+// lists are what /aik-refresh then re-checks. Pages whose sources did not change are not touched.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -23,10 +24,12 @@ import { SKIP_ADVICE } from './lib/folder-ingest.mjs';
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 import { lockOrExit } from './lib/workspace-lock.mjs';
 
-const USAGE = cliUsage(`Usage: node scripts/sync-sources.mjs [--workspace <dir>] [--pull]
+const USAGE = cliUsage(`Usage: node scripts/sync-sources.mjs [--workspace <dir>] [--no-pull] [--pull]
 
 Brings each source in sources/manifest.yaml up to date where it can, then prints the freshness report.
-  --pull   also run "git pull --ff-only" in each registered clone first (otherwise code repos are only read)
+  By default registered code clones are fetched and pulled (fast-forward only) when the clone is clean and safe.
+  --no-pull   record each clone's commit without fetching or pulling
+  --pull      accepted for compatibility (pull is already the default)
 
 Exit status: 0 nothing needs attention, 2 pages (or findings) need attention, 1 error.`);
 
@@ -40,7 +43,49 @@ function findExport(ws, local, src) {
   return hits.length === 1 ? path.join(dir, hits[0]) : null;
 }
 
-async function syncOne(ws, local, src, { pull }) {
+/** @returns {{ ok: true } | { ok: false, reason: string, paths?: string[], more?: number }} */
+function assessCloneBeforePull(clone) {
+  const lines = git(['-C', clone, 'status', '--porcelain']).trim();
+  if (lines) {
+    const all = lines.split('\n');
+    const paths = all.slice(0, 10).map((line) => {
+      const rest = line.slice(3).trim();
+      return rest.includes(' -> ') ? rest.split(' -> ').pop() : rest;
+    });
+    return { ok: false, reason: 'uncommitted or untracked changes in the clone', paths, more: Math.max(0, all.length - 10) };
+  }
+  const branch = git(['-C', clone, 'rev-parse', '--abbrev-ref', 'HEAD']).trim();
+  if (branch === 'HEAD') return { ok: false, reason: 'detached HEAD (not on a branch)' };
+  try {
+    git(['-C', clone, 'rev-parse', '--abbrev-ref', '@{u}']).trim();
+  } catch {
+    return { ok: false, reason: `branch "${branch}" has no upstream` };
+  }
+  let ahead = 0;
+  let behind = 0;
+  try {
+    ahead = Number(git(['-C', clone, 'rev-list', '--count', '@{u}..HEAD']).trim());
+    behind = Number(git(['-C', clone, 'rev-list', '--count', 'HEAD..@{u}']).trim());
+  } catch { /* treat as safe if counts unavailable */ }
+  if (ahead > 0 && behind > 0) {
+    return { ok: false, reason: `branch has diverged from its upstream (${ahead} local, ${behind} remote commit(s) not merged)` };
+  }
+  if (ahead > 0) {
+    return { ok: false, reason: `unpushed local commit(s) (${ahead} ahead of upstream)` };
+  }
+  return { ok: true };
+}
+
+function formatPullSkipWarning(id, assess) {
+  let w = `warning: ${id}: pull skipped — ${assess.reason}`;
+  if (assess.paths?.length) {
+    w += `: ${assess.paths.join(', ')}`;
+    if (assess.more) w += ` (+${assess.more} more)`;
+  }
+  return w;
+}
+
+async function syncOne(ws, local, src, { pull, warn }) {
   const base = { id: src.id, type: src.type };
   if (src.type === 'repo') {
     const clone = local.repo_paths[src.id];
@@ -48,11 +93,30 @@ async function syncOne(ws, local, src, { pull }) {
       return { ...base, result: 'cannot', msg: `no clone of this repo on this machine. Register one: ${hint('ingest', `repo <path-to-clone> --id ${src.id}`)}` };
     }
     const notes = [];
-    if (pull) {
-      try { git(['-C', clone, 'pull', '--ff-only'], { timeout: 180000 }); notes.push('pulled (fast-forward only)'); }
-      catch (e) { notes.push(`pull failed (${e.message.split('\n')[0].slice(0, 120)}); used the clone as it is`); }
+    if (!pull) {
+      notes.push('the clone was not pulled (--no-pull)');
     } else {
-      notes.push('the clone was not pulled, so this is as new as your last pull');
+      const assess = assessCloneBeforePull(clone);
+      if (!assess.ok) {
+        const line = formatPullSkipWarning(src.id, assess);
+        warn(line);
+        notes.push(assess.reason);
+        if (assess.paths?.length) {
+          notes.push(`changed paths: ${assess.paths.join(', ')}${assess.more ? ` (+${assess.more} more)` : ''}`);
+        }
+        return { ...base, result: 'skipped', msg: 'pull skipped; snapshot not refreshed', notes };
+      }
+      try {
+        git(['-C', clone, 'fetch'], { timeout: 180000 });
+        git(['-C', clone, 'pull', '--ff-only'], { timeout: 180000 });
+        notes.push('fetched and pulled (fast-forward only)');
+      } catch (e) {
+        const reason = e.message.split('\n')[0].slice(0, 160);
+        const line = `warning: ${src.id}: pull skipped — ${reason}`;
+        warn(line);
+        notes.push(`pull failed (${reason})`);
+        return { ...base, result: 'skipped', msg: 'pull skipped; snapshot not refreshed', notes };
+      }
     }
     let head;
     try { head = git(['-C', clone, 'rev-parse', 'HEAD']).trim(); } catch (e) { return { ...base, result: 'cannot', msg: `${clone} is not a readable git clone (${e.message.split('\n')[0]})` }; }
@@ -110,16 +174,18 @@ async function syncOne(ws, local, src, { pull }) {
   return { ...base, result: 'cannot', msg: `${src.type} sources cannot be fetched from here. Export the content again into sources/exports/ and run: ${hint('ingest', 'folder')}` };
 }
 
-export async function syncSources(ws, { pull = false } = {}) {
+export async function syncSources(ws, { pull = true } = {}) {
   const manifest = loadManifest(ws);
   const local = loadLocal(ws);
   const rows = [];
-  for (const src of manifest.sources) rows.push(await syncOne(ws, local, src, { pull }));
+  const warnings = [];
+  const warn = (line) => warnings.push(line);
+  for (const src of manifest.sources) rows.push(await syncOne(ws, local, src, { pull, warn }));
   // exported files nobody has ingested yet
   const known = new Set([...Object.values(local.export_paths).map((p) => path.resolve(p)), ...manifest.sources.map((s) => s.location)]);
   const exportsDir = path.join(ws, 'sources', 'exports');
   const fresh = walk(exportsDir).filter((r) => !path.basename(r).startsWith('.') && !known.has(path.resolve(exportsDir, r)) && !known.has(path.basename(r)));
-  return { rows, fresh };
+  return { rows, fresh, warnings };
 }
 
 export function renderSync(rows, fresh, { pull }) {
@@ -130,6 +196,8 @@ export function renderSync(rows, fresh, { pull }) {
     for (const n of r.notes ?? []) out.push(`  ${' '.repeat(9)} ${' '.repeat(w)}  - ${n}`);
   }
   if (!rows.length) out.push('  (no sources registered yet: see "Add your sources" in the README)');
+  const skipped = rows.filter((r) => r.result === 'skipped').length;
+  if (skipped) out.push('', `  ${skipped} code repo(s) skipped (pull not run or snapshot not refreshed).`);
   const list = (a) => `${a.slice(0, 3).join(', ')}${a.length > 3 ? ', ...' : ''}`;
   const unreadable = fresh.filter((r) => SKIP_ADVICE[path.extname(r).toLowerCase()]);
   const ingestable = fresh.filter((r) => !unreadable.includes(r));
@@ -141,15 +209,25 @@ export function renderSync(rows, fresh, { pull }) {
 async function main() {
   let args;
   try {
-    args = parseArgs({ options: { workspace: { type: 'string' }, pull: { type: 'boolean' }, today: { type: 'string' }, help: { type: 'boolean' } }, strict: true });
+    args = parseArgs({
+      options: {
+        workspace: { type: 'string' },
+        pull: { type: 'boolean' },
+        'no-pull': { type: 'boolean' },
+        today: { type: 'string' },
+        help: { type: 'boolean' },
+      },
+      strict: true,
+    });
   } catch (e) { console.error(`${e.message}\n\n${USAGE}`); process.exit(1); }
   if (args.values.help) { console.log(USAGE); return; }
   const ws = resolveWorkspace(args.values.workspace);
   lockOrExit(ws, 'sync-sources');
-  const pull = Boolean(args.values.pull);
+  const pull = args.values['no-pull'] ? false : true;
 
-  console.log(`Step 1 of 2: bring the sources up to date. ${pull ? 'Registered clones are pulled (fast-forward only).' : 'Your code repositories are only read: nothing is pulled or changed.'}`);
-  const { rows, fresh } = await syncSources(ws, { pull });
+  console.log(`Step 1 of 2: bring the sources up to date. ${pull ? 'Registered clones are fetched and pulled when clean (fast-forward only).' : 'Your code repositories are only read: nothing is fetched or pulled (--no-pull).'}`);
+  const { rows, fresh, warnings } = await syncSources(ws, { pull });
+  for (const line of warnings) console.warn(line);
   console.log(renderSync(rows, fresh, { pull }));
   const cannot = rows.filter((r) => r.result === 'cannot').length;
   if (cannot) console.log(`\n${cannot} source(s) could not be refreshed from here. Confluence and OneDrive content is only ever as new as the last export you saved.`);

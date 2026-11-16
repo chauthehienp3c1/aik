@@ -155,40 +155,34 @@ function demoWithClone(clone) {
   return ws;
 }
 
-test('sync: records the clone\'s new commit without pulling, says so, and lists only the pages that cite what changed', () => {
+test('sync --no-pull: records the clone\'s new commit without pulling', () => {
   const upstream = privateClone();
   const mine = path.join(tmp('mine-'), 'pebble-api');
   execFileSync('git', ['clone', '-q', upstream, mine]);
   const ws = demoWithClone(mine);
   const head0 = gitIn(mine, ['rev-parse', 'HEAD']).trim();
-  // someone commits upstream; my clone has not pulled it
   write(path.join(upstream, 'src', 'orders', 'checkout.ts'), `${readFile(path.join(upstream, 'src', 'orders', 'checkout.ts'))}\n// changed upstream\n`);
   gitIn(upstream, ['commit', '-qam', 'change checkout']);
 
-  let r = sync(ws);
+  let r = sync(ws, ['--no-pull']);
   assert.match(r.stdout, /unchanged\s+pebble-api\s+repo: still at 2d462c2/);
-  assert.match(r.stdout, /the clone was not pulled, so this is as new as your last pull/);
+  assert.match(r.stdout, /the clone was not pulled \(--no-pull\)/);
   assert.equal(gitIn(mine, ['rev-parse', 'HEAD']).trim(), head0, 'the clone was not touched');
 
-  // now my clone does get a new commit (on its own): sync records it
   write(path.join(mine, 'src', 'payments', 'charge.ts'), `${readFile(path.join(mine, 'src', 'payments', 'charge.ts'))}\n// local change\n`);
   gitIn(mine, ['commit', '-qam', 'local change']);
-  r = sync(ws);
+  r = sync(ws, ['--no-pull']);
   assert.equal(r.status, 2, r.stdout + r.stderr);
   assert.match(r.stdout, /updated\s+pebble-api\s+repo: 2d462c2 -> [0-9a-f]{7} \(1 commit\(s\)\)/);
-  assert.match(r.stdout, /Step 1 of 2: bring the sources up to date\. Your code repositories are only read: nothing is pulled or changed\./);
-  assert.match(r.stdout, /Step 2 of 2: which pages does that leave out of date\?/);
-  assert.match(r.stdout, /\d+ of \d+ filled-in page\(s\) need re-checking\. Only those are re-checked; the other \d+ cite nothing that changed and are left alone\./);
-  assert.match(r.stdout, /Next: 1\. in Cursor chat \(not the terminal\), type \/aik-refresh/);
+  assert.match(r.stdout, /only read: nothing is fetched or pulled \(--no-pull\)/);
   assert.match(manifestOf(ws), new RegExp(`commit: ${gitIn(mine, ['rev-parse', 'HEAD']).trim()}`));
-  // a second sync has nothing more to record
   const after = manifestOf(ws);
-  r = sync(ws);
+  r = sync(ws, ['--no-pull']);
   assert.match(r.stdout, /unchanged\s+pebble-api/);
   assert.equal(manifestOf(ws), after);
 });
 
-test('sync --pull pulls fast-forward only, and only when asked', () => {
+test('sync: clean clone pulls fast-forward by default (--pull is a no-op alias)', () => {
   const upstream = privateClone();
   const mine = path.join(tmp('mine-'), 'pebble-api');
   execFileSync('git', ['clone', '-q', upstream, mine]);
@@ -196,13 +190,84 @@ test('sync --pull pulls fast-forward only, and only when asked', () => {
   write(path.join(upstream, 'src', 'orders', 'checkout.ts'), `${readFile(path.join(upstream, 'src', 'orders', 'checkout.ts'))}\n// changed upstream\n`);
   gitIn(upstream, ['commit', '-qam', 'change checkout']);
   const newHead = gitIn(upstream, ['rev-parse', 'HEAD']).trim();
-  const r = sync(ws, ['--pull']);
-  assert.match(r.stdout, /Registered clones are pulled \(fast-forward only\)/);
-  assert.match(r.stdout, /pulled \(fast-forward only\)/);
+  let r = sync(ws);
+  assert.match(r.stdout, /fetched and pulled \(fast-forward only\)/);
   assert.equal(gitIn(mine, ['rev-parse', 'HEAD']).trim(), newHead);
   assert.match(r.stdout, /updated\s+pebble-api/);
   assert.equal(r.status, 2);
-  assert.match(r.stdout, /src\/orders\//, 'the stale report names the pages that cite src/orders');
+  r = sync(ws, ['--pull']);
+  assert.match(r.stdout, /fetched and pulled \(fast-forward only\)/);
+});
+
+test('sync: dirty tracked change skips pull, warns, and does not refresh snapshot', () => {
+  const upstream = privateClone();
+  const mine = path.join(tmp('mine-'), 'pebble-api');
+  execFileSync('git', ['clone', '-q', upstream, mine]);
+  const ws = demoWithClone(mine);
+  const head0 = gitIn(mine, ['rev-parse', 'HEAD']).trim();
+  write(path.join(upstream, 'src', 'orders', 'checkout.ts'), `${readFile(path.join(upstream, 'src', 'orders', 'checkout.ts'))}\n// upstream\n`);
+  gitIn(upstream, ['commit', '-qam', 'upstream']);
+  write(path.join(mine, 'src', 'payments', 'charge.ts'), `${readFile(path.join(mine, 'src', 'payments', 'charge.ts'))}\n// dirty\n`);
+  const before = manifestOf(ws);
+  const r = sync(ws);
+  assert.match(r.stderr, /warning: pebble-api: pull skipped — uncommitted or untracked changes/);
+  assert.match(r.stderr, /charge\.ts/);
+  assert.match(r.stdout, /skipped\s+pebble-api\s+repo: pull skipped; snapshot not refreshed/);
+  assert.match(r.stdout, /1 code repo\(s\) skipped/);
+  assert.equal(gitIn(mine, ['rev-parse', 'HEAD']).trim(), head0);
+  assert.equal(manifestOf(ws), before);
+});
+
+test('sync: untracked file skips pull and warns', () => {
+  const upstream = privateClone();
+  const mine = path.join(tmp('mine-'), 'pebble-api');
+  execFileSync('git', ['clone', '-q', upstream, mine]);
+  const ws = demoWithClone(mine);
+  write(path.join(mine, 'scratch.txt'), 'scratch\n');
+  const r = sync(ws);
+  assert.match(r.stderr, /warning: pebble-api: pull skipped — uncommitted or untracked changes.*scratch\.txt/);
+  assert.match(r.stdout, /skipped\s+pebble-api/);
+});
+
+test('sync: non-fast-forward pull skips with warning', () => {
+  const upstream = privateClone();
+  const mine = path.join(tmp('mine-'), 'pebble-api');
+  execFileSync('git', ['clone', '-q', upstream, mine]);
+  const ws = demoWithClone(mine);
+  const head0 = gitIn(mine, ['rev-parse', 'HEAD']).trim();
+  gitIn(upstream, ['reset', '--hard', 'HEAD~1']);
+  write(path.join(upstream, 'src', 'orders', 'checkout.ts'), `${readFile(path.join(upstream, 'src', 'orders', 'checkout.ts'))}\n// unrelated new tip\n`);
+  gitIn(upstream, ['commit', '-qam', 'new upstream tip']);
+  const before = manifestOf(ws);
+  const r = sync(ws);
+  assert.match(r.stderr, /warning: pebble-api: pull skipped/);
+  assert.match(r.stdout, /skipped\s+pebble-api/);
+  assert.equal(gitIn(mine, ['rev-parse', 'HEAD']).trim(), head0);
+  assert.equal(manifestOf(ws), before);
+});
+
+test('sync: detached HEAD skips pull', () => {
+  const upstream = privateClone();
+  const mine = path.join(tmp('mine-'), 'pebble-api');
+  execFileSync('git', ['clone', '-q', upstream, mine]);
+  const ws = demoWithClone(mine);
+  const detached = gitIn(mine, ['rev-parse', 'HEAD']).trim();
+  gitIn(mine, ['checkout', '--detach', detached]);
+  const r = sync(ws);
+  assert.match(r.stderr, /warning: pebble-api: pull skipped — detached HEAD/);
+  assert.match(r.stdout, /skipped\s+pebble-api/);
+});
+
+test('sync: unpushed local commit skips pull', () => {
+  const upstream = privateClone();
+  const mine = path.join(tmp('mine-'), 'pebble-api');
+  execFileSync('git', ['clone', '-q', upstream, mine]);
+  const ws = demoWithClone(mine);
+  write(path.join(mine, 'src', 'payments', 'charge.ts'), `${readFile(path.join(mine, 'src', 'payments', 'charge.ts'))}\n// ahead\n`);
+  gitIn(mine, ['commit', '-qam', 'ahead']);
+  const r = sync(ws);
+  assert.match(r.stderr, /warning: pebble-api: pull skipped — unpushed local commit/);
+  assert.match(r.stdout, /skipped\s+pebble-api/);
 });
 
 test('sync: a source with no clone on this machine says what to do', () => {

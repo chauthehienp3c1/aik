@@ -5,6 +5,7 @@ While the engine is 0.x, minor releases may change behaviour; each entry says wh
 
 ## Unreleased — schema 4 (0.13.0)
 
+- **`aik sync` pulls by default.** Registered code clones are `git fetch` + `git pull --ff-only` when the working tree is clean, on a branch with an upstream, and not ahead or diverged; otherwise the repo is warned, skipped, and its snapshot is not refreshed. `--no-pull` restores record-only behaviour; `--pull` remains accepted as a no-op alias. Docs and `/aik-refresh` skill updated; tests in `test/sources.test.mjs`.
 - **Adapter precedence (schema 4).** Team `required: true` and `adapters_policy.enforce_team` beat personal env and `.aik/local.yaml`; then team optional; then a consented built-in connector in `.cursor/mcp.json`; then personal (with `--break-glass` when required; refused in CI). Required but unusable providers fall back to manual export only. Lint reports `adapter-override` when personal overrides required without break-glass.
 - **`aik adapters discover` / `apply-discover`.** Scans team repos for skills and MCP servers; writes `.aik/discover/suggestions.yaml` (git-ignored).
 - **Team KB template.** `aik init --kb-template <git-url@commit|folder>` validates and applies a team kb layout; recorded in `aik.config.yaml` `kb.template`; upgrade does not overwrite team kb content.
