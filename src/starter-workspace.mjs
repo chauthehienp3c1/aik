@@ -41,6 +41,6 @@ export function errorNotStarterForAdd(dir) {
 export function errorNotStarterForInit(dir) {
   return (
     `${dir} is not empty. Init creates a new workspace, or scaffolds in place only when the folder has starter files alone (as from an empty GitHub repo).\n` +
-    `  For an existing aik workspace, use: aik upgrade "${dir}"`
+    `  For an existing aik workspace, record it with: aik add "${dir}"; then \`aik update\` brings its engine files current`
   );
 }

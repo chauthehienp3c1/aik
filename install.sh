@@ -1,7 +1,7 @@
 #!/bin/sh
 # aik installer: run once per machine.
 #
-#   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.10.0/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.11.0/install.sh | bash
 #
 # What it does (it prints this before doing it, and --dry-run prints it and stops):
 #   1. puts the engine (a git checkout of a release) in   $AIK_HOME/engine      default ~/.aik/engine
@@ -29,7 +29,7 @@
 main() {
   set -eu
 
-  DEFAULT_VERSION="v0.10.0"
+  DEFAULT_VERSION="v0.11.0"
   DRY_RUN=0
   VERSION="${AIK_VERSION:-}"
   EXPLICIT=0
@@ -170,7 +170,7 @@ main() {
     CURRENT="$(node -p 'require(process.argv[1]).version' "$ENGINE/package.json" 2>/dev/null || echo 0.0.0)"
     git_net "$ENGINE" fetch --tags --force --quiet origin || die "could not fetch releases from $REPO_URL"
     if [ "$EXPLICIT" = "0" ] && version_gt "$CURRENT" "${VERSION#v}"; then
-      say "  ok  the installed engine ($CURRENT) is newer than $VERSION, so it was left as it is. Use \`aik self-update\` to follow releases."
+      say "  ok  the installed engine ($CURRENT) is newer than $VERSION, so it was left as it is. Use \`aik update\` to follow releases."
     else
       git -C "$ENGINE" rev-parse --verify --quiet "refs/tags/$VERSION^{commit}" >/dev/null 2>&1 || die "no release $VERSION in $REPO_URL"
       git -C "$ENGINE" checkout --quiet --detach "refs/tags/$VERSION"
@@ -209,7 +209,7 @@ main() {
       done
       say "  ok  Cursor commands: $SK_N /aik-<verb> commands in $SKILLS_DIR (they work from any folder)"
     else
-      say "  note: the per-verb Cursor commands could not be installed; run: aik self-update"
+      say "  note: the per-verb Cursor commands could not be installed; run: aik update"
     fi
   fi
 
@@ -270,7 +270,7 @@ main() {
   say "  aik init <team>-aik --team \"<Team>\"   create the team's workspace (skip if the team already has one: git clone it, then aik add <folder>)"
   say "  then run: aik status   (it says what to do next, each time; it works from any folder once the workspace is added)"
   say "Bringing material in is done here with aik ingest; the catch-up (/aik-onboard) is typed in Cursor chat, from any folder."
-  say "In Cursor, /aik explains this and finds the workspace for you. Update later with: aik self-update"
+  say "In Cursor, /aik explains this and finds the workspace for you. Update later with: aik update"
 }
 
 say() { printf '%s\n' "$*"; }

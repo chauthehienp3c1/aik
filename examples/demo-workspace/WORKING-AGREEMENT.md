@@ -1,4 +1,4 @@
-<!-- ENGINE-MANAGED by aik. Do not edit: `aik upgrade` replaces this file (edits are backed up to .aik/backup/).
+<!-- ENGINE-MANAGED by aik. Do not edit: `aik update` replaces this file (edits are backed up to .aik/backup/).
      To change stages, kinds, tiers or budgets, edit the `lifecycle` block of aik.config.yaml instead. -->
 # Working agreement
 

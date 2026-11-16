@@ -23,8 +23,8 @@ The gate covers paths a release must not break:
 - CLI: `init`, `add`, `list`, `status`, `doctor`, `upgrade` basics (`test/cli.test.mjs`, `test/install.test.mjs`)
 - Config and manifest validation (`test/yaml-lite.test.mjs`, `test/sources.test.mjs`, `test/migration-0002.test.mjs`)
 - Citations and lint core (`test/lint.test.mjs`, `test/grounding.test.mjs`)
-- Installer and `self-update` against a local git stand-in (`test/install.test.mjs`)
-- Choosing a workspace, `--ws`, `aik use`, `aik resolve` (`test/resolve.test.mjs`), the global Cursor skills and their one template (`test/global-skills.test.mjs`), and the `.aik/skills/` layout with the `aik upgrade` move from the old one (`test/skill-layout.test.mjs`)
+- Installer and `aik update` against a local git stand-in (`test/install.test.mjs`); `aik update` across several workspaces, its exit code, idempotence and no git use in a workspace (`test/update.test.mjs`, fixtures in `test/install-helpers.mjs`)
+- Choosing a workspace, `--ws`, `aik use`, `aik resolve` (`test/resolve.test.mjs`), the global Cursor skills and their one template (`test/global-skills.test.mjs`), and the `.aik/skills/` layout with the move from the old one on `aik upgrade` / `aik update` (`test/skill-layout.test.mjs`)
 - README contract (`test/readme.test.mjs`), global `/aik` skill shape (`test/skills.test.mjs`), workflow files (`test/workflows.test.mjs`), Mermaid lint rules (`test/mermaid.test.mjs`), starter template (`test/add-starter.test.mjs`)
 
 ## What belongs in the full suite

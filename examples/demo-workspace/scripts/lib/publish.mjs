@@ -196,7 +196,7 @@ export function loadTemplate(ws, name) {
   const dir = templateDir(ws, name);
   if (!fs.existsSync(dir)) {
     throw new Error(name === 'default'
-      ? `The default template is missing (${DEFAULT_TEMPLATE_DIR}). Run "aik upgrade" or "aik doctor".`
+      ? `The default template is missing (${DEFAULT_TEMPLATE_DIR}). Run "aik update" or "aik doctor".`
       : `Template "${name}" not found. Expected a folder publish/${name}/ with template.html (start one with: node scripts/publish.mjs template ${name}).`);
   }
   const where = name === 'default' ? 'the default template' : `publish/${name}`;

@@ -16,6 +16,7 @@ export const GATE_FILES = [
   'test/skill-layout.test.mjs',
   'test/skills.test.mjs',
   'test/sources.test.mjs',
+  'test/update.test.mjs',
   'test/workflows.test.mjs',
   'test/yaml-lite.test.mjs',
 ];

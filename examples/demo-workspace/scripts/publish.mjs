@@ -70,7 +70,7 @@ export async function runPublish(argv, { out = (s) => console.log(s), fetchImpl 
   if (target === 'template') {
     if (!extra) throw new Error('Give the template a name: node scripts/publish.mjs template <name>');
     const dir = startTemplate(ws, extra);
-    out(`Created ${dir.slice(ws.length + 1)}/ from the default template. Edit template.html, style.css and settings.yaml, then set "template: ${extra}" on the pages entry under publish: in aik.config.yaml. Commit the folder: it is yours and "aik upgrade" never touches it.`);
+    out(`Created ${dir.slice(ws.length + 1)}/ from the default template. Edit template.html, style.css and settings.yaml, then set "template: ${extra}" on the pages entry under publish: in aik.config.yaml. Commit the folder: it is yours and "aik update" never touches it.`);
     return 0;
   }
 

@@ -8,7 +8,7 @@ import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { runDoctor, printDoctor } from '../engine/scripts/doctor.mjs';
 import { resolveWorkspace } from '../engine/scripts/lib/workspace.mjs';
 import { registerWorkspace, describeWorkspaces, aikHome } from '../src/home.mjs';
-import { selfUpdate } from '../src/selfupdate.mjs';
+import { update } from '../src/update.mjs';
 import { diagnosePath, describeProblem } from '../src/pathsetup.mjs';
 import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript, takeWsFlag } from '../src/run.mjs';
 import { pickWorkspace, resolveReport, formatReport, useCommand, defaultFor } from '../src/resolve.mjs';
@@ -46,7 +46,7 @@ WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywher
   use [<name>|--clear]  save a default for this folder   resolve [--json]  show what would be used
 MORE
   work  index  banners  run <script>   the workspace's other tools     <verb> --help for details
-  list  add  upgrade  self-update  --version   workspaces on this machine, and the engine itself
+  update  list  add  upgrade <dir>  --version   update: engine, commands, every workspace
 Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.`;
 
 /** The folder named on the command line, else the workspace chosen for this folder (see src/resolve.mjs): --ws, AIK_WORKSPACE, the folder you are in, ... */
@@ -89,7 +89,7 @@ async function main() {
     use: { clear: { type: 'boolean' }, folder: { type: 'string' } },
     list: {},
     add: { team: { type: 'string' } },
-    'self-update': { to: { type: 'string' }, check: { type: 'boolean' } },
+    update: { to: { type: 'string' }, check: { type: 'boolean' }, 'no-workspaces': { type: 'boolean' }, 'after-move': { type: 'string' } },
   }[cmd];
   if (!spec) { console.error(`aik: unknown command "${cmd}". \`aik help\` lists them.`); process.exit(1); }
   let parsed;
@@ -124,7 +124,7 @@ async function main() {
     try { saved = defaultFor(process.cwd()); } catch { /* a broken defaults file is reported by aik use, not here */ }
     console.log(`Workspaces recorded on this machine (installed engine ${mine}):`);
     for (const w of list) {
-      const note = w.state === 'ok' ? (compareVersions(w.pinned, mine) < 0 ? `engine ${w.pinned}, older: aik upgrade "${w.path}"` : `engine ${w.pinned}`) : w.state === 'missing' ? 'folder not found' : w.state === 'no-lock' ? 'no engine lock (not created by aik init?)' : w.state;
+      const note = w.state === 'ok' ? (compareVersions(w.pinned, mine) < 0 ? `engine ${w.pinned}, older: run aik update` : `engine ${w.pinned}`) : w.state === 'missing' ? 'folder not found' : w.state === 'no-lock' ? 'no engine lock (not created by aik init?)' : w.state;
       const mark = saved && saved.workspace === w.path ? `  <- default for this folder (saved for ${saved.folder})` : '';
       console.log(`  ${w.name}  (${w.team})  ${w.path}  [${note}]${mark}`);
     }
@@ -173,9 +173,10 @@ async function main() {
     if (kind === 'starter-only') console.log(`\nNext: cd ${e.path} && aik status`);
     return;
   }
-  if (cmd === 'self-update') {
+  if (cmd === 'update') {
     if (positionals.length) { console.error(USAGE); process.exit(1); }
-    selfUpdate({ to: values.to, check: values.check });
+    const r = await update({ to: values.to, check: values.check, workspaces: !values['no-workspaces'], movedFrom: values['after-move'] });
+    process.exitCode = r.exit ?? 0;
     return;
   }
   if (cmd === 'doctor') {
@@ -188,7 +189,7 @@ async function main() {
     if (onPath?.state === 'ok') r.checks.push({ level: 'ok', msg: `the aik command is on your PATH (${onPath.shim})` });
     else if (onPath?.state === 'not-on-path') r.checks.push({ level: 'warn', msg: describeProblem(onPath) });
     const g = globalSkillStatus();
-    if (g.missing.length) r.checks.push({ level: 'warn', msg: `the global Cursor commands are not installed for: ${g.missing.map((n) => `/${n}`).join(' ')}. Run \`aik self-update\` (or the installer) to install them` });
+    if (g.missing.length) r.checks.push({ level: 'warn', msg: `the global Cursor commands are not installed for: ${g.missing.map((n) => `/${n}`).join(' ')}. Run \`aik update\` (or the installer) to install them` });
     else r.checks.push({ level: 'ok', msg: `the global Cursor commands are installed (/aik and ${g.installed.length - 1} /aik-<verb> routers)` });
     printDoctor(r);
     process.exit(r.failed ? 1 : 0);

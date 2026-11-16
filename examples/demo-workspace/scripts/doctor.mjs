@@ -41,23 +41,23 @@ export function runDoctor(ws, engine, { skipTools = false, requireSources = fals
   if (!lock) fail('.aik/engine.lock.json is missing: this does not look like a workspace created by `aik init`');
   else {
     if (config && lock.engine_version !== config.engine_version) {
-      fail(`aik.config.yaml pins engine ${config.engine_version} but the installed engine files are ${lock.engine_version}; run \`aik upgrade\``);
+      fail(`aik.config.yaml pins engine ${config.engine_version} but the installed engine files are ${lock.engine_version}; run \`aik update\``);
     } else ok(`engine files are version ${lock.engine_version}, matching the pin`);
     if (config) {
       const have = engineSchemaVersion();
-      if (config.schema_version !== have) fail(`config schema_version is ${config.schema_version} but the installed engine files use ${have}; run \`aik upgrade\``);
+      if (config.schema_version !== have) fail(`config schema_version is ${config.schema_version} but the installed engine files use ${have}; run \`aik update\``);
     }
     let missing = 0; let edited = 0; let unsafe = 0;
     for (const [rel, hash] of Object.entries(lock.files)) {
       if (!isManagedPath(rel)) { unsafe++; fail(`lock lists a path outside the engine-managed area: ${rel}`); continue; }
       const abs = path.join(ws, rel);
       if (!isInside(ws, abs) || !fs.existsSync(abs)) { missing++; fail(`engine file missing: ${rel}`); continue; }
-      if (sha256File(abs) !== hash) { edited++; warn(`engine file was edited by hand: ${rel} (the next upgrade will back it up and overwrite it)`); }
+      if (sha256File(abs) !== hash) { edited++; warn(`engine file was edited by hand: ${rel} (the next update will back it up and overwrite it)`); }
     }
     if (!missing && !edited && !unsafe) ok(`all ${Object.keys(lock.files).length} engine-managed files are present and unmodified`);
     if (engine) {
       if (engine.version !== lock.engine_version) {
-        warn(`the engine you ran this from is ${engine.version}, workspace is pinned to ${lock.engine_version}. Run \`aik upgrade\` to move the workspace forward`);
+        warn(`the engine you ran this from is ${engine.version}, workspace is pinned to ${lock.engine_version}. Run \`aik update\` to move the workspace forward`);
       } else {
         let drift = 0;
         for (const [rel, h] of engine.hashes) if (lock.files[rel] !== h) drift++;
@@ -69,7 +69,7 @@ export function runDoctor(ws, engine, { skipTools = false, requireSources = fals
 
   // Skills that Cursor would show next to (and instead of) the global /aik-* commands of the same name
   const nested = legacyNestedSkills(ws);
-  if (nested.length) warn(`skills still in .cursor/skills/ (${nested.join(', ')}): Cursor shows them instead of the global /aik-* commands of the same name. \`aik upgrade\` moves the engine's copies to .aik/skills/`);
+  if (nested.length) warn(`skills still in .cursor/skills/ (${nested.join(', ')}): Cursor shows them instead of the global /aik-* commands of the same name. \`aik update\` moves the engine's copies to .aik/skills/`);
 
   // .gitignore
   const gi = path.join(ws, '.gitignore');

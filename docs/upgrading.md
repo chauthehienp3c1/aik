@@ -1,8 +1,35 @@
-# Upgrading a workspace, and which files are engine-managed
+# Keeping aik current: `aik update`, and what an upgrade replaces
+
+## One command: `aik update`
+
+```bash
+aik update              # the engine, the Cursor commands, and every workspace in `aik list`
+aik update --check      # only report
+aik update --no-workspaces
+```
+
+One run moves the installed engine to the latest release, installs or refreshes the global Cursor commands (`/aik` and the eleven `/aik-<verb>`) from the **new** engine, and then upgrades every workspace in the record (`aik list`) with exactly the logic and safety of `aik upgrade`, described below. Nobody has to run `aik upgrade` in a workspace, and an upgrade is not a required pull request: **the changed engine-managed files are left uncommitted in the workspace's repository, so commit them when convenient** (a team that wants to review them can still send them as a pull request). `aik update` never runs git in a workspace: it does not commit, push, stage or switch branches, and the repository's `.git` is not written to.
+
+Per workspace it prints one line: `upgraded from X to Y`, `refreshed N engine changes at engine Y` (the version matched but engine files had drifted), `already current`, or `skipped, <reason>`. A recorded folder that is gone, is not a workspace, has no engine lock, is already on a *newer* engine than the one installed, or fails does not stop the others. **Exit status:** 0 when the engine and every workspace are in order; 1 when any workspace was skipped or failed, or the engine step failed (`--check` exits 0 unless the engine step fails). Fix or `aik add` / re-record the folder it names and run it again.
+
+It is idempotent. When the engine is already current it still brings a lagging workspace level and restores a missing global command, and a second run changes nothing. The Cursor commands come from the new engine in the same run because, after replacing the engine, the command starts the new `bin/aik` for that part (an internal `--after-move` flag; it is not for people).
+
+A workspace that is not in `aik list` yet (a fresh clone of an older workspace) is not touched: record it with `aik add <folder>` and run `aik update`, or run `aik upgrade <folder>` for that one alone.
+
+### The one-time path for a machine that still has 0.9.x (no `aik update` yet)
+
+An engine older than 0.11.0 has the command `aik self-update`, which moves the engine and refreshes only `/aik`. 0.11.0 was never preceded by a tag `v0.10.0`, so such a machine goes straight to 0.11.0. Once, run both:
+
+```bash
+aik self-update   # the OLD code: moves the engine to 0.11.0; it prints advice about `aik upgrade` and a pull request, which is out of date
+aik update        # the NEW code: installs the other eleven /aik-<verb> commands and upgrades every workspace in `aik list`
+```
+
+After that only `aik update` exists (`self-update` is removed, with no alias). Running the installer again also moves the engine and installs all twelve commands, but it does not touch workspaces. This path was run by hand against a real 0.9.3 engine under a throwaway HOME (see [status.md](status.md)): `self-update` moved 0.9.3 to 0.11.0 and installed only `/aik`; the first `aik update` installed the other eleven and upgraded both recorded workspaces; the second changed nothing.
 
 ## How `aik upgrade` finds the engine
 
-It does not download anything. **The engine is the checkout that `bin/aik` lives in.** To move a workspace to a release, make the engine that release (installed with `install.sh`: `aik self-update`; your own clone: check the tag out), then run `aik upgrade <workspace>`. The command warns if the checkout has uncommitted changes or is not at a release tag, because then the version it stamps may not match a published release. It refuses to downgrade (a workspace pinned to 0.3.0 will not accept 0.2.0 files).
+`aik upgrade <workspace>` is the single-workspace form that `aik update` repeats for every recorded one. It does not download anything. **The engine is the checkout that `bin/aik` lives in.** To move a workspace to a release, make the engine that release (installed with `install.sh`: `aik update`; your own clone: check the tag out), then run `aik upgrade <workspace>`. The command warns if the checkout has uncommitted changes or is not at a release tag, because then the version it stamps may not match a published release. It refuses to downgrade (a workspace pinned to 0.3.0 will not accept 0.2.0 files).
 
 ## Engine-managed files (replaced on upgrade)
 
@@ -33,7 +60,7 @@ Files that come from `workspace-template/` (workflows, README, `.gitignore`, rol
 3. Saves any engine file that was **edited by hand** (its hash differs from the lock) under `.aik/backup/<timestamp>/`, git-ignored, then replaces it.
 4. Runs schema migrations from the workspace's `schema_version` to the engine's, in order (`engine/schema/migrations/NNNN-from-A-to-B.mjs`).
 5. Restamps `engine_version` and `schema_version`, rewrites the lock, refreshes the review-status banner of every page (`sync-status`), and regenerates `kb/index.md`.
-6. Leaves the result uncommitted. Review `git diff` and send it as a pull request.
+6. Leaves the result uncommitted, and runs no git command that writes. Review `git diff` and commit when convenient (a team may review it as a pull request if it wants).
 
 If a migration fails part-way, the workspace is a git repository: `git checkout . && git clean -fd .aik` returns it to where it was (the lock is written last, so `aik doctor` also reports the half-applied state).
 
@@ -72,7 +99,7 @@ The new README states no engine version or date, so it does not go stale at the 
 
 ## Upgrading from 0.4.x to 0.5.0 (schema 3, no migration)
 
-No file format changes and no migration. Run `aik upgrade` and then `aik doctor`.
+No file format changes and no migration. Run `aik update` and then `aik doctor`.
 
 - **New engine files.** `scripts/publish.mjs`, `scripts/sync-sources.mjs`, `.aik/publishers/pages/default/` (the default site template) and `.aik/docs/` (task pages: sources, refresh, publishing, status, workspace) arrive with the usual scripts. `.aik/docs/` is a new engine-managed folder.
 - **Team-owned, never touched:** `publish/`, where a team keeps a site template (`node scripts/publish.mjs template <name>` creates one) and, after a Confluence publish, `publish/confluence-state.json`.
@@ -83,7 +110,7 @@ No file format changes and no migration. Run `aik upgrade` and then `aik doctor`
 
 ## Upgrading from 0.5.x to 0.6.0 (schema 3, no migration)
 
-No file format changes and no migration. Run `aik upgrade` and then `aik doctor`.
+No file format changes and no migration. Run `aik update` and then `aik doctor`.
 
 - **New engine files.** `scripts/status.mjs` and `scripts/lib/cli-hint.mjs` (what `aik status` and the `aik <verb>` hints use). The other scripts change only in the follow-up hints they print and in `--help`; `aik <verb>` runs the workspace's own copy, so a workspace that has not been upgraded has no `status` yet (`aik status` says so and names `aik upgrade`).
 - **Team-owned, never touched:** `roles/`, and the `roles:` list in `aik.config.yaml`. New workspaces list `solution-designer` and get `roles/solution-designer.md`; an existing one does not. To add it, put `solution-designer` in `roles:` and copy `workspace-template/roles/solution-designer.md` from the engine to `roles/`. The onboarding role guide for it arrives with the upgrade.
@@ -91,11 +118,11 @@ No file format changes and no migration. Run `aik upgrade` and then `aik doctor`
 
 ## Upgrading from 0.6.0 to 0.6.1 (schema 3, no migration)
 
-No behaviour change. Run `aik upgrade`. The workspace README and the task pages in `.aik/docs/` are reformatted; the content is the same. An unedited 0.6.0 README is replaced (as above); an edited one is left alone and reported.
+No behaviour change. Run `aik update`. The workspace README and the task pages in `.aik/docs/` are reformatted; the content is the same. An unedited 0.6.0 README is replaced (as above); an edited one is left alone and reported.
 
 ## Upgrading from 0.6.1 to 0.7.0 (schema 3, no migration)
 
-No file format changes and no migration. Run `aik upgrade` and then `aik doctor`.
+No file format changes and no migration. Run `aik update` and then `aik doctor`.
 
 - **New engine files:** the `aik-explore` skill, `scripts/explore.mjs` and `scripts/lib/explore-state.mjs`, and `.aik/docs/explore.md`. `aik status` and `aik help` also change (status suggests `/aik-explore` once an orientation exists and nothing is stale; the `aik-onboard` skill records the role it is told).
 - **`.gitignore` is the team's and is not changed.** New workspaces list `.aik/explore/` (a person's progress in `/aik-explore`: per person, never committed). In an older workspace the first write of that file adds the line to your clone's own ignore list (`.git/info/exclude`) and says so; it will not write a progress file git would offer for commit. To do it for everyone, add `.aik/explore/` to `.gitignore`.
@@ -103,21 +130,21 @@ No file format changes and no migration. Run `aik upgrade` and then `aik doctor`
 
 ## Upgrading from 0.7.0 to 0.8.0 (schema 3, no migration)
 
-No file format changes that need a migration and nothing is switched on. Run `aik upgrade` and then `aik doctor`.
+No file format changes that need a migration and nothing is switched on. Run `aik update` and then `aik doctor`.
 
 - **New:** an optional `adapters:` block in `aik.config.yaml` (and in `.aik/local.yaml`), `aik adapters`, and the adapter contract in `.aik/adapters/README.md`. Without the block every source is manual, exactly as before.
 - **Upgrade never touches** the `adapters:` block, the root `adapters/` folder (a team's own skills) or `.cursor/mcp.json`, and never enables or sets up a connector. If this release has one your workspace has not met, `upgrade` prints one line saying so and stops there.
 - **`.gitignore` is the team's and is not changed.** New workspaces list `.cursor/mcp.json` (one person's MCP servers; never committed). In an older workspace aik will not edit a `.cursor/mcp.json` that git tracks, and for one it does not track it adds the line to your clone's own ignore list (`.git/info/exclude`) before writing. To do it for everyone, add `.cursor/mcp.json` to `.gitignore`. The commented `adapters:` example in the new template config is not added to an existing config; the engine README and `.aik/adapters/README.md` show it.
 - **The README** is replaced only if it is an unedited release README (as above); the 0.7.0 one counts. Edited ones are left alone and reported.
 
-## Upgrading from 0.9.x to 0.10.0 (schema 3, no migration)
+## Upgrading from 0.9.x to 0.10.0 and 0.11.0 (schema 3, no migration)
 
-No file format changes and no migration. Run `aik self-update` (twice if you come from 0.9.x, see below), then `aik upgrade` in each workspace and `aik doctor`.
+No file format changes and no migration. 0.10.0 was merged to the main branch but never tagged or released, so a 0.9.x machine goes straight to 0.11.0, which holds everything below plus `aik update`. Follow [the one-time path above](#the-one-time-path-for-a-machine-that-still-has-09x-no-aik-update-yet), then run `aik doctor`.
 
-- **The skills moved.** The instruction text of the eleven skills now lives at `.aik/skills/<verb>/` (`SKILL.md` plus companion files such as `onboard/role-guides.md`), still engine-managed, still pinned to the workspace's engine version and listed in `.aik/engine.lock.json`. Cursor does not scan `.aik/`. `aik upgrade` adds `.aik/skills/` and removes the engine's old `.cursor/skills/aik-*` files (one that you edited by hand is saved under `.aik/backup/` first, as for any engine file). It touches nothing else in `.cursor/`: your own skills, rules and `mcp.json` stay. `aik upgrade --check` shows the plan.
+- **The skills moved.** The instruction text of the eleven skills now lives at `.aik/skills/<verb>/` (`SKILL.md` plus companion files such as `onboard/role-guides.md`), still engine-managed, still pinned to the workspace's engine version and listed in `.aik/engine.lock.json`. Cursor does not scan `.aik/`. `aik update` (or `aik upgrade`) adds `.aik/skills/` and removes the engine's old `.cursor/skills/aik-*` files (one that you edited by hand is saved under `.aik/backup/` first, as for any engine file). It touches nothing else in `.cursor/`: your own skills, rules and `mcp.json` stay. `aik upgrade --check` shows the plan.
 - **Why.** Cursor lists neither skill when two share a folder name, so a workspace's nested `aik-onboard` would hide the machine-wide `/aik-onboard` command that works from any folder. The same name now exists in one place only.
-- **Until you upgrade a workspace** it still works: `/aik-<verb>` finds it and, finding no `.aik/skills/`, follows its nested copy and says an upgrade is due. `aik status` and `aik doctor` point out the old copies, because Cursor shows a nested one instead of the global command of the same name. A workspace whose engine is too old to have a skill at all (`/aik-own` arrived in 0.9.3) has no copy of it: the command says `aik upgrade` is needed and stops.
-- **The global commands.** `aik self-update` and the installer now install `/aik` and one `/aik-<verb>` command per verb. The `self-update` that moves a 0.9.x engine to 0.10.0 is still the old code, which only refreshes `/aik`: run `aik self-update` once more (it says `already at 0.10.0` and installs the commands), or run the installer again. `aik doctor` warns when a command is missing.
+- **Until a workspace is updated** it still works: `/aik-<verb>` finds it and, finding no `.aik/skills/`, follows its nested copy and says an upgrade is due. `aik status` and `aik doctor` point out the old copies, because Cursor shows a nested one instead of the global command of the same name. A workspace whose engine is too old to have a skill at all (`/aik-own` arrived in 0.9.3) has no copy of it: the command says `aik update` is needed and stops.
+- **The global commands.** The installer and `aik update` install `/aik` and one `/aik-<verb>` command per verb. `aik doctor` warns when a command is missing; `aik update` fixes it.
 - **Which workspace.** `--ws <name>`, `AIK_WORKSPACE`, `aik use`, `aik resolve`, and the order in which a workspace is chosen from outside it are in [reference.md](reference.md#choosing-a-workspace).
 - **Agents without the global commands** (a cloud or remote agent, a teammate without aik installed) follow the table in the workspace's `AGENTS.md`, which names each verb's file under `.aik/skills/`.
 - **The README** is replaced only if it is an unedited release README (as above); the 0.9.x one counts. It no longer asks for the workspace folder to be opened in Cursor. Edited ones are left alone and reported.

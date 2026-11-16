@@ -1,0 +1,179 @@
+// aik update: keep everything on this machine current in one run.
+//   1. move the installed engine (a git checkout in $AIK_HOME/engine) to a release tag;
+//   2. install or refresh the machine-wide Cursor skills (/aik and one /aik-<verb> router per verb, only the folders it owns);
+//   3. bring every workspace in the record (`aik list`) up to that engine, with the logic and the safety of `aik upgrade`.
+// Steps 2 and 3 run from the NEW engine: after the checkout the command starts the new `bin/aik` with the hidden
+// `--after-move <old version>` flag, because this process still holds the old code. It never runs git in a workspace:
+// the refreshed files are ordinary uncommitted changes in the workspace's repository.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { ENGINE_ROOT, engineInfo, compareVersions } from './managed.mjs';
+import { aikHome, describeWorkspaces } from './home.mjs';
+import { installGlobalSkills, summarizeRows } from './globalskills.mjs';
+import { diagnosePath, describeProblem, repairPath } from './pathsetup.mjs';
+import { upgradeWorkspace } from './upgrade.mjs';
+
+const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
+const ANY_TAG = /^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/;
+
+const scrub = (s) => String(s).replace(/(https?:\/\/)[^/@\s]+@/g, '$1');
+
+function git(args, cwd, viaGh = false) {
+  const pre = viaGh ? ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential'] : [];
+  return spawnSync('git', [...pre, ...args], { cwd, encoding: 'utf8', env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+}
+
+function ghLoggedIn() {
+  const r = spawnSync('gh', ['auth', 'status'], { encoding: 'utf8' });
+  return !r.error && r.status === 0;
+}
+
+/** Fetch tags. Anonymous first (the engine is public); if that fails and `gh` is logged in, once more with gh's credentials (a private fork). */
+function fetchTags(root) {
+  let r = git(['fetch', '--tags', '--force', '--quiet', 'origin'], root);
+  if (r.status === 0) return;
+  if (ghLoggedIn()) {
+    const r2 = git(['fetch', '--tags', '--force', '--quiet', 'origin'], root, true);
+    if (r2.status === 0) return;
+    r = r2;
+  }
+  throw new Error(`Could not fetch releases from the engine's remote:\n  ${scrub(r.stderr).trim().split('\n').join('\n  ')}\nIf the engine repository is private, log in with \`gh auth login\` and try again.`);
+}
+
+/** Install or refresh the machine-wide Cursor skills from the engine at `root`, and say what happened. */
+function refreshGlobalSkills(root, log) {
+  const { line, notes } = summarizeRows(installGlobalSkills({ engineRoot: root }));
+  for (const n of notes) log(`note: ~/.cursor/skills/${n}.`);
+  log(`Cursor commands (/aik and /aik-<verb>, from any folder): ${line}.`);
+}
+
+/**
+ * Bring every recorded workspace level with the engine at `engineRoot`. A folder that is gone, is not a workspace, or fails does not
+ * stop the others. Returns { failed } (how many were not brought level).
+ */
+export async function updateWorkspaces({ log = console.log, engineRoot = ENGINE_ROOT, home = aikHome(), check = false } = {}) {
+  let list;
+  try { list = describeWorkspaces(home); } catch (e) { log(`Workspaces: could not read the record (${e.message}).`); return { failed: 1 }; }
+  if (!list.length) { log('Workspaces: none recorded on this machine (aik init or aik add records one).'); return { failed: 0 }; }
+  const version = engineInfo(engineRoot).version;
+  let failed = 0;
+  log(`Workspaces (${list.length}):`);
+  for (const w of list) {
+    const label = `  ${w.name}  ${w.path}`;
+    if (w.state !== 'ok') {
+      failed++;
+      const why = { missing: 'the folder is gone, or has no aik.config.yaml (move it back, or record it again with aik add)', 'no-lock': 'it has no .aik/engine.lock.json, so the engine files cannot be told apart from the team\'s (was it created by aik init?)' }[w.state] ?? `it could not be read (${w.state})`;
+      log(`${label}: skipped, ${why}`);
+      continue;
+    }
+    const quiet = [];
+    try {
+      const r = await upgradeWorkspace(w.path, { check, log: (l) => quiet.push(l), engineRoot });
+      if (check) {
+        if (r.changes > 0) { failed++; log(`${label}: behind (engine ${w.pinned}); \`aik update\` brings it to ${version}`); } else log(`${label}: already current (engine ${version})`);
+      } else if (!r.applied) {
+        log(`${label}: already current (engine ${version})`);
+      } else {
+        const edited = new Set(r.plan.edited).size;
+        const what = w.pinned === version ? `refreshed ${r.changes} engine change${r.changes === 1 ? '' : 's'} at engine ${version}` : `upgraded from ${w.pinned} to ${version}`;
+        log(`${label}: ${what}${edited ? `; ${edited} hand-edited engine file${edited === 1 ? '' : 's'} saved under .aik/backup/ first` : ''}`);
+        for (const l of quiet) if (/^ {2}(migration:|new in this release)/.test(l)) log(`  ${l}`);
+        log('    the changed files are uncommitted in this workspace\'s repository: commit them when convenient (git was not touched)');
+      }
+    } catch (e) {
+      failed++;
+      log(`${label}: skipped, ${String(e.message).split('\n')[0]}`);
+    }
+  }
+  if (failed) log(`${failed} of ${list.length} workspace${list.length === 1 ? '' : 's'} ${check ? 'not current' : 'not brought level'}; the others were done.`);
+  return { failed };
+}
+
+/**
+ * The whole command. Returns { exit, changed, from, to }. `movedFrom` is set only by the new engine's own hand-over (see handOver).
+ * With `check` nothing is written: the engine, the commands and the workspaces are only reported on.
+ */
+export async function update(opts = {}) {
+  const { check = false, log = console.log, engineRoot = ENGINE_ROOT, home = aikHome(), env = process.env, workspaces = true, movedFrom } = opts;
+  const here = engineInfo(engineRoot).version;
+  let result = { changed: false, from: here, to: here };
+  if (movedFrom === undefined) {
+    result = updateEngine(opts);
+    if (result.changed) return handOver(opts, result);
+  }
+  const diag = diagnosePath({ engineRoot, aikHomeDir: home, env });
+  if (!check) refreshGlobalSkills(engineRoot, log);
+  if (diag?.state === 'not-on-path') {
+    if (check) log(`warning: ${describeProblem(diag, env)}`);
+    else repairPath({ diag, env, log });
+  }
+  let exit = 0;
+  if (workspaces) {
+    const w = await updateWorkspaces({ log, engineRoot, home, check });
+    if (w.failed && !check) exit = 1;
+  } else {
+    log('Workspaces: skipped (--no-workspaces); `aik update` brings them level later.');
+  }
+  return { ...result, exit };
+}
+
+/**
+ * The engine files were just replaced, but this process still runs the old code. Run the rest (the commands, the PATH, the workspaces)
+ * with the new engine's own `bin/aik`, so one `aik update` is enough. A release that has no `aik update` (a downgrade by name) cannot be
+ * handed over to: say so and stop.
+ */
+function handOver(opts, result) {
+  const { log = console.log, engineRoot = ENGINE_ROOT, env = process.env, workspaces = true } = opts;
+  const root = fs.realpathSync(engineRoot);
+  if (!fs.existsSync(path.join(root, 'src', 'update.mjs'))) {
+    log(`note: ${result.to} has no \`aik update\`, so the Cursor commands and the workspaces were left as they are. Run its own self-update command, or move back with \`git -C ${root} checkout v${result.from}\`.`);
+    return { ...result, exit: 0 };
+  }
+  const args = [path.join(root, 'bin', 'aik'), 'update', '--after-move', result.from, ...(workspaces ? [] : ['--no-workspaces'])];
+  const r = spawnSync(process.execPath, args, { stdio: 'inherit', env });
+  return { ...result, exit: r.status ?? 1 };
+}
+
+function updateEngine({ to, check = false, log = console.log, engineRoot = ENGINE_ROOT, home = aikHome() } = {}) {
+  const root = fs.realpathSync(engineRoot);
+  const installed = path.join(fs.existsSync(home) ? fs.realpathSync(home) : home, 'engine');
+  if (root !== installed) {
+    throw new Error(`This engine is at ${root}, not in the aik home (${installed}), so update will not touch it. If it is a clone you manage yourself, update it with git (git fetch --tags; git checkout vX.Y.Z), then run \`aik upgrade\` in each workspace.`);
+  }
+  if (!fs.existsSync(path.join(root, '.git'))) throw new Error(`${root} is not a git checkout; run the installer again.`);
+  if (to !== undefined && !ANY_TAG.test(to)) throw new Error(`--to takes a release tag like v0.4.0, not "${to}"`);
+
+  const dirty = git(['status', '--porcelain'], root).stdout.trim();
+  if (dirty) throw new Error(`The installed engine has local changes (${root}); update will not discard them. Remove or commit them, or run the installer again.`);
+
+  const current = engineInfo(root).version;
+  fetchTags(root);
+
+  let target = to;
+  if (!target) {
+    const tags = git(['tag', '--list', 'v*'], root).stdout.split('\n').map((t) => t.trim()).filter((t) => RELEASE_TAG.test(t));
+    if (!tags.length) throw new Error('No release tags found in the engine checkout.');
+    tags.sort((a, b) => compareVersions(a.slice(1), b.slice(1)));
+    target = tags[tags.length - 1];
+  }
+  const exists = git(['rev-parse', '--verify', '--quiet', `refs/tags/${target}^{commit}`], root);
+  if (exists.status !== 0) throw new Error(`No release ${target} in the engine's remote.`);
+
+  const targetVersion = target.slice(1);
+  const cmp = compareVersions(targetVersion, current);
+  if (cmp === 0) {
+    log(`aik is already at ${current}.`);
+    return { changed: false, from: current, to: current };
+  }
+  if (cmp < 0 && !to) { log(`aik is at ${current}, which is newer than the latest release (${target}); nothing to do.`); return { changed: false, from: current, to: current }; }
+  if (check) { log(`aik ${current} is installed; ${target} is available. Run \`aik update\` to move to it.`); return { changed: false, from: current, to: targetVersion, available: true }; }
+  if (cmp < 0) log(`note: ${target} is older than the installed ${current}. A workspace already upgraded past ${targetVersion} will refuse to use it.`);
+
+  const co = git(['checkout', '--quiet', '--detach', `refs/tags/${target}`], root);
+  if (co.status !== 0) throw new Error(`git checkout of ${target} failed:\n  ${scrub(co.stderr).trim()}`);
+  const now = engineInfo(root).version;
+  if (now !== targetVersion) log(`warning: the ${target} checkout reports version ${now}`);
+  log(`aik ${current} -> ${now}`);
+  return { changed: true, from: current, to: now };
+}

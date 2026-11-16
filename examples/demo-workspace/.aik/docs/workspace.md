@@ -52,10 +52,10 @@ Residual risks: a paraphrase the second agent misjudges; a source that is itself
 aik.config.yaml          engine version pin, roles, declared sources, publish settings    (yours)
 kb/                        the knowledge base people read; index.md is generated           (yours)
 roles/                     reading paths per role; links into kb/, no copied content       (yours)
-work/<ID>/                 one folder per work item: slim artifacts, briefs, checks         (yours; upgrade never touches it)
-findings/                  one small file per mismatch; index.md is generated               (yours; upgrade never touches it)
-ownership/                 owners' answers about what they hand over; index.md is generated (yours; upgrade never touches it)
-publish/                   your site templates and the Confluence record                    (yours; upgrade never touches it)
+work/<ID>/                 one folder per work item: slim artifacts, briefs, checks         (yours; update never touches it)
+findings/                  one small file per mismatch; index.md is generated               (yours; update never touches it)
+ownership/                 owners' answers about what they hand over; index.md is generated (yours; update never touches it)
+publish/                   your site templates and the Confluence record                    (yours; update never touches it)
 WORKING-AGREEMENT.md       one page: stages, tiers, budgets, who decides what              (ENGINE-MANAGED)
 sources/manifest.yaml      each source: type, location, trust tier, commit/fetch date      (written by ingest)
 sources/normalized/        every input converted to Markdown plus metadata                 (written by ingest)
@@ -63,10 +63,10 @@ sources/exports/           raw files; NOT in git (see below)
 CHANGELOG.md               what changed in this team's knowledge                           (yours)
 .github/workflows/         lint on PR, weekly freshness check                              (yours; edit freely)
 .aik/skills/<verb>/        the instructions of each /aik-<verb> command (SKILL.md and companions)  (ENGINE-MANAGED)
-AGENTS.md  templates/  scripts/  .aik/      ENGINE-MANAGED: replaced by `aik upgrade`; do not edit
+AGENTS.md  templates/  scripts/  .aik/      ENGINE-MANAGED: replaced by `aik update`; do not edit
 ```
 
-**Engine-managed files** are exactly those listed in `.aik/engine.lock.json`. If you edit one by hand, `aik upgrade` saves your version under `.aik/backup/` (git-ignored) and replaces it. Team-specific agent guidance goes in `.cursor/rules/` (not managed). Do not keep an aik skill in `.cursor/skills/`: Cursor lists neither of two skills that share a folder name, so a nested `aik-onboard` would hide the machine-wide `/aik-onboard`. (Your own skills there, with other names, are fine.) The engine version this workspace is on is `engine_version` in `aik.config.yaml`. To move to a newer one, someone with the `aik` command (install it once per machine, see [aik](https://github.com/chauthehienp3c1/aik)) runs `aik self-update`, then `aik upgrade .` in this folder, and sends the diff as a pull request.
+**Engine-managed files** are exactly those listed in `.aik/engine.lock.json`. If you edit one by hand, `aik update` saves your version under `.aik/backup/` (git-ignored) and replaces it. Team-specific agent guidance goes in `.cursor/rules/` (not managed). Do not keep an aik skill in `.cursor/skills/`: Cursor lists neither of two skills that share a folder name, so a nested `aik-onboard` would hide the machine-wide `/aik-onboard`. (Your own skills there, with other names, are fine.) The engine version this workspace is on is `engine_version` in `aik.config.yaml`. To move to a newer one, someone with the `aik` command (install it once per machine, see [aik](https://github.com/chauthehienp3c1/aik)) runs `aik update`; it leaves the changed engine files uncommitted in this repository, to commit when convenient (the team may review them as a pull request if it wants).
 
 ## Privacy and isolation
 

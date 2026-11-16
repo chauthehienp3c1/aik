@@ -66,12 +66,15 @@ The three commands that need a person at a terminal (`aik review`, `aik findings
 The workspace records the engine version it came from (`engine_version` in `aik.config.yaml`) and carries a copy of the engine's skills, scripts and templates, so it works with nothing else installed. To take a new engine release:
 
 ```bash
-aik self-update                       # move the installed engine (~/.aik/engine) to the latest release
-aik upgrade ../my-team-aik --check  # show what would change (exit 1 if anything would)
-aik upgrade ../my-team-aik          # apply, then review `git diff` and open a pull request
+aik update                            # move the installed engine, refresh the Cursor commands, and bring every workspace in `aik list` level
+aik update --check                    # report only; --no-workspaces skips the workspace pass; --to vX.Y.Z names a release
+aik upgrade ../my-team-aik --check  # ONE workspace: show what would change (exit 1 if anything would)
+aik upgrade ../my-team-aik          # apply; the changes are left uncommitted, so review `git diff` and commit them when convenient
 ```
 
-If you manage an engine clone yourself instead of installing with `install.sh`: `git fetch --tags && git checkout vX.Y.Z` in it, then `bin/aik upgrade <workspace>`. The engine is whichever checkout contains the `aik` you run.
+`aik update` prints one line per workspace (`upgraded from X to Y`, `already current`, or `skipped` with the reason), keeps going when one fails, and exits 1 if any workspace was not brought level. It never runs git in a workspace. `aik upgrade <dir>` is the same step for one folder, for a workspace that is not recorded yet (a fresh clone: `aik add` it, then `aik update`).
+
+If you manage an engine clone yourself instead of installing with `install.sh`: `git fetch --tags && git checkout vX.Y.Z` in it, then `bin/aik upgrade <workspace>` in each (`aik update` only manages the installed engine). The engine is whichever checkout contains the `aik` you run.
 
 `upgrade` replaces **only engine-managed files** (listed in the workspace's `.aik/engine.lock.json`, and only under `AGENTS.md`, `WORKING-AGREEMENT.md`, `.aik/skills/`, `templates/`, `scripts/`, `.aik/adapters|publishers|schema|docs/`), runs any schema migration, and restamps the version. It never touches `kb/` (apart from the placeholder refresh below), `sources/`, `roles/`, `work/`, `findings/`, `ownership/`, `publish/` (a team's own site templates and Confluence record), `CHANGELOG.md`, workflows or the team's values in `aik.config.yaml`.
 
@@ -82,9 +85,9 @@ If you manage an engine clone yourself instead of installing with `install.sh`: 
 ```text
 README.md  CHANGELOG.md  package.json   no dependencies; "type": "module"
 install.sh                 the one-time installer (fetched at a release tag and piped to bash); docs/install.md says what it does
-bin/aik                  CLI: init | upgrade | doctor | list | add | use | resolve | self-update, plus workspace verbs (status, ingest, sync, stale, lint, index, banners, cite, findings, work, review, publish, explore, adapters, own, run)
-src/                       the CLI's implementation (init, upgrade, self-update, running a workspace's scripts, choosing a workspace (resolve.mjs), the per-machine home, the global skills (globalskills.mjs), README refresh, managed-file mapping)
-global/skills/aik/       the front-door and router skill (/aik), installed into ~/.cursor/skills by install.sh and self-update; not copied into workspaces
+bin/aik                  CLI: init | update | upgrade | doctor | list | add | use | resolve, plus workspace verbs (status, ingest, sync, stale, lint, index, banners, cite, findings, work, review, publish, explore, adapters, own, run)
+src/                       the CLI's implementation (init, update, upgrade, running a workspace's scripts, choosing a workspace (resolve.mjs), the per-machine home, the global skills (globalskills.mjs), README refresh, managed-file mapping)
+global/skills/aik/       the front-door and router skill (/aik), installed into ~/.cursor/skills by install.sh and `aik update`; not copied into workspaces
 global/router.template.md  the one template the eleven /aik-<verb> router skills are generated from (with each real skill's description), installed the same way
 engine/                    copied into every workspace by init/upgrade
   AGENTS.md                always-on agent rules: trust order, grounding rules, page style

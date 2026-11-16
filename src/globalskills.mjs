@@ -7,7 +7,7 @@
 //
 // Ownership: a folder under ~/.cursor/skills is ours only if it holds just SKILL.md and that file carries the marker.
 // Install and refresh write only such folders; a folder that is not ours is left alone, and a router folder of ours whose
-// verb this engine no longer has is removed. Used by `aik self-update` and by install.sh (`node src/globalskills.mjs apply`).
+// verb this engine no longer has is removed. Used by `aik update` and by install.sh (`node src/globalskills.mjs apply`).
 import fs from 'node:fs';
 import path from 'node:path';
 import { isMain } from '../engine/scripts/lib/fs-safe.mjs';
@@ -108,7 +108,7 @@ export function globalSkillStatus({ engineRoot = ENGINE_ROOT, skillsDir = global
   return { installed, missing, foreign };
 }
 
-/** The one-line summary self-update and the installer print for a set of rows. */
+/** The one-line summary update and the installer print for a set of rows. */
 export function summarizeRows(rows) {
   const by = (a) => rows.filter((r) => r.action === a).map((r) => `/${r.name}`);
   const parts = [];

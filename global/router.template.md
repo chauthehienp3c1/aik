@@ -2,7 +2,7 @@
 name: aik-{{verb}}
 {{description_line}}
 {{disable_line}}---
-<!-- aik-global-skill: installed by aik install.sh and refreshed by `aik self-update`. Do not edit; changes are overwritten. -->
+<!-- aik-global-skill: installed by aik install.sh and refreshed by `aik update`. Do not edit; changes are overwritten. -->
 
 # aik {{verb}} (router)
 
@@ -42,7 +42,7 @@ If they chose to remember, run `aik use <name> --folder <folder>` (use `folder` 
 
 ## 2. Say which workspace
 
-When `using_line` is not null, make it the first line of your reply, exactly as given. If `legacy_nested_skills` is not empty, say once that the workspace still has old skill folders in `.cursor/skills/` that can hide these commands, and that `aik upgrade "<path>"` followed by a pull request fixes it. Do not run it.
+When `using_line` is not null, make it the first line of your reply, exactly as given. If `legacy_nested_skills` is not empty, say once that the workspace still has old skill folders in `.cursor/skills/` that can hide these commands, and that `aik update` fixes it. Do not run it.
 
 ## 3. Follow the workspace's skill
 
@@ -56,4 +56,4 @@ When `using_line` is not null, make it the first line of your reply, exactly as 
 - One workspace per run. Never read or write a second workspace's knowledge base, and never mix two teams' material.
 - Write nothing outside the resolved workspace, except the one thing its `AGENTS.md` allows (an ownership note in a registered repository the person chose).
 - Never edit the workspace's engine files (`AGENTS.md`, `scripts/`, `templates/`, `.aik/skills/`, `.aik/docs/`).
-- Never run `aik upgrade` or `aik self-update` for the person: tell them the command.
+- Never run `aik update` or `aik upgrade` for the person: tell them the command.

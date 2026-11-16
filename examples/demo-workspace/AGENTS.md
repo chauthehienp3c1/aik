@@ -1,4 +1,4 @@
-<!-- ENGINE-MANAGED by aik. Do not edit: `aik upgrade` replaces this file (edits are backed up to .aik/backup/).
+<!-- ENGINE-MANAGED by aik. Do not edit: `aik update` replaces this file (edits are backed up to .aik/backup/).
      Team-specific agent guidance belongs in .cursor/rules/ instead. -->
 # Working rules for the team knowledge base and way of working
 
@@ -34,7 +34,7 @@ checked (the page's review banner says exactly that).
 | `aik.config.yaml` | Engine version pin, roles, declared sources, publish targets, grounding mode, optional lifecycle. | the team |
 | `.aik/verify/` | Verification packets and reports. Git-ignored, regenerated. | `scripts/verify-packet.mjs` and the verifier |
 | `.aik/explore/` | One person's `/aik-explore` progress (role, agenda, which questions are covered) and digest. Git-ignored, per person; pointers to `kb/` pages, never answers. | `scripts/explore.mjs` |
-| `AGENTS.md`, `WORKING-AGREEMENT.md`, `.aik/skills/`, `templates/`, `scripts/`, `.aik/` | Engine-managed. | `aik upgrade` only |
+| `AGENTS.md`, `WORKING-AGREEMENT.md`, `.aik/skills/`, `templates/`, `scripts/`, `.aik/` | Engine-managed. | `aik update` only |
 
 Skills. Each verb's instructions are a file in this workspace, `.aik/skills/<verb>/SKILL.md` (some have companion files beside it), pinned to this workspace's engine version. Cursor does not scan `.aik/`, so the only `/aik-<verb>` commands it shows are the machine-wide ones that `aik` installs once per machine: they find a workspace (`aik resolve`) and follow that file. When you have no such commands (a cloud or remote agent, a teammate without aik installed), "run onboard" means: read `.aik/skills/onboard/SKILL.md` and follow it with this workspace as the working directory; every path in it is relative to this workspace. Never copy a skill into `.cursor/skills/`: a skill there with the same name hides the machine-wide command.
 

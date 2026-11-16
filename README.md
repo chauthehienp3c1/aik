@@ -26,7 +26,7 @@ You need:
 - [Cursor](https://cursor.com)
 - Mac, Linux or WSL
 
-Status: working draft, v0.10.0. [What is and is not built](docs/status.md)
+Status: working draft, v0.11.0. [What is and is not built](docs/status.md)
 
 ## Get started
 
@@ -47,7 +47,7 @@ Pebble Pizza below is a made-up team; replace `pebble` with your team's name.
 1. **Install, once**
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.10.0/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.11.0/install.sh | bash
    aik --version
    ```
 
@@ -185,20 +185,14 @@ Pebble Pizza below is a made-up team; replace `pebble` with your team's name.
 3. **New release**
 
    ```bash
-   aik self-update
+   aik update
    ```
 
-   Then, in each workspace:
-
-   ```bash
-   aik upgrade
-   ```
-
-   [Details](docs/upgrading.md)
+   Updates the engine, the Cursor commands and every workspace in `aik list`; commit the changed files when convenient. [Details](docs/upgrading.md)
 
 ## Work from any folder
 
-Open the folder that holds all your repositories, or use the Agents Window: the workspace is one repository among them, and every `/aik-...` command and `aik <verb>` finds it. The installer and `aik self-update` put one `/aik-<verb>` command per verb in `~/.cursor/skills/`; each finds your workspace and follows its own `.aik/skills/<verb>/SKILL.md`.
+Open the folder that holds all your repositories, or use the Agents Window: the workspace is one repository among them, and every `/aik-...` command and `aik <verb>` finds it. The installer and `aik update` put one `/aik-<verb>` command per verb in `~/.cursor/skills/`; each finds your workspace and follows its own `.aik/skills/<verb>/SKILL.md`.
 
 The workspace is picked in this order, stopping at the first step that gives exactly one:
 
@@ -212,7 +206,7 @@ Otherwise Cursor shows a question card; a terminal asks, or lists the choices an
 
 **Limits.** Remote and cloud agents get no machine-wide skills; they read `AGENTS.md`, which names each verb's file under `.aik/skills/`.
 
-**Existing workspaces** keep working until `aik upgrade` moves their skills to `.aik/skills/`; `aik status` and `aik doctor` flag the old copies. Updating from 0.9.x: run `aik self-update` twice. [Details](docs/upgrading.md)
+**Existing workspaces** keep working until `aik update` moves their skills to `.aik/skills/`; `aik status` and `aik doctor` flag old copies. [From 0.9.x](docs/upgrading.md)
 
 ## Connect sources automatically (optional)
 

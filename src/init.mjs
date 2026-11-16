@@ -117,7 +117,7 @@ export function initWorkspace(name, targetArg, { team, git = true, engineRoot = 
   const target = path.resolve(targetArg ?? name);
   const kind = classifyWorkspaceFolder(target);
   if (kind === 'not-dir') throw new Error(`${target} exists and is not a directory`);
-  if (kind === 'workspace') throw new Error(`${target} is already an aik workspace. Use \`aik add <dir>\` to record it, or \`aik upgrade\` to refresh engine files.`);
+  if (kind === 'workspace') throw new Error(`${target} is already an aik workspace. Use \`aik add <dir>\` to record it, then \`aik update\` to refresh its engine files.`);
   if (kind === 'other') throw new Error(errorNotStarterForInit(target));
   if (kind === 'missing') fs.mkdirSync(target, { recursive: true });
 

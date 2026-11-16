@@ -1,4 +1,4 @@
-// aik upgrade: bring a workspace's engine-managed files up to the engine checkout being run.
+// aik upgrade: bring ONE workspace's engine-managed files up to the engine checkout being run (`aik update` does it for every recorded workspace).
 // Replaces only files listed in .aik/engine.lock.json (and only under the managed prefixes),
 // runs schema migrations, restamps the version pin. Never touches sources/, roles/ or the team's own values
 // in aik.config.yaml, and touches kb/ only to refresh a placeholder page nobody has edited (see placeholders.mjs).
@@ -72,7 +72,7 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
   log(`Engine ${info.version} (workspace pinned to ${pinned}, schema ${wsSchema} -> ${info.schemaVersion})`);
   log(`  engine files: ${plan.add.length} to add, ${plan.update.length} to update, ${plan.remove.length} to remove, ${plan.same.length} unchanged`);
   const movesSkills = plan.remove.some((r) => r.startsWith('.cursor/skills/aik-')) && plan.add.some((r) => r.startsWith('.aik/skills/'));
-  if (movesSkills) log('  skills move from .cursor/skills/aik-* to .aik/skills/ (Cursor does not scan it): the /aik-<verb> commands are the machine-wide ones, installed by `aik self-update`; other skills in .cursor/skills/ are not touched');
+  if (movesSkills) log('  skills move from .cursor/skills/aik-* to .aik/skills/ (Cursor does not scan it): the /aik-<verb> commands are the machine-wide ones, installed by `aik update`; other skills in .cursor/skills/ are not touched');
   for (const rel of plan.edited) log(`  edited by hand (will be backed up to .aik/backup/ first): ${rel}`);
   for (const rel of skipped) log(`  ignoring lock entry outside the managed area: ${rel}`);
   if (placeholders.refresh.length) log(`  placeholder pages to refresh (unedited since the engine shipped them): ${placeholders.refresh.map((p) => p.rel).join(', ')}`);
@@ -84,8 +84,8 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
   const fresh = CONNECTORS.filter((c) => compareVersions(c.since, pinned) > 0 && compareVersions(c.since, info.version) <= 0);
   if (fresh.length) log(`  new in this release (optional, off, nothing was enabled or installed): ${[...new Set(fresh.map((c) => c.key))].join(', ')} can be connected automatically. See: aik adapters`);
   if (fs.existsSync(path.join(ws, '.git'))) {
-    try {
-      const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: ws, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    try { // read-only: GIT_OPTIONAL_LOCKS=0 stops git refreshing the index, so nothing in the workspace's .git is written
+      const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: ws, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } }).trim();
       if (dirty) log('  warning: the workspace has uncommitted changes; commit or stash first so the upgrade diff is easy to review');
     } catch { /* not a usable repo */ }
   }
@@ -138,7 +138,7 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
     if (fs.existsSync(path.join(ws, 'scripts', script))) execFileSync(process.execPath, [path.join(ws, 'scripts', script), '--workspace', ws], { stdio: 'pipe' });
   }
   for (const a of actions) log(`  migration: ${a}`);
-  log(`Upgraded to ${info.version}. Review with \`git diff\`, then commit it as a pull request.`);
+  log(`Upgraded to ${info.version}. The changed files are uncommitted: review them with \`git diff\` and commit them when convenient (git was not touched).`);
   if (plan.edited.length) log(`Hand-edited engine files were saved under ${path.relative(ws, backupDir)}/ (git-ignored).`);
   return { changes, plan, placeholders, applied: true };
 }

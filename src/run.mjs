@@ -76,7 +76,7 @@ export function runWorkspaceScript(script, args, { cwd = process.cwd(), verb = s
   if (verb === 'status') {
     // The pinned status script of an older workspace cannot know about this, so the command says it (to stderr: stdout stays the script's).
     const nested = legacyNestedSkills(ws);
-    if (nested.length) (say ?? ((l) => console.error(l)))(`note: this workspace still has skills in .cursor/skills/ (${nested.join(', ')}). Cursor shows them instead of the global /aik-* commands of the same name. \`aik upgrade "${ws}"\`, then a pull request, moves them to .aik/skills/.`);
+    if (nested.length) (say ?? ((l) => console.error(l)))(`note: this workspace still has skills in .cursor/skills/ (${nested.join(', ')}). Cursor shows them instead of the global /aik-* commands of the same name. \`aik update\` moves them to .aik/skills/.`);
   }
 
   const file = path.join(ws, 'scripts', `${script}.mjs`);
@@ -85,7 +85,7 @@ export function runWorkspaceScript(script, args, { cwd = process.cwd(), verb = s
   if (!real || !fs.statSync(real).isFile()) {
     let pinned = null;
     try { pinned = readLock(ws)?.engine_version ?? null; } catch { /* no lock */ }
-    throw new Error(`this workspace has no scripts/${script}.mjs${pinned ? ` (it is on engine ${pinned})` : ''}. If it is an older workspace, run: aik upgrade "${ws}"`);
+    throw new Error(`this workspace has no scripts/${script}.mjs${pinned ? ` (it is on engine ${pinned})` : ''}. If it is an older workspace, run: aik update`);
   }
   if (!isInside(path.join(fs.realpathSync(ws), 'scripts'), real)) throw new Error(`scripts/${script}.mjs points outside the workspace's scripts folder; refusing to run it`);
 
