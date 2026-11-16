@@ -84,7 +84,7 @@ One run does three things, in this order. It moves `~/.aik/engine` to the latest
 | `~/.cursor/skills/aik/SKILL.md` | the `/aik` skill: `/aik [@workspace] <verb>` dispatches to a command; with no verb it explains aik and finds or creates a workspace | the installer, `aik update` |
 | `~/.cursor/skills/aik-<verb>/SKILL.md` (14) | one thin router per verb, generated from one template: it finds the workspace (`aik resolve`) and follows that workspace's own `.aik/skills/<verb>/SKILL.md` | the installer, `aik update` |
 
-The instructions of the fourteen skills are **not** installed globally. Each workspace carries its own copy under `.aik/skills/`, pinned to that workspace's engine version, because they run that workspace's scripts; Cursor does not scan that folder, so the routers are the only skills with those names, and they work from any folder. A skill folder under `~/.cursor/skills` is ours only if it holds just a `SKILL.md` carrying the `aik-global-skill` marker; install and `update` write and remove only such folders. Remote and cloud agents do not receive machine-wide skills (see the README).
+The instructions of the thirteen skills are **not** installed globally. Each workspace carries its own copy under `.aik/skills/`, pinned to that workspace's engine version, because they run that workspace's scripts; Cursor does not scan that folder, so the routers are the only skills with those names, and they work from any folder. A skill folder under `~/.cursor/skills` is ours only if it holds just a `SKILL.md` carrying the `aik-global-skill` marker; install and `update` write and remove only such folders. Remote and cloud agents do not receive machine-wide skills (see the README).
 
 ## Removing it
 
