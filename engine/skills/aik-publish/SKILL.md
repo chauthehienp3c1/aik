@@ -28,7 +28,7 @@ Read `publish:` in `aik.config.yaml`. If the `site` entry already has a `templat
 2. **A template from a GitHub repository**: the person types `owner/name` in Other. It is cloned with their own git login and pinned to a commit.
 3. **A folder of their own**: the person types the path in Other.
 
-**A template is code that npm runs while the site builds.** For choices 2 and 3, say so plainly and only go on if the person trusts the source. Then record the choice by building with it: `node scripts/publish.mjs site --template <default | owner/name | folder>` (it records the choice in `aik.config.yaml` once the template passes the contract; a template that does not is refused with the list of what is missing, and nothing is recorded: report that list).
+**A template is code that npm runs while the site builds.** For choices 2 and 3, say so plainly and only go on if the person trusts the source. Then record the choice by building with it: `node scripts/publish.mjs site --template <default | owner/name | folder>` (it records the choice in `aik.config.yaml` once the template can build; a stock Docusaurus project without aik wiring is fine — aik adapts it in the staging copy only. A template that truly cannot build is refused with a specific list of what to add and why; nothing is recorded: report that list).
 
 ## 3. Build
 

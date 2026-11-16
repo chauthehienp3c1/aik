@@ -14,6 +14,7 @@ import { parseRemote } from './own.mjs';
 import { isRepoUrl } from './repo-ingest.mjs';
 import { readYamlFile, replaceTopLevelBlock, loadConfig } from './workspace.mjs';
 import { stringify } from './yaml-lite.mjs';
+import { analyseTemplate, adaptTemplateInWorkdir, CONFIG_FILES, SIDEBAR_FILES, hasDocsPlugin } from './site-template-adapt.mjs';
 
 export const BUNDLED_TEMPLATE = '.aik/publishers/docusaurus/default';
 export const DEFAULT_SITE_DIR = '.aik/site';
@@ -283,10 +284,7 @@ export function materialiseTemplate(ws, choice, { run = defaultRun, env = proces
   return { dir, choice: { repo: choice.repo, commit } };
 }
 
-const CONFIG_FILES = ['docusaurus.config.js', 'docusaurus.config.cjs', 'docusaurus.config.mjs', 'docusaurus.config.ts'];
-const SIDEBAR_FILES = ['sidebars.js', 'sidebars.cjs', 'sidebars.mjs', 'sidebars.ts'];
-
-/** What is wrong with a template against the contract, as a list of plain sentences (empty when it is fine). */
+/** What must be true before aik can build, as plain sentences (empty when fine). Optional aik hooks are added at staging time. */
 export function templateProblems(dir) {
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return [`${dir} is not a folder`];
   const problems = [];
@@ -299,16 +297,13 @@ export function templateProblems(dir) {
   }
   const config = text(CONFIG_FILES);
   if (!config) problems.push(`no docusaurus.config file (${CONFIG_FILES.join(', ')})`);
-  else {
-    if (!config.text.includes(GENERATED.settings)) problems.push(`${config.name} does not read ${GENERATED.settings}, the settings file aik writes (title, url, baseUrl, organizationName, projectName, footer)`);
-    if (!/format\s*:\s*['"]md['"]/.test(config.text)) problems.push(`${config.name} does not set markdown.format to 'md': pages are plain Markdown, and with MDX a "{" or "<" in a page breaks the build`);
-    if (!/routeBasePath\s*:\s*['"]\/['"]/.test(config.text)) problems.push(`${config.name} does not serve the docs at the site root (routeBasePath: '/'), where the home page (slug /) lives`);
+  else if (!hasDocsPlugin(config.text)) {
+    problems.push(`${config.name} has no docs plugin (use @docusaurus/preset-classic with docs, or @docusaurus/plugin-content-docs): aik publishes knowledge-base pages as documentation`);
   }
-  const sidebars = text(SIDEBAR_FILES);
-  if (!sidebars) problems.push(`no sidebars file (${SIDEBAR_FILES.join(', ')})`);
-  else if (!sidebars.text.includes(GENERATED.sidebar)) problems.push(`${sidebars.name} does not read ${GENERATED.sidebar}, the sidebar aik writes`);
+  const analysis = analyseTemplate(dir);
+  const skipDirs = new Set([...NOT_COPIED, analysis.docsPath]);
   let total = 0;
-  for (const rel of walk(dir, { skipDirs: [...NOT_COPIED] })) total += fs.statSync(path.join(dir, rel)).size;
+  for (const rel of walk(dir, { skipDirs: [...skipDirs] })) total += fs.statSync(path.join(dir, rel)).size;
   if (total > MAX_TEMPLATE_BYTES) problems.push(`the template is larger than ${MAX_TEMPLATE_BYTES / 1024 / 1024} MB (without node_modules and build)`);
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) if (ent.isSymbolicLink()) problems.push(`${ent.name} is a symbolic link (symbolic links are not followed)`);
   return problems;
@@ -316,8 +311,10 @@ export function templateProblems(dir) {
 
 export function assertTemplate(dir, label) {
   const problems = templateProblems(dir);
-  if (problems.length) throw new Error(`${label} does not meet the template contract:\n${problems.map((p) => `  - ${p}`).join('\n')}\nThe contract is in .aik/publishers/docusaurus.md.`);
+  if (problems.length) throw new Error(`${label} cannot be used for aik publish site:\n${problems.map((p) => `  - ${p}`).join('\n')}\nNeeds a Docusaurus 3 project with package.json, a build script, @docusaurus/core, and a config that enables docs. See .aik/publishers/docusaurus.md.`);
 }
+
+export { analyseTemplate };
 
 /** Record the chosen template under the site entry of publish: in aik.config.yaml (the schema allows "default", or { repo, commit } or { path }). */
 export function recordTemplate(ws, choice) {
@@ -357,19 +354,23 @@ export function siteDir(ws, outArg) {
  * the install marker are kept, so a second run does not install again.
  */
 export function assembleSite(workdir, templateDir, { docs, sidebar, settings }) {
+  const analysis = analyseTemplate(templateDir);
+  const docsDir = analysis.docsPath;
+  const skipCopy = new Set([...NOT_COPIED, docsDir]);
   fs.mkdirSync(workdir, { recursive: true });
   for (const name of fs.readdirSync(workdir)) if (!KEEP_IN_WORKDIR.has(name)) fs.rmSync(path.join(workdir, name), { recursive: true, force: true });
   fs.rmSync(path.join(workdir, 'build'), { recursive: true, force: true });
   writeFileEnsured(path.join(workdir, SITE_MARKER), 'Created by "aik publish site". This folder is generated: do not edit it; edit the workspace and publish again. Everything except node_modules is replaced on every run.\n');
-  for (const rel of walk(templateDir, { skipDirs: [...NOT_COPIED] })) {
-    if (NOT_COPIED.has(rel.split('/')[0])) continue; // aik's own three files, replaced below
+  for (const rel of walk(templateDir, { skipDirs: [...skipCopy] })) {
+    if (skipCopy.has(rel.split('/')[0])) continue;
     const dest = safeJoin(workdir, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(path.join(templateDir, rel), dest);
   }
-  for (const d of docs) writeFileEnsured(safeJoin(workdir, GENERATED.docs, d.path), d.text);
+  for (const d of docs) writeFileEnsured(safeJoin(workdir, docsDir, d.path), d.text);
   writeFileEnsured(path.join(workdir, GENERATED.sidebar), `${JSON.stringify(sidebar, null, 2)}\n`);
   writeFileEnsured(path.join(workdir, GENERATED.settings), `${JSON.stringify(settings, null, 2)}\n`);
+  adaptTemplateInWorkdir(workdir, analysis);
 }
 
 const installKey = (workdir) => crypto.createHash('sha256').update(['package.json', 'package-lock.json'].map((f) => (fs.existsSync(path.join(workdir, f)) ? fs.readFileSync(path.join(workdir, f), 'utf8') : '')).join('\0')).digest('hex');

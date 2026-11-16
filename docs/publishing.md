@@ -45,7 +45,7 @@ The site is built in `.aik/site/` (git-ignored; `--out` picks another folder). I
 
 A team can use its own Docusaurus template instead of the bundled one. **A template is code that npm runs while the site builds: only use one you trust.**
 
-1. Make a Docusaurus 3 project that meets the contract in `.aik/publishers/docusaurus.md` (the bundled one, `.aik/publishers/docusaurus/default/`, is the model; the owner of aik also keeps it as a GitHub template repository you can copy). In short: it reads `aik-site.json`, sets `markdown.format` to `'md'`, serves the docs at the site root and reads `sidebars.generated.json`.
+1. Point at any Docusaurus 3 project with `package.json`, a `build` script, `@docusaurus/core`, and docs enabled (`@docusaurus/preset-classic` or the docs plugin). You do **not** have to wire `aik-site.json` or `sidebars.generated.json` yourself: aik adapts a stock template in the git-ignored staging folder (see `engine/publishers/docusaurus.md`). The bundled default is still the recommended model.
 2. Put it in a GitHub repository, or a folder.
 3. Choose it once:
 
@@ -60,7 +60,7 @@ A team can use its own Docusaurus template instead of the bundled one. **A templ
      - target: site
        template: { repo: acme/our-site-template, commit: 3f2a9c1 }
    ```
-4. A template that does not meet the contract is refused with the list of what is missing. To move to a newer version of a template repository, choose it again with `--template`.
+4. If something required to build is missing (no docs plugin, no `build` script, and so on), aik stops with a specific list of what to add and why. To move to a newer version of a template repository, choose it again with `--template`.
 
 ## Confluence
 

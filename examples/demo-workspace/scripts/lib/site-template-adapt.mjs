@@ -1,0 +1,176 @@
+// Docusaurus template detection and staging-time adaptation for `aik publish site`.
+// The person's template folder is never modified; only the git-ignored working copy changes.
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const CONFIG_FILES = ['docusaurus.config.js', 'docusaurus.config.cjs', 'docusaurus.config.mjs', 'docusaurus.config.ts'];
+export const SIDEBAR_FILES = ['sidebars.js', 'sidebars.cjs', 'sidebars.mjs', 'sidebars.ts'];
+
+const findFirst = (dir, names) => {
+  const name = names.find((n) => fs.existsSync(path.join(dir, n)));
+  return name ? { name, text: fs.readFileSync(path.join(dir, name), 'utf8'), path: path.join(dir, name) } : null;
+};
+
+export const configReadsAikSite = (text) => text.includes('aik-site.json');
+export const configMarkdownMd = (text) => /format\s*:\s*['"]md['"]/.test(text);
+export const configRouteBaseRoot = (text) => /routeBasePath\s*:\s*['"]\/['"]/.test(text);
+export const sidebarReadsGenerated = (text) => text.includes('sidebars.generated.json');
+
+/** Docs content folder in the template (preset-classic `docs.path`, default `docs`). */
+export function detectDocsPath(configText) {
+  const preset = configText.match(/docs\s*:\s*\{([^}]*)\}/s);
+  const chunk = preset?.[1] ?? configText;
+  const m = chunk.match(/path\s*:\s*['"]([^'"]+)['"]/);
+  if (m) return m[1].replace(/^\.\//, '');
+  return 'docs';
+}
+
+export function hasDocsPlugin(configText) {
+  return /preset-classic|['"]classic['"]|plugin-content-docs|@docusaurus\/plugin-content-docs/.test(configText);
+}
+
+/**
+ * What aik can learn from a template without running Docusaurus. `needsAdaptation` is true when the staging copy must wrap the config
+ * so aik's generated pages, sidebar and site settings are used.
+ */
+export function analyseTemplate(dir) {
+  const config = findFirst(dir, CONFIG_FILES);
+  const sidebars = findFirst(dir, SIDEBAR_FILES);
+  const configText = config?.text ?? '';
+  const integrated = Boolean(
+    config
+    && configReadsAikSite(configText)
+    && configMarkdownMd(configText)
+    && configRouteBaseRoot(configText)
+    && sidebars
+    && sidebarReadsGenerated(sidebars.text),
+  );
+  return {
+    config,
+    sidebars,
+    docsPath: config ? detectDocsPath(configText) : 'docs',
+    hasDocsPlugin: config ? hasDocsPlugin(configText) : false,
+    needsAdaptation: Boolean(config && !integrated),
+    integrated,
+  };
+}
+
+function patchPresetsSource(docsPath, useRequire) {
+  const sidebarPath = useRequire
+    ? "require.resolve('./.aik/aik-sidebars.cjs')"
+    : "path.join(__dirname, '.aik', 'aik-sidebars.cjs')";
+  return `  const presets = Array.isArray(user.presets)
+    ? user.presets.map((p) => {
+        if (!Array.isArray(p) || p[0] !== 'classic') return p;
+        const opts = { ...(p[1] ?? {}) };
+        const docs = { ...(opts.docs ?? {}) };
+        docs.path = docs.path ?? ${JSON.stringify(docsPath)};
+        docs.routeBasePath = '/';
+        docs.sidebarPath = ${sidebarPath};
+        opts.docs = docs;
+        return [p[0], opts];
+      })
+    : user.presets;`;
+}
+
+function mergeReturn() {
+  return `  return {
+    ...user,
+    title: site.title ?? user.title,
+    tagline: site.tagline ?? user.tagline,
+    url: user.url ?? site.url,
+    baseUrl: user.baseUrl ?? site.baseUrl,
+    organizationName: site.organizationName ?? user.organizationName,
+    projectName: site.projectName ?? user.projectName,
+    markdown: {
+      ...(user.markdown ?? {}),
+      format: 'md',
+      mermaid: user.markdown?.mermaid ?? true,
+      hooks: { onBrokenMarkdownLinks: 'warn', ...(user.markdown?.hooks ?? {}) },
+    },
+    presets,
+    themeConfig: {
+      ...(user.themeConfig ?? {}),
+      footer: { style: 'light', ...(user.themeConfig?.footer ?? {}), copyright: site.footer },
+    },
+  };`;
+}
+
+function writeJsWrapper(configPath, userName, docsPath, esm) {
+  const body = esm
+    ? `import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import base from './${userName}';
+
+const require = createRequire(import.meta.url);
+const site = JSON.parse(fs.readFileSync(new URL('./aik-site.json', import.meta.url), 'utf8'));
+
+function merge() {
+  const user = typeof base === 'function' ? base() : base;
+${patchPresetsSource(docsPath, false)}
+${mergeReturn()}
+}
+
+export default merge();
+`
+    : `const fs = require('fs');
+const path = require('path');
+const base = require('./${userName}');
+const site = JSON.parse(fs.readFileSync(path.join(__dirname, 'aik-site.json'), 'utf8'));
+
+function merge() {
+  const user = typeof base === 'function' ? base() : base;
+${patchPresetsSource(docsPath, true)}
+${mergeReturn()}
+}
+
+module.exports = merge();
+`;
+  fs.writeFileSync(configPath, body);
+}
+
+function writeTsWrapper(configPath, userName, docsPath) {
+  const importBase = userName.replace(/\.ts$/, '');
+  fs.writeFileSync(
+    configPath,
+    `// Generated by aik publish site — wraps your template config for this build only.
+import type { Config } from '@docusaurus/types';
+import site from './aik-site.json';
+import base from './${importBase}';
+import path from 'node:path';
+
+function merge(): Config {
+  const user = typeof base === 'function' ? (base as () => Config)() : base;
+${patchPresetsSource(docsPath, false)}
+${mergeReturn()}
+}
+
+export default merge();
+`,
+  );
+}
+
+/**
+ * After the template is copied into the working folder, merge aik's settings and sidebar when the template is not already integrated.
+ * The original config is kept as docusaurus.config.aik-user.* in the working folder only.
+ */
+export function adaptTemplateInWorkdir(workdir, analysis) {
+  if (!analysis.needsAdaptation || !analysis.config) return { adapted: false };
+  const ext = path.extname(analysis.config.name);
+  const userName = `docusaurus.config.aik-user${ext}`;
+  const configPath = path.join(workdir, analysis.config.name);
+  const userPath = path.join(workdir, userName);
+  if (!fs.existsSync(userPath)) fs.renameSync(configPath, userPath);
+
+  const aikDir = path.join(workdir, '.aik');
+  fs.mkdirSync(aikDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(aikDir, 'aik-sidebars.cjs'),
+    "// Generated by aik publish site.\nmodule.exports = require('../sidebars.generated.json');\n",
+  );
+
+  if (ext === '.ts') writeTsWrapper(configPath, userName, analysis.docsPath);
+  else writeJsWrapper(configPath, userName, analysis.docsPath, ext === '.mjs');
+  return { adapted: true, userConfig: userName };
+}

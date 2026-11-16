@@ -7,8 +7,8 @@ The engine itself is Node-standard-library only and never runs npm, except in th
 ## What it does
 
 1. Checks `lint-kb` is clean (secrets included) and picks the pages (`include` / `exclude` as for the other targets; placeholders and, by default, `kb/open-questions.md` and `kb/doc-vs-code.md` stay out).
-2. Chooses the template (below), fetches it, checks it against the contract.
-3. Assembles a working folder (`.aik/site/`, git-ignored; `--out` for another, even outside the workspace): a copy of the template with what aik writes into it.
+2. Chooses the template (below), fetches it, and checks that it can build (package.json, a build script, `@docusaurus/core`, a Docusaurus config with docs enabled).
+3. Assembles a working folder (`.aik/site/`, git-ignored; `--out` for another, even outside the workspace): a **staging copy** of the template (the template folder and git are never modified) with what aik writes into it; when the template is not already wired for aik, aik wraps the config in that copy only.
 4. `npm install` (only when the template's `package.json` changed or `node_modules` is missing), then `npm run build`.
 5. Prints the page count, anything left out, links to unpublished pages (shown as plain text), Docusaurus's own warnings, and how to look at it.
 
@@ -26,24 +26,36 @@ The engine itself is Node-standard-library only and never runs npm, except in th
 
 The first time a person publishes with none set, aik asks once at a terminal (Enter = the bundled default); `--template default|owner/name|<folder>` sets it without a terminal. Without a terminal and without a choice the bundled default is used and nothing is recorded. A repository is pinned at its current head the first time; choose it again with `--template` to move the pin.
 
-## The contract
+## What aik writes
 
-A template is a Docusaurus 3 project. aik writes **only** these three things into it, replacing them on every publish:
+A template is a Docusaurus 3 project. aik writes **only** these into the **staging copy** on every publish (it detects the docs folder from `docs.path` in the config when it is not `docs/`):
 
 | Path | What |
 |---|---|
-| `docs/` | the pages as plain `.md` (not MDX): front matter `id`, `title`, `description`, and `slug: /` for the home page; the review banner in the page; the evidence line under the title; footnotes; Mermaid blocks; a note at the end that the page is a generated copy |
+| `<docs.path>/` (default `docs/`) | the pages as plain `.md` (not MDX): front matter `id`, `title`, `description`, and `slug: /` for the home page; the review banner in the page; the evidence line under the title; footnotes; Mermaid blocks; a note at the end that the page is a generated copy |
 | `sidebars.generated.json` | the sidebar: the home page, the knowledge base (the order of links in `kb/index.md`, then the rest by name; folders become categories) and the reading paths of `roles/` in the order of `roles:` in `aik.config.yaml` |
 | `aik-site.json` | `title`, `tagline`, `url`, `baseUrl`, `organizationName`, `projectName`, `footer`, `generated`, `commit`, `workspace`, `team` |
 
-A template must:
+## What a template must have
 
-- have `package.json` with a `build` script that builds into `build/` and a dependency on `@docusaurus/core`;
-- have a `docusaurus.config.(js|cjs|mjs|ts)` that **reads `aik-site.json`**, sets **`markdown.format` to `'md'`** (with MDX a `{` or `<` in a page breaks the build) and serves the docs at the site root (`routeBasePath: '/'`);
-- have a `sidebars.(js|cjs|mjs|ts)` that **reads `sidebars.generated.json`**;
+- `package.json` with a `build` script that builds into `build/` and a dependency on `@docusaurus/core`;
+- a `docusaurus.config.(js|cjs|mjs|ts)` that enables documentation (`@docusaurus/preset-classic` with docs, or `@docusaurus/plugin-content-docs`);
 - stay under 20 MB (without `node_modules` and `build`) and contain no symbolic links.
 
-Everything else (theme, CSS, navbar, favicon, logo, plugins, extra pages in `src/`) is the template's. The bundled default includes `static/img/favicon.svg` and `static/img/logo.svg` (aik monogram). `docs/`, `sidebars.generated.json` and `aik-site.json` in the template are samples so it builds on its own; aik replaces them. A template that fails the contract is refused with the list of what is missing. Mermaid diagrams are drawn in the browser by `@docusaurus/theme-mermaid` (the default template includes it).
+If anything here is missing, `aik publish site` stops with a short list of what to add and why — not a generic "contract" error.
+
+## Optional integration (recommended)
+
+Your own template does **not** need to read `aik-site.json` or `sidebars.generated.json` up front. In the staging folder, aik can wrap a stock Docusaurus config so that:
+
+- `markdown.format` is `'md'` (knowledge-base pages use `{`, `<` and footnotes; MDX would break the build);
+- docs are served at the site root (`routeBasePath: '/'`) so the home page can use `slug: /`;
+- the sidebar comes from `sidebars.generated.json`;
+- `title`, `url`, `baseUrl` and the footer come from `aik-site.json` when the template leaves them unset.
+
+The bundled default (`.aik/publishers/docusaurus/default/`) already does this without a wrapper. For a template you maintain, matching that wiring avoids the wrapper and is a good long-term choice.
+
+Everything else (theme, CSS, navbar, favicon, logo, plugins, extra pages in `src/`) is the template's. Mermaid diagrams are drawn in the browser when the template enables `@docusaurus/theme-mermaid` (the default template includes it).
 
 ## Files here
 
