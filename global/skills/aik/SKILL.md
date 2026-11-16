@@ -1,51 +1,75 @@
 ---
 name: aik
-description: Front door for aik, the team knowledge-base tool. Explains what aik is, helps create a workspace for a team or find the one you already have, and says which folder to open in Cursor. Use when someone types /aik, asks how to get started with aik, or wants to onboard to a team and has no aik workspace open.
+description: Front door and router for aik, the team knowledge-base tool. "/aik [@workspace] <verb> [request]" runs any aik command (ask, onboard, ingest, explore, refresh, ...) from any folder. With no verb it explains aik and helps create a workspace for a team or find the one you already have. Use when someone types /aik, asks how to get started with aik, or wants to onboard to a team and has no aik workspace in view.
 disable-model-invocation: true
 ---
 <!-- aik-global-skill: installed by aik install.sh and refreshed by `aik self-update`. Do not edit; changes are overwritten. -->
 
-# aik (front door)
+# aik (front door and router)
 
-This skill is installed once per machine. It does one thing: get the person from "I have heard of aik" to "I have a team workspace open in Cursor". The real work (ingesting sources, onboarding, questions, refresh) is done by the `/aik-*` skills that live **inside each team's workspace**, pinned to that workspace's engine version. Do not do that work here.
+This skill is installed once per machine. It does two things: it sends `/aik <verb> ...` to the right command, and, with no verb, it gets the person from "I have heard of aik" to "I can use my team's workspace". The real work (ingesting sources, onboarding, questions, refresh) is done by the `/aik-<verb>` commands, which follow the instructions kept **inside each team's workspace**, pinned to that workspace's engine version. Do not do that work here.
 
-## Step 1: Where are we?
+The commands work from any folder: an umbrella folder holding many repositories, a single repository, or no folder at all (the Cursor Agents Window). The person never has to open the workspace folder.
 
-Look at the open folder. It is an **aik workspace** if it contains `aik.config.yaml` and `.aik/engine.lock.json`.
+## Step 0: is there a verb?
 
-### Inside a workspace
+Look at the input after `/aik`. Ignore a leading workspace token (`@pebble`, `@pebble-aik`, `pebble:`) and a `--ws <name>` pair when you look for the verb.
 
-Read `aik.config.yaml` (`team`, `engine_version`) and say, in a few lines: which team this is, and that the workspace has its own skills. If `aik` is on the PATH, `aik status` (read-only) tells them where the workspace stands and the one next thing to do. Then hand over, without doing their work:
+The verbs are `ask`, `brief`, `check`, `explore`, `ingest`, `onboard`, `own`, `reconcile`, `refresh`, `shape` and `verify`.
 
-- nothing ingested yet (`sources/manifest.yaml` lists no sources, `kb/` pages say "placeholder") -> `/aik-ingest` with the team's code repository first, then `/aik-onboard`
+- **First word is a verb** (`/aik @pebble ask how does ordering work?`): this is a dispatch. Read `~/.cursor/skills/aik-<verb>/SKILL.md` and follow it exactly, with everything after the verb as the input and the workspace token (if any) kept in front of it, as if the person had typed `/aik-<verb> @pebble how does ordering work?`. If that file does not exist, the machine-wide commands are not installed yet: tell the person to run `aik self-update` (once or twice) or to run the installer again, and stop.
+- **No verb, or the first word is not one**: go on to step 1.
+
+## Step 1: which workspace, if any?
+
+Run `aik resolve --json` in the terminal, from the folder this chat is open in. If the `aik` command is not found, the terminal has not picked up the PATH line the installer added: tell them to open a new terminal or run the `source ...` command the installer printed, or to run the installer again (`~/.local/bin/aik` is the command's full path), and stop.
+
+Read `status`:
+
+- `ok`: go to "A workspace was found".
+- `choose`: several workspaces are registered and nothing says which one. Show `message` and the `candidates` (team, folder, engine version), then explain how to pick, below. Do not guess.
+- `none`: go to "No workspace yet".
+- `unknown-name`, `ambiguous-name`: show `message` and stop.
+
+### How to pick, when there are several workspaces
+
+- Name it in the command: `/aik-ask @pebble how does ordering work?` (the workspace name, that name without `-aik`, or the team name). In a terminal: `aik status --ws pebble`, or set `AIK_WORKSPACE=pebble`.
+- Or remember one for a folder and everything below it: `aik use pebble` (`aik use` shows it, `aik use --clear` removes it). It is kept on this machine, never in a repository.
+- A workspace you are standing in, or one under the open folder, is found without any of this.
+
+### A workspace was found
+
+Read `workspace` and `how`. Say in a few lines: which team this is (`using_line` when it is not null), the engine version, and that its commands work from here. `aik status` in the terminal (read-only; add `--ws <name>` when there are several) says where the workspace stands and the one next thing to do. Then hand over, without doing their work:
+
+- nothing ingested yet (`sources/manifest.yaml` in the workspace lists no sources, `kb/` pages say "placeholder") -> `/aik-ingest` with the team's code repository first, then `/aik-onboard`
 - a new member -> `/aik-onboard`
 - a question -> `/aik-ask`
 - read the orientation but unsure what to ask -> `/aik-explore` (it acts as a curious newcomer in their role and proposes the questions this system raises)
 - stale pages -> `/aik-refresh`; a long requirement or story -> `/aik-shape`; documents and code that disagree -> `/aik-reconcile`
 
-If `aik` is on the PATH, run `aik list`: if this workspace's engine is older than the installed one, tell the person that `aik upgrade .` followed by a pull request brings it up to date. Do not run it yourself.
-If the workspace's `/aik-*` commands do not appear, the folder may not be the Cursor workspace root: ask them to open this exact folder.
+If the workspace's engine is older than the installed one (`aik list` shows it), tell the person that `aik upgrade "<path>"` followed by a pull request brings it up to date. Do not run it yourself. If `legacy_nested_skills` is not empty, say that the workspace still has old skill folders in `.cursor/skills/` that can hide these commands, and that the same upgrade removes them.
 
-### Not in a workspace
+### No workspace yet
 
 Say what aik is, in three lines at most: a team keeps a knowledge base in a git repository (a **workspace**); every statement in it cites its source, so a new member can catch up on code, documents, transcripts and pull requests without being given invented facts; one workspace per team.
 
 Then find out which of these applies, by asking, and act on only that one:
 
-1. **The team already has a workspace.** Run `aik list` (if `aik` is not found, the terminal has not picked up the PATH line the installer added: tell them to open a new terminal or run the `source ...` command the installer printed, or to re-run the installer; `~/.local/bin/aik` is the command's full path). If their workspace is listed, give its folder. If not, ask for the repository URL and tell them to `git clone <url>`, then `aik add <folder>` so it is remembered. Either way: **open that folder in Cursor** (File > Open Folder) and run `/aik-onboard` there.
-2. **No workspace exists for this team.** Ask for the team's display name and a short workspace name (lowercase letters, digits and hyphens, for example `<team>-aik`), and where on disk to put it (not inside another git repository). Check that nothing sensitive is about to be ingested: if the team handles health, finance or HR data, tell them to check company policy first and to keep the workspace on the company's own git host, because ingested text is committed. Then run, with each value quoted:
+1. **The team already has a workspace.** Run `aik list`. If their workspace is listed, say so. If not, ask for the repository URL and tell them to `git clone <url>` anywhere (beside their other repositories is fine), then `aik add <folder>` so aik remembers it. After that every `/aik-*` command finds it from any folder; no need to open it in Cursor.
+2. **No workspace exists for this team.** Ask for the team's display name and a short workspace name (lowercase letters, digits and hyphens, for example `<team>-aik`), and where on disk to put it. The new folder is its own git repository, so it must not be inside another git repository: check the parent with `git -C <parent folder> rev-parse --is-inside-work-tree`, and if that prints `true`, choose another place. A plain folder that merely holds several repositories (an umbrella folder) is fine: the workspace becomes one more repository beside the others. Check that nothing sensitive is about to be ingested: if the team handles health, finance or HR data, tell them to check company policy first and to keep the workspace on the company's own git host, because ingested text is committed. Then run, with each value quoted:
 
    ```bash
    aik init <name> --team "<Team display name>"
    ```
 
-   Tell them to open the new folder in Cursor, add sources with `/aik-ingest` (the code repository first), run `/aik-onboard`, and push the folder to a repository their team can reach (a private one on the company's git host).
+   Tell them to add sources with `/aik-ingest` (the code repository first), run `/aik-onboard` (both work from any folder), and push the new folder to a repository their team can reach (a private one on the company's git host).
 3. **Just curious.** Point at the README at https://github.com/chauthehienp3c1/aik and stop.
 
 ## Rules
 
 - Never write into `kb/`, ingest anything, or run another workspace's scripts from here.
-- Never edit a workspace's engine files (`AGENTS.md`, `.cursor/skills/aik-*`, `scripts/`, `templates/`, `.aik/`).
-- Only run `aik init`, `aik add`, `aik list`, `aik status` and `aik --version`. Never run `aik upgrade` or `aik self-update` for the person; tell them the command.
-- Never create a workspace inside another workspace or inside an unrelated git repository.
-- One workspace per team. A second team gets a second workspace, never a copy of the engine.
+- Never edit a workspace's engine files (`AGENTS.md`, `scripts/`, `templates/`, `.aik/skills/`, `.aik/docs/`, or the old `.cursor/skills/aik-*`).
+- Only run `aik init`, `aik add`, `aik list`, `aik status`, `aik resolve`, `aik use` and `aik --version`. Never run `aik upgrade` or `aik self-update` for the person; tell them the command.
+- Never create a workspace inside another workspace or inside another git repository.
+- One workspace per team, and one workspace per run. A second team gets a second workspace, never a copy of the engine, and two teams' knowledge is never mixed.
+- Remote and cloud agents do not receive machine-wide skills. If you are one, read the workspace's `AGENTS.md`: it lists each verb with its instructions under `.aik/skills/<verb>/SKILL.md`.
