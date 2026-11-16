@@ -36,11 +36,11 @@ flowchart LR
 
 ## Choosing a workspace
 
-A team has one workspace (a git repository named like `<team>-aik`), and one machine can hold several. Every workspace verb (`aik status`, `aik ingest`, `aik lint`, ..., `aik run`, `aik doctor`, `aik upgrade`) and every `/aik-<verb>` skill picks the one to act on with the same rule, implemented once in `src/resolve.mjs`. It takes the first step that yields exactly one workspace:
+A team has one workspace (a git repository; names like `<team>-aik` or `<team>-workspace` are common), and one machine can hold several. Every workspace verb (`aik status`, `aik ingest`, `aik lint`, ..., `aik run`, `aik doctor`, `aik upgrade`) and every `/aik-<verb>` skill picks the one to act on with the same rule, implemented once in `src/resolve.mjs`. It takes the first step that yields exactly one workspace:
 
 | Step | Rule |
 |---|---|
-| 1. Named | `--ws <name>`, else the `AIK_WORKSPACE` environment variable; in chat `@pebble`, `@pebble-aik`, `pebble:` or `--ws pebble` as the **first word** of the command, and only as a bare name (letters, digits, `-`, `_`). A name matches the registered workspace name, that name without a trailing `-aik`, or the `team` value: the whole name, in any case. **There is no prefix matching** (`pebble` matches `pebble-aik`, `peb` matches nothing; the same name on two workspaces is ambiguous). The folder of a workspace also works. An unknown or ambiguous name is an error that lists the choices. |
+| 1. Named | `--ws <name>`, else the `AIK_WORKSPACE` environment variable; in chat `@pebble`, `@pebble-aik`, `pebble:` or `--ws pebble` as the **first word** of the command, and only as a bare name (letters, digits, `-`, `_`). A name matches the registered workspace name, that name with a known suffix (`-aik`, `-workspace`, `-kb`, `-knowledge`) stripped once, or the `team` value: the whole name, in any case. **There is no prefix matching** (`pebble` matches `pebble-aik`, `peb` matches nothing; the same name on two workspaces is ambiguous). The folder of a workspace also works. An unknown or ambiguous name is an error that lists the choices. |
 | 2. Context | The current folder (in chat, a file you have open or mention) is inside a workspace, at any depth. |
 | 3. Under the folder | Exactly one workspace recorded in `~/.aik/workspaces.json` is located below the current folder. |
 | 4. Saved default | The default saved for this folder with `aik use`, or for the nearest folder above it. |
@@ -84,7 +84,7 @@ If you manage an engine clone yourself instead of installing with `install.sh`: 
 
 ## Connect sources automatically (optional)
 
-> Make the `<team>-aik` repository private before fetching automatically: what is fetched becomes text in git.
+> Make this workspace repository private before fetching automatically: what is fetched becomes text in git.
 
 Manual import is the default. Optionally aik fetches Confluence, OneDrive, GitHub pull requests, or a team skill for Rally and recorded meetings.
 
@@ -97,8 +97,8 @@ Manual import is the default. Optionally aik fetches Confluence, OneDrive, GitHu
    aik adapters remove confluence
    ```
 
-4. **Add your team's own.** Put a skill in `adapters/<name>/` whose `SKILL.md` says `provides: docs.fetch` (never inside `.aik/`). Then run `aik adapters set confluence skill:<name>` and open a pull request: the choice is committed.
-5. **Keep a choice to yourself.** Add `--personal`, or set `AIK_ADAPTER_CONFLUENCE`. It stays on your machine in `.aik/local.yaml`, which is git-ignored.
+4. **Add your team's own.** Put a skill in `adapters/<name>/` whose `SKILL.md` says `provides: docs.fetch` (never inside `.aik/`). Then run `aik adapters set confluence skill:<name>` and open a pull request: the choice is committed. To find skills sibling repos already ship: `aik adapters discover` or `aik init … --discover-repos`, then `aik adapters apply-discover` (see [adapters README](../engine/adapters/README.md)).
+5. **Keep a choice to yourself.** Add `--personal`, or set `AIK_ADAPTER_CONFLUENCE`. It stays on your machine in `.aik/local.yaml`, which is git-ignored. Overriding a team-required adapter needs `--break-glass` (refused in CI).
 6. **Protect the choice.** Put your team in `.github/CODEOWNERS` and turn on "Require review from Code Owners" for the default branch.
 
 [What each provider must offer, the pinned connectors, the safety rules](engine/adapters/README.md)
@@ -193,7 +193,7 @@ Each skill is a set of instructions (`SKILL.md`, some with companion files). The
 
 A team can choose a provider that fetches a type's content into `sources/exports/` for it (a skill of its own, an MCP server or a program; `aik adapters`). That is optional, off by default, and never changes what the adapters above do with the file. Zoom and Rally have no built-in connector.
 
-`ingest.mjs folder` picks the adapter by file type and says, per file, what it could not read or tell.
+`ingest.mjs folder` picks the adapter by file type and says, per file, what it could not read or tell. Prior normalized text is kept under `sources/history/`; `aik ingest url` is behind `ingest.fetch_urls` (default false).
 
 ### Refresh and versioning
 
@@ -207,7 +207,7 @@ Each page's frontmatter records what it was checked against (`verified_at: { dat
 
 ## Security notes
 
-Subprocesses always get argument arrays (never a shell string). `install.sh` validates its version, repository and paths before use, uses no sudo, edits no shell startup file, refuses to overwrite an `aik` command, engine folder or Cursor skill that is not its own, and runs git without credentials (a logged-in `gh` is used only if that fails, for a private fork). Workspace names, source ids, repo names, URLs and dates are validated before use; `init`, `upgrade` and the adapters write only through a path-containment check that also refuses symlink escapes; `upgrade` refuses lock entries outside the engine-managed area. Credentials in remote URLs are stripped before anything is recorded; no tokens are read, logged or committed (`gh` keeps its own). The workspace template's `.gitignore` keeps `sources/exports/` and `.aik/local.yaml` out of git, and `lint-kb` flags common token shapes. `publish.mjs` refuses to run unless `lint-kb` is clean (secrets check included) and scans what it is about to send again; it writes only into a folder inside the workspace that is not part of the workspace's own content (and only reuses one it made), escapes everything it writes into HTML, drops raw HTML, comments and unsafe links from pages, treats site templates as data (placeholders only; no scripts or SVG copied), builds the site and stops (no push, no Pages switch), and for Confluence reads the token from the environment only, never writes or prints it, and updates only pages it created. `ingest.mjs folder` refuses a file that looks like it holds a credential, and `sync-sources` never pulls or changes a code repository unless asked. None of this makes it safe to put secrets in the knowledge base.
+Subprocesses always get argument arrays (never a shell string). `install.sh` validates its version, repository and paths before use, uses no sudo, edits no shell startup file, refuses to overwrite an `aik` command, engine folder or Cursor skill that is not its own, and runs git without credentials (a logged-in `gh` is used only if that fails, for a private fork). Workspace names, source ids, repo names, URLs and dates are validated before use; `init`, `upgrade` and the adapters write only through a path-containment check that also refuses symlink escapes; `upgrade` refuses lock entries outside the engine-managed area. Credentials in remote URLs are stripped before anything is recorded; no tokens are read, logged or committed (`gh` keeps its own). The workspace template's `.gitignore` keeps `sources/exports/` and `.aik/local.yaml` out of git, and `lint-kb` flags common token shapes. `publish.mjs` refuses to run unless `lint-kb` is clean (secrets check included) and scans what it is about to send again; it writes only into a folder inside the workspace that is not part of the workspace's own content (and only reuses one it made), escapes everything it writes into HTML, drops raw HTML, comments and unsafe links from pages, treats site templates as data (placeholders only; no scripts or SVG copied), builds the site and stops (no push, no Pages switch), and for Confluence reads the token from the environment only, never writes or prints it, and updates only pages it created. `ingest.mjs folder` refuses a file that looks like it holds a credential. `sync-sources` fast-forwards clean registered clones by default (`--no-pull` records only). None of this makes it safe to put secrets in the knowledge base.
 
 ## Development
 

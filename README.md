@@ -24,7 +24,7 @@ When you hand over something AI helped write, `/aik-own` asks a few questions an
 
 You need Node 18.17+, git, [Cursor](https://cursor.com), and a Mac, Linux or WSL.
 
-Status: working draft, v0.12.1. [What is and is not built](docs/status.md)
+Status: working draft, v0.14.0. [What is and is not built](docs/status.md)
 
 ## You have just joined Pebble Pizza as a solution designer
 
@@ -33,7 +33,7 @@ Status: working draft, v0.12.1. [What is and is not built](docs/status.md)
 1. **Install, once**
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.12.1/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.14.0/install.sh | bash
    aik --version
    ```
 
@@ -158,7 +158,7 @@ aik publish site
 
 ## Keep it current
 
-1. **The code moved.** `aik sync --pull` pulls your registered clones (fast-forward only) and lists the stale pages; then run `/aik-refresh`. [Details](docs/refresh.md)
+1. **The code moved.** `aik sync` pulls clean registered clones (fast-forward only), warns and skips dirty ones; `--no-pull` records commits only. It lists stale pages; then run `/aik-refresh`. [Details](docs/refresh.md)
 2. **A new release.** One command updates the engine, the Cursor commands and every workspace in `aik list`; commit the changed files when convenient. [Details](docs/upgrading.md)
 
 ```bash
@@ -169,7 +169,7 @@ aik update
 
 `aik list` shows them. The workspace is picked in this order, stopping at the first step that gives exactly one:
 
-1. **Named:** `--ws <name>`, `AIK_WORKSPACE=<name>`, or `@pebble` or `pebble:` as the first word of a chat command (the name, without `-aik`, or the team; whole, any case)
+1. **Named:** `--ws <name>`, `AIK_WORKSPACE=<name>`, or `@pebble` or `pebble:` as the first word of a chat command (registered name, short name with suffix `-aik`, `-workspace`, `-kb`, or `-knowledge` stripped once, or the team; whole, any case)
 2. **Where you are:** the folder or open file is inside a workspace
 3. **Under this folder:** exactly one registered workspace is below it
 4. **Your default:** saved with `aik use <name>`; it applies below that folder
@@ -179,7 +179,7 @@ Otherwise Cursor shows a question card; a terminal asks, or lists the choices an
 
 ## Limits
 
-Remote and cloud agents get no machine-wide skills; they read `AGENTS.md`, which names each verb's file under `.aik/skills/`. The tests run aik's scripts, not the agents, and no real Cursor session has been driven end to end: [what is and is not verified](docs/status.md). Fetching Confluence, OneDrive or pull requests automatically is optional and off until you say yes: [connect sources](docs/reference.md#connect-sources-automatically-optional).
+Remote and cloud agents get no machine-wide skills; they read `AGENTS.md`, which names each verb's file under `.aik/skills/`. The tests run aik's scripts, not the agents, and no real Cursor session has been driven end to end: [what is and is not verified](docs/status.md). Keyword search for `/aik-ask` uses `aik search` (FTS index maintained by `aik ingest` and `aik sync`; see [reference](docs/reference.md)). Fetching Confluence, OneDrive or pull requests automatically is optional and off until you say yes: [connect sources](docs/reference.md#connect-sources-automatically-optional).
 
 More: [reference](docs/reference.md), [install and removal](docs/install.md).
 
