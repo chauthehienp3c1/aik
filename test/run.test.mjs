@@ -177,13 +177,13 @@ test('commands that need a person at a terminal still refuse without one, and ch
   assert.deepEqual(files.map((f) => readFile(path.join(ws, f))), before);
 });
 
-test('an older workspace without the script gets one line pointing at aik upgrade', () => {
+test('an older workspace without the script gets one line pointing at aik update', () => {
   const ws = initWs();
   fs.rmSync(path.join(ws, 'scripts', 'status.mjs'));
   const r = aik(['status'], { cwd: ws });
   assert.equal(r.status, 1);
   assert.equal(r.stderr.trim().split('\n').length, 1);
-  assert.match(r.stderr, /no scripts\/status\.mjs.*engine 0\.\d+\.\d+.*aik upgrade/);
+  assert.match(r.stderr, /no scripts\/status\.mjs.*engine 0\.\d+\.\d+.*aik update/);
 });
 
 test('aik run <script> runs any script of the workspace, and only a script name', () => {

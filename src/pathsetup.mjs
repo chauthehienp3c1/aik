@@ -1,6 +1,6 @@
 // Getting the `aik` command found by the shell: which startup file gets the PATH line, writing it once, and checking
 // whether an installed command can be found. Used by install.sh (`node src/pathsetup.mjs apply --bin-dir <dir>`),
-// `aik self-update` (repairs) and `aik doctor` (reports). A running process cannot change its parent shell's PATH, so
+// `aik update` (repairs) and `aik doctor` (reports). A running process cannot change its parent shell's PATH, so
 // the only things this can do are: leave the command in a folder that is already on PATH (install.sh decides that),
 // or add one marked line to a startup file so every NEW terminal finds it, and say what to run for the current one.
 import fs from 'node:fs';
@@ -152,15 +152,15 @@ export function diagnosePath({ engineRoot, aikHomeDir, env = process.env } = {})
   return { state: 'absent' };
 }
 
-/** The one-paragraph explanation and fix for a not-on-path diagnosis (doctor and self-update --check print it). */
+/** The one-paragraph explanation and fix for a not-on-path diagnosis (doctor and update --check print it). */
 export function describeProblem(diag, env = process.env, platform = process.platform) {
   const home = homeOf(env);
   const files = startupFiles(detectShell(env), { home, env, platform });
   const where = files.length ? ` (it adds one marked line to ${showPath(files[0].file, home)})` : '';
-  return `${diag.shim} exists but ${diag.binDir} is not on your PATH, so a new terminal says "command not found: aik". Fix: run \`${diag.shim} self-update\`${where}, or add this line to your shell startup file yourself: ${manualLine(diag.binDir, env)}`;
+  return `${diag.shim} exists but ${diag.binDir} is not on your PATH, so a new terminal says "command not found: aik". Fix: run \`${diag.shim} update\`${where}, or add this line to your shell startup file yourself: ${manualLine(diag.binDir, env)}`;
 }
 
-/** self-update: repair a not-on-path install (unless opted out) and say what to run for this terminal. */
+/** update: repair a not-on-path install (unless opted out) and say what to run for this terminal. */
 export function repairPath({ diag, env = process.env, log = console.log, platform = process.platform } = {}) {
   if (!diag || diag.state !== 'not-on-path') return null;
   if (optedOut(env)) { log(`note: ${diag.binDir} is not on your PATH and ${OPT_OUT_VAR} is set, so no startup file was edited. Add this line yourself: ${manualLine(diag.binDir, env)}`); return null; }

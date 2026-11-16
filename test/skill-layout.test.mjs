@@ -180,7 +180,7 @@ test('doctor and status point out nested skills that can hide the global command
   assert.doesNotMatch(d.stdout, /aik-our-thing/);
   const s = aik(['status'], { cwd: ws, env });
   assert.equal(s.status, 0, s.stderr);
-  assert.match(s.stderr, /note: this workspace still has skills in \.cursor\/skills\/ \(aik-ask\)\..*aik upgrade/);
+  assert.match(s.stderr, /note: this workspace still has skills in \.cursor\/skills\/ \(aik-ask\)\..*`aik update` moves them to \.aik\/skills\//);
   assert.doesNotMatch(s.stdout, /still has skills/, 'stdout stays the script\'s');
   // an old workspace: the same warnings, from the engine you run
   const old = initWs('old-aik', 'Old');
@@ -200,7 +200,7 @@ test('router fallback for a workspace that is not upgraded: a legacy copy is fol
   const legacy = skillFor(w2, 'ask');
   assert.equal(legacy.layout, 'legacy');
   assert.equal(legacy.file, path.join(old, '.cursor/skills/aik-ask/SKILL.md'));
-  assert.match(legacy.message, /still keeps this skill in \.cursor\/skills\/aik-ask\/.*layout before 0\.10\.0.*aik upgrade ".*old-aik", then a pull request/);
+  assert.match(legacy.message, /still keeps this skill in \.cursor\/skills\/aik-ask\/.*layout before 0\.10\.0.*run `aik update`, to move it/);
   assert.match(legacy.message, /hide the global \/aik-ask command/);
 
   // an engine so old it has neither
@@ -208,7 +208,7 @@ test('router fallback for a workspace that is not upgraded: a legacy copy is fol
   const none = skillFor(w2, 'brief');
   assert.equal(none.layout, 'missing');
   assert.equal(none.file, null);
-  assert.match(none.message, /old-aik \(it is on engine 0\.9\.3\) has no brief skill: its engine predates \.aik\/skills\/\. Run aik upgrade ".*old-aik", then a pull request, then try again\. Nothing was done\./);
+  assert.match(none.message, /old-aik \(it is on engine 0\.9\.3\) has no brief skill: its engine predates \.aik\/skills\/\. Run `aik update`, then try again\. Nothing was done\./);
   assert.throws(() => skillFor(w2, 'frobnicate'), /not an aik skill/);
   assert.equal(locateSkill(old, 'ask').layout, 'legacy');
 
@@ -219,7 +219,7 @@ test('router fallback for a workspace that is not upgraded: a legacy copy is fol
   assert.equal(r.status, 0, 'the workspace was found; the skill file is what is missing');
   const j = JSON.parse(r.stdout);
   assert.deepEqual([j.skill.layout, j.skill.file], ['missing', null]);
-  assert.match(j.skill.message, /aik upgrade/);
+  assert.match(j.skill.message, /`aik update`/);
   assert.ok(j.legacy_nested_skills.includes('aik-ask'));
   assert.equal(JSON.parse(aik(['resolve', '--json', '--verb', 'ask'], { cwd: old, env: { AIK_HOME: home } }).stdout).skill.layout, 'legacy');
   assert.equal(resolveReport({ cwd: tmp('elsewhere-'), home, env: {}, verb: 'ask', name: 'team-x' }).status, 'unknown-name', 'a workspace nobody added is not named by --ws');

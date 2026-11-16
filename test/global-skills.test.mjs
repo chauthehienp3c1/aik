@@ -63,7 +63,7 @@ test('a router resolves the workspace, shows one question card with a remember c
   // (e) older workspace: stop, or follow the old copy and say so; never upgrade for them
   assert.match(t, /`skill\.file` is `null`: say `skill\.message` and stop/);
   assert.match(t, /older layout/);
-  assert.match(t, /Never run `aik upgrade` or `aik self-update`/);
+  assert.match(t, /Never run `aik update` or `aik upgrade`/);
   // (f) one workspace, nothing written elsewhere
   assert.match(t, /One workspace per run/);
   assert.match(t, /Write nothing outside the resolved workspace/);
@@ -76,7 +76,7 @@ test('a router resolves the workspace, shows one question card with a remember c
 test('every command a router or the front door tells the agent to run exists, and every flag is one the command takes', () => {
   const help = fs.readFileSync(path.join(ROOT, 'bin', 'aik'), 'utf8');
   const texts = [...VERBS.map((v) => renderRouter(v)), readFile(path.join(ROOT, 'global', 'skills', 'aik', 'SKILL.md'))];
-  const known = new Set(['init', 'add', 'list', 'upgrade', 'self-update', 'doctor', 'status', 'resolve', 'use']);
+  const known = new Set(['init', 'add', 'list', 'upgrade', 'update', 'doctor', 'status', 'resolve', 'use']);
   for (const text of texts) {
     for (const m of text.matchAll(/`aik ([a-z][a-z-]*)/g)) assert.ok(known.has(m[1]), `aik ${m[1]}`);
     for (const m of text.matchAll(/aik resolve[^\n`]*?(--[a-z]+)/g)) assert.ok(['--json', '--verb', '--ws', '--from'].includes(m[1]), m[1]);
@@ -104,7 +104,7 @@ test('the front door dispatches /aik <verb>, keeps the no-verb behaviour, says t
   assert.match(t, /rev-parse --is-inside-work-tree/);
   assert.match(t, /umbrella folder\) is fine/);
   assert.match(t, /Never create a workspace inside another workspace or inside another git repository/);
-  assert.match(t, /Never run `aik upgrade` or `aik self-update` for the person/);
+  assert.match(t, /Never run `aik update` or `aik upgrade` for the person/);
   assert.ok(t.includes(SKILL_MARKER));
 });
 

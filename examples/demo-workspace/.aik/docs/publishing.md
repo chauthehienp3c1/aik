@@ -31,7 +31,7 @@ Add `_site/` and `_markdown/` to `.gitignore` unless you mean to commit them.
 
 ### Your own look
 
-A team that has its own site template keeps it in its workspace, and `aik upgrade` never touches it.
+A team that has its own site template keeps it in its workspace, and `aik update` never touches it.
 
 1. `aik publish template acme` copies the default into `publish/acme/`. Or put your own files there.
 2. Edit them.

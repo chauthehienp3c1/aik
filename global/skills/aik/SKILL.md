@@ -3,7 +3,7 @@ name: aik
 description: Front door and router for aik, the team knowledge-base tool. "/aik [@workspace] <verb> [request]" runs any aik command (ask, onboard, ingest, explore, refresh, ...) from any folder. With no verb it explains aik and helps create a workspace for a team or find the one you already have. Use when someone types /aik, asks how to get started with aik, or wants to onboard to a team and has no aik workspace in view.
 disable-model-invocation: true
 ---
-<!-- aik-global-skill: installed by aik install.sh and refreshed by `aik self-update`. Do not edit; changes are overwritten. -->
+<!-- aik-global-skill: installed by aik install.sh and refreshed by `aik update`. Do not edit; changes are overwritten. -->
 
 # aik (front door and router)
 
@@ -17,7 +17,7 @@ Look at the input after `/aik`. Ignore a leading workspace token (`@pebble`, `@p
 
 The verbs are `ask`, `brief`, `check`, `explore`, `ingest`, `onboard`, `own`, `reconcile`, `refresh`, `shape` and `verify`.
 
-- **First word is a verb** (`/aik @pebble ask how does ordering work?`): this is a dispatch. Read `~/.cursor/skills/aik-<verb>/SKILL.md` and follow it exactly, with everything after the verb as the input and the workspace token (if any) kept in front of it, as if the person had typed `/aik-<verb> @pebble how does ordering work?`. If that file does not exist, the machine-wide commands are not installed yet: tell the person to run `aik self-update` (once or twice) or to run the installer again, and stop.
+- **First word is a verb** (`/aik @pebble ask how does ordering work?`): this is a dispatch. Read `~/.cursor/skills/aik-<verb>/SKILL.md` and follow it exactly, with everything after the verb as the input and the workspace token (if any) kept in front of it, as if the person had typed `/aik-<verb> @pebble how does ordering work?`. If that file does not exist, the machine-wide commands are not installed yet: tell the person to run `aik update` or to run the installer again, and stop.
 - **No verb, or the first word is not one**: go on to step 1.
 
 ## Step 1: which workspace, if any?
@@ -47,7 +47,7 @@ Read `workspace` and `how`. Say in a few lines: which team this is (`using_line`
 - read the orientation but unsure what to ask -> `/aik-explore` (it acts as a curious newcomer in their role and proposes the questions this system raises)
 - stale pages -> `/aik-refresh`; a long requirement or story -> `/aik-shape`; documents and code that disagree -> `/aik-reconcile`
 
-If the workspace's engine is older than the installed one (`aik list` shows it), tell the person that `aik upgrade "<path>"` followed by a pull request brings it up to date. Do not run it yourself. If `legacy_nested_skills` is not empty, say that the workspace still has old skill folders in `.cursor/skills/` that can hide these commands, and that the same upgrade removes them.
+If the workspace's engine is older than the installed one (`aik list` shows it), tell the person that `aik update` brings it up to date (the changed files stay uncommitted in the workspace for them to commit). Do not run it yourself. If `legacy_nested_skills` is not empty, say that the workspace still has old skill folders in `.cursor/skills/` that can hide these commands, and that the same update removes them.
 
 ### No workspace yet
 
@@ -69,7 +69,7 @@ Then find out which of these applies, by asking, and act on only that one:
 
 - Never write into `kb/`, ingest anything, or run another workspace's scripts from here.
 - Never edit a workspace's engine files (`AGENTS.md`, `scripts/`, `templates/`, `.aik/skills/`, `.aik/docs/`, or the old `.cursor/skills/aik-*`).
-- Only run `aik init`, `aik add`, `aik list`, `aik status`, `aik resolve`, `aik use` and `aik --version`. Never run `aik upgrade` or `aik self-update` for the person; tell them the command.
+- Only run `aik init`, `aik add`, `aik list`, `aik status`, `aik resolve`, `aik use` and `aik --version`. Never run `aik update` or `aik upgrade` for the person; tell them the command.
 - Never create a workspace inside another workspace or inside another git repository.
 - One workspace per team, and one workspace per run. A second team gets a second workspace, never a copy of the engine, and two teams' knowledge is never mixed.
 - Remote and cloud agents do not receive machine-wide skills. If you are one, read the workspace's `AGENTS.md`: it lists each verb with its instructions under `.aik/skills/<verb>/SKILL.md`.

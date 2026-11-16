@@ -87,7 +87,7 @@ for (const [name, text] of [['engine README', engineReadme], ['workspace README'
   });
   test(`${name}: every aik command and slash skill it shows exists`, () => {
     const help = aik(['help']).stdout;
-    const core = new Set(['init', 'add', 'list', 'doctor', 'upgrade', 'self-update', 'use', 'resolve', 'help', '--version']);
+    const core = new Set(['init', 'add', 'list', 'doctor', 'upgrade', 'update', 'use', 'resolve', 'help', '--version']);
     // inline `aik verb` and every command line in a fenced bash block
     const fenced = [...text.matchAll(/```bash\n([\s\S]*?)```/g)].map((b) => b[1]).join('\n');
     const verbs = [...text.matchAll(/`aik (--?[a-z]+|[a-z-]+)/g), ...fenced.matchAll(/^\s*aik (--?[a-z]+|[a-z-]+)/gm)];
@@ -197,6 +197,6 @@ test('each task has a docs page that opens with its steps', () => {
 test('the docs a workspace carries name commands as aik verbs, and the verbs they name exist', () => {
   for (const d of ['sources.md', 'refresh.md', 'publishing.md', 'explore.md', 'workspace.md']) {
     const t = readFile(path.join(ROOT, 'docs', d));
-    for (const m of t.matchAll(/`aik ([a-z-]+)/g)) assert.ok(['init', 'add', 'list', 'doctor', 'upgrade', 'self-update', 'use', 'resolve', 'run'].includes(m[1]) || Object.hasOwn(VERBS, m[1]), `${d}: aik ${m[1]}`);
+    for (const m of t.matchAll(/`aik ([a-z-]+)/g)) assert.ok(['init', 'add', 'list', 'doctor', 'upgrade', 'update', 'use', 'resolve', 'run'].includes(m[1]) || Object.hasOwn(VERBS, m[1]), `${d}: aik ${m[1]}`);
   }
 });

@@ -276,7 +276,7 @@ export function pickWorkspace(verb, { cwd = process.cwd(), name, env = process.e
 export function skillFor(workspace, verb) {
   if (!skillVerbs().includes(verb)) throw new Error(`"${verb}" is not an aik skill. They are: ${skillVerbs().join(', ')}.`);
   const found = locateSkill(workspace.path, verb);
-  const upgrade = `aik upgrade "${workspace.path}", then a pull request`;
+  const upgrade = '`aik update`';
   const pinned = workspace.engine_version ? ` (it is on engine ${workspace.engine_version})` : '';
   if (found.layout === 'current') return { layout: 'current', file: found.file, message: null };
   if (found.layout === 'legacy') return { layout: 'legacy', file: found.file, message: `${workspace.name}${pinned} still keeps this skill in .cursor/skills/aik-${verb}/, the layout before 0.10.0. Following it for now; run ${upgrade}, to move it to .aik/skills/ (the nested copy can hide the global /aik-${verb} command in Cursor).` };
@@ -304,7 +304,7 @@ export function formatReport(rep) {
   const how = { named: `named with ${rep.via}`, context: 'this folder is inside it', 'under-folder': 'the only workspace under this folder', default: 'the default saved for this folder (aik use)', only: 'the only workspace on this machine' }[rep.how];
   const lines = [`Workspace: ${w.name}${w.team ? ` (${w.team})` : ''}`, `  path     ${w.path}`, `  engine   ${w.engine_version ?? '?'}`, `  chosen   ${how}`];
   if (rep.skill) lines.push(`  skill    ${rep.skill.file ?? 'none'}${rep.skill.message ? `\n  note     ${rep.skill.message}` : ''}`);
-  if (rep.legacy_nested_skills.length) lines.push(`  warning  old nested skills in .cursor/skills/ (${rep.legacy_nested_skills.join(', ')}) can hide the global commands: aik upgrade "${w.path}"`);
+  if (rep.legacy_nested_skills.length) lines.push(`  warning  old nested skills in .cursor/skills/ (${rep.legacy_nested_skills.join(', ')}) can hide the global commands: run aik update`);
   return lines.join('\n');
 }
 
