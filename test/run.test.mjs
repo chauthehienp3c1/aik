@@ -72,10 +72,11 @@ test('a real verb works from a subfolder, and doctor, add and upgrade accept one
   assert.match(aik(['add'], { cwd: sub }).stdout, /Recorded team-x/);
 });
 
-test('outside a workspace every workspace verb fails with ONE helpful line and no stack trace', () => {
+test('outside a workspace, with none recorded on the machine, every workspace verb fails with ONE helpful line and no stack trace', () => {
   const empty = tmp();
+  const env = { AIK_HOME: tmp('aik-empty-home-') };
   for (const verb of [...Object.keys(VERBS), 'run', 'doctor', 'upgrade', 'add']) {
-    const r = aik(verb === 'run' ? ['run', 'doctor'] : [verb], { cwd: empty });
+    const r = aik(verb === 'run' ? ['run', 'doctor'] : [verb], { cwd: empty, env });
     assert.equal(r.status, 1, verb);
     assert.equal(r.stdout, '', verb);
     const lines = r.stderr.trim().split('\n');
@@ -222,7 +223,7 @@ test('<verb> --help passes through to the script', () => {
 test('help fits one screen, is grouped by what you are trying to do, and shows the Cursor commands', () => {
   const out = aik(['help']).stdout;
   const lines = out.trimEnd().split('\n');
-  assert.ok(lines.length <= 30, `${lines.length} lines`);
+  assert.ok(lines.length <= 34, `${lines.length} lines`); // 30 before the WHICH WORKSPACE group
   assert.ok(Math.max(...lines.map((l) => l.length)) <= 100);
   const order = ['SET UP', 'BRING MATERIAL IN', 'CATCH UP', 'KEEP CURRENT', 'SHARE'].map((h) => out.indexOf(`\n${h}\n`));
   assert.ok(order.every((n, i) => n > 0 && (i === 0 || n > order[i - 1])), 'groups in order');
@@ -342,7 +343,7 @@ test('a new workspace has the solution designer role, its reading path, and a ro
   assert.match(readFile(path.join(ws, 'aik.config.yaml')), /^roles: \[developer, tech-lead, ba-product, designer, qa, solution-designer\]$/m);
   const path1 = readFile(path.join(ws, 'roles', 'solution-designer.md'));
   assert.match(path1, /^# Solution designer: reading path/);
-  assert.match(readFile(path.join(ws, '.cursor', 'skills', 'aik-onboard', 'role-guides.md')), /^## Solution designer \(or architect\)/m);
+  assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /^## Solution designer \(or architect\)/m);
   assert.equal(aik(['lint'], { cwd: ws }).status, 0, 'its links resolve');
 });
 
@@ -352,13 +353,13 @@ test('upgrading a workspace that predates the role leaves its roles and role fil
   fs.writeFileSync(cfgFile, readFile(cfgFile).replace(', solution-designer]', ']'));
   fs.rmSync(path.join(ws, 'roles', 'solution-designer.md'));
   fs.appendFileSync(path.join(ws, 'roles', 'developer.md'), '\nTEAM EDIT\n');
-  fs.rmSync(path.join(ws, '.cursor', 'skills', 'aik-onboard', 'role-guides.md'));
+  fs.rmSync(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md'));
   const r = aik(['upgrade'], { cwd: ws });
   assert.equal(r.status, 0, r.stderr);
   assert.match(readFile(cfgFile), /^roles: \[developer, tech-lead, ba-product, designer, qa\]$/m, 'the team\'s role list is theirs');
   assert.ok(!fs.existsSync(path.join(ws, 'roles', 'solution-designer.md')), 'no team-owned file is created');
   assert.match(readFile(path.join(ws, 'roles', 'developer.md')), /TEAM EDIT/);
-  assert.match(readFile(path.join(ws, '.cursor', 'skills', 'aik-onboard', 'role-guides.md')), /Solution designer/);
+  assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /Solution designer/);
 });
 
 test('a team\'s own roles/solution-designer.md survives an upgrade untouched', () => {

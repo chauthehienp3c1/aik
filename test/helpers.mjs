@@ -24,11 +24,16 @@ export function copyDemo() {
   return dir;
 }
 
-// Tests never read the real ~/.cursor, and never inherit an adapter choice or install policy from the developer's shell.
+// Tests never read the real ~/.cursor, and never inherit an adapter choice, install policy or workspace choice from the
+// developer's shell. HOME itself is a throwaway folder too, so nothing that looks under ~ (the global Cursor skills, ~/.aik)
+// can touch the real one.
 export const TEST_CURSOR_HOME = tmp('cursor-home-');
+export const TEST_HOME = tmp('home-');
+process.env.HOME = TEST_HOME;
+delete process.env.AIK_WORKSPACE;
 export function cleanEnv(env = process.env) {
   const out = { ...env, AIK_CURSOR_HOME: TEST_CURSOR_HOME };
-  for (const k of Object.keys(out)) if (k.startsWith('AIK_ADAPTER_') || k === 'AIK_INSTALL_POLICY') delete out[k];
+  for (const k of Object.keys(out)) if (k.startsWith('AIK_ADAPTER_') || k === 'AIK_INSTALL_POLICY' || k === 'AIK_WORKSPACE') delete out[k];
   return out;
 }
 

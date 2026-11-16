@@ -239,7 +239,7 @@ test('aik adapters: the table, the TODO reminder, origin, JSON, and a clear erro
   const json = JSON.parse(aik(['adapters', '--json'], { cwd: ws }).stdout);
   assert.equal(json.rows.find((x) => x.key === 'rally').origin, 'team');
   assert.match(aik(['adapters', '--help'], { cwd: ws }).stdout, /^Usage:\n {2}aik adapters \[list\]/);
-  const out = aik(['adapters'], { cwd: tmp() });
+  const out = aik(['adapters'], { cwd: tmp(), env: { AIK_HOME: tmp('aik-empty-home-') } }); // no workspace recorded on the machine, so nothing to fall back on
   assert.equal(out.status, 1);
   assert.match(out.stderr, /not in one/);
   assert.equal(aik(['adapters', 'set', 'rally'], { cwd: ws }).status, 1);

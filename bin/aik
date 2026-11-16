@@ -10,12 +10,14 @@ import { resolveWorkspace } from '../engine/scripts/lib/workspace.mjs';
 import { registerWorkspace, describeWorkspaces, aikHome } from '../src/home.mjs';
 import { selfUpdate } from '../src/selfupdate.mjs';
 import { diagnosePath, describeProblem } from '../src/pathsetup.mjs';
-import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript } from '../src/run.mjs';
+import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript, takeWsFlag } from '../src/run.mjs';
+import { pickWorkspace, resolveReport, formatReport, useCommand, defaultFor } from '../src/resolve.mjs';
+import { globalSkillStatus } from '../src/globalskills.mjs';
 import { checkAdapterFlags, runAdapterStep } from '../src/adapters-step.mjs';
 
 const USAGE = `aik - catch up on a team's code, docs and meetings; every claim cites its source
-Verbs run inside a workspace (a team's knowledge-base folder; any subfolder works).
-"Cursor:" lines are typed in Cursor chat, not in this terminal.
+Verbs run on a team workspace (its knowledge-base folder): the one you are in, or one you name.
+"Cursor:" lines are typed in Cursor chat (from any folder), not in this terminal.
 
 SET UP
   init <name> [--team "Team"]  new workspace (else: git clone the team's, then add <dir>)
@@ -39,21 +41,34 @@ KEEP CURRENT
 SHARE
   publish markdown|pages|confluence   one-way copies of the pages; nothing is pushed
   review <page>  findings decide  work approve  own sign   a person confirms; needs a real terminal
+WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywhere?)
+  --ws <name>  or  AIK_WORKSPACE=<name>   else: the one you are in, one under this folder, a saved
+  use [<name>|--clear]  save a default for this folder   resolve [--json]  show what would be used
 MORE
   work  index  banners  run <script>   the workspace's other tools     <verb> --help for details
   list  add  upgrade  self-update  --version   workspaces on this machine, and the engine itself
 Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.`;
 
-/** The folder named on the command line, else the workspace the current folder is in (it may be a subfolder). */
-function workspaceArg(cmd, given) {
+/** The folder named on the command line, else the workspace chosen for this folder (see src/resolve.mjs): --ws, AIK_WORKSPACE, the folder you are in, ... */
+function workspaceArg(cmd, given, wsName) {
+  if (given && wsName !== undefined) { console.error(`aik ${cmd}: give a folder or --ws, not both.`); process.exit(1); }
   if (given) return path.resolve(given);
-  const ws = findWorkspace();
-  if (!ws) { console.error(notInWorkspace(cmd)); process.exit(1); }
-  return ws;
+  try { return pickWorkspace(cmd, { name: wsName }); } catch (e) { console.error(e.message); process.exit(1); }
 }
 
+/** Commands that act on a workspace and so take --ws (the verbs, run, upgrade, doctor, resolve). */
+const TAKES_WS = new Set([...Object.keys(VERBS), 'run', 'upgrade', 'doctor', 'resolve']);
+
 async function main() {
-  const [cmd, ...rest] = process.argv.slice(2);
+  let argv = process.argv.slice(2);
+  let wsName;
+  const named = argv[0] === '--ws' || argv[0]?.startsWith('--ws=');
+  if (named || TAKES_WS.has(argv[0])) {
+    // --ws is aik's own flag for the commands that act on a workspace; it is removed here and not passed on to a script
+    try { ({ name: wsName, args: argv } = takeWsFlag(argv)); } catch (e) { console.error(e.message); process.exit(1); }
+    if (named && !TAKES_WS.has(argv[0])) { console.error(`aik: --ws applies to the commands that act on a workspace (a verb, run, upgrade, doctor, resolve), not to "${argv[0] ?? ''}".`); process.exit(1); }
+  }
+  const [cmd, ...rest] = argv;
   if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') { console.log(USAGE); return; }
   if (cmd === '--version' || cmd === '-v') { console.log(engineInfo().version); return; }
   // Workspace verbs run the workspace's own script; arguments go through untouched (including --help).
@@ -64,12 +79,14 @@ async function main() {
       if (!rest.length || rest[0].startsWith('-')) { console.error('aik run <script> [arguments]: runs scripts/<script>.mjs of this workspace (see its scripts/ folder).'); process.exit(1); }
       [script, ...args] = rest;
     }
-    try { process.exit(runWorkspaceScript(script, args, { verb: cmd })); } catch (e) { console.error(e.message.startsWith('aik:') ? e.message : `aik ${cmd}: ${e.message}`); process.exit(1); }
+    try { process.exit(runWorkspaceScript(script, args, { verb: cmd, wsName })); } catch (e) { console.error(e.message.startsWith('aik:') ? e.message : `aik ${cmd}: ${e.message}`); process.exit(1); }
   }
   const spec = {
     init: { team: { type: 'string' }, 'no-git': { type: 'boolean' }, adapters: { type: 'string' }, 'yes-install': { type: 'string', multiple: true } },
     upgrade: { check: { type: 'boolean' } },
     doctor: { 'skip-tools': { type: 'boolean' }, 'require-sources': { type: 'boolean' } },
+    resolve: { json: { type: 'boolean' }, from: { type: 'string' }, verb: { type: 'string' } },
+    use: { clear: { type: 'boolean' }, folder: { type: 'string' } },
     list: {},
     add: { team: { type: 'string' } },
     'self-update': { to: { type: 'string' }, check: { type: 'boolean' } },
@@ -88,13 +105,13 @@ async function main() {
     printDoctor(r.doctor);
     try { await runAdapterStep(r.target, { mode: values.adapters, yesInstall: wanted }); } catch (e) { console.error(`aik init: the workspace was created, but the adapter step stopped: ${e.message}\n  Sources stay manual; change that any time with: aik adapters`); process.exitCode = 1; }
     try { registerWorkspace(r.target); } catch (e) { console.error(`note: could not record this workspace in ${aikHome()}: ${e.message}`); }
-    console.log(`\nNext:\n  1. cd ${r.target} and run: aik status    (it says what to do next, each time)\n  2. bring material in: aik ingest repo <your clone of the code> --id <name>, then aik ingest folder <folder of documents>; then open the folder in Cursor and type /aik-onboard in chat\n  3. when it is ready: git add -A && git commit, and push it to a repository your team can reach.`);
+    console.log(`\nNext:\n  1. run: aik status    (it says what to do next, each time; from ${r.target} or, with --ws ${r.name}, from anywhere)\n  2. bring material in: aik ingest repo <your clone of the code> --id <name>, then aik ingest folder <folder of documents>; then, in Cursor chat from any folder, type /aik-onboard\n  3. when it is ready: git add -A && git commit, and push it to a repository your team can reach.`);
     if (r.doctor.failed) process.exit(1);
     return;
   }
   if (cmd === 'upgrade') {
     if (positionals.length > 1) { console.error(USAGE); process.exit(1); }
-    const r = await upgradeWorkspace(workspaceArg('upgrade', positionals[0]), { check: values.check });
+    const r = await upgradeWorkspace(workspaceArg('upgrade', positionals[0], wsName), { check: values.check });
     if (values.check && r.changes > 0) process.exit(1);
     return;
   }
@@ -103,12 +120,30 @@ async function main() {
     const list = describeWorkspaces();
     if (!list.length) { console.log('No workspaces recorded on this machine yet.\n  New team:       aik init <team>-aik --team "<Team>"\n  Cloned already: aik add <folder>'); return; }
     const mine = engineInfo().version;
+    let saved = null;
+    try { saved = defaultFor(process.cwd()); } catch { /* a broken defaults file is reported by aik use, not here */ }
     console.log(`Workspaces recorded on this machine (installed engine ${mine}):`);
     for (const w of list) {
       const note = w.state === 'ok' ? (compareVersions(w.pinned, mine) < 0 ? `engine ${w.pinned}, older: aik upgrade "${w.path}"` : `engine ${w.pinned}`) : w.state === 'missing' ? 'folder not found' : w.state === 'no-lock' ? 'no engine lock (not created by aik init?)' : w.state;
-      console.log(`  ${w.name}  (${w.team})  ${w.path}  [${note}]`);
+      const mark = saved && saved.workspace === w.path ? `  <- default for this folder (saved for ${saved.folder})` : '';
+      console.log(`  ${w.name}  (${w.team})  ${w.path}  [${note}]${mark}`);
     }
     return;
+  }
+  if (cmd === 'resolve') {
+    if (positionals.length) { console.error(USAGE); process.exit(1); }
+    let rep;
+    try { rep = resolveReport({ from: values.from, name: wsName, verb: values.verb }); } catch (e) { console.error(`aik resolve: ${e.message.replace(/^aik: /, '')}`); process.exit(1); }
+    if (values.json) console.log(JSON.stringify(rep, null, 2));
+    else (rep.status === 'ok' ? console.log : console.error)(formatReport(rep));
+    process.exit(rep.exit);
+  }
+  if (cmd === 'use') {
+    if (positionals.length > 1) { console.error(`use takes one workspace name.\n\n${USAGE}`); process.exit(1); }
+    let r;
+    try { r = useCommand({ name: positionals[0], clear: values.clear, folder: values.folder }); } catch (e) { console.error(`aik use: ${e.message.replace(/^aik: /, '')}`); process.exit(1); }
+    (r.exit === 0 ? console.log : console.error)(r.lines.join('\n'));
+    process.exit(r.exit);
   }
   if (cmd === 'add') {
     if (positionals.length > 1) { console.error(`add takes an optional <dir> (default: the workspace you are in).\n\n${USAGE}`); process.exit(1); }
@@ -145,13 +180,16 @@ async function main() {
   }
   if (cmd === 'doctor') {
     if (positionals.length > 1) { console.error(USAGE); process.exit(1); }
-    const ws = resolveWorkspace(workspaceArg(cmd, positionals[0]));
+    const ws = resolveWorkspace(workspaceArg(cmd, positionals[0], wsName));
     const info = engineInfo();
     const r = runDoctor(ws, { version: info.version, hashes: managedHashes() }, { skipTools: values['skip-tools'], requireSources: values['require-sources'] });
     // Only for the engine installed by install.sh: is the `aik` command found on this PATH?
     const onPath = diagnosePath({ engineRoot: ENGINE_ROOT, aikHomeDir: aikHome() });
     if (onPath?.state === 'ok') r.checks.push({ level: 'ok', msg: `the aik command is on your PATH (${onPath.shim})` });
     else if (onPath?.state === 'not-on-path') r.checks.push({ level: 'warn', msg: describeProblem(onPath) });
+    const g = globalSkillStatus();
+    if (g.missing.length) r.checks.push({ level: 'warn', msg: `the global Cursor commands are not installed for: ${g.missing.map((n) => `/${n}`).join(' ')}. Run \`aik self-update\` (or the installer) to install them` });
+    else r.checks.push({ level: 'ok', msg: `the global Cursor commands are installed (/aik and ${g.installed.length - 1} /aik-<verb> routers)` });
     printDoctor(r);
     process.exit(r.failed ? 1 : 0);
   }

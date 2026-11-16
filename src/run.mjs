@@ -1,4 +1,5 @@
-// `aik <verb>`: run the matching script of the workspace you are in.
+// `aik <verb>`: run the matching script of the workspace it acts on (the one you are in, or the one `--ws`, AIK_WORKSPACE,
+// a folder default or the only registered workspace names: see resolve.mjs).
 //
 // The script that runs is the WORKSPACE's own copy (scripts/<name>.mjs), never the installed engine's, because a
 // workspace pins an engine version and its scripts, skills and checks have to behave as that version says.
@@ -12,29 +13,40 @@ import { spawnSync } from 'node:child_process';
 import { isInside } from '../engine/scripts/lib/fs-safe.mjs';
 import { readLock } from '../engine/scripts/lib/lock.mjs';
 import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
+import { legacyNestedSkills } from '../engine/scripts/lib/skill-layout.mjs';
+import { findWorkspace, pickWorkspace, explainFailure } from './resolve.mjs';
 
-export { VERBS };
+export { VERBS, findWorkspace };
 
 const SCRIPT_NAME = /^[a-z][a-z0-9-]{0,40}$/;
 
-/** The nearest folder at or above `start` that holds aik.config.yaml, or null. */
-export function findWorkspace(start = process.cwd()) {
-  let dir = path.resolve(start);
-  for (;;) {
-    try { if (fs.statSync(path.join(dir, 'aik.config.yaml')).isFile()) return dir; } catch { /* keep climbing */ }
-    const parent = path.dirname(dir);
-    if (parent === dir) return null;
-    dir = parent;
-  }
-}
+export const notInWorkspace = (what) => explainFailure({ status: 'none' }, what);
 
-export const notInWorkspace = (what) =>
-  `aik: "${what}" runs inside a team workspace and this folder is not in one. Create one: aik init <team>-aik --team "<Team>". Or cd into your team's clone (aik list shows the ones on this machine; after a git clone, aik add <folder>).`;
+/**
+ * `--ws <name>` (or `--ws=<name>`) before a bare `--`: the workspace to act on. Returns it and the arguments without it.
+ * It is aik's own flag and is not passed to the script; after a bare `--` the words belong to the script.
+ */
+export function takeWsFlag(args) {
+  const kept = [];
+  let name;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--') { kept.push(...args.slice(i)); break; }
+    if (a === '--ws' || a.startsWith('--ws=')) {
+      const value = a === '--ws' ? args[++i] : a.slice('--ws='.length);
+      if (value === undefined || value === '' || value.startsWith('--')) throw new Error('aik: --ws needs a workspace name (aik list shows them).');
+      name = value;
+      continue;
+    }
+    kept.push(a);
+  }
+  return { name, args: kept };
+}
 
 /**
  * `--workspace <dir>` (or `--workspace=<dir>`) before a bare `--`: returns the arguments without it, or throws if it names a
- * workspace other than the one we are in (that one's scripts are the ones that must run, so the person has to cd there).
- * Naming the workspace you are already in is harmless, and the scripts' own help says the option exists, so it is accepted.
+ * workspace other than the one chosen (that one's scripts are the ones that must run, so the person names it with --ws).
+ * Naming the workspace that was chosen is harmless, and the scripts' own help says the option exists, so it is accepted.
  */
 function withoutOwnWorkspace(args, ws, cwd) {
   const here = fs.realpathSync(ws);
@@ -46,7 +58,7 @@ function withoutOwnWorkspace(args, ws, cwd) {
     if (a === '--workspace' || a.startsWith('--workspace=')) {
       const value = a === '--workspace' ? args[++i] : a.slice('--workspace='.length);
       if (value !== undefined && same(value)) continue;
-      throw new Error(`aik runs in the workspace you are in (${ws}); drop --workspace, or cd into the other one.`);
+      throw new Error(`aik runs in the workspace it chose (${ws}); drop --workspace, or pick the other one with --ws <name> (or cd into it).`);
     }
     kept.push(a);
   }
@@ -54,14 +66,18 @@ function withoutOwnWorkspace(args, ws, cwd) {
 }
 
 /**
- * Run scripts/<script>.mjs of the workspace containing `cwd`, with `args` passed through untouched.
- * Returns the exit status to use (the script's own). Throws an Error whose message is the one line to show.
+ * Run scripts/<script>.mjs of the workspace chosen for `cwd` (see resolve.mjs; `wsName` is the --ws value), with `args` passed
+ * through untouched. Returns the exit status to use (the script's own). Throws an Error whose message is what to show.
  */
-export function runWorkspaceScript(script, args, { cwd = process.cwd(), verb = script, stdio = 'inherit', env = process.env } = {}) {
+export function runWorkspaceScript(script, args, { cwd = process.cwd(), verb = script, stdio = 'inherit', env = process.env, wsName, home, interactive, ask, say } = {}) {
   if (!SCRIPT_NAME.test(script)) throw new Error(`"${script}" is not a script name (lowercase letters, digits and hyphens; see the scripts/ folder of the workspace)`);
-  const ws = findWorkspace(cwd);
-  if (!ws) throw new Error(notInWorkspace(verb));
+  const ws = pickWorkspace(verb, { cwd, name: wsName, env, home, interactive, ask, say });
   args = withoutOwnWorkspace(args, ws, cwd);
+  if (verb === 'status') {
+    // The pinned status script of an older workspace cannot know about this, so the command says it (to stderr: stdout stays the script's).
+    const nested = legacyNestedSkills(ws);
+    if (nested.length) (say ?? ((l) => console.error(l)))(`note: this workspace still has skills in .cursor/skills/ (${nested.join(', ')}). Cursor shows them instead of the global /aik-* commands of the same name. \`aik upgrade "${ws}"\`, then a pull request, moves them to .aik/skills/.`);
+  }
 
   const file = path.join(ws, 'scripts', `${script}.mjs`);
   let real;
