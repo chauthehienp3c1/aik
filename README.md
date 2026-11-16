@@ -4,7 +4,7 @@ You have joined a team, or maintain one, with a lot of code, documents, pull req
 
 Four terms:
 
-- A **workspace** is a team's knowledge-base folder, a git repository.
+- A **workspace** is a team's knowledge-base folder, a git repository, named `<team>-aik` by convention (for example `pebble-aik`). This repository, `aik`, is the engine; each team has its own workspace.
 - A **source** is one thing brought in: a code repo, a document, a transcript.
 - A **page** is a short Markdown file under `kb/`.
 - A **finding** is a place where two sources disagree, left for a person to decide.
@@ -30,11 +30,15 @@ Status: working draft, v0.9.3. [What is and is not built](docs/status.md)
 
 ## Get started
 
-| | Command |
+A workspace does not need to hold any knowledge before you start. `aik init` or `aik add` creates the folders; `aik ingest` brings in your team's material; `/aik-onboard` in Cursor writes the pages. The pages under `kb/` are what aik produces; the workspace is where they live, next to the imported sources.
+
+| Your situation | Command |
 |---|---|
-| **A** Team `<team>-aik` on GitHub | `git clone <url> <dir>` then `aik add <dir>` |
-| **B** No workspace yet | `aik init <team>-aik --team "Team"` |
-| **C** Empty GitHub repo | `git clone <url> <dir>` then `aik add <dir>` (`aik` scaffolds in place) |
+| **A** Your team already has a `<team>-aik` repository | `git clone <url> <dir>` then `aik add <dir>`. If it already has pages, read them; you may not need to import anything. |
+| **B** Your team has no workspace yet | `aik init <team>-aik --team "Team"`, then import and onboard (steps 3 to 5 below). |
+| **C** You created an empty GitHub repository for it | `git clone <url> <dir>` then `aik add <dir>` (`aik` scaffolds in place), then steps 3 to 5 below. |
+
+Pebble Pizza below is a made-up team; replace `pebble` with your team's name.
 
 ## You have just joined Pebble Pizza as a solution designer
 
