@@ -36,6 +36,10 @@ import {
   resolvePublishSiteAdapter,
   siteConvertOpts,
 } from './lib/site-publish-handover.mjs';
+import {
+  kbSectionGaps, formatKbSectionGaps, serviceFlowLinkGaps, formatServiceFlowGaps,
+} from './lib/kb-sections.mjs';
+import { sidebarTreeLines } from './lib/site-sidebar.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/publish.mjs <target> [options]
 
@@ -72,6 +76,17 @@ function printLinks(unresolved) {
   if (!unresolved.length) return;
   const targets = [...new Set(unresolved.map((u) => u.href.split('#')[0]))];
   console.log(`${unresolved.length} link(s) point at pages that are not published (${targets.slice(0, 4).join(', ')}${targets.length > 4 ? ', ...' : ''}); they show as plain text.`);
+}
+
+function printKbGaps(ws, pages, sidebar) {
+  const publishedRels = new Set(pages.map((p) => p.rel));
+  for (const line of formatKbSectionGaps(kbSectionGaps(ws, { publishedRels }))) console.log(line);
+  for (const line of formatServiceFlowGaps(serviceFlowLinkGaps(ws))) console.log(line);
+  const tree = sidebarTreeLines(sidebar);
+  if (tree.length) {
+    console.log('Site sidebar:');
+    for (const line of tree) console.log(line);
+  }
 }
 
 const tty = () => Boolean(process.stdin.isTTY && process.stdout.isTTY);
@@ -141,7 +156,7 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   const customCommand = typeof entry.command === 'string' ? entry.command.trim() : '';
   if (customCommand) {
     const { docs, pages: all, unresolved, navbar } = convertPages(pages, siteConvertOptsVal);
-    const sidebar = buildSidebar(all, { roleOrder: config.roles ?? [] });
+    const sidebar = buildSidebar(all, { roleOrder: config.roles ?? [], siteUx: true });
     const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
     const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
     const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl };
@@ -185,7 +200,7 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   }
 
   const { docs, pages: all, unresolved, navbar } = convertPages(pages, siteConvertOptsVal);
-  const sidebar = buildSidebar(all, { roleOrder: config.roles ?? [] });
+  const sidebar = buildSidebar(all, { roleOrder: config.roles ?? [], siteUx: true });
   const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
   const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
   const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl, navbar };
@@ -232,6 +247,7 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   }
   out(`Built ${docs.length} page(s) into ${workdir}/build with Docusaurus${materialised.choice === 'default' ? ' (the bundled default template)' : ''}. Each page keeps its review banner, evidence line and footnotes.`);
   printLeft(left);
+  printKbGaps(ws, pages, sidebar);
   printLinks(unresolved);
   for (const w of buildWarnings(built.output)) out(`Docusaurus: ${w}`);
 

@@ -17,6 +17,7 @@ import { stringify } from './yaml-lite.mjs';
 import { analyseTemplate, adaptTemplateInWorkdir, ensureOfflineSearch, CONFIG_FILES, SIDEBAR_FILES, hasDocsPlugin } from './site-template-adapt.mjs';
 import { linkifyFootnotes } from './site-citation-links.mjs';
 import { augmentPagesForSite, buildSiteNavbar, ALL_PAGES_REL as SITE_ALL_PAGES } from './site-ux.mjs';
+import { buildNewcomerSidebar } from './site-sidebar.mjs';
 import { loadManifest, loadLocal } from './workspace.mjs';
 
 export const BUNDLED_TEMPLATE = '.aik/publishers/docusaurus/default';
@@ -315,7 +316,8 @@ const titleCase = (s) => s.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpper
  * categories) and the reading paths of roles/ in the order of `roles:` in aik.config.yaml. Folders other than kb/ and roles/ (work/,
  * findings/, when a team publishes them) are categories of their own.
  */
-export function buildSidebar(pages, { roleOrder = [] } = {}) {
+export function buildSidebar(pages, { roleOrder = [], siteUx = false } = {}) {
+  if (siteUx) return buildNewcomerSidebar(pages, { roleOrder });
   const index = pages.find((p) => p.rel === 'kb/index.md');
   const hasAllPages = pages.some((p) => p.rel === SITE_ALL_PAGES);
   const order = new Map();

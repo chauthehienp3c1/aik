@@ -34,7 +34,7 @@ A template is a Docusaurus 3 project. aik writes **only** these into the **stagi
 | Path | What |
 |---|---|
 | `<docs.path>/` (default `docs/`) | the pages as plain `.md` (not MDX): front matter `id`, `title`, `description`, and `slug: /` for the home page; the review banner in the page; the evidence line under the title; footnotes; Mermaid blocks; a note at the end that the page is a generated copy |
-| `sidebars.generated.json` | the sidebar: landing home, **All pages**, the knowledge base (order still taken from `kb/index.md` links when present, then the rest by name; folders become categories) and reading paths under `roles/` |
+| `sidebars.generated.json` | the sidebar: landing home, **All pages**, newcomer-ordered KB sections (start → system → flows → current work → reference; section overviews are category links only, not duplicated; single-page folders flatten), then reading paths under `roles/` |
 | `aik-site.json` | `title`, `tagline`, `url`, `baseUrl`, `organizationName`, `projectName`, `footer`, `navbar`, `generated`, `commit`, `workspace`, `team` |
 
 ## What a template must have
