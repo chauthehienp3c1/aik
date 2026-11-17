@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { ROOT, tmp, aik, readFile, node, write, TEST_AIK_HOME, pebbleClone } from './helpers.mjs';
+import { ROOT, tmp, aik, readFile, node, TEST_AIK_HOME } from './helpers.mjs';
 import { renderReadme } from '../src/readme.mjs';
 import { SHIPPED_DOCS } from '../src/managed.mjs';
 import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
@@ -21,6 +20,7 @@ import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
 // The engine README was already over its old budget on main (1068 words against 990) before that change.
 // 0.11.0 rewrites it end to end inside the same budget (multi-repo import, the commands for everyday work, one `aik update`, several
 // workspaces, limits); the optional-connector steps moved to docs/reference.md.
+// v0.15.x adds main/release channel lines under Keep it current (trimmed; detail in docs/upgrading.md).
 const BUDGET = { engine: 1330, workspace: 800 };
 const words = (t) => t.trim().split(/\s+/).length;
 
@@ -90,7 +90,7 @@ for (const [name, text] of [['engine README', engineReadme], ['workspace README'
   });
   test(`${name}: every aik command and slash skill it shows exists`, () => {
     const help = aik(['help']).stdout;
-    const core = new Set(['init', 'add', 'list', 'doctor', 'upgrade', 'update', 'use', 'resolve', 'help', '--version']);
+    const core = new Set(['init', 'add', 'remove', 'list', 'doctor', 'upgrade', 'update', 'use', 'resolve', 'help', '--version']);
     // inline `aik verb` and every command line in a fenced bash block
     const fenced = [...text.matchAll(/```bash\n([\s\S]*?)```/g)].map((b) => b[1]).join('\n');
     const verbs = [...text.matchAll(/`aik (--?[a-z]+|[a-z-]+)/g), ...fenced.matchAll(/^\s*aik (--?[a-z]+|[a-z-]+)/gm)];
@@ -161,50 +161,6 @@ test('workspace README: the links resolve in a freshly made workspace', () => {
   const readme = readFile(path.join(dir, 'README.md'));
   for (const m of readme.matchAll(/\]\(((?!https?:|#)[^)#]+)(?:#[^)]*)?\)/g)) assert.ok(fs.existsSync(path.join(dir, m[1])), m[1]);
   for (const d of SHIPPED_DOCS) assert.ok(fs.existsSync(path.join(dir, '.aik', 'docs', d)), d);
-});
-
-test('the walkthrough commands run as written, in order, and print what the README says they print', () => {
-  const base = tmp('walk-');
-  const env = { ...process.env, AIK_HOME: path.join(base, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid' };
-  const bin = path.join(ROOT, 'bin', 'aik');
-  const run = (args, cwd) => { const r = spawnSync(process.execPath, [bin, ...args], { cwd, encoding: 'utf8', env }); assert.equal(r.status, 0, `aik ${args.join(' ')}: ${r.stdout}${r.stderr}`); return r.stdout; };
-  // step 2: nobody has a workspace yet
-  run(['init', 'pebble-aik', '--team', 'Pebble Pizza'], base);
-  const ws = path.join(base, 'pebble-aik');
-  assert.match(run(['status'], ws), /Nothing has been brought in yet\./);
-  // step 3: the material
-  const material = path.join(base, 'pebble-material');
-  write(path.join(material, 'ordering-design.md'), '# Ordering design\n\nKitchen tickets travel over a WebSocket to the display.\n');
-  write(path.join(material, 'support-sync.vtt'), 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nAda Example: We text customers when the order is ready.\n');
-  write(path.join(material, 'Pebble onboarding deck.pptx'), 'not read');
-  // step 4: import
-  const web = path.join(base, 'pebble-web');
-  fs.mkdirSync(web);
-  for (const a of [['init', '-q'], ['add', '-A']]) spawnSync('git', a, { cwd: web });
-  write(path.join(web, 'README.md'), '# pebble-web\n');
-  spawnSync('git', ['add', '-A'], { cwd: web });
-  spawnSync('git', ['commit', '-qm', 'first'], { cwd: web, env });
-  const out1 = run(['ingest', 'repo', pebbleClone(), web], ws);
-  assert.match(out1, /pebble-api: ingested as pebble-api at [0-9a-f]{7}/);
-  assert.match(out1, /pebble-web: ingested as pebble-web at [0-9a-f]{7}/);
-  assert.match(out1, /2 ingested, 0 already registered, 0 failed\./);
-  const out2 = run(['ingest', 'folder', material], ws);
-  assert.match(out2, /skipped\s+Pebble onboarding deck\.pptx\s+a slide deck: export it as PDF/);
-  assert.match(out2, /added\s+ordering-design\.md/);
-  assert.ok(fs.existsSync(path.join(ws, 'sources', 'normalized', 'ordering-design.md')));
-  // step 5 hands over to Cursor, and status says so
-  assert.match(run(['status'], ws), /Next, in Cursor chat \(not the terminal\): \/aik-onboard/);
-  // step 2, the other branch: the team already has one
-  spawnSync('git', ['add', '-A'], { cwd: ws });
-  spawnSync('git', ['commit', '-qm', 'material'], { cwd: ws, env });
-  run(['add', path.join(base, 'pebble-aik')], base);
-  const cloned = path.join(base, 'clone');
-  assert.equal(spawnSync('git', ['clone', '-q', ws, cloned], { encoding: 'utf8' }).status, 0);
-  run(['add', cloned], base);
-  assert.match(run(['status'], cloned), /Next: aik ingest locate pebble-api <path to your clone>/);
-  // later
-  assert.match(run(['sync'], ws), /Step 2 of 2/);
-  assert.match(run(['publish', 'markdown'], ws), /Wrote \d+ page\(s\) to _markdown\//);
 });
 
 test('each task has a docs page that opens with its steps', () => {

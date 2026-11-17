@@ -118,10 +118,10 @@ test('every registered workspace is brought level in the same run: per-workspace
   const line = (name, ws) => new RegExp(`^ {2}${esc(name)} {2}${esc(ws)}: (.*)$`, 'm').exec(r.stdout)?.[1];
   assert.match(line('alpha-aik', a), new RegExp(`^upgraded from ${esc(PKG.version)} to ${esc(LATER)}$`));
   assert.match(line('bravo-aik', b), new RegExp(`^upgraded from ${esc(PKG.version)} to ${esc(LATER)}; 1 hand-edited engine file saved under \\.aik/backup/ first$`));
-  assert.match(line('gone-aik', gone), /^skipped, the folder is gone, or has no aik\.config\.yaml/);
-  assert.match(line('plain-folder', fs.realpathSync(plain)), /^skipped, the folder is gone, or has no aik\.config\.yaml/);
+  assert.match(r.stdout, /warning:\s+gone-aik\s+.*folder not found; skipped \(drop it from the record with: aik remove gone-aik\)/);
+  assert.match(line('plain-folder', fs.realpathSync(plain)), /^skipped, has no aik\.config\.yaml/);
   assert.match(line('newer-aik', fs.realpathSync(newer)), /^skipped, The engine you are running is 9\.9\.9 but the workspace is already on 99\.0\.0/);
-  assert.match(r.stdout, /3 of 5 workspaces not brought level; the others were done\./);
+  assert.match(r.stdout, /2 of 5 workspaces not brought level; the others were done\./);
   assert.match(r.stdout, /the changed files are uncommitted in this workspace's repository: commit them when convenient \(git was not touched\)/);
   assert.equal(pinOf(a), LATER);
   assert.equal(pinOf(b), LATER);
@@ -139,7 +139,7 @@ test('every registered workspace is brought level in the same run: per-workspace
   assert.deepEqual(tree(path.join(b, '.git')), gitBefore.b);
   assert.notEqual(gitc(a, 'status', '--porcelain').stdout.trim(), '', 'the refreshed files show up as ordinary uncommitted changes');
 
-  // idempotent: the same command again changes no workspace file (the three bad ones are still reported, so it still exits 1)
+  // idempotent: the same command again changes no workspace file (the two bad ones are still reported, so it still exits 1)
   const snap = { a: tree(a), b: tree(b) };
   r = run(m.h, ['update']);
   assert.equal(r.status, 1);
@@ -186,6 +186,32 @@ test('update --check reports the engine, the commands and each workspace, and wr
   const c = run(m.h, ['update', '--check']);
   assert.match(c.stdout, /alpha-aik .*: behind \(engine [\d.]+\); `aik update` brings it to 9\.9\.9/);
   assert.equal(pinOf(m.wss['alpha-aik']), PKG.version);
+});
+
+test('a missing recorded workspace does not fail update when the others succeed', () => {
+  const m = machine(['alpha-aik']);
+  const gone = path.join(m.h, 'ghost-aik');
+  assert.equal(run(m.h, ['init', 'ghost-aik', gone, '--team', 'Ghost']).status, 0);
+  const rec = JSON.parse(fs.readFileSync(m.registry, 'utf8'));
+  rec.workspaces.unshift(rec.workspaces.find((w) => w.name === 'ghost-aik'));
+  fs.writeFileSync(m.registry, JSON.stringify(rec, null, 2) + '\n');
+  fs.rmSync(gone, { recursive: true });
+  release(m.remote, LATER);
+  const r = run(m.h, ['update']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /aik remove ghost-aik/);
+  assert.match(r.stdout, /alpha-aik .*: upgraded from/);
+});
+
+test('update --check accepts --main and --to', () => {
+  const m = machine();
+  release(m.remote, LATER);
+  let r = run(m.h, ['update', '--main', '--check', '--no-workspaces']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /Update channel: main \(--main\)/);
+  r = run(m.h, ['update', '--to', `v${LATER}`, '--check', '--no-workspaces']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /Update channel: release \(--to v9\.9\.9\)/);
 });
 
 test('self-update is gone, update takes no folder, and a workspace that is behind is told to run `aik update`', () => {
