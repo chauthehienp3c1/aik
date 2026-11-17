@@ -69,7 +69,7 @@ test('handover bundle layout, neutral front matter, landing, all-pages, legacy s
   const outRel = '_handover-test';
   const sidebarBefore = buildSidebar(
     convertPages(pages, siteConvertOpts(config, entry, { ws, commit: 'abc', stamp: null, left })).pages,
-    { roleOrder: [] },
+    { roleOrder: [], siteUx: true },
   );
   const bundle = buildHandoverBundle(ws, {
     pages, left, outRel, team: 'T', workspace: 'w', commit: 'abc', config: { workspace: 'w', roles: [] },

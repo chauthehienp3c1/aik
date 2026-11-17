@@ -21,6 +21,7 @@ import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
 // The engine README was already over its old budget on main (1068 words against 990) before that change.
 // 0.11.0 rewrites it end to end inside the same budget (multi-repo import, the commands for everyday work, one `aik update`, several
 // workspaces, limits); the optional-connector steps moved to docs/reference.md.
+// v0.15.x adds main/release channel lines under Keep it current (trimmed; detail in docs/upgrading.md).
 const BUDGET = { engine: 1330, workspace: 800 };
 const words = (t) => t.trim().split(/\s+/).length;
 
@@ -90,7 +91,7 @@ for (const [name, text] of [['engine README', engineReadme], ['workspace README'
   });
   test(`${name}: every aik command and slash skill it shows exists`, () => {
     const help = aik(['help']).stdout;
-    const core = new Set(['init', 'add', 'list', 'doctor', 'upgrade', 'update', 'use', 'resolve', 'help', '--version']);
+    const core = new Set(['init', 'add', 'remove', 'list', 'doctor', 'upgrade', 'update', 'use', 'resolve', 'help', '--version']);
     // inline `aik verb` and every command line in a fenced bash block
     const fenced = [...text.matchAll(/```bash\n([\s\S]*?)```/g)].map((b) => b[1]).join('\n');
     const verbs = [...text.matchAll(/`aik (--?[a-z]+|[a-z-]+)/g), ...fenced.matchAll(/^\s*aik (--?[a-z]+|[a-z-]+)/gm)];

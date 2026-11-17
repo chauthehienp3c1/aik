@@ -35,6 +35,23 @@ export function readRegistry(home = aikHome()) {
   return list.filter((w) => w && typeof w.path === 'string' && typeof w.name === 'string');
 }
 
+/** Drop one workspace from the machine record by name (exact) or path. Returns the removed entry. */
+export function removeWorkspace(nameOrPath, home = aikHome()) {
+  const needle = String(nameOrPath ?? '').trim();
+  if (!needle) throw new Error('give the workspace name (aik list shows names) or its folder path');
+  const list = readRegistry(home);
+  const abs = path.isAbsolute(needle) ? fs.realpathSync(path.resolve(needle)) : null;
+  const i = list.findIndex((w) => w.name === needle || (abs && w.path === abs));
+  if (i < 0) throw new Error(`no recorded workspace matches "${needle}" (aik list shows names)`);
+  const [removed] = list.splice(i, 1);
+  fs.mkdirSync(home, { recursive: true });
+  const file = registryFile(home);
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify({ workspaces: list }, null, 2) + '\n', { mode: 0o600 });
+  fs.renameSync(tmp, file);
+  return removed;
+}
+
 export function registerWorkspace(ws, home = aikHome()) {
   const abs = fs.realpathSync(path.resolve(ws));
   const cfg = loadConfig(abs, { check: false });

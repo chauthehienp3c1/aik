@@ -156,12 +156,13 @@ aik publish site
 
 ## Keep it current
 
-1. **The code moved.** `aik sync` pulls clean registered clones (fast-forward only), warns and skips dirty ones; `--no-pull` records commits only. It lists stale pages; then run `/aik-refresh`. [Details](docs/refresh.md)
-2. **A new release.** One command updates the engine, the Cursor commands and every workspace in `aik list`; commit when convenient. [Details](docs/upgrading.md) (HTTP/git fallback, `AIK_SRC_DIR`). Clone install: `bash ~/aik/bin/install` tracks **main** (commit-to-commit); curl or `bin/install vX.Y.Z` tracks **release tags**. Use `aik update --main` to switch back to main; `aik update --to vX.Y.Z` for a named release.
+1. **The code moved.** `aik sync` refreshes registered clones (fast-forward only; dirty ones are skipped). It lists stale pages; then run `/aik-refresh`. [Details](docs/refresh.md)
+2. **A new release.** One update moves the engine, Cursor commands, and every recorded workspace (commit when convenient). [Details](docs/upgrading.md). Install tracks **main** or a **release tag**; switch with the flags below.
 
 ```bash
-aik update              # same channel as install (main or release)
-aik update --main       # follow ~/aik main (ff-only pull, then refresh)
+aik update
+aik update --main
+aik update --to vX.Y.Z
 ```
 
 ## Several workspaces on one machine
@@ -178,7 +179,7 @@ Otherwise Cursor shows a question card; a terminal asks, or lists the choices an
 
 ## Limits
 
-Remote and cloud agents get no machine-wide skills; they read `AGENTS.md`, which names each verb's file under `.aik/skills/`. The tests run aik's scripts, not the agents, and no real Cursor session has been driven end to end: [what is and is not verified](docs/status.md). Keyword search for `/aik-ask` uses `aik search` (FTS index maintained by `aik ingest` and `aik sync`; see [reference](docs/reference.md)). Fetching Confluence, OneDrive or pull requests automatically is optional and off until you say yes: [connect sources](docs/reference.md#connect-sources-automatically-optional).
+Remote and cloud agents get no machine-wide skills; they read `AGENTS.md`, which names each verb's file under `.aik/skills/`. Tests run aik's scripts, not agents, and no real Cursor session has been driven end to end: [what is and is not verified](docs/status.md). Keyword search for `/aik-ask` uses `aik search` ([reference](docs/reference.md)). Optional fetch adapters for Confluence, OneDrive or pull requests stay off until you say yes: [connect sources](docs/reference.md#connect-sources-automatically-optional).
 
 More: [reference](docs/reference.md), [install and removal](docs/install.md).
 

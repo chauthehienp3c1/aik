@@ -79,8 +79,12 @@ export async function updateWorkspaces({ log = console.log, engineRoot = ENGINE_
   for (const w of list) {
     const label = `  ${w.name}  ${w.path}`;
     if (w.state !== 'ok') {
+      if (!fs.existsSync(w.path)) {
+        log(`warning: ${label}: folder not found; skipped (drop it from the record with: aik remove ${w.name})`);
+        continue;
+      }
       failed++;
-      const why = { missing: 'the folder is gone, or has no aik.config.yaml (move it back, or record it again with aik add)', 'no-lock': 'it has no .aik/engine.lock.json, so the engine files cannot be told apart from the team\'s (was it created by aik init?)' }[w.state] ?? `it could not be read (${w.state})`;
+      const why = { missing: 'has no aik.config.yaml (move it back, or record it again with aik add)', 'no-lock': 'it has no .aik/engine.lock.json, so the engine files cannot be told apart from the team\'s (was it created by aik init?)' }[w.state] ?? `it could not be read (${w.state})`;
       log(`${label}: skipped, ${why}`);
       continue;
     }
