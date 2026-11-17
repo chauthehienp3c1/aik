@@ -67,6 +67,9 @@ export const FULL_ONLY_FILES = [
   'test/inventory-extractors.test.mjs',
   'test/repo-inventory.test.mjs',
   'test/kb-coverage.test.mjs',
+  'test/kb-sections.test.mjs',
+  'test/site-sidebar.test.mjs',
+  'test/site-ux.test.mjs',
 ];
 
 export const FULL_FILES = [...GATE_FILES, ...FULL_ONLY_FILES];

@@ -50,7 +50,7 @@ export function buildHandoverBundle(ws, {
   const clickableCitations = convertOpts.clickableCitations;
   const gitlabHosts = convertOpts.gitlabHosts;
   const stats = publishStats(ws, all, left);
-  const sidebar = buildSidebar(all, { roleOrder });
+  const sidebar = buildSidebar(all, { roleOrder, siteUx: true });
 
   const byRel = new Map(all.map((p) => [p.rel, p]));
   const pageIndex = [];
