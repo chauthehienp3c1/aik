@@ -34,6 +34,7 @@ import {
   refuseHandoverIncompatibleFlags,
   assertHandoverAdapterUsable,
   resolvePublishSiteAdapter,
+  siteConvertOpts,
 } from './lib/site-publish-handover.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/publish.mjs <target> [options]
@@ -55,15 +56,14 @@ Options
   --workspace <dir>  workspace root (default: the current folder)
 
 Settings live in the "publish:" list of aik.config.yaml (include, exclude, template, out, and for
-Confluence base_url, space, parent, title_prefix). With none, the cautious defaults below apply.
-By default ${DEFAULT_EXCLUDE.join(' and ')} are left out.
+Confluence base_url, space, parent, title_prefix). With none, kb/** and roles/** are published (not placeholders). Use exclude: to omit specific pages (for example kb/open-questions.md).
 The site needs Node.js 20+ and npm on this machine; npm runs the template's code during the build.`);
 
 function printLeft(left) {
   const excluded = left.filter((l) => l.why === 'excluded').map((l) => l.rel);
   const placeholders = left.filter((l) => l.why.startsWith('placeholder')).length;
   const other = left.filter((l) => l.why !== 'excluded' && !l.why.startsWith('placeholder'));
-  if (excluded.length) console.log(`Left out on purpose: ${excluded.join(', ')}. By default these are not published because they name colleagues and hold disagreements nobody has settled. To include one, change "include"/"exclude" under publish: in aik.config.yaml (see .aik/docs/publishing.md).`);
+  if (excluded.length) console.log(`Left out on purpose: ${excluded.join(', ')} (exclude: in aik.config.yaml). Links to them show as plain text on the site.`);
   if (placeholders) console.log(`Left out: ${placeholders} page(s) not filled in yet.`);
   for (const o of other) console.log(`Left out: ${o.rel} (${o.why})`);
 }
@@ -126,22 +126,26 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
       config,
       adapter: siteAdapter,
       roleOrder: config.roles ?? [],
+      entry,
+      siteStamp,
+      engineVersion: aikVersion,
     });
     finalizePublication(result.abs, { target: 'site', version: aikVersion, signing: attr.signing, key: attr.key, warn: out });
-    out(`Exported ${result.pageCount} page(s) as Markdown plus sidebar and index manifest for your team publisher.`);
+    out(`Exported ${result.pageCount} page(s) in handover bundle v1 for your team publisher (${result.outRel}/handover.json).`);
     printLeft(left);
     for (const line of formatHandoverLines(result, ws)) out(line);
     return 0;
   }
 
+  const siteConvertOptsVal = siteConvertOpts(config, entry, { ws, commit, stamp: siteStamp, left });
   const customCommand = typeof entry.command === 'string' ? entry.command.trim() : '';
   if (customCommand) {
-    const { docs, pages: all, unresolved } = convertPages(pages, { workspace: config.workspace, team: config.team, commit, stamp: siteStamp });
+    const { docs, pages: all, unresolved, navbar } = convertPages(pages, siteConvertOptsVal);
     const sidebar = buildSidebar(all, { roleOrder: config.roles ?? [] });
     const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
     const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
     const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl };
-    const settings = siteSettings({ ...common, mode: 'local' });
+    const settings = siteSettings({ ...common, mode: 'local', navbar });
     const workdir = siteDir(ws, args.values.out ?? entry.out);
     const relWork = workdir.startsWith(`${ws}/`) ? workdir.slice(ws.length + 1) : null;
     if (relWork) ensureLocallyIgnored(ws, `${relWork}/`, 'aik site build folder (added by aik)');
@@ -180,11 +184,11 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
     out(`Recorded the template (${choiceLabel(materialised.choice)}) in aik.config.yaml.`);
   }
 
-  const { docs, pages: all, unresolved } = convertPages(pages, { workspace: config.workspace, team: config.team, commit, stamp: siteStamp });
+  const { docs, pages: all, unresolved, navbar } = convertPages(pages, siteConvertOptsVal);
   const sidebar = buildSidebar(all, { roleOrder: config.roles ?? [] });
   const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
   const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
-  const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl };
+  const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl, navbar };
 
   let plan = null;
   let settings = siteSettings({ ...common, mode: 'local' });

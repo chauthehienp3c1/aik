@@ -21,6 +21,12 @@ module.exports = {
     hooks: { onBrokenMarkdownLinks: 'warn' },
   },
   themes: ['@docusaurus/theme-mermaid'],
+  plugins: [
+    [
+      require.resolve('@easyops-cn/docusaurus-search-local'),
+      { hashed: true, docsRouteBasePath: '/', language: ['en'] },
+    ],
+  ],
   presets: [
     [
       'classic',
@@ -35,6 +41,7 @@ module.exports = {
     navbar: {
       title: site.title,
       logo: { alt: 'aik', src: 'img/logo.svg' },
+      items: Array.isArray(site.navbar) ? site.navbar : [],
     },
     footer: { style: 'light', copyright: site.footer },
     docs: { sidebar: { hideable: true } },

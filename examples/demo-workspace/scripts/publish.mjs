@@ -17,11 +17,25 @@ import {
   recordTemplate, siteDir, assembleSite, buildSite, buildWarnings, defaultRun,
 } from './lib/site.mjs';
 import { VISIBILITY_WARNING, needsTerminal, planDeploy, confirmationWord, pushSite, afterPush } from './lib/site-deploy.mjs';
+import {
+  resolveTemplateEnv, templateEnvJsonPayload, EXIT_SITE_TEMPLATE_ENV,
+} from './lib/site-template-env.mjs';
 import { ensureLocallyIgnored, lockWorkspace } from './lib/workspace-lock.mjs';
 import { STATE_FILE, loadState, checkBaseUrl, planPages, diffPlan, applyPlan } from './lib/confluence.mjs';
 import { cliUsage } from './lib/cli-hint.mjs';
 import { renderStamp } from './lib/publish.mjs';
 import { publishAttributionOptions, finalizePublication, writeConfluenceBundle } from './lib/provenance.mjs';
+import { stagePublishPayload, runCustomSiteCommand } from './lib/site-custom-publish.mjs';
+import {
+  DEFAULT_HANDOVER_DIR,
+  exportSiteHandover,
+  formatHandoverLines,
+  handoverAdapterActive,
+  refuseHandoverIncompatibleFlags,
+  assertHandoverAdapterUsable,
+  resolvePublishSiteAdapter,
+  siteConvertOpts,
+} from './lib/site-publish-handover.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/publish.mjs <target> [options]
 
@@ -38,18 +52,18 @@ Options
   --apply            confluence: really create/update pages (without it nothing is sent)
   --overwrite        confluence: replace a page someone edited in Confluence
   --no-stamp         do not add the aik attribution stamp to published pages
+  --json             site: with exit ${EXIT_SITE_TEMPLATE_ENV}, print unresolved template env vars as JSON
   --workspace <dir>  workspace root (default: the current folder)
 
 Settings live in the "publish:" list of aik.config.yaml (include, exclude, template, out, and for
-Confluence base_url, space, parent, title_prefix). With none, the cautious defaults below apply.
-By default ${DEFAULT_EXCLUDE.join(' and ')} are left out.
+Confluence base_url, space, parent, title_prefix). With none, kb/** and roles/** are published (not placeholders). Use exclude: to omit specific pages (for example kb/open-questions.md).
 The site needs Node.js 20+ and npm on this machine; npm runs the template's code during the build.`);
 
 function printLeft(left) {
   const excluded = left.filter((l) => l.why === 'excluded').map((l) => l.rel);
   const placeholders = left.filter((l) => l.why.startsWith('placeholder')).length;
   const other = left.filter((l) => l.why !== 'excluded' && !l.why.startsWith('placeholder'));
-  if (excluded.length) console.log(`Left out on purpose: ${excluded.join(', ')}. By default these are not published because they name colleagues and hold disagreements nobody has settled. To include one, change "include"/"exclude" under publish: in aik.config.yaml (see .aik/docs/publishing.md).`);
+  if (excluded.length) console.log(`Left out on purpose: ${excluded.join(', ')} (exclude: in aik.config.yaml). Links to them show as plain text on the site.`);
   if (placeholders) console.log(`Left out: ${placeholders} page(s) not filled in yet.`);
   for (const o of other) console.log(`Left out: ${o.rel} (${o.why})`);
 }
@@ -97,6 +111,63 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   const stampOpts = attr.stamp ? { version: aikVersion, team: config.team } : null;
   const siteStamp = stampOpts ? renderStamp('site', stampOpts) : null;
 
+  const siteAdapter = resolvePublishSiteAdapter(ws, { config });
+  if (handoverAdapterActive(siteAdapter)) {
+    refuseHandoverIncompatibleFlags(args);
+    assertHandoverAdapterUsable(ws, siteAdapter);
+    const handoverOut = args.values.out ?? entry.handover_out ?? DEFAULT_HANDOVER_DIR;
+    const result = exportSiteHandover(ws, {
+      pages,
+      left,
+      outRel: handoverOut,
+      team: config.team,
+      commit,
+      stamp: stampOpts,
+      config,
+      adapter: siteAdapter,
+      roleOrder: config.roles ?? [],
+      entry,
+      siteStamp,
+      engineVersion: aikVersion,
+    });
+    finalizePublication(result.abs, { target: 'site', version: aikVersion, signing: attr.signing, key: attr.key, warn: out });
+    out(`Exported ${result.pageCount} page(s) in handover bundle v1 for your team publisher (${result.outRel}/handover.json).`);
+    printLeft(left);
+    for (const line of formatHandoverLines(result, ws)) out(line);
+    return 0;
+  }
+
+  const siteConvertOptsVal = siteConvertOpts(config, entry, { ws, commit, stamp: siteStamp, left });
+  const customCommand = typeof entry.command === 'string' ? entry.command.trim() : '';
+  if (customCommand) {
+    const { docs, pages: all, unresolved, navbar } = convertPages(pages, siteConvertOptsVal);
+    const sidebar = buildSidebar(all, { roleOrder: config.roles ?? [] });
+    const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
+    const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
+    const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl };
+    const settings = siteSettings({ ...common, mode: 'local', navbar });
+    const workdir = siteDir(ws, args.values.out ?? entry.out);
+    const relWork = workdir.startsWith(`${ws}/`) ? workdir.slice(ws.length + 1) : null;
+    if (relWork) ensureLocallyIgnored(ws, `${relWork}/`, 'aik site build folder (added by aik)');
+    const paths = stagePublishPayload(workdir, { docs, sidebar, settings });
+    finalizePublication(workdir, { target: 'site', version: aikVersion, signing: attr.signing, key: attr.key, warn: out });
+    const buildEnv = entry.env && typeof entry.env === 'object' ? { ...entry.env } : {};
+    let built;
+    try {
+      built = runCustomSiteCommand(workdir, customCommand, paths, { run, buildEnv });
+    } catch (e) {
+      out('The site was not published: the custom publish command failed.');
+      throw e;
+    }
+    out(`Built ${docs.length} page(s) into ${paths.out} with your publish command (staged under ${workdir}). Each page keeps its review banner, evidence line and footnotes.`);
+    printLeft(left);
+    printLinks(unresolved);
+    for (const w of buildWarnings(built.output)) out(`Publish: ${w}`);
+    out(`To look at it: open the files under ${paths.out} (or follow your command's own serve instructions).`);
+    out('This is a local preview only: nothing was pushed and no repository setting was changed.');
+    return 0;
+  }
+
   // which template: the flag, else the one recorded, else ask once at a terminal (without one: the bundled default, not recorded)
   let choice;
   let record = false;
@@ -113,11 +184,11 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
     out(`Recorded the template (${choiceLabel(materialised.choice)}) in aik.config.yaml.`);
   }
 
-  const { docs, pages: all, unresolved } = convertPages(pages, { workspace: config.workspace, team: config.team, commit, stamp: siteStamp });
+  const { docs, pages: all, unresolved, navbar } = convertPages(pages, siteConvertOptsVal);
   const sidebar = buildSidebar(all, { roleOrder: config.roles ?? [] });
   const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
   const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
-  const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl };
+  const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl, navbar };
 
   let plan = null;
   let settings = siteSettings({ ...common, mode: 'local' });
@@ -135,7 +206,30 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   if (relWork) ensureLocallyIgnored(ws, `${relWork}/`, 'aik site build folder (added by aik)');
   assembleSite(workdir, materialised.dir, { docs, sidebar, settings });
   finalizePublication(workdir, { target: 'site', version: aikVersion, signing: attr.signing, key: attr.key, warn: out });
-  const built = buildSite(workdir, { run, log: out });
+  const envPlan = resolveTemplateEnv({
+    workdir,
+    ws,
+    config,
+    entry,
+    settings,
+    templateDir: materialised.dir,
+    choice: materialised.choice,
+    run,
+  });
+  for (const line of envPlan.lines) out(line);
+  if (!envPlan.ok) {
+    out('Not building: the site template needs environment variables aik could not set confidently.');
+    out('Nothing was published: no build ran and nothing was pushed.');
+    if (args.values.json) out(JSON.stringify(templateEnvJsonPayload(envPlan)));
+    return EXIT_SITE_TEMPLATE_ENV;
+  }
+  let built;
+  try {
+    built = buildSite(workdir, { run, log: out, buildEnv: envPlan.env });
+  } catch (e) {
+    out('The site was not published: the build failed.');
+    throw e;
+  }
   out(`Built ${docs.length} page(s) into ${workdir}/build with Docusaurus${materialised.choice === 'default' ? ' (the bundled default template)' : ''}. Each page keeps its review banner, evidence line and footnotes.`);
   printLeft(left);
   printLinks(unresolved);
@@ -169,7 +263,7 @@ export async function runPublish(argv, { out = (s) => console.log(s), fetchImpl,
     strict: true,
     options: {
       workspace: { type: 'string' }, out: { type: 'string' }, template: { type: 'string' }, serve: { type: 'boolean' }, deploy: { type: 'boolean' },
-      apply: { type: 'boolean' }, overwrite: { type: 'boolean' }, help: { type: 'boolean' }, 'no-stamp': { type: 'boolean' },
+      apply: { type: 'boolean' }, overwrite: { type: 'boolean' }, help: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, json: { type: 'boolean' },
     },
   });
   if (args.values.help || args.positionals.length === 0) { out(USAGE); return 0; }

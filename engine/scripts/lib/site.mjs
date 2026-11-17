@@ -9,12 +9,15 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { walk, safeJoin, writeFileEnsured, isInside, today } from './fs-safe.mjs';
 import { neutraliseMarkdown } from './render.mjs';
-import { makeLinker } from './publish.mjs';
+import { makeLinker, unpublishedNoteMap, resolvePageTitle } from './publish.mjs';
 import { parseRemote } from './own.mjs';
 import { isRepoUrl } from './repo-ingest.mjs';
 import { readYamlFile, replaceTopLevelBlock, loadConfig } from './workspace.mjs';
 import { stringify } from './yaml-lite.mjs';
-import { analyseTemplate, adaptTemplateInWorkdir, CONFIG_FILES, SIDEBAR_FILES, hasDocsPlugin } from './site-template-adapt.mjs';
+import { analyseTemplate, adaptTemplateInWorkdir, ensureOfflineSearch, CONFIG_FILES, SIDEBAR_FILES, hasDocsPlugin } from './site-template-adapt.mjs';
+import { linkifyFootnotes } from './site-citation-links.mjs';
+import { augmentPagesForSite, buildSiteNavbar, ALL_PAGES_REL as SITE_ALL_PAGES } from './site-ux.mjs';
+import { loadManifest, loadLocal } from './workspace.mjs';
 
 export const BUNDLED_TEMPLATE = '.aik/publishers/docusaurus/default';
 export const DEFAULT_SITE_DIR = '.aik/site';
@@ -43,8 +46,19 @@ function evidenceLine(data) {
   return parts.join(' · ');
 }
 
+/** When a link target is not published, plain text plus an optional reason from unpublishedNoteMap. */
+function demoteLinkText(fromRel, href, text, demoteNotes) {
+  const [pathPart] = href.split('#');
+  if (pathPart === '' || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(pathPart)) return text;
+  let rel;
+  try { rel = path.posix.normalize(path.posix.join(path.posix.dirname(fromRel), decodeURI(pathPart))); } catch { return text; }
+  const note = demoteNotes.get(rel) ?? (rel.startsWith('kb/') ? demoteNotes.get(rel.slice(3)) : undefined);
+  if (note) return `${text} (${note})`;
+  return text;
+}
+
 /** Rewrite relative Markdown links to where the target page now lives; a link to a page that is not published becomes plain text. */
-function rewriteLinks(body, link) {
+function rewriteLinks(body, link, { fromRel = '', demoteNotes = new Map() } = {}) {
   let fence = null;
   const LINK = /(!?)\[([^\]]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/g;
   return body.split('\n').map((line) => {
@@ -62,12 +76,84 @@ function rewriteLinks(body, link) {
       if (bang) return all;
       if (/^https?:\/\//i.test(href) && !validUrl(href)) return text; // an address Docusaurus cannot parse would fail the build
       const r = link(href);
-      return r ? `[${text}](${r.href}${title})` : text;
+      return r ? `[${text}](${r.href}${title})` : demoteLinkText(fromRel, href, text, demoteNotes);
     }).replace(/\u0000(\d+)\u0000/g, (_, i) => code[Number(i)]);
   }).join('\n');
 }
 
 const validUrl = (u) => { try { new URL(u); return true; } catch { return false; } };
+
+const BARE_HTTP = /\bhttps?:\/\/[^\s<\u0000]+/gi;
+
+/** [start, end) indexes of double-quoted spans; backslash escapes the next character (including "). */
+export function findDoubleQuotedSpans(line) {
+  const spans = [];
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] !== '"') continue;
+    let j = i + 1;
+    while (j < line.length) {
+      if (line[j] === '\\') {
+        j += 2;
+        continue;
+      }
+      if (line[j] === '"') {
+        spans.push([i, j + 1]);
+        i = j;
+        break;
+      }
+      j++;
+    }
+    if (j >= line.length) break;
+  }
+  return spans;
+}
+
+function httpMatchIsAutolinkSafe(m) {
+  if (!validUrl(m)) return false;
+  try {
+    return m === new URL(m).href;
+  } catch {
+    return false;
+  }
+}
+
+function escapeBareHttpUrls(text) {
+  let escaped = 0;
+  const out = text.replace(BARE_HTTP, (m) => {
+    if (httpMatchIsAutolinkSafe(m)) return m;
+    escaped++;
+    return m.replace('://', '\\://');
+  });
+  return { text: out, escaped };
+}
+
+function protectUrlsOutsideQuotes(line, addEscaped) {
+  const held = [];
+  const masked = line.replace(/`+[^`]*`+|!?\[[^\]]*\]\([^)\s]*(?:\s+"[^"]*")?\)|<[A-Za-z][A-Za-z0-9+.-]*:[^>\s]*>/g, (m) => {
+    held.push(m);
+    return `\u0000${held.length - 1}\u0000`;
+  });
+  const { text, escaped } = escapeBareHttpUrls(masked);
+  addEscaped(escaped);
+  return text.replace(/\u0000(\d+)\u0000/g, (_, i) => held[Number(i)]);
+}
+
+function protectUrlsOnLine(line, addEscaped) {
+  const spans = findDoubleQuotedSpans(line);
+  if (!spans.length) return protectUrlsOutsideQuotes(line, addEscaped);
+  let out = '';
+  let pos = 0;
+  for (const [start, end] of spans) {
+    out += protectUrlsOutsideQuotes(line.slice(pos, start), addEscaped);
+    const quoted = line.slice(start, end);
+    const { text: inner, escaped } = escapeBareHttpUrls(quoted.slice(1, -1));
+    addEscaped(escaped);
+    out += `"${inner}"`;
+    pos = end;
+  }
+  out += protectUrlsOutsideQuotes(line.slice(pos), addEscaped);
+  return out;
+}
 
 /**
  * A web address typed in prose becomes a link in Docusaurus (GitHub-style autolink), and an address that is not valid (a quoted
@@ -77,6 +163,7 @@ const validUrl = (u) => { try { new URL(u); return true; } catch { return false;
 export function protectUrls(body) {
   let fence = null;
   let escaped = 0;
+  const addEscaped = (n) => { escaped += n; };
   const text = body.split('\n').map((line) => {
     if (fence) {
       const close = FENCE.exec(line);
@@ -85,14 +172,7 @@ export function protectUrls(body) {
     }
     const open = FENCE.exec(line);
     if (open) { fence = open[1]; return line; }
-    const held = [];
-    const masked = line.replace(/`+[^`]*`+|!?\[[^\]]*\]\([^)\s]*(?:\s+"[^"]*")?\)|<[A-Za-z][A-Za-z0-9+.-]*:[^>\s]*>/g, (m) => { held.push(m); return `\u0000${held.length - 1}\u0000`; });
-    return masked.replace(/\bhttps?:\/\/[^\s<\u0000]+/gi, (m) => {
-      const url = m.replace(/[?!.,:;*_~]+$/, '');
-      if (validUrl(url)) return m;
-      escaped++;
-      return m.replace('://', '\\://');
-    }).replace(/\u0000(\d+)\u0000/g, (_, i) => held[Number(i)]);
+    return protectUrlsOnLine(line, addEscaped);
   }).join('\n');
   return { text, escaped };
 }
@@ -102,20 +182,25 @@ export function protectUrls(body) {
  * pointed at the new places, the evidence line under the title, and a note that the page is a generated copy. The review banner is part of
  * the page body already and stays. Returns { path, text }.
  */
-export function convertPage(page, { byRel, unresolved, workspace, commit, date, stamp }) {
+export function convertPage(page, {
+  byRel, unresolved, workspace, commit, date, stamp, demoteNotes = new Map(), manifest = null,
+  clickableCitations = true, local = null, gitlabHosts = [],
+}) {
   const here = docPathOf(page.rel);
   const link = makeLinker(byRel, page.rel, {
     unresolved,
     onTarget: (target, frag) => ({ href: path.posix.relative(path.posix.dirname(here), docPathOf(target.rel)) + frag }),
   });
-  let lines = rewriteLinks(protectUrls(neutraliseMarkdown(page.body)).text, link).replace(/^\n+/, '').split('\n');
+  const bodyText = linkifyFootnotes(neutraliseMarkdown(page.body), manifest, { enabled: clickableCitations, local, gitlabHosts });
+  let lines = rewriteLinks(protectUrls(bodyText).text, link, { fromRel: page.rel, demoteNotes }).replace(/^\n+/, '').split('\n');
   const meta = evidenceLine(page.data);
   if (meta) {
     const h1 = lines.findIndex((l, i) => i < 6 && /^# /.test(l));
     lines.splice(h1 >= 0 ? h1 + 1 : 0, 0, ...(h1 >= 0 ? ['', meta] : [meta, '']));
   }
   // the id is stated, not derived: Docusaurus drops a numeric prefix (0001-) from a file name, and the sidebar names pages by id
-  const fm = ['---', `id: ${JSON.stringify(path.posix.basename(here, '.md'))}`, `title: ${JSON.stringify(page.title)}`];
+  const title = resolvePageTitle(page);
+  const fm = ['---', `id: ${JSON.stringify(path.posix.basename(here, '.md'))}`, `title: ${JSON.stringify(title)}`];
   if (typeof page.data?.summary === 'string' && page.data.summary.trim()) fm.push(`description: ${JSON.stringify(page.data.summary.trim().slice(0, 300))}`);
   if (page.rel === 'kb/index.md') fm.push('slug: /');
   fm.push('---');
@@ -125,21 +210,100 @@ export function convertPage(page, { byRel, unresolved, workspace, commit, date, 
   return { path: here, text: `${fm.join('\n')}\n${lines.join('\n').replace(/\s*$/, '')}\n\n---\n\n${note}${hidden}\n` };
 }
 
-/** Every page as a document, with a front page when kb/index.md is not published. */
-export function convertPages(pages, { workspace, team, commit, date = today(), stamp }) {
-  const byRel = new Map(pages.map((p) => [p.rel, p]));
-  const list = pages.slice();
-  if (!byRel.has('kb/index.md')) {
-    const items = pages.map((p) => `- [${p.title.replace(/[[\]]/g, '')}](${path.posix.relative('.', docPathOf(p.rel))})`).join('\n');
+/**
+ * Every internal Markdown link in the generated docs must resolve to another generated page.
+ * Returns { from: doc path under docs/, href } for each remaining relative link.
+ */
+export function findBrokenInternalLinks(docs) {
+  const published = new Set(docs.map((d) => d.path));
+  const broken = [];
+  const LINK = /(?<!!)\[[^\]]*\]\(([^)\s#]+)/g;
+  let fence = null;
+  for (const doc of docs) {
+    for (const line of doc.text.split('\n')) {
+      if (fence) {
+        const close = FENCE.exec(line);
+        if (close && close[1][0] === fence[0] && close[1].length >= fence.length && line.trim() === close[1]) fence = null;
+        continue;
+      }
+      const open = FENCE.exec(line);
+      if (open) { fence = open[1]; continue; }
+      const masked = line.replace(/`+[^`]*`+/g, '');
+      for (const m of masked.matchAll(LINK)) {
+        const href = m[1];
+        if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(href)) continue;
+        let target = path.posix.normalize(path.posix.join(path.posix.dirname(doc.path), href));
+        if (!target.endsWith('.md')) target += '.md';
+        if (!published.has(target)) broken.push({ from: `docs/${doc.path}`, href });
+      }
+    }
+  }
+  return broken;
+}
+
+export function assertConvertedDocLinks(docs) {
+  const broken = findBrokenInternalLinks(docs);
+  if (!broken.length) return;
+  const lines = broken.map((b) => `  - ${b.from}: link to ${b.href}`).join('\n');
+  throw new Error(`Not publishing: ${broken.length} internal link(s) in the generated site do not resolve to a published page:\n${lines}`);
+}
+
+/** Docusaurus routes implied by generated docs (includes `slug: /` on the landing page). */
+export function siteRoutesFromDocs(docs) {
+  const routes = new Set(['/']);
+  for (const doc of docs) {
+    const head = doc.text.split('\n').slice(0, 12).join('\n');
+    if (/^slug:\s*\/\s*$/m.test(head)) {
+      routes.add('/');
+      continue;
+    }
+    routes.add(`/${doc.path.replace(/\.md$/, '')}`);
+  }
+  return routes;
+}
+
+export function assertNavbarRoutes(navbar, docs) {
+  if (!navbar?.length) return;
+  const routes = siteRoutesFromDocs(docs);
+  for (const item of navbar) {
+    const [pathPart] = String(item.to ?? '').split('#');
+    const norm = pathPart === '' || pathPart === '/' ? '/' : pathPart.replace(/\/$/, '');
+    if (!routes.has(norm)) {
+      throw new Error(`Not publishing: navbar item "${item.label}" points at ${item.to}, which is not a generated route (known: ${[...routes].sort().join(', ')})`);
+    }
+  }
+}
+
+/** Every page as a document, with a landing home page when kb/index.md is not published. */
+export function convertPages(pages, {
+  workspace, team, commit, date = today(), stamp, left = [], ws = null, siteUx = false,
+  clickableCitations = true, roleOrder = [], manifest = null, gitlabHosts = [],
+} = {}) {
+  let list = pages.slice().map((p) => ({ ...p, title: resolvePageTitle(p) }));
+  let byRel = new Map(list.map((p) => [p.rel, p]));
+  if (siteUx && ws) {
+    const augmented = augmentPagesForSite(ws, list, left, { team, roleOrder });
+    list = augmented.pages;
+    byRel = new Map(list.map((p) => [p.rel, p]));
+  } else if (!byRel.has('kb/index.md')) {
+    const items = pages.map((p) => `- [${resolvePageTitle(p).replace(/[[\]]/g, '')}](${path.posix.relative('.', docPathOf(p.rel))})`).join('\n');
     const home = { rel: 'kb/index.md', title: 'Home', data: null, body: `# ${team} knowledge base\n\n${items}\n`, text: '' };
     list.unshift(home);
     byRel.set(home.rel, home);
   }
+  const demoteNotes = unpublishedNoteMap(left);
   const unresolved = [];
-  const docs = list.map((p) => convertPage(p, { byRel, unresolved, workspace, commit, date, stamp }));
+  const manifestData = manifest ?? (ws && fs.existsSync(path.join(ws, 'sources', 'manifest.yaml')) ? loadManifest(ws, { check: false }) : null);
+  const localData = ws && fs.existsSync(path.join(ws, '.aik', 'local.yaml')) ? loadLocal(ws) : null;
+  const docs = list.map((p) => convertPage(p, {
+    byRel, unresolved, workspace, commit, date, stamp, demoteNotes, manifest: manifestData, clickableCitations, local: localData, gitlabHosts,
+  }));
   const seen = new Set();
   for (const d of docs) { if (seen.has(d.path)) throw new Error(`two pages would both be published as docs/${d.path}`); seen.add(d.path); }
-  return { docs, pages: list, unresolved };
+  assertConvertedDocLinks(docs);
+  const navbar = siteUx ? buildSiteNavbar(list) : [];
+  if (siteUx) assertNavbarRoutes(navbar, docs);
+  return { docs, pages: list, unresolved, navbar };
 }
 
 // ---- the sidebar -------------------------------------------------------------------------------------------------------------------
@@ -153,6 +317,7 @@ const titleCase = (s) => s.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpper
  */
 export function buildSidebar(pages, { roleOrder = [] } = {}) {
   const index = pages.find((p) => p.rel === 'kb/index.md');
+  const hasAllPages = pages.some((p) => p.rel === SITE_ALL_PAGES);
   const order = new Map();
   for (const m of (index?.body ?? '').matchAll(/\]\(([^)\s#]+\.md)/g)) {
     const rel = path.posix.normalize(path.posix.join('kb', m[1]));
@@ -177,8 +342,8 @@ export function buildSidebar(pages, { roleOrder = [] } = {}) {
     ];
   };
   const group = (pred) => pages.filter((p) => p.rel !== 'kb/index.md' && pred(p));
-  const out = ['index'];
-  const kb = group((p) => p.rel.startsWith('kb/'));
+  const out = ['index', ...(hasAllPages ? ['aik-all-pages'] : [])];
+  const kb = group((p) => p.rel.startsWith('kb/') && p.rel !== SITE_ALL_PAGES);
   if (kb.length) out.push({ type: 'category', label: 'Knowledge base', collapsed: false, items: tree(kb, 0) });
   const roles = group((p) => p.rel.startsWith('roles/'));
   if (roles.length) out.push({ type: 'category', label: 'Reading paths', collapsed: false, items: sorted(roles).map((p) => docIdOf(p.rel)) });
@@ -196,7 +361,7 @@ export function buildSidebar(pages, { roleOrder = [] } = {}) {
  * ("deploy") gets the address GitHub Pages will use, from the workspace's git remote: https://<owner>.github.io/<repo>/, or the site root
  * when the repository is <owner>.github.io. Returns null for a deployment when the remote is not a github.com repository.
  */
-export function siteSettings({ team, workspace, commit, remote, mode = 'local', date = today(), tagline }) {
+export function siteSettings({ team, workspace, commit, remote, mode = 'local', date = today(), tagline, navbar = [] }) {
   const r = parseRemote(remote);
   const github = r && r.host === 'github.com' ? r : null;
   if (mode === 'deploy' && !github) return null;
@@ -213,6 +378,7 @@ export function siteSettings({ team, workspace, commit, remote, mode = 'local', 
     commit,
     workspace,
     team,
+    navbar,
   };
 }
 
@@ -371,6 +537,7 @@ export function assembleSite(workdir, templateDir, { docs, sidebar, settings }) 
   writeFileEnsured(path.join(workdir, GENERATED.sidebar), `${JSON.stringify(sidebar, null, 2)}\n`);
   writeFileEnsured(path.join(workdir, GENERATED.settings), `${JSON.stringify(settings, null, 2)}\n`);
   adaptTemplateInWorkdir(workdir, analysis);
+  ensureOfflineSearch(workdir, analysis);
 }
 
 const installKey = (workdir) => crypto.createHash('sha256').update(['package.json', 'package-lock.json'].map((f) => (fs.existsSync(path.join(workdir, f)) ? fs.readFileSync(path.join(workdir, f), 'utf8') : '')).join('\0')).digest('hex');

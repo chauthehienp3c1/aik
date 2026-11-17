@@ -16,6 +16,10 @@
     "kind": {
       "enum": ["overview", "system-map", "component", "flow", "lifecycle", "data", "domain", "decision", "delivery", "current", "reference"]
     },
+    "layer": {
+      "enum": ["skim", "depth"],
+      "description": "Skim pages stay short (~five minutes, one diagram). Depth pages have no reading-time cap and may use several diagrams (each still ≤12 nodes)."
+    },
     "status": { "enum": ["current", "placeholder"] },
     "generated": {
       "enum": ["findings"],
@@ -36,7 +40,12 @@
           "confluence": { "type": "string" },
           "onedrive": { "type": "string" },
           "rally": { "type": "string" },
-          "paths": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          "paths": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{7,64}$",
+            "patternHint": "hex commit hash for this repo source on multi-repo pages"
+          }
         },
         "oneOf": [
           { "required": ["repo"] },

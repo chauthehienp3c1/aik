@@ -26,12 +26,10 @@ export function renderStamp(target, { version, team }) {
 /** Only these top-level folders can be published. sources/ and .aik/ never are. */
 export const PUBLISHABLE_ROOTS = ['kb', 'roles', 'work', 'findings'];
 
-/**
- * Cautious defaults. open-questions names colleagues; doc-vs-code lists mismatches that a
- * person has not yet decided. Both stay inside the team unless the team opts in.
- */
+/** Site and markdown publish these trees by default; opt out with exclude: on a target. */
 export const DEFAULT_INCLUDE = ['kb/**', 'roles/**'];
-export const DEFAULT_EXCLUDE = ['kb/open-questions.md', 'kb/doc-vs-code.md'];
+/** Nothing is excluded by default; kb/open-questions.md and kb/doc-vs-code.md publish with the site unless exclude lists them. */
+export const DEFAULT_EXCLUDE = [];
 
 const MARKER_FILE = '.aik-publish';
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
@@ -57,7 +55,20 @@ function checkGlobs(globs, what) {
   }
 }
 
-const firstHeading = (body) => /^#\s+(.+?)\s*$/m.exec(body)?.[1];
+export const firstHeading = (body) => /^#\s+(.+?)\s*$/m.exec(body ?? '')?.[1];
+
+/** Same resolution as gatherPages: page.title, front matter title, first H1, then file base name. */
+export function resolvePageTitle(page) {
+  const top = typeof page?.title === 'string' ? page.title.trim() : '';
+  if (top) return top;
+  const fm = typeof page?.data?.title === 'string' ? page.data.title.trim() : '';
+  if (fm) return fm;
+  const h1 = firstHeading(page?.body ?? '');
+  if (h1) return String(h1).trim();
+  const rel = page?.rel ?? 'page.md';
+  const base = path.posix.basename(String(rel).replace(/\\/g, '/'), '.md');
+  return base || 'Untitled';
+}
 
 /** Pages chosen by include/exclude. Returns { pages, left } where left explains every page not taken. */
 export function gatherPages(ws, { include = DEFAULT_INCLUDE, exclude = DEFAULT_EXCLUDE } = {}) {
@@ -80,7 +91,7 @@ export function gatherPages(ws, { include = DEFAULT_INCLUDE, exclude = DEFAULT_E
       let fm;
       try { fm = splitFrontmatter(text); } catch (e) { throw new Error(`${wsRel}: ${e.message}`); }
       if (fm.data?.status === 'placeholder') { left.push({ rel: wsRel, why: 'placeholder (not filled in yet)' }); continue; }
-      const title = fm.data?.title ?? firstHeading(fm.body) ?? path.basename(rel, '.md');
+      const title = resolvePageTitle({ rel: wsRel, data: fm.data, body: fm.body });
       pages.push({ rel: wsRel, text, data: fm.data, body: fm.body, title: String(title) });
     }
   }
@@ -108,6 +119,21 @@ export function currentCommit(ws) {
   try { return git(['-C', ws, 'rev-parse', '--short', 'HEAD']).trim(); } catch { return 'unknown'; }
 }
 
+/** Notes for pages not published (placeholders, exclude patterns) keyed by ws-relative path and kb/short form. */
+export function unpublishedNoteMap(left = []) {
+  const map = new Map();
+  for (const { rel, why } of left) {
+    let note = null;
+    if (why.startsWith('placeholder')) note = 'not filled in yet';
+    else if (why === 'excluded') note = 'not published on this site';
+    else if (why) note = why;
+    if (!note) continue;
+    map.set(rel, note);
+    if (rel.startsWith('kb/')) map.set(rel.slice(3), note);
+  }
+  return map;
+}
+
 /** Resolve a link from one page to another; unresolved ones are collected, never guessed. */
 export function makeLinker(pagesByRel, fromRel, { onTarget, unresolved }) {
   return (href) => {
@@ -132,7 +158,7 @@ const RESERVED_OUT = ['kb', 'roles', 'sources', 'work', 'findings', 'scripts', '
  * own content. An existing non-empty folder is only reused if an earlier publish created it
  * (it holds a marker file), so a person's own folder is never emptied.
  */
-export function prepareOut(ws, outRel) {
+export function prepareOut(ws, outRel, { marker = MARKER_FILE } = {}) {
   if (typeof outRel !== 'string' || outRel.trim() === '' || path.isAbsolute(outRel)) throw new Error(`The output folder must be a relative path inside the workspace (got "${outRel}")`);
   const abs = safeJoin(ws, outRel);
   const rel = path.relative(ws, abs).split(path.sep);
@@ -142,7 +168,7 @@ export function prepareOut(ws, outRel) {
   if (fs.existsSync(abs)) {
     if (!fs.statSync(abs).isDirectory()) throw new Error(`${outRel} exists and is not a folder`);
     const entries = fs.readdirSync(abs);
-    if (entries.length && !entries.includes(MARKER_FILE)) {
+    if (entries.length && !entries.includes(marker)) {
       throw new Error(`${outRel} already has files that a publish did not create. Choose an empty or new folder with --out, or remove it yourself.`);
     }
     for (const e of entries) fs.rmSync(path.join(abs, e), { recursive: true, force: true });

@@ -145,9 +145,49 @@ export function readProvides(skillText) {
   return items.map((s) => s.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
 }
 
+export function expandUserPath(p) {
+  const s = String(p ?? '').trim();
+  if (s.startsWith('~/')) return path.join(os.homedir(), s.slice(2));
+  if (s === '~') return os.homedir();
+  return path.resolve(s);
+}
+
+function checkSkillFile(skillFile, capability) {
+  if (!skillFile || !fs.existsSync(skillFile)) return { ok: false, problem: `${skillFile}: not found` };
+  if (!fs.statSync(skillFile).isFile()) return { ok: false, problem: `${skillFile}: not a file` };
+  const provides = readProvides(fs.readFileSync(skillFile, 'utf8'));
+  if (capability && !provides.includes(capability)) {
+    return {
+      ok: false,
+      provides,
+      problem: `${skillFile} does not declare "provides: ${capability}" in its frontmatter${provides.length ? ` (it declares: ${provides.join(', ')})` : ''}`,
+    };
+  }
+  return { ok: true, provides, path: skillFile };
+}
+
+/** Absolute path to a team publish SKILL.md (workspace adapters/ or explicit path). */
+export function resolveTeamSkillPath(ws, provider, capability = 'site.publish') {
+  if (provider?.kind !== 'skill') return { ok: false, path: null, problem: 'provider is not a skill' };
+  const raw = provider.path ?? `adapters/${provider.name}`;
+  if (raw.startsWith('/') || raw.startsWith('~')) {
+    const base = expandUserPath(raw);
+    const file = base.endsWith('.md') ? base : path.join(base, 'SKILL.md');
+    try {
+      return checkSkillFile(fs.realpathSync(file), capability);
+    } catch {
+      return { ok: false, path: null, problem: `${file} does not exist or is not readable` };
+    }
+  }
+  const r = checkSkill(ws, raw.replace(/\\/g, '/').replace(/\/+$/, ''), capability);
+  if (!r.ok) return { ok: false, path: null, problem: r.problem, provides: r.provides };
+  return { ok: true, path: path.join(ws, raw.replace(/\\/g, '/').replace(/\/+$/, ''), 'SKILL.md'), provides: r.provides };
+}
+
 /** { ok, problem?, provides } for a team skill at `rel` (workspace-relative). Never reads outside the workspace. */
 export function checkSkill(ws, rel, capability) {
-  if (typeof rel !== 'string' || !rel || path.isAbsolute(rel) || rel.split(/[\\/]/).includes('..')) return { ok: false, problem: `skill path "${rel}" must be a folder inside the workspace` };
+  if (typeof rel !== 'string' || !rel || rel.split(/[\\/]/).includes('..')) return { ok: false, problem: `skill path "${rel}" must be a folder inside the workspace` };
+  if (path.isAbsolute(rel)) return { ok: false, problem: `skill path "${rel}" must be a folder inside the workspace (use adapters set --path for an external skill)` };
   const norm = rel.replace(/\\/g, '/').replace(/\/+$/, '');
   if (norm === '.aik' || norm.startsWith('.aik/') || isManagedPath(`${norm}/`)) return { ok: false, problem: `skill path "${rel}" is engine-owned (upgrade overwrites it): put the skill in adapters/<name>/ instead` };
   const abs = path.resolve(ws, norm);
@@ -344,8 +384,8 @@ export function providerStatus(ws, key, provider, { env = process.env } = {}) {
       ? { level: 'todo', text: `TODO: your team plans its own adapter (skill under adapters/, then ${hint('adapters', 'set <type> skill:<name>')}); until then, manual` }
       : { level: 'info', text: 'your team supplies its own; until it is set, manual' };
     case 'skill': {
-      const r = checkSkill(ws, provider.path, cap);
-      return r.ok ? { level: 'ok', text: `skill ${provider.name} (${provider.path}/SKILL.md)${provider.write ? ' - WRITE enabled' : ''}` } : { level: 'warn', text: r.problem };
+      const r = resolveTeamSkillPath(ws, provider, cap);
+      return r.ok ? { level: 'ok', text: `skill ${provider.name} (${r.path})${provider.write ? ' - WRITE enabled' : ''}` } : { level: 'warn', text: r.problem };
     }
     case 'mcp': {
       const have = listMcpServers(ws, { env }).find((s) => s.name === provider.server);

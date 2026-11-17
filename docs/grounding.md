@@ -37,7 +37,7 @@ In the 3 Sep sync, Ada Example said the display app used to crash on Fridays. [^
 | Pull request | `[source-id] #123 "quote"` | the PR is in the normalized file; the quote is in it |
 | Git history | `[repo-id] L51-52 "quote"` (the repo snapshot's commit list) | as for documents |
 
-Quotes are at least 20 characters, compared after collapsing whitespace, and may use `...` between fragments (in order). `node scripts/cite.mjs show|find|code` prints the exact lines and quote to copy; an agent is told never to write a line number or quote from memory.
+Quotes are at least 20 characters (except when the quote is the **entire trimmed text** of a single cited line — e.g. `EXPOSE 8080`), compared after collapsing whitespace, and may use `...` between fragments (in order). Use `node scripts/search.mjs` to locate a path, then `node scripts/cite.mjs show|find|code` for exact lines and quotes; never write a line number or quote from memory.
 
 ## What each layer checks
 

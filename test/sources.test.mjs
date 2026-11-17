@@ -367,7 +367,10 @@ test('locate: records where a repo source\'s clone is on this machine and change
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /as the clone of "pebble-api" on this machine \(\.aik\/local\.yaml, not committed\)/);
   assert.match(readFile(path.join(ws, '.aik', 'local.yaml')), new RegExp(`pebble-api: ${clone.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
-  assert.equal(manifestOf(ws), before);
+  const after = manifestOf(ws);
+  assert.match(after, /inventory: sources\/inventory\/pebble-api\.json/);
+  const stripInv = (m) => m.replace(/\n    inventory:.*\n    inventory_hash:.*\n/g, '\n');
+  assert.equal(stripInv(after), stripInv(before));
   assert.match(ingest(ws, ['locate', 'nope', clone]).stderr, /No source "nope"/);
   assert.match(ingest(ws, ['locate', 'pebble-api', tmp()]).stderr, /not inside a git repository/);
   assert.match(ingest(ws, ['locate', 'pebble-api']).stderr, /Give the path of your clone/);

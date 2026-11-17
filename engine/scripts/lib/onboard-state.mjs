@@ -9,7 +9,9 @@ import { listPages, isPlaceholder } from './kb.mjs';
 import { loadConfig } from './workspace.mjs';
 import { loadExploreQuietly } from './explore-state.mjs';
 import { ensureLocallyIgnored } from './workspace-lock.mjs';
+import { HIGH_VALUE_INVENTORY_KINDS } from './high-value-kinds.mjs';
 
+export { HIGH_VALUE_INVENTORY_KINDS };
 export const ONBOARD_DIR = '.aik/onboard';
 export const STATE_FILE = `${ONBOARD_DIR}/progress.json`;
 export const INTAKE_QUESTIONS = ['role', 'background', 'first-task', 'time', 'repos', 'outside-sources'];
@@ -18,7 +20,46 @@ export const SITE_ANSWERS = ['built', 'later', 'already'];
 const ROLE_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const PAGE_RE = /^(kb|roles)\/[A-Za-z0-9_./-]+\.md$/;
 
-export const emptyProgress = () => ({ version: 1, started: today(), updated: today(), intake: { done: null, answered: [] }, stages: {}, chunks: {}, finished: null, site: null });
+/** Shrink a coverage.mjs --json report for progress storage. */
+export function summarizeCoverageReport(report) {
+  if (!report?.total) return null;
+  const t = report.total;
+  const high = {};
+  for (const s of report.sources ?? []) {
+    if (s.type !== 'repo' || !s.by_kind) continue;
+    for (const k of HIGH_VALUE_INVENTORY_KINDS) {
+      const tot = s.by_kind[k] ?? 0;
+      if (!tot) continue;
+      high[k] ??= { cited: 0, total: 0 };
+      high[k].total += tot;
+      high[k].cited += s.cited_by_kind?.[k] ?? 0;
+    }
+  }
+  return {
+    doc_pct: t.doc_pct ?? 0,
+    inventory_pct: t.inventory_pct ?? 0,
+    doc_lines_cited: t.doc_lines_cited ?? 0,
+    doc_lines_total: t.doc_lines_total ?? 0,
+    inventory_items_cited: t.inventory_items_cited ?? 0,
+    inventory_items_total: t.inventory_items_total ?? 0,
+    high_value_kinds: t.high_value_kinds ?? high,
+  };
+}
+
+export const emptyProgress = () => ({
+  version: 1,
+  started: today(),
+  updated: today(),
+  intake: { done: null, answered: [] },
+  stages: {},
+  chunks: {},
+  finished: null,
+  site: null,
+  pace: null,
+  coverage: { threshold: 80, baseline: null, latest: null },
+  inventory: { done: null },
+  verify: null,
+});
 
 /** The progress, or null when the person has not started. Throws with one line when the file is not valid. */
 export function loadProgress(ws) {
@@ -26,7 +67,16 @@ export function loadProgress(ws) {
   if (!fs.existsSync(file)) return null;
   let raw;
   try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`${STATE_FILE}: ${e.message}`); }
-  const p = { ...emptyProgress(), ...raw, intake: { ...emptyProgress().intake, ...(raw.intake ?? {}) } };
+  const base = emptyProgress();
+  const p = {
+    ...base,
+    ...raw,
+    intake: { ...base.intake, ...(raw.intake ?? {}) },
+    coverage: { ...base.coverage, ...(raw.coverage ?? {}) },
+    inventory: { ...base.inventory, ...(raw.inventory ?? {}) },
+    verify: raw.verify ?? null,
+    pace: raw.pace ?? null,
+  };
   validateProgress(p);
   return p;
 }
@@ -46,6 +96,10 @@ export function validateProgress(p) {
     }
   }
   if (p.site !== null && !SITE_ANSWERS.includes(p.site)) throw new Error(`${STATE_FILE}: site must be one of ${SITE_ANSWERS.join(', ')}`);
+  if (p.pace !== null && p.pace !== 'staged' && p.pace !== 'continuous') throw new Error(`${STATE_FILE}: pace must be staged or continuous`);
+  const cov = p.coverage ?? {};
+  if (cov.threshold != null && (Number(cov.threshold) < 0 || Number(cov.threshold) > 100)) throw new Error(`${STATE_FILE}: coverage.threshold must be 0-100`);
+  if (p.verify?.status && !['done', 'skipped'].includes(p.verify.status)) throw new Error(`${STATE_FILE}: verify.status must be done or skipped`);
 }
 
 export function saveProgress(ws, p) {
@@ -71,7 +125,7 @@ export function resetProgress(ws, { fromStage } = {}) {
 const pageList = (csv) => [...new Set(String(csv ?? '').split(',').map((s) => s.trim()).filter(Boolean))];
 
 /** Record one step. Returns the progress. `what` is intake | stage | chunk | finish | site. */
-export function mark(ws, what, args = [], { answered, pages } = {}) {
+export function mark(ws, what, args = [], { answered, pages, file, reason } = {}) {
   const p = loadProgress(ws) ?? emptyProgress();
   const pg = pageList(pages);
   if (what === 'intake') {
@@ -93,7 +147,39 @@ export function mark(ws, what, args = [], { answered, pages } = {}) {
   } else if (what === 'site') {
     if (!SITE_ANSWERS.includes(args[0])) throw new Error(`site takes ${SITE_ANSWERS.join(', ')}`);
     p.site = args[0];
-  } else throw new Error(`unknown step "${what}" (intake, stage, chunk, finish, site)`);
+  } else if (what === 'pace') {
+    if (!['staged', 'continuous'].includes(args[0])) throw new Error('pace takes staged or continuous');
+    p.pace = args[0];
+  } else if (what === 'inventory') {
+    p.inventory = { done: today() };
+  } else if (what === 'coverage') {
+    const sub = args[0];
+    const fileArg = args.indexOf('--file');
+    const threshArg = args.indexOf('--threshold');
+    if (sub === 'threshold') {
+      const n = Number(args[1]);
+      if (Number.isNaN(n) || n < 0 || n > 100) throw new Error('coverage threshold takes a percent 0-100');
+      p.coverage ??= { threshold: 80, baseline: null, latest: null };
+      p.coverage.threshold = n;
+    } else if (sub === 'baseline' || sub === 'latest') {
+      const filePath = file ?? (fileArg >= 0 ? args[fileArg + 1] : null);
+      if (!filePath) throw new Error(`coverage ${sub} takes --file <path to coverage --json output>`);
+      const abs = path.isAbsolute(filePath) ? filePath : path.join(ws, filePath);
+      let raw;
+      try { raw = JSON.parse(fs.readFileSync(abs, 'utf8')); } catch (e) { throw new Error(`cannot read coverage JSON at ${filePath}: ${e.message}`); }
+      const summary = summarizeCoverageReport(raw);
+      if (!summary) throw new Error('coverage JSON is missing total summary');
+      p.coverage ??= { threshold: 80, baseline: null, latest: null };
+      p.coverage[sub] = { ...summary, recorded: today() };
+    } else throw new Error('coverage takes baseline|latest --file <path> or threshold <percent>');
+  } else if (what === 'verify') {
+    if (args[0] === 'done') p.verify = { status: 'done', recorded: today() };
+  else if (args[0] === 'skipped') {
+      const why = reason ?? (args[args.indexOf('--reason') + 1]);
+      if (!why) throw new Error('verify skipped takes --reason "<why /aik-verify did not run>"');
+      p.verify = { status: 'skipped', reason: why, recorded: today() };
+    } else throw new Error('verify takes done or skipped --reason');
+  } else throw new Error(`unknown step "${what}" (intake, stage, chunk, finish, site, pace, coverage, verify)`);
   saveProgress(ws, p);
   return p;
 }
@@ -136,6 +222,7 @@ export function nextStep(p, { roles = [], firstTask = null, chunksByRole = {}, r
     return { kind: 'redo', stage: r.stage, role: r.role ?? null, chunk: r.chunk ?? null, pages: redo.filter((x) => x.stage === r.stage && x.role === r.role && x.chunk === r.chunk).map((x) => x.page), why: r.why };
   }
   if (!p.intake.done) return { kind: 'intake' };
+  if (!p.inventory?.done && !p.stages[1]) return { kind: 'inventory' };
   for (const n of [1, 2]) if (!p.stages[n]) return { kind: 'stage', stage: n };
   if (!p.stages[3]) {
     for (const role of roles) {
@@ -176,5 +263,14 @@ function defaultGitRef(ws, ref) {
 /** The explore state's roles and first task, read here so they are not stored twice. */
 export function recordedPerson(ws) {
   const s = loadExploreQuietly(ws);
-  return { roles: s?.roles?.length ? s.roles : s?.role ? [s.role] : [], firstTask: s?.first_task ?? null };
+  return { roles: s?.roles?.length ? s.roles : s?.role ? [s.role] : [], firstTask: normalizeFirstTask(s?.first_task) };
+}
+
+/** Treat explicit "none" / empty explore first-task as no Stage 4. */
+export function normalizeFirstTask(ft) {
+  if (ft == null) return null;
+  const s = String(ft).trim();
+  if (!s) return null;
+  if (/^(none|n\/a|na|—|--|-)$/i.test(s)) return null;
+  return s;
 }

@@ -6,6 +6,20 @@ import path from 'node:path';
 export const CONFIG_FILES = ['docusaurus.config.js', 'docusaurus.config.cjs', 'docusaurus.config.mjs', 'docusaurus.config.ts'];
 export const SIDEBAR_FILES = ['sidebars.js', 'sidebars.cjs', 'sidebars.mjs', 'sidebars.ts'];
 
+/** Top-level keys Docusaurus 3.x validates (see @docusaurus/core server/configValidation.js). */
+export const DOCUSAURUS_TOP_LEVEL_KEYS = [
+  'title', 'url', 'baseUrl', 'favicon', 'trailingSlash', 'i18n', 'future', 'noIndex',
+  'onBrokenLinks', 'onBrokenAnchors', 'onBrokenMarkdownLinks', 'onDuplicateRoutes',
+  'tagline', 'organizationName', 'projectName', 'deploymentBranch', 'githubHost', 'githubPort',
+  'themeConfig', 'plugins', 'themes', 'presets', 'customFields', 'staticDirectories',
+  'headTags', 'scripts', 'stylesheets', 'clientModules', 'ssrTemplate', 'titleDelimiter',
+  'baseUrlIssueBanner', 'webpack', 'markdown',
+];
+
+export const DOCUSAURUS_MARKDOWN_KEYS = [
+  'format', 'parseFrontMatter', 'mermaid', 'preprocessor', 'mdx1Compat', 'remarkRehypeOptions', 'anchors',
+];
+
 const findFirst = (dir, names) => {
   const name = names.find((n) => fs.existsSync(path.join(dir, n)));
   return name ? { name, text: fs.readFileSync(path.join(dir, name), 'utf8'), path: path.join(dir, name) } : null;
@@ -55,6 +69,36 @@ export function analyseTemplate(dir) {
   };
 }
 
+/** Keep only Docusaurus-allowed top-level keys; anything else is merged into customFields. */
+export function sanitizeDocusaurusConfig(user) {
+  const raw = user && typeof user === 'object' ? user : {};
+  const allowed = new Set(DOCUSAURUS_TOP_LEVEL_KEYS);
+  const mdKeys = new Set(DOCUSAURUS_MARKDOWN_KEYS);
+  const picked = {};
+  const customFields = { ...(raw.customFields ?? {}) };
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === 'customFields') continue;
+    if (allowed.has(key)) picked[key] = value;
+    else customFields[key] = value;
+  }
+  const markdownIn = picked.markdown && typeof picked.markdown === 'object' ? picked.markdown : {};
+  let onBrokenMarkdownLinks = picked.onBrokenMarkdownLinks;
+  if (markdownIn.hooks?.onBrokenMarkdownLinks && onBrokenMarkdownLinks == null) {
+    onBrokenMarkdownLinks = markdownIn.hooks.onBrokenMarkdownLinks;
+  }
+  const markdown = {};
+  for (const key of mdKeys) {
+    if (markdownIn[key] !== undefined) markdown[key] = markdownIn[key];
+  }
+  markdown.format = 'md';
+  return {
+    picked,
+    customFields,
+    markdown,
+    onBrokenMarkdownLinks: onBrokenMarkdownLinks ?? 'warn',
+  };
+}
+
 function patchPresetsSource(docsPath, useRequire) {
   const sidebarPath = useRequire
     ? "require.resolve('./.aik/aik-sidebars.cjs')"
@@ -74,24 +118,70 @@ function patchPresetsSource(docsPath, useRequire) {
 }
 
 function mergeReturn() {
-  return `  return {
-    ...user,
-    title: site.title ?? user.title,
-    tagline: site.tagline ?? user.tagline,
-    url: user.url ?? site.url,
-    baseUrl: user.baseUrl ?? site.baseUrl,
-    organizationName: site.organizationName ?? user.organizationName,
-    projectName: site.projectName ?? user.projectName,
-    markdown: {
-      ...(user.markdown ?? {}),
-      format: 'md',
-      mermaid: user.markdown?.mermaid ?? true,
-      hooks: { onBrokenMarkdownLinks: 'warn', ...(user.markdown?.hooks ?? {}) },
-    },
+  const topKeys = JSON.stringify(DOCUSAURUS_TOP_LEVEL_KEYS);
+  const mdKeys = JSON.stringify(DOCUSAURUS_MARKDOWN_KEYS);
+  return `  const allowed = new Set(${topKeys});
+  const mdAllowed = new Set(${mdKeys});
+  const raw = typeof user === 'object' && user ? user : {};
+  const picked = {};
+  const customFields = { ...(raw.customFields ?? {}) };
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === 'customFields') continue;
+    if (allowed.has(key)) picked[key] = value;
+    else customFields[key] = value;
+  }
+  const markdownIn = picked.markdown && typeof picked.markdown === 'object' ? picked.markdown : {};
+  let onBrokenMarkdownLinks = picked.onBrokenMarkdownLinks;
+  if (markdownIn.hooks?.onBrokenMarkdownLinks && onBrokenMarkdownLinks == null) {
+    onBrokenMarkdownLinks = markdownIn.hooks.onBrokenMarkdownLinks;
+  }
+  const markdown = {};
+  for (const key of mdAllowed) {
+    if (markdownIn[key] !== undefined) markdown[key] = markdownIn[key];
+  }
+  markdown.format = 'md';
+  const searchEntry = [
+    require.resolve('@easyops-cn/docusaurus-search-local'),
+    { hashed: true, docsRouteBasePath: '/', language: ['en'] },
+  ];
+  const hasLocalSearch = (picked.plugins ?? []).some((p) => Array.isArray(p) && String(p[0] ?? '').includes('docusaurus-search-local'));
+  const plugins = hasLocalSearch ? picked.plugins : [...(picked.plugins ?? []), searchEntry];
+  const navbarItems = Array.isArray(site.navbar) && site.navbar.length
+    ? site.navbar
+    : (picked.themeConfig?.navbar?.items ?? []);
+  return {
+    ...picked,
+    title: site.title ?? picked.title,
+    tagline: site.tagline ?? picked.tagline,
+    url: picked.url ?? site.url,
+    baseUrl: picked.baseUrl ?? site.baseUrl,
+    organizationName: site.organizationName ?? picked.organizationName,
+    projectName: site.projectName ?? picked.projectName,
+    onBrokenMarkdownLinks: onBrokenMarkdownLinks ?? 'warn',
+    markdown,
     presets,
+    plugins,
     themeConfig: {
-      ...(user.themeConfig ?? {}),
-      footer: { style: 'light', ...(user.themeConfig?.footer ?? {}), copyright: site.footer },
+      ...(picked.themeConfig ?? {}),
+      navbar: {
+        ...(picked.themeConfig?.navbar ?? {}),
+        title: site.title ?? picked.themeConfig?.navbar?.title ?? picked.title,
+        items: navbarItems,
+      },
+      footer: {
+        style: picked.themeConfig?.footer?.style ?? 'light',
+        ...(picked.themeConfig?.footer ?? {}),
+        copyright: site.footer,
+      },
+    },
+    customFields: {
+      ...customFields,
+      aik: {
+        workspace: site.workspace,
+        team: site.team,
+        commit: site.commit,
+        generated: site.generated,
+      },
     },
   };`;
 }
@@ -155,6 +245,52 @@ export default merge();
  * After the template is copied into the working folder, merge aik's settings and sidebar when the template is not already integrated.
  * The original config is kept as docusaurus.config.aik-user.* in the working folder only.
  */
+export const SEARCH_DEPENDENCY = '@easyops-cn/docusaurus-search-local';
+export const SEARCH_VERSION = '0.55.3';
+
+export function hasSearchPlugin(text) {
+  return /@easyops-cn\/docusaurus-search-local|docusaurus-search-local|plugin-search-algolia|algolia:\s*\{/i.test(text);
+}
+
+function ensureSearchPackageJson(workdir) {
+  const pkgPath = path.join(workdir, 'package.json');
+  if (!fs.existsSync(pkgPath)) return;
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  if (pkg.dependencies?.[SEARCH_DEPENDENCY]) return;
+  pkg.dependencies = { ...pkg.dependencies, [SEARCH_DEPENDENCY]: SEARCH_VERSION };
+  fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+}
+
+/**
+ * Offline search in the git-ignored workdir only (never the user's template source).
+ * Bundled default ships the plugin + dependency; custom templates get search only when missing.
+ */
+export function ensureOfflineSearch(workdir, analysis) {
+  if (!analysis?.config) return { added: false };
+  const configPath = path.join(workdir, analysis.config.name);
+  let text = fs.readFileSync(configPath, 'utf8');
+  let configAdded = false;
+  if (!hasSearchPlugin(text) && analysis.integrated) {
+    const snippet = `  plugins: [
+    [
+      require.resolve('@easyops-cn/docusaurus-search-local'),
+      { hashed: true, docsRouteBasePath: '/', language: ['en'] },
+    ],
+  ],
+`;
+    if (!/^\s*plugins\s*:/m.test(text)) {
+      text = text.replace(/(\n\s*presets\s*:)/, `\n${snippet}$1`);
+      fs.writeFileSync(configPath, text);
+      configAdded = true;
+    }
+  }
+  const pkgPath = path.join(workdir, 'package.json');
+  const hadDep = fs.existsSync(pkgPath) && JSON.parse(fs.readFileSync(pkgPath, 'utf8')).dependencies?.[SEARCH_DEPENDENCY];
+  if (hasSearchPlugin(text) || analysis.needsAdaptation) ensureSearchPackageJson(workdir);
+  const hasDep = fs.existsSync(pkgPath) && JSON.parse(fs.readFileSync(pkgPath, 'utf8')).dependencies?.[SEARCH_DEPENDENCY];
+  return { added: configAdded || (!hadDep && Boolean(hasDep)) };
+}
+
 export function adaptTemplateInWorkdir(workdir, analysis) {
   if (!analysis.needsAdaptation || !analysis.config) return { adapted: false };
   const ext = path.extname(analysis.config.name);

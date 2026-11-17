@@ -2,7 +2,7 @@
 
 Pick the person's role, or each of their roles when they have several (do the "everyone" block once, and write a page two roles share once). Do the "everyone" block too. Each bullet names the page that should hold the finding (paths are
 suggestions: reuse an existing page when one covers it). Every page: template from `templates/`, a footnote citation on every statement
-(definitions in the evidence section at the bottom), one diagram at most. If the kb already has a page, update it instead of adding a second.
+(definitions in the evidence section at the bottom), one diagram at most on skim pages (~five minutes). **Depth** service pages (`templates/service-depth.md`, `layer: depth`): fixed sections, several diagrams allowed (≤12 nodes each), **Not covered yet** for inventory gaps. If the kb already has a page, update it instead of adding a second.
 
 **What a guide asks you to find is not always something a page may say.** A page states only what a registered source states, with a citation (see
 `AGENTS.md`, "Grounding"). So where a guide below asks for a count, a rate, a ranking, a comparison or a judgement (ownership concentration, CI failure rate,
@@ -10,14 +10,15 @@ suggestions: reuse an existing page when one covers it). Every page: template fr
 `kb/` page unless a source states it. Where a guide asks what you could only reason out, it becomes a question on `kb/open-questions.md`. A page that is thinner but true beats a
 rich page nobody can check.
 
-Stop after each numbered chunk and let the person steer. `/aik-explore` reads these guides too: each numbered chunk is something a newcomer in that role needs, and it turns the chunks whose pages are still placeholders into questions.
+Stop after each numbered chunk and let the person steer, unless `node scripts/onboard.mjs status` shows `pace continuous` — then keep going but still print the stage-end coverage report at each chunk boundary. `/aik-explore` reads these guides too: each numbered chunk is something a newcomer in that role needs, and it turns the chunks whose pages are still placeholders into questions.
 
 ## Everyone
 
-- The glossary (`kb/glossary.md`), the system map (`kb/system/map.md`), who owns what, and current priorities (`kb/current/`).
-- **Who owns what**: cite a CODEOWNERS file or the repo snapshot's commit list for the names it shows. Counts from `git shortlog -sn --since=1.year -- <path>` and PR reviewers per area
-  are for the conversation (give the command), not for a page, unless the snapshot or another source contains them. Names come from history, never from guesses.
-- **Current priorities**: from the last 60-90 days of commits and PRs and the ticket backlog; mark which is which.
+- `kb/start-here.md`, the glossary (`kb/glossary.md`), the system map (`kb/system/map.md`), who owns what, and recent activity (`kb/current/overview.md` titled **Recent changes** unless a source states priorities).
+- **Who owns what** (`kb/system/ownership.md`): cite a CODEOWNERS file or the repo snapshot's commit list for the names it shows. Counts from `git shortlog -sn --since=1.year -- <path>` and PR reviewers per area
+  are for the conversation (give the command), not for a page, unless the snapshot or another source contains them. Names come from history, never from guesses. A commit author without CODEOWNERS is reported as an open question ("Who owns X?"), not as ownership.
+- **Recent changes**: last 60-90 days of commits, PRs and tickets (cited); do not label merged PR titles as "priorities" unless a leadership or planning source uses that word.
+- **Depth**: one `kb/system/<repo>.md` per registered code repo (inventory-driven); see `templates/service-depth.md` and `/aik-learn` when Spring facts exist.
 
 ## Developer
 

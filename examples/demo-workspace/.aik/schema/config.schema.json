@@ -73,7 +73,39 @@
           "base_url": { "type": "string" },
           "space": { "type": "string", "pattern": "^[A-Za-z0-9~_-]{1,255}$" },
           "parent": { "type": ["string", "integer"] },
-          "title_prefix": { "type": "string", "maxLength": 80 }
+          "title_prefix": { "type": "string", "maxLength": 80 },
+          "env": {
+            "type": "object",
+            "description": "Optional. Environment variables passed to npm run build for a custom Docusaurus template (names the template reads in docusaurus.config), or to publish.site.command.",
+            "additionalProperties": { "type": "string" }
+          },
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Optional. Bring-your-own publisher: aik stages docs/, sidebars.generated.json, and aik-site.json, then runs this shell command with AIK_SITE_DOCS_DIR, AIK_SITE_SIDEBAR, AIK_SITE_OUT, and AIK_SITE_SETTINGS."
+          },
+          "clickable_citations": {
+            "type": "boolean",
+            "description": "Optional on site publish. When true (default), footnote code citations link to the repo file at the cited commit on GitHub, GitLab or Bitbucket when the manifest location is a recognised remote. Document citations link when the source has an https source_url or location. Set false for public sites that must not link into private repositories."
+          },
+          "gitlab_hosts": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 253 },
+            "description": "Optional on site publish. Extra GitLab hostnames (self-hosted) allowed for code-citation links, in addition to gitlab.com and *.gitlab.com."
+          },
+          "handover_out": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Optional. Output folder (workspace-relative) for publish-site adapter handover exports when no --out is passed. Default _site-handover."
+          },
+          "skill": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Deprecated, no-op. Team publish skills are configured with aik adapters set publish-site skill:<name> (or an explicit skill path on the adapter entry)."
+          }
         }
       }
     },
@@ -134,6 +166,17 @@
       "additionalProperties": false,
       "properties": {
         "fetch_urls": { "type": "boolean", "description": "When true, aik ingest url fetches https pages (default false: export offline)." }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "description": "Optional. Caps for sources/inventory/<repo>.json structural extraction during repo ingest and sync.",
+      "additionalProperties": false,
+      "properties": {
+        "max_file_bytes": { "type": "integer", "minimum": 1 },
+        "max_items_per_repo": { "type": "integer", "minimum": 1 },
+        "max_items_per_kind": { "type": "integer", "minimum": 1 },
+        "include_git_authors": { "type": "boolean" }
       }
     },
     "adapters": {

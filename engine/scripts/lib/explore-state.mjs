@@ -140,7 +140,10 @@ export function setRole(s, role, firstTask) {
   for (const r of list) if (!ROLE_RE.test(r)) throw new Error(`"${r}" is not a role id: lowercase letters, digits and hyphens (for example solution-designer)`);
   s.role = list[0];
   s.roles = list;
-  if (firstTask !== undefined) s.first_task = oneLine(firstTask, 'the first task', LIMITS.firstTask);
+  if (firstTask !== undefined) {
+    const ft = oneLine(firstTask, 'the first task', LIMITS.firstTask);
+    s.first_task = /^(none|n\/a|na|—|--|-)$/i.test(ft.trim()) ? undefined : ft;
+  }
 }
 
 export function setMode(s, mode) {

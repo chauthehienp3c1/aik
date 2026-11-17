@@ -13,6 +13,8 @@ import { checkStale } from './check-stale.mjs';
 import { hint, inCursor, viaAik, cliUsage } from './lib/cli-hint.mjs';
 import { loadExploreQuietly, summarize } from './lib/explore-state.mjs';
 import { describeAdapters, providerLabel } from './lib/adapters.mjs';
+import { coverageSummaryLine } from './lib/kb-coverage.mjs';
+import { inventoryTruncationWarnings } from './lib/repo-inventory.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/status.mjs [--workspace <dir>]
 
@@ -91,11 +93,14 @@ export function workspaceStatus(ws) {
   }
   if (open && !next.also) next.also = `${open} place${open === 1 ? '' : 's'} where two documents or a document and the code disagree: ${hint('findings', 'list')}`;
 
+  const coverage = coverageSummaryLine(ws);
+  const inventoryTruncated = inventoryTruncationWarnings(ws);
+
   return {
     workspace: config.workspace, team: config.team, engine: config.engine_version,
     sources: { total: manifest.sources.length, byType, noClone, pendingExports: pending.length },
     pages: { written, placeholders, generated, reviewed },
-    outOfDate, openFindings: open, explore, adapters, next,
+    outOfDate, openFindings: open, explore, adapters, next, coverage, inventoryTruncated,
   };
 }
 
@@ -109,6 +114,10 @@ export function renderStatus(s) {
   L.push(`  Out of date  ${s.outOfDate} page${s.outOfDate === 1 ? '' : 's'}`);
   L.push(`  Findings     ${s.openFindings} open (documents and code that disagree)`);
   if (s.explore?.total) L.push(`  Explore      ${s.explore.covered + s.explore.unanswered + s.explore.skipped} of ${s.explore.total} questions dealt with (yours, not shared)`);
+  if (s.coverage) L.push(`  Coverage     ${s.coverage.replace(/^KB coverage: /, '')}`);
+  if (s.inventoryTruncated?.length) {
+    L.push(`  Inventory    WARNING: ${s.inventoryTruncated.length} repo(s) hit extraction caps (truncated) — run aik coverage`);
+  }
   if (s.adapters.active.length) L.push(`  Adapters     ${s.adapters.active.map((a) => `${a.key}: ${a.provider} (${a.origin}${a.level === 'warn' ? ', needs attention' : a.level === 'todo' ? ', TODO' : ''})`).join('; ')}; ${hint('adapters')} for details`);
   L.push('');
   L.push(`You are here: ${s.next.here}`);
