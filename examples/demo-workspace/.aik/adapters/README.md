@@ -19,6 +19,7 @@ Skills read **only** `sources/normalized/` and the code repositories themselves.
 | [confluence](confluence.md) | **not implemented** | agent instructions for the interim route only | - | human-docs |
 | [onedrive](onedrive.md) | **not implemented** | agent instructions for the interim route only | - | human-docs |
 | [rally](rally.md) | **not implemented** | agent instructions for the interim route only | - | tickets |
+| [publish-site](publish-site.md) | **publish hook** | team skill / MCP / CLI (not ingest) | `aik publish site` → handover bundle v1 (`handover.json` + `pages/`) | - |
 
 The agent instructions that apply to every adapter (picking an id, spot-checking reliability, what to do with failures) live in the `aik-ingest` skill; the scripts do the deterministic conversion.
 
@@ -48,6 +49,7 @@ A provider says what it can do with these names, and nothing else counts. **Read
 | `transcripts.get` | Teams, Zoom | the speakers, the text with timestamps, the meeting date and the source URL; saved as `.vtt`, or Markdown that keeps the same four things |
 | `tickets.get` | Rally | work items: id, title, state, owner, iteration, description, last-modified date, URL |
 | `code.prs` | GitHub pull requests | number, title, state, dates, author, labels, changed files, description, reviews |
+| `site.publish` | Website / GitHub Pages (publish only) | handover export of pages + sidebar manifest; build and deploy stay with the team skill |
 
 A transcript without speakers or timestamps cannot be cited (see [transcript](transcript.md)), so `transcripts.get` must return them.
 
@@ -79,6 +81,7 @@ aik adapters                                  # the table
 aik adapters set rally own                    # the team will write its own later
 aik adapters set confluence skill:confluence-export     # checks adapters/confluence-export/SKILL.md says provides: docs.fetch
 aik adapters set onedrive mcp:ms-365 --personal         # only on this machine
+aik adapters set publish-site skill:github-pages        # aik publish site hands off to adapters/github-pages/SKILL.md
 aik adapters remove confluence                # back to manual; removes a connector aik set up
 ```
 

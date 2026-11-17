@@ -36,12 +36,13 @@ export const ADAPTER_KEYS = {
   markdown: { capability: 'files.fetch', label: 'Markdown files', nudge: false },
   pdf: { capability: 'files.fetch', label: 'PDF files', nudge: false },
   repo: { capability: null, label: 'Code repositories', nudge: false },
+  'publish-site': { capability: 'site.publish', label: 'Website / GitHub Pages', nudge: true },
 };
 /** What `aik adapters` always lists; the others appear when somebody has set them. */
-export const LISTED_KEYS = ['confluence', 'onedrive', 'rally', 'transcript.teams', 'transcript.zoom', 'github-pr'];
-export const CAPABILITIES = ['docs.fetch', 'docs.search', 'files.fetch', 'transcripts.get', 'tickets.get', 'code.prs'];
+export const LISTED_KEYS = ['confluence', 'onedrive', 'rally', 'transcript.teams', 'transcript.zoom', 'github-pr', 'publish-site'];
+export const CAPABILITIES = ['docs.fetch', 'docs.search', 'files.fetch', 'transcripts.get', 'tickets.get', 'code.prs', 'site.publish'];
 /** Detectable key -> what `set` is told. Both transcript providers share one provider when detected. */
-const DETECT_KEYS = ['confluence', 'onedrive', 'rally', 'transcript', 'github-pr'];
+const DETECT_KEYS = ['confluence', 'onedrive', 'rally', 'transcript', 'github-pr', 'publish-site'];
 
 const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const WORD = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -51,7 +52,7 @@ export const envName = (key) => `AIK_ADAPTER_${key.toUpperCase().replace(/[.-]/g
 /** Accepts a key as typed (`transcript.zoom`, `github-pr`) or `transcript`; returns it or throws. */
 export function assertKey(key) {
   if (key === 'transcript' || Object.hasOwn(ADAPTER_KEYS, key)) return key;
-  throw new Error(`"${key}" is not a source type with adapters. Choose one of: ${[...Object.keys(ADAPTER_KEYS).filter((k) => !k.startsWith('transcript.')), 'transcript', 'transcript.teams', 'transcript.zoom'].join(', ')}`);
+  throw new Error(`"${key}" is not a source type with adapters. Choose one of: ${[...Object.keys(ADAPTER_KEYS).filter((k) => !k.startsWith('transcript.')), 'transcript', 'transcript.teams', 'transcript.zoom'].sort().join(', ')}`);
 }
 
 /** Keys an entry for `key` answers for (a bare `transcript` answers for both providers). */
@@ -144,9 +145,49 @@ export function readProvides(skillText) {
   return items.map((s) => s.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
 }
 
+export function expandUserPath(p) {
+  const s = String(p ?? '').trim();
+  if (s.startsWith('~/')) return path.join(os.homedir(), s.slice(2));
+  if (s === '~') return os.homedir();
+  return path.resolve(s);
+}
+
+function checkSkillFile(skillFile, capability) {
+  if (!skillFile || !fs.existsSync(skillFile)) return { ok: false, problem: `${skillFile}: not found` };
+  if (!fs.statSync(skillFile).isFile()) return { ok: false, problem: `${skillFile}: not a file` };
+  const provides = readProvides(fs.readFileSync(skillFile, 'utf8'));
+  if (capability && !provides.includes(capability)) {
+    return {
+      ok: false,
+      provides,
+      problem: `${skillFile} does not declare "provides: ${capability}" in its frontmatter${provides.length ? ` (it declares: ${provides.join(', ')})` : ''}`,
+    };
+  }
+  return { ok: true, provides, path: skillFile };
+}
+
+/** Absolute path to a team publish SKILL.md (workspace adapters/ or explicit path). */
+export function resolveTeamSkillPath(ws, provider, capability = 'site.publish') {
+  if (provider?.kind !== 'skill') return { ok: false, path: null, problem: 'provider is not a skill' };
+  const raw = provider.path ?? `adapters/${provider.name}`;
+  if (raw.startsWith('/') || raw.startsWith('~')) {
+    const base = expandUserPath(raw);
+    const file = base.endsWith('.md') ? base : path.join(base, 'SKILL.md');
+    try {
+      return checkSkillFile(fs.realpathSync(file), capability);
+    } catch {
+      return { ok: false, path: null, problem: `${file} does not exist or is not readable` };
+    }
+  }
+  const r = checkSkill(ws, raw.replace(/\\/g, '/').replace(/\/+$/, ''), capability);
+  if (!r.ok) return { ok: false, path: null, problem: r.problem, provides: r.provides };
+  return { ok: true, path: path.join(ws, raw.replace(/\\/g, '/').replace(/\/+$/, ''), 'SKILL.md'), provides: r.provides };
+}
+
 /** { ok, problem?, provides } for a team skill at `rel` (workspace-relative). Never reads outside the workspace. */
 export function checkSkill(ws, rel, capability) {
-  if (typeof rel !== 'string' || !rel || path.isAbsolute(rel) || rel.split(/[\\/]/).includes('..')) return { ok: false, problem: `skill path "${rel}" must be a folder inside the workspace` };
+  if (typeof rel !== 'string' || !rel || rel.split(/[\\/]/).includes('..')) return { ok: false, problem: `skill path "${rel}" must be a folder inside the workspace` };
+  if (path.isAbsolute(rel)) return { ok: false, problem: `skill path "${rel}" must be a folder inside the workspace (use adapters set --path for an external skill)` };
   const norm = rel.replace(/\\/g, '/').replace(/\/+$/, '');
   if (norm === '.aik' || norm.startsWith('.aik/') || isManagedPath(`${norm}/`)) return { ok: false, problem: `skill path "${rel}" is engine-owned (upgrade overwrites it): put the skill in adapters/<name>/ instead` };
   const abs = path.resolve(ws, norm);
@@ -183,7 +224,14 @@ const MCP_HINTS = [
   ['transcript', /zoom/i],
   ['github-pr', /github/i],
 ];
-const CAPABILITY_KEYS = { 'docs.fetch': 'confluence', 'files.fetch': 'onedrive', 'tickets.get': 'rally', 'transcripts.get': 'transcript', 'code.prs': 'github-pr' };
+const CAPABILITY_KEYS = {
+  'docs.fetch': 'confluence',
+  'files.fetch': 'onedrive',
+  'tickets.get': 'rally',
+  'transcripts.get': 'transcript',
+  'code.prs': 'github-pr',
+  'site.publish': 'publish-site',
+};
 
 /** Providers that already exist: [{ key, kind: 'mcp'|'skill', name, where }]. A suggestion only; choosing one is `aik adapters set`. */
 export function detectAvailable(ws, { env = process.env } = {}) {
@@ -327,14 +375,17 @@ export function onPath(command, env = process.env) {
 export function providerStatus(ws, key, provider, { env = process.env } = {}) {
   const cap = capabilityOf(key);
   switch (provider.kind) {
-    case 'manual': return { level: 'info', text: 'export the files, then aik ingest folder' };
+    case 'manual':
+      return key === 'publish-site'
+        ? { level: 'info', text: "aik's Docusaurus publisher (aik adapters set publish-site skill:<name> to hand off to your team)" }
+        : { level: 'info', text: 'export the files, then aik ingest folder' };
     case 'off': return { level: 'info', text: 'switched off' };
     case 'own': return provider.todo
       ? { level: 'todo', text: `TODO: your team plans its own adapter (skill under adapters/, then ${hint('adapters', 'set <type> skill:<name>')}); until then, manual` }
       : { level: 'info', text: 'your team supplies its own; until it is set, manual' };
     case 'skill': {
-      const r = checkSkill(ws, provider.path, cap);
-      return r.ok ? { level: 'ok', text: `skill ${provider.name} (${provider.path}/SKILL.md)${provider.write ? ' - WRITE enabled' : ''}` } : { level: 'warn', text: r.problem };
+      const r = resolveTeamSkillPath(ws, provider, cap);
+      return r.ok ? { level: 'ok', text: `skill ${provider.name} (${r.path})${provider.write ? ' - WRITE enabled' : ''}` } : { level: 'warn', text: r.problem };
     }
     case 'mcp': {
       const have = listMcpServers(ws, { env }).find((s) => s.name === provider.server);

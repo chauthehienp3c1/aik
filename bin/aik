@@ -46,8 +46,8 @@ WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywher
   <name> = workspace name, short name (-aik/-workspace/-kb/-knowledge), or team: whole, any case
 MORE
   sign|verify <dir>     provenance manifest for a publish output folder
-  search index banners work run  corpus search; index: kb list + FTS db; banners; scripts
-  update  list  add  upgrade <dir>  --version   update: engine, commands, every workspace (--main or --to)
+  search index coverage work run  search/index/coverage/banners; work/run scripts
+  update  list  add  upgrade <dir>  --version   update: engine, workspaces, and global commands
 Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.`;
 
 const RESOLVE_HELP = `Usage: aik resolve [--ws <name>] [--from <file or folder>] [--verb <verb>] [--json]

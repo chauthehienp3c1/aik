@@ -118,10 +118,19 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
     }
   }
 
-  function checkMermaid(file, body, bodyStartLine, kind) {
+  function diagramsAllowed(kind, layer) {
+    const base = DIAGRAMS_BY_KIND[kind] ?? DIAGRAMS_BY_KIND.reference;
+    if (layer === 'depth') {
+      if (kind === 'component') return [...new Set([...base, 'sequence'])];
+      return [...new Set([...base, 'sequence'])];
+    }
+    return base;
+  }
+
+  function checkMermaid(file, body, bodyStartLine, kind, layer) {
     const blocks = extractMermaid(body, bodyStartLine);
-    const allowed = DIAGRAMS_BY_KIND[kind] ?? DIAGRAMS_BY_KIND.reference;
-    if (blocks.length > 1) add(file, blocks[1].line, 'warning', 'diagram-count', `${blocks.length} diagrams on one page; the style is one per page (split the page if both are needed)`);
+    const allowed = diagramsAllowed(kind, layer);
+    if (blocks.length > 1 && layer !== 'depth') add(file, blocks[1].line, 'warning', 'diagram-count', `${blocks.length} diagrams on one page; the style is one per page (split the page if both are needed, or set layer: depth on a reference page)`);
     for (const b of blocks) {
       if (!b.closed) { add(file, b.line, 'error', 'mermaid-unclosed', 'mermaid block is never closed with ```'); continue; }
       const r = checkBlock(b.text);
@@ -304,10 +313,10 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
       if (hasRepo && !d.verified_at?.commit) add(file, 1, 'error', 'commit-missing', 'page cites a repo source, so verified_at.commit is required (check-stale compares against it)');
       if (!/^##\s+Evidence\b/m.test(stripCode(page.body))) add(file, page.bodyStartLine, 'warning', 'evidence-section', 'no "## Evidence" section at the bottom of the page');
       const words = stripCode(page.body).split(/\s+/).filter(Boolean).length;
-      if (words > 1500) add(file, 1, 'warning', 'page-length', `about ${words} words; pages should read in about five minutes (~1500 words or fewer)`);
+      if (d.layer !== 'depth' && words > 1500) add(file, 1, 'warning', 'page-length', `about ${words} words; skim-layer pages should read in about five minutes (~1500 words or fewer); set layer: depth on reference pages with no cap`);
     }
     checkLinks(file, page.body, page.bodyStartLine - 1);
-    checkMermaid(file, page.body, page.bodyStartLine, kindOf(page));
+    checkMermaid(file, page.body, page.bodyStartLine, kindOf(page), d.layer);
     if (!placeholder && !generated) checkGrounding(page, d, kindOf(page));
   }
   for (const [id, bad] of resolver.integrity) if (bad.level === 'warning') add('sources/manifest.yaml', 1, 'warning', bad.code, bad.msg);

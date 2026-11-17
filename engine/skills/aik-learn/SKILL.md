@@ -62,6 +62,10 @@ When scope has two or more repos:
 - Add a line under `## Unreleased` in `CHANGELOG.md` for each page you add or change.
 - After each page's **last edit**, run `node scripts/learn.mjs check` on it, then have a **separate** agent run `/aik-verify` once on that page. If you cannot start a separate agent, say so and leave the page unverified; never verify your own prose.
 
+## With `/aik-onboard` (inventory-driven depth)
+
+When `/aik-onboard` builds **depth** service pages, use `templates/service-depth.md` (`layer: depth`) — fixed sections, several diagrams (≤12 nodes each), **Not covered yet** for inventory gaps. Skim pages from onboarding use `templates/page.md` or `templates/start-here.md` (one diagram, ~five minutes). The same **Scripts find; you describe** rule applies; inventory tables and README citations fill gaps when Spring facts are absent.
+
 ## Limits (first version)
 
 - **Spring profile only** — other stacks appear as open questions until a profile exists.

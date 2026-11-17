@@ -8,7 +8,7 @@ Run with `node scripts/publish.mjs <markdown|site|confluence>`. The steps for a 
 - A publisher makes a **one-way copy**. It never reads anything back and never edits `kb/`. If someone edits the copy, the next publish overwrites it, and the copy says so.
 - Publishing is **explicit and per target**, run by a person. Nothing triggers it: not `check-stale`, not the weekly workflow.
 - It **refuses to run unless `lint-kb` is clean** (secrets check included) and scans what it is about to send again.
-- It skips pages with `status: placeholder`. By default `kb/open-questions.md` (names colleagues) and `kb/doc-vs-code.md` (undecided disagreements) are left out; a team opts in through `include` / `exclude`.
+- It skips pages with `status: placeholder`. `kb/open-questions.md` and `kb/doc-vs-code.md` publish by default; list them under `exclude:` on a target to leave them out (links then show as plain text on the site).
 - Every page keeps its review-status banner, evidence label and `verified_at`.
 - Output goes only into a folder that is not the workspace's own content. A folder is reused only if an earlier publish made it.
 - Credentials for a target come from the environment (or the person's own git) and are never written to a file or printed.

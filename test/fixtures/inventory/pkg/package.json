@@ -1,0 +1,13 @@
+{
+  "name": "fixture-pkg",
+  "scripts": {
+    "start": "node index.js",
+    "shared-name": "echo scripts"
+  },
+  "dependencies": {
+    "lodash": "^4.0.0"
+  },
+  "devDependencies": {
+    "shared-name": "^1.0.0"
+  }
+}

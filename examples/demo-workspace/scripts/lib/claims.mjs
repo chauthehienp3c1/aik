@@ -129,10 +129,17 @@ export function segmentBody(body, startLine = 1) {
   return { units, diagrams, headings };
 }
 
+/** Mermaid diagram legend line (template text); not a factual claim. */
+export function isDiagramLegendLine(text) {
+  const t = plainText(text).trim();
+  return /^Legend:\s/i.test(t) && /solid|dotted|thick|arrow|REST|Kafka|database|cache/i.test(t);
+}
+
 /** Which units still need a citation, given the page's summary and the rules above. */
 export function needsCitation(unit, { summary, questionsPage = false }) {
   if (unit.kind === 'code') return unit.refs.length === 0;
   if (unit.refs.length > 0) return false;
+  if (isDiagramLegendLine(unit.text)) return false;
   if (isNavigation(unit.text)) return false;
   const t = normWs(plainText(unit.text));
   if (summary && t === normWs(plainText(summary))) return false; // the one-line summary repeated under the title

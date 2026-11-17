@@ -9,6 +9,7 @@ sources:                      # every source a footnote below cites, by id from 
 verified_at: { date: YYYY-MM-DD, commit: <hex-commit-hash> }   # today, and the repo's HEAD when you checked; code citations use this commit
 evidence: verified            # verified: EVERY statement cites code or git history/PRs. documented-only: at least one rests on a doc or transcript.
 # kind: domain                # optional; otherwise derived from the folder (see AGENTS.md for diagram types per kind)
+# layer: skim                 # default skim: ~five minutes, one diagram; depth reference pages use layer: depth (templates/service-depth.md)
 ---
 
 # <Title>
@@ -16,7 +17,8 @@ evidence: verified            # verified: EVERY statement cites code or git hist
 > <The same one-line summary.>
 
 <!-- Do not write the review banner that appears under the title: `node scripts/sync-status.mjs` generates it.
-     Readable in about five minutes. Plain language; link terms to the glossary (from kb/system/: [order](../glossary.md#order); from kb/: [order](glossary.md#order)).
+     Skim layer (layer: skim or unset): readable in about five minutes. Depth reference pages use layer: depth (no reading-time cap; see templates/service-depth.md).
+     Plain language; link terms to the glossary (from kb/system/: [order](../glossary.md#order); from kb/: [order](glossary.md#order)).
      EVERY paragraph, list item and table row ends with a footnote marker like [^1]; the definitions are in "Evidence" below.
      One claim per unit, stated as the source states it. No guesses, no general knowledge about "systems like this": if the
      sources do not say it, it is a question for open-questions.md, not a sentence here.

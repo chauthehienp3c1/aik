@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { walk, sha256, today, isMain } from './fs-safe.mjs';
 import { splitFrontmatter } from './frontmatter.mjs';
 import { listPages, INDEX_FILE } from './kb.mjs';
+import { inventoryIndexText } from './repo-inventory.mjs';
 import { ensureLocallyIgnored } from './workspace-lock.mjs';
 
 export const INDEX_DB_REL = '.aik/index.db';
@@ -155,6 +156,25 @@ export function collectIndexables(ws) {
         text: c.text,
       }));
       out.push({ path: wsRel, sourceId, commit, contentHash: hashFile(abs), chunks });
+    }
+  }
+  const invDir = path.join(ws, 'sources', 'inventory');
+  if (fs.existsSync(invDir)) {
+    for (const rel of walk(invDir)) {
+      if (!rel.endsWith('.json')) continue;
+      const wsRel = `sources/inventory/${rel}`;
+      const abs = path.join(invDir, rel);
+      let doc;
+      try { doc = JSON.parse(fs.readFileSync(abs, 'utf8')); } catch { continue; }
+      const body = inventoryIndexText(doc);
+      const chunks = chunkLines(body).map((c) => ({ startLine: c.startLine, endLine: c.endLine, text: c.text }));
+      out.push({
+        path: wsRel,
+        sourceId: doc.repo ?? path.basename(rel, '.json'),
+        commit: doc.commit ?? '',
+        contentHash: hashFile(abs),
+        chunks,
+      });
     }
   }
   for (const page of listPages(ws)) {

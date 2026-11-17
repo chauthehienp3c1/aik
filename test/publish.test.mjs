@@ -55,12 +55,16 @@ test('markdown output folders: must be inside the workspace, not its own content
   assert.ok(!fs.existsSync(path.join(ws, 'site2', 'stale.html')), 'and emptied first');
 });
 
-test('include / exclude: cautious defaults, explicit opt-in, and sources/ can never be published', () => {
+test('include / exclude: defaults publish open-questions and doc-vs-code; exclude opts out, and sources/ can never be published', () => {
   const ws = copyDemo();
-  setPublish(ws, '  - target: markdown\n    include: [kb/**]\n    exclude: []\n');
   let r = publish(ws, ['markdown']);
   assert.equal(r.status, 0, r.stderr);
-  assert.ok(fs.existsSync(path.join(ws, '_markdown', 'kb', 'open-questions.md')), 'the team asked for it');
+  assert.ok(fs.existsSync(path.join(ws, '_markdown', 'kb', 'open-questions.md')), 'included by default');
+  assert.ok(fs.existsSync(path.join(ws, '_markdown', 'kb', 'doc-vs-code.md')), 'included by default');
+  setPublish(ws, '  - target: markdown\n    include: [kb/**]\n    exclude: [kb/open-questions.md, kb/doc-vs-code.md]\n');
+  r = publish(ws, ['markdown']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!fs.existsSync(path.join(ws, '_markdown', 'kb', 'open-questions.md')), 'excluded when listed');
   assert.ok(!fs.existsSync(path.join(ws, '_markdown', 'roles')), 'roles were not included this time');
   const ws2 = copyDemo();
   setPublish(ws2, '  - target: markdown\n    include: [sources/**]\n');
@@ -176,7 +180,7 @@ test('confluence: --apply creates pages, records only ids, marks pages as genera
     assert.match(order.body, /Generated from the demo-workspace workspace \(<code>kb\/flows\/place-order\.md<\/code>\)\. Do not edit this page here/);
     assert.match(order.body, /Review status\./);
     assert.match(order.body, /Diagram \(Mermaid source/);
-    assert.ok(!created.some((p) => /open questions/i.test(p.title)), 'pages that name people are not sent by default');
+    assert.ok(created.some((p) => /open questions/i.test(p.title)), 'open-questions publishes by default unless exclude lists it');
     // the secret never lands in anything the workspace keeps
     const everything = JSON.stringify(state) + r.text + readFile(path.join(ws, 'aik.config.yaml'));
     assert.ok(!everything.includes(s.token));

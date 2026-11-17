@@ -1,0 +1,17 @@
+server:
+  port: 8080
+spring:
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: checkout-consumers
+      topic: orders.created
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+app:
+  password: changeme
+  name: demo
+  datasource:
+    url: jdbc:postgresql://user:pass@db.example.invalid/app
+  sampling: ${TRACING_SAMPLING_PROBABILITY:0.1}
+  db_password_default: ${DB_PASSWORD:placeholder-redact-me}

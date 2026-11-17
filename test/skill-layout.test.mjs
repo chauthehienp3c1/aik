@@ -14,7 +14,7 @@ import { legacyNestedSkills, locateSkill, AIK_VERBS } from '../engine/scripts/li
 import { skillFor, resolveReport } from '../src/resolve.mjs';
 
 const VERBS = AIK_VERBS;
-const COMPANIONS = ['onboard/role-guides.md', 'own/question-guides.md', 'verify/verifier-brief.md', 'verify/completeness-brief.md'];
+const COMPANIONS = ['onboard/inventory-onboard.md', 'onboard/role-guides.md', 'own/question-guides.md', 'verify/verifier-brief.md', 'verify/completeness-brief.md'];
 const lockOf = (ws) => JSON.parse(readFile(path.join(ws, '.aik', 'engine.lock.json')));
 const writeLock = (ws, lock) => fs.writeFileSync(path.join(ws, '.aik', 'engine.lock.json'), JSON.stringify(lock, null, 2) + '\n');
 

@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { ROOT, tmp, write, readFile, copyDemo, node, aik, edit } from './helpers.mjs';
 import {
   docPathOf, convertPage, convertPages, buildSidebar, siteSettings, parseChoice, recordTemplate, templateProblems, assertTemplate,
+  findBrokenInternalLinks, assertConvertedDocLinks,
   materialiseTemplate, siteDir, assembleSite, buildSite, buildWarnings, defaultRun, analyseTemplate, isBenignNpmOutputLine,
 } from '../engine/scripts/lib/site.mjs';
 import { detectDocsPath, sanitizeDocusaurusConfig } from '../engine/scripts/lib/site-template-adapt.mjs';
@@ -107,6 +108,34 @@ test('links: to another published page they point at its new place; to one that 
   assert.match(map, /\[fenced\]\(\.\.\/glossary\.md\)/, 'inside a fence nothing is rewritten');
   assert.deepEqual(unresolved.map((u) => u.href), ['../delivery/overview.md']);
   assert.deepEqual(docs.map((d) => d.path).sort(), ['glossary.md', 'index.md', 'roles/developer.md', 'system/map.md']);
+});
+
+test('unpublished placeholders become plain text with a note on roles and the home page', () => {
+  const role = page('roles/developer.md', '# Developer\n\n1. [orientation](../kb/orientation.md)\n2. [delivery](../kb/delivery/overview.md)\n');
+  const pages = [
+    page('kb/index.md', '# Home\n\n- [Delivery](delivery/overview.md) - Ops _(not filled in yet)_\n'),
+    page('kb/orientation.md', '# Orientation\n'),
+    page('roles/developer.md', role.body, role.data, role.title),
+  ];
+  const left = [{ rel: 'kb/delivery/overview.md', why: 'placeholder (not filled in yet)' }];
+  const { docs, unresolved } = convertPages(pages, { workspace: 'w', team: 'T', commit: 'c', left });
+  const dev = docs.find((d) => d.path === 'roles/developer.md').text;
+  assert.match(dev, /\[orientation\]\(\.\.\/orientation\.md\)/);
+  assert.match(dev, /delivery \(not filled in yet\)/);
+  assert.doesNotMatch(dev, /\]\(\.\.\/delivery\/overview\.md\)/);
+  const home = docs.find((d) => d.path === 'index.md').text;
+  assert.match(home, /Delivery \(not filled in yet\)/);
+  assert.doesNotMatch(home, /\]\(delivery\/overview\.md\)/);
+  assert.equal(unresolved.length, 2);
+  assert.deepEqual(findBrokenInternalLinks(docs), []);
+});
+
+test('after conversion every internal link targets a generated page; a leftover markdown link refuses publish', () => {
+  const badDocs = [{ path: 'index.md', text: '---\nid: index\n---\nSee [nowhere](./missing.md).\n' }];
+  assert.deepEqual(findBrokenInternalLinks(badDocs), [{ from: 'docs/index.md', href: './missing.md' }]);
+  assert.throws(() => assertConvertedDocLinks(badDocs), /do not resolve to a published page/);
+  const { docs } = convertPages([page('kb/index.md', '# Home\n'), page('kb/b.md', '# B\n')], { workspace: 'w', team: 'T', commit: 'c' });
+  assert.deepEqual(findBrokenInternalLinks(docs), []);
 });
 
 test('a front page is made when kb/index.md is not published, the home page has slug /, and two pages cannot land on one path', () => {
@@ -403,7 +432,7 @@ test('aik publish site: builds the demo into .aik/site with the bundled template
   assert.deepEqual([settings.title, settings.url, settings.baseUrl], ['Pebble Pizza knowledge base', 'http://localhost:3000', '/']);
   const docs = fs.readdirSync(path.join(dir, 'docs'), { recursive: true }).filter((f) => f.endsWith('.md')).sort();
   assert.ok(docs.includes('index.md') && docs.includes(path.join('flows', 'place-order.md')) && docs.includes(path.join('roles', 'developer.md')));
-  assert.ok(!docs.includes('open-questions.md') && !docs.includes('doc-vs-code.md'), 'the cautious defaults still apply');
+  assert.ok(docs.includes('open-questions.md') && docs.includes('doc-vs-code.md'), 'open-questions and doc-vs-code publish by default');
   const order = readFile(path.join(dir, 'docs', 'flows', 'place-order.md'));
   assert.match(order, /Review status\./);
   assert.match(order, /\*\*Verified\*\* · checked 2026-10-20 at commit 75319f4/);
@@ -605,6 +634,7 @@ test('/aik publish dispatches to the publish verb (one source of truth), and tha
   assert.match(skill, /<http:\/\/localhost:3000>/);
   assert.match(skill, /`aik publish site --deploy`, run in this workspace, which asks them to confirm before it publishes anything/);
   assert.match(skill, /Pages for a private repository needs GitHub Pro, Team or Enterprise at all; and that only Enterprise Cloud can make a Pages site private/);
+  assert.match(skill, /landing page with offline search/);
   assert.match(skill, /node scripts\/publish\.mjs markdown/);
   assert.match(skill, /node scripts\/publish\.mjs confluence/);
   assert.doesNotMatch(skill, /node scripts\/publish\.mjs site --deploy/, 'it never tells the agent to run the deploy');

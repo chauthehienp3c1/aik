@@ -26,6 +26,7 @@ checked (the page's review banner says exactly that).
 | `roles/` | Reading paths per role. They link into `kb/`; they never duplicate it and state no facts. | the team |
 | `sources/manifest.yaml` | Every source: type, location, trust tier, commit or fetch date, hash of its normalized file; schema 4 adds `canonical_key`, optional `revisions`, `aliases`, `supersedes`, and URL `source_url` / `last_checked`. | `scripts/ingest.mjs` |
 | `sources/normalized/` | Every input converted to Markdown plus metadata. Citations point here. **Never edit these files**: a citation to an edited file fails the lint. | `scripts/ingest.mjs` |
+| `sources/inventory/` | Per-repo structural inventory (`<id>.json`, `items[]`, optional `truncated[]` when caps hit). Citations in `kb/` and `roles/` overlap item paths for coverage. | `scripts/ingest.mjs` and `scripts/sync-sources.mjs` |
 | `sources/history/<id>/` | Prior normalized snapshots when content changes (schema 4). | `scripts/ingest.mjs` |
 | `sources/exports/` | Raw files. **Never committed** (they can hold credentials, customer data, HR content). | the person who exported them |
 | `work/<ID>/` | One folder per work item: `opportunity.md`, `epic.md`, `feature.md`, `story.md`, `design-note.md` (owned by a person), and generated `brief-<role>.md`, `check.md`, `release-note.md`, and one `left-out-<artifact>.md` per slim artifact. Kinds and sections come from the `lifecycle` block of the config. | people own intent; you draft and check, via the skills |
@@ -209,16 +210,14 @@ The page's `evidence:` frontmatter field is `verified` or `documented-only` (and
 
 ## Page style
 
-Readability is the main requirement. A reader should get what they need in about five minutes.
+**Skim** pages (`layer: skim` or unset): readability in about five minutes. **Depth** reference pages (`layer: depth`, e.g. `templates/service-depth.md`): no reading-time cap; several diagrams allowed (each ≤12 nodes).
 
 - Frontmatter first (schema: `.aik/schema/frontmatter.schema.json`; templates in `templates/`), then the title, then the generated review banner (do not write it; run `node scripts/sync-status.mjs`),
   then a one-line summary at the top of the body.
 - Plain language. Link terms to `kb/glossary.md` on first use. Explain, do not list everything you found.
 - Keep the body clean: footnote markers in the text, the definitions in an `## Evidence` section at the bottom.
 - Use a table for comparisons and a diagram for structure.
-- At most one Mermaid diagram per page, of a fixed type per page kind: `flowchart` for the system map and components,
-  `sequenceDiagram` for flows, `stateDiagram-v2` for status lifecycles, `erDiagram` for data. About a dozen nodes at most;
-  split the page beyond that.
+- Skim: at most one Mermaid diagram per page, of a fixed type per page kind. Depth (`layer: depth`): multiple diagrams allowed; each still ≤12 nodes and of an allowed type for the page kind (`flowchart` / `sequenceDiagram` / `stateDiagram-v2` / `erDiagram`).
 - Never copy secrets, credentials or personal data into the knowledge base. Say where they are configured
   (for example "the `API_KEY` environment variable, set in the deploy pipeline").
 

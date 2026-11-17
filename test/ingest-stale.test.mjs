@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { copyDemo, script, tmp, write, node, ROOT, aik } from './helpers.mjs';
-import { pathsOverlap } from '../engine/scripts/check-stale.mjs';
+import { pathsOverlap, checkStale } from '../engine/scripts/check-stale.mjs';
+import { wsWithLearnRepos } from './helpers-learn.mjs';
+import { spawnSync } from 'node:child_process';
 import { parseVtt } from '../engine/scripts/adapters/transcript.mjs';
 import { stripCredentials } from '../engine/scripts/lib/git.mjs';
 
@@ -133,6 +135,32 @@ test('ingest: pdf adapter passes arguments as an array (no shell), using a stub 
   // not a PDF
   write(path.join(src, 'fake.pdf'), 'hello');
   assert.match(ingest(ws, ['pdf', path.join(src, 'fake.pdf'), '--id', 'fake'], { PATH: `${bin}:${process.env.PATH}` }).stderr, /does not look like a PDF/);
+});
+
+test('check-stale: per-source commit keeps multi-repo page current', () => {
+  const { ws, order, pay } = wsWithLearnRepos();
+  const orderCommit = spawnSync('git', ['-C', order, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+  const payCommit = spawnSync('git', ['-C', pay, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+  write(path.join(ws, 'kb', 'multi-repo.md'), `---
+title: Multi
+sources:
+  - repo: order-service
+    paths: [src/]
+    commit: ${orderCommit}
+  - repo: payment-service
+    paths: [src/]
+    commit: ${payCommit}
+verified_at: { date: 2026-11-17, commit: ${orderCommit} }
+---
+
+# Multi
+
+Shared start-here style page. [^1]
+
+[^1]: [order-service@${orderCommit.slice(0, 7)}] src/main/java/com/fictionmart/order/OrderController.java:1-1 "OrderController"
+`);
+  const row = checkStale(ws, { now: '2026-11-17' }).results.find((x) => x.page === 'kb/multi-repo.md');
+  assert.equal(row?.status, 'current', row?.reasons?.join('; '));
 });
 
 test('ingest: pdf adapter says plainly when pdftotext is missing', () => {

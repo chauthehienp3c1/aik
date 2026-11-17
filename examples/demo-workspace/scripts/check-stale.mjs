@@ -79,7 +79,9 @@ export function checkStale(ws, { now = today() } = {}) {
       if (key === 'repo') {
         if (!repoCache.has(id)) repoCache.set(id, repoState(ws, local, src));
         const st = repoCache.get(id);
-        const verifiedCommit = d.verified_at?.commit;
+        const verifiedCommit = (typeof s.commit === 'string' && /^[0-9a-f]{7,64}$/.test(s.commit))
+          ? s.commit
+          : d.verified_at?.commit;
         if (!verifiedCommit) { bump('unchecked', `repo "${id}": page has no verified_at.commit`); continue; }
         if (!/^[0-9a-f]{7,64}$/.test(verifiedCommit)) { bump('unchecked', `repo "${id}": verified_at.commit "${verifiedCommit}" is not a hex commit hash`); continue; }
         if (!st.head) { bump('unchecked', `repo "${id}": no commit recorded and no local clone`); continue; }

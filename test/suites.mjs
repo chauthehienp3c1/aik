@@ -21,6 +21,7 @@ export const GATE_FILES = [
   'test/pr-since-lock.test.mjs',
   'test/migration-0002.test.mjs',
   'test/onboard-progress.test.mjs',
+  'test/onboard-inventory.test.mjs',
   'test/personal-data.test.mjs',
   'test/readme.test.mjs',
   'test/repo-ingest.test.mjs',
@@ -48,6 +49,7 @@ export const FULL_ONLY_FILES = [
   'test/own.test.mjs',
   'test/pathsetup.test.mjs',
   'test/publish.test.mjs',
+  'test/site-handover.test.mjs',
   'test/stamp-signing.test.mjs',
   'test/readme-refresh.test.mjs',
   'test/render.test.mjs',
@@ -62,6 +64,9 @@ export const FULL_ONLY_FILES = [
   'test/learn-facts-edges.test.mjs',
   'test/learn-scope.test.mjs',
   'test/learn-template.test.mjs',
+  'test/inventory-extractors.test.mjs',
+  'test/repo-inventory.test.mjs',
+  'test/kb-coverage.test.mjs',
 ];
 
 export const FULL_FILES = [...GATE_FILES, ...FULL_ONLY_FILES];

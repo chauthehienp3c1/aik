@@ -19,7 +19,7 @@ Skills read **only** `sources/normalized/` and the code repositories themselves.
 | [confluence](confluence.md) | **not implemented** | agent instructions for the interim route only | - | human-docs |
 | [onedrive](onedrive.md) | **not implemented** | agent instructions for the interim route only | - | human-docs |
 | [rally](rally.md) | **not implemented** | agent instructions for the interim route only | - | tickets |
-| [publish-site](publish-site.md) | **publish hook** | team skill / MCP / CLI (not ingest) | - | - |
+| [publish-site](publish-site.md) | **publish hook** | team skill / MCP / CLI (not ingest) | `aik publish site` → handover bundle v1 (`handover.json` + `pages/`) | - |
 
 The agent instructions that apply to every adapter (picking an id, spot-checking reliability, what to do with failures) live in the `aik-ingest` skill; the scripts do the deterministic conversion.
 

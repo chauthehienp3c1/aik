@@ -24,6 +24,7 @@ export const VERBS = {
   onboard: 'onboard',
   adapters: 'adapters',
   own: 'own',
+  coverage: 'coverage',
 };
 
 const VERB_OF = Object.fromEntries([

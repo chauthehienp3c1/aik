@@ -2,9 +2,9 @@
 
 > **A GitHub Pages site is public on most GitHub plans, even when the repository is private.** Decide who may read it before you turn Pages on.
 
-In Cursor, `/aik-publish` does the building and the previewing for you from any folder: it asks which template to use the first time, builds with `aik publish site`, and tells you where to look. It never deploys; that stays a step you take at your own terminal.
-
 Publishing makes a one-way copy of the pages. The workspace in git stays the only place anyone edits; a copy is never read back, and the next publish replaces it.
+
+In Cursor, `/aik-publish` chooses between a **handover bundle** (when a `publish-site` adapter is set) and the bundled Docusaurus flow below. It never deploys; that stays a step you take at your own terminal.
 
 ## Markdown files
 
@@ -40,6 +40,8 @@ You build it on your own machine first and look at it; nothing goes online until
 4. **Switch Pages on yourself:** on GitHub, Settings > Pages > Source: Deploy from a branch > `gh-pages`, folder `/` > Save. The site is then at `https://<owner>.github.io/<repository>/`.
 
 The site is built in `.aik/site/` (git-ignored; `--out` picks another folder). It keeps each page's review banner, evidence line, footnotes and diagrams; a link to a page that is not published shows as plain text, and the command says how many.
+
+The bundled default template adds **offline full-text search** (no API key) and replaces the long generated `kb/index.md` catalogue with a **landing page** (start here, role paths, status, sources) plus a separate **All pages** table. Footnote **code citations** link to the file and line range on GitHub, GitLab or Bitbucket when the source manifest entry has a recognised remote, or when the manifest records a **local clone path** and the clone's `origin` is a recognised remote (from `.aik/local.yaml`, no network). Opt out with `clickable_citations: false`. For self-hosted GitLab, add hostnames under `gitlab_hosts:` on the `site` publish entry.
 
 ### Your own look
 
@@ -80,7 +82,7 @@ A team can use its own Docusaurus template instead of the bundled one. **A templ
 
    Put the skill in `adapters/github-pages/` with `provides: [site.publish]` in `SKILL.md` frontmatter (see `engine/adapters/publish-site.md`). Commit the choice in `aik.config.yaml` `adapters:`.
 
-   Then `aik publish site` (and `/aik-publish` for a website) **hand over completely**: aik does not pick a Docusaurus template or run npm. It exports plain Markdown (same shape as `aik publish markdown`), plus `sidebars.generated.json` and `aik-publish-index.json` under `_site-handover/` by default, and prints the adapter name, export folder, and workspace path. An agent should read your skill and finish build, preview, and deploy using that export.
+   Then `aik publish site` (and `/aik-publish` for a website) **hand over completely**: aik does not pick a Docusaurus template or run npm. It exports **handover bundle v1** (`handover.json`, processed `pages/**`, legacy `sidebars.generated.json` and `aik-publish-index.json`) under `_site-handover/` by default — same page set and link resolution as the Docusaurus publisher, not the plain `aik publish markdown` bundle. An agent should read your skill and finish build, preview, and deploy using that export.
 
    `aik adapters discover --repos <sibling-repos>` can suggest skills whose names look like GitHub Pages publishers. `aik adapters` and `aik status` list `publish-site` like other types.
 
@@ -134,14 +136,16 @@ Good to know:
 
 ## What goes out
 
-Only `kb/` and `roles/`, and never a page that is still a placeholder. `kb/open-questions.md` (it names colleagues) and `kb/doc-vs-code.md` (disagreements nobody has decided) stay out by default. To change that, list patterns in the target's settings:
+Only `kb/` and `roles/`, and never a page that is still a placeholder. `kb/open-questions.md` and `kb/doc-vs-code.md` are published by default. To leave them off the site, list them under `exclude:` (links then show as plain text with a note):
 
 ```yaml
 publish:
   - target: site
     include: [kb/**, roles/**]
-    exclude: [kb/open-questions.md]
+    exclude: [kb/open-questions.md, kb/doc-vs-code.md]
 ```
+
+On the site, links to pages that did not publish (placeholders, excluded paths) are rewritten to plain text with a short note. Role pages may use `../kb/foo.md` or bare kb paths such as `orientation` or `system/map`; both resolve to the published kb page. After conversion, publish refuses to build when a generated page still contains an internal link to a page that is not published.
 
 `work/` and `findings/` can be added to `include`. `sources/` and `.aik/` never can be.
 

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project>
+  <artifactId>root-mod</artifactId>
+  <dependencies>
+    <dependency>
+      <groupId>com.a</groupId>
+      <artifactId>dup-artifact</artifactId>
+    </dependency>
+  </dependencies>
+  <profiles>
+    <profile>
+      <dependencies>
+        <dependency>
+          <groupId>com.b</groupId>
+          <artifactId>dup-artifact</artifactId>
+        </dependency>
+      </dependencies>
+    </profile>
+  </profiles>
+</project>

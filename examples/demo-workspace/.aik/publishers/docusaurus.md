@@ -6,11 +6,12 @@ The engine itself is Node-standard-library only and never runs npm, except in th
 
 ## What it does
 
-1. Checks `lint-kb` is clean (secrets included) and picks the pages (`include` / `exclude` as for the other targets; placeholders and, by default, `kb/open-questions.md` and `kb/doc-vs-code.md` stay out).
+1. Checks `lint-kb` is clean (secrets included) and picks the pages (`include` / `exclude` as for the other targets; placeholders never publish; `kb/open-questions.md` and `kb/doc-vs-code.md` publish by default unless `exclude:` lists them). Relative links are rewritten for the site (including bare kb paths from `roles/`); links to unpublished pages become plain text. A link check refuses publish when a generated page still contains an internal link to a page that is not published.
 2. Chooses the template (below), fetches it, and checks that it can build (package.json, a build script, `@docusaurus/core`, a Docusaurus config with docs enabled).
 3. Assembles a working folder (`.aik/site/`, git-ignored; `--out` for another, even outside the workspace): a **staging copy** of the template (the template folder and git are never modified) with what aik writes into it; when the template is not already wired for aik, aik wraps the config in that copy only.
-4. `npm install` (only when the template's `package.json` changed or `node_modules` is missing), then `npm run build`.
-5. Prints the page count, anything left out, links to unpublished pages (shown as plain text), Docusaurus's own warnings, and how to look at it.
+4. Scans the staged config for `process.env.*` references, resolves each from the shell environment, `publish.site.env` in `aik.config.yaml`, or inference (for example `GITHUB_ORGANISATION` / `GITHUB_REPO` from `origin` or `gh`), prints one line per variable (`name=value (source)`), and passes them only to `npm run build` (never written into the template). If anything is still missing or only a low-confidence guess exists, it stops before npm with exit **12** and, with `--json`, prints the list for an agent to ask once; answers belong under `env:` on the `site` publish entry.
+5. `npm install` (only when the template's `package.json` changed or `node_modules` is missing), then `npm run build`.
+6. Prints the page count, anything left out, links to unpublished pages (shown as plain text), Docusaurus's own warnings, and how to look at it. A failed build is reported as **not published**.
 
 **Looking at it.** The build is for `http://localhost:3000` (site root), so it is shown with Docusaurus's own `serve`, not by opening a file: `cd .aik/site && npm run serve`, or `aik publish site --serve` (stays in the foreground until Ctrl-C). The plain command returns as soon as the build is done, so an agent can run it and relay where to look.
 
@@ -33,8 +34,8 @@ A template is a Docusaurus 3 project. aik writes **only** these into the **stagi
 | Path | What |
 |---|---|
 | `<docs.path>/` (default `docs/`) | the pages as plain `.md` (not MDX): front matter `id`, `title`, `description`, and `slug: /` for the home page; the review banner in the page; the evidence line under the title; footnotes; Mermaid blocks; a note at the end that the page is a generated copy |
-| `sidebars.generated.json` | the sidebar: the home page, the knowledge base (the order of links in `kb/index.md`, then the rest by name; folders become categories) and the reading paths of `roles/` in the order of `roles:` in `aik.config.yaml` |
-| `aik-site.json` | `title`, `tagline`, `url`, `baseUrl`, `organizationName`, `projectName`, `footer`, `generated`, `commit`, `workspace`, `team` |
+| `sidebars.generated.json` | the sidebar: landing home, **All pages**, the knowledge base (order still taken from `kb/index.md` links when present, then the rest by name; folders become categories) and reading paths under `roles/` |
+| `aik-site.json` | `title`, `tagline`, `url`, `baseUrl`, `organizationName`, `projectName`, `footer`, `navbar`, `generated`, `commit`, `workspace`, `team` |
 
 ## What a template must have
 
@@ -53,9 +54,15 @@ Your own template does **not** need to read `aik-site.json` or `sidebars.generat
 - the sidebar comes from `sidebars.generated.json`;
 - `title`, `url`, `baseUrl` and the footer come from `aik-site.json` when the template leaves them unset.
 
+The wrapper touches only keys Docusaurus 3.x validates at the top level (for example `url`, `baseUrl`, `presets`, `markdown`, `themeConfig`). Anything else from your template config is preserved under `customFields` (including legacy top-level `docs`). aik metadata (`workspace`, `team`, `commit`, `generated`) is under `customFields.aik`. Invalid nested keys such as `markdown.hooks` are not copied; `onBrokenMarkdownLinks` is set at the top level instead.
+
 The bundled default (`.aik/publishers/docusaurus/default/`) already does this without a wrapper. For a template you maintain, matching that wiring avoids the wrapper and is a good long-term choice.
 
-Everything else (theme, CSS, navbar, favicon, logo, plugins, extra pages in `src/`) is the template's. Mermaid diagrams are drawn in the browser when the template enables `@docusaurus/theme-mermaid` (the default template includes it).
+**Bring your own publisher:** set `publish.site.command` in `aik.config.yaml` to skip Docusaurus entirely. aik stages the Markdown pages and sidebar, then runs your command with `AIK_SITE_DOCS_DIR`, `AIK_SITE_SIDEBAR`, `AIK_SITE_OUT`, and `AIK_SITE_SETTINGS`. See `docs/publishing.md`.
+
+Everything else (theme, CSS, favicon, logo, extra pages in `src/`) is the template's. The bundled default enables `@docusaurus/theme-mermaid` and **offline search** via `@easyops-cn/docusaurus-search-local` (pinned in the template `package.json`). aik adds the same plugin in the staging copy when a custom template does not already configure local search.
+
+On the `site` publish entry, `clickable_citations: false` keeps footnote locators as plain text (default is true).
 
 ## Files here
 

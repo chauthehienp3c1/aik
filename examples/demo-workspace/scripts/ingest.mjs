@@ -18,6 +18,7 @@ import { SOURCE_TYPES, IMPLEMENTED_TYPES, TRUST_TIERS, DEFAULT_TRUST } from './l
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 import { lockOrExit } from './lib/workspace-lock.mjs';
 import { maybeUpdateCorpusIndex } from './lib/corpus-index.mjs';
+import { refreshRepoInventory } from './lib/repo-inventory.mjs';
 import { archiveRevision } from './lib/source-history.mjs';
 
 const USAGE = cliUsage(`Usage:
@@ -152,6 +153,22 @@ export async function ingestSource(ws, type, input, opts) {
   }
   const notes = [...res.notes];
   if (existing && contentChanged && existing.reliability && existing.reliability !== 'unverified') notes.push('source content changed, so its reliability was reset to "unverified": spot-check it again');
+  if (type === 'repo') {
+    const inv = refreshRepoInventory(ws, id, {
+      root: m.localPath ?? null,
+      commit: m.commit,
+      referenceOnly: !m.localPath,
+    });
+    if (inv.ok) notes.push(`inventory: ${inv.itemCount} item(s) at ${inv.path}${inv.truncated?.length ? ' (truncated)' : ''}`);
+    else notes.push(`inventory: failed (${inv.message})`);
+    for (const n of inv.notes ?? []) if (!notes.includes(n)) notes.push(n);
+    const withInv = loadManifest(ws).sources.find((s) => s.id === id);
+    if (withInv) {
+      entry.inventory = withInv.inventory;
+      entry.inventory_hash = withInv.inventory_hash;
+      entry.inventory_note = withInv.inventory_note;
+    }
+  }
   return { id, entry, normalized: `sources/normalized/${id}.md`, notes, created: !existing, changed: contentChanged, previousCommit: existing?.commit };
 }
 
@@ -172,6 +189,9 @@ function locate(ws, id, dir) {
   const local = loadLocal(ws);
   local.repo_paths[id] = root;
   saveLocal(ws, local);
+  const inv = refreshRepoInventory(ws, id, { root, commit: entry.commit });
+  if (inv.ok) notes.push(`inventory refreshed (${inv.itemCount} item(s))`);
+  else notes.push(`inventory refresh failed (${inv.message})`);
   return { root, notes };
 }
 

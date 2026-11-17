@@ -1,0 +1,14 @@
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: market
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/market/**
+          filters:
+            - StripPrefix=1
+        - id: health
+          uri: lb://api-gateway
+          predicates:
+            - Path=/health

@@ -48,6 +48,12 @@ export function parseFootnotes(body, startLine = 1) {
   return { defs, refs };
 }
 
+/** Locator token as written in the citation tail (after the source bracket group). */
+export function citationLocatorFromTail(text) {
+  const m = CITE_RE.exec(String(text ?? '').trim());
+  return m ? m[3] : null;
+}
+
 /** Parse the text after "[^n]: ". Returns { cit } or { error }. */
 export function parseCitation(text) {
   const m = CITE_RE.exec(text);
@@ -170,13 +176,25 @@ export function createResolver(ws, manifest, local) {
     return null;
   }
 
-  function checkQuote(cit, text, where) {
+  function wholeLineQuoteOk(cit, lineText) {
+    if (cit.start !== cit.end || cit.quote === null) return false;
+    const segs = quoteSegments(cit.quote);
+    const quoteNorm = normWs(segs.join(''));
+    const lineNorm = normWs(String(lineText ?? '').trim());
+    return lineNorm.length > 0 && quoteNorm === lineNorm;
+  }
+
+  function checkQuote(cit, text, where, lineSlice) {
     if (cit.quote === null) return null;
     const segs = quoteSegments(cit.quote);
     const total = segs.join('').length;
+    const lineText = lineSlice ?? (cit.start === cit.end ? text.trim() : null);
+    if (total < QUOTE_MIN_CHARS && wholeLineQuoteOk(cit, lineText)) return null;
     if (total > QUOTE_MAX_CHARS) return { code: 'citation-quote-long', msg: `quote is ${total} characters; keep it to the shortest passage that supports the claim (max ${QUOTE_MAX_CHARS})` };
     if (total < QUOTE_MIN_CHARS) return { code: 'citation-quote-short', msg: `quote is only ${total} characters; quote enough of the passage (at least ${QUOTE_MIN_CHARS}) that a match means something` };
-    if (segs.some((s) => s.length < QUOTE_SEGMENT_MIN_CHARS)) return { code: 'citation-quote-short', msg: `a quote fragment between "..." is shorter than ${QUOTE_SEGMENT_MIN_CHARS} characters` };
+    if (segs.some((s) => s.length < QUOTE_SEGMENT_MIN_CHARS && !wholeLineQuoteOk(cit, lineText))) {
+      return { code: 'citation-quote-short', msg: `a quote fragment between "..." is shorter than ${QUOTE_SEGMENT_MIN_CHARS} characters` };
+    }
     if (!quoteAppearsIn(text, cit.quote)) return { code: 'citation-quote-missing', msg: `the quote does not appear verbatim ${where}` };
     return null;
   }

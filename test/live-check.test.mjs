@@ -43,9 +43,9 @@ test('onboard Step 0 has a case for "sources registered, every page still a plac
   const t = readFile(path.join(ROOT, 'engine/skills/aik-onboard/SKILL.md'));
   const step0 = t.slice(t.indexOf('## Step 0'), t.indexOf('3. Check the tools'));
   assert.match(step0, /\*\*Empty knowledge base\*\*: every page under `kb\/` has `status: placeholder`, and the manifest has no sources/);
-  assert.match(step0, /\*\*Sources registered, every page still a placeholder\*\*: the normal path when sources were ingested first \(`aik status` recommends it\)\. Treat it as an empty knowledge base whose sources are already registered: do not ingest them again[^\n]*go to the intake, then Stage 1/);
+  assert.match(step0, /\*\*Sources registered, every page still a placeholder\*\*: the normal path when sources were ingested first \(`aik status` recommends it\)\. Treat it as an empty knowledge base whose sources are already registered: do not ingest them again[^\n]*go to the intake, then inventory and coverage \(below\), then Stage 1/);
   assert.match(step0, /\*\*Knowledge base has content\*\*/);
-  const intake = t.slice(t.indexOf('## Intake'), t.indexOf('## Stage 1'));
+  const intake = t.slice(t.indexOf('## Intake'), t.indexOf('## Inventory and coverage'));
   assert.match(intake, /When the manifest already lists code repositories, name them and ask once whether that is \*\*every\*\* code repository the team has: offer "these are all for now" and "I will add more"; for "I will add more", take one pasted list \(paths or URLs\) for a \*\*single\*\* `node scripts\/ingest\.mjs repo <repo> <repo> \.\.\.` call/);
 });
 

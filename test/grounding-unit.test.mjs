@@ -4,8 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { copyDemoWithClone, script, readFile, write, node, DEMO } from './helpers.mjs';
-import { parseCitation, parseFootnotes } from '../engine/scripts/lib/citations.mjs';
-import { segmentBody, needsCitation } from '../engine/scripts/lib/claims.mjs';
+import { parseCitation, parseFootnotes, createResolver } from '../engine/scripts/lib/citations.mjs';
+import { segmentBody, needsCitation, isDiagramLegendLine } from '../engine/scripts/lib/claims.mjs';
+import { loadManifest, loadLocal } from '../engine/scripts/lib/workspace.mjs';
+import { wsWithLearnRepos, getLearnFixtureRepos } from './helpers-learn.mjs';
+import { spawnSync } from 'node:child_process';
 import { diagramModel, uncoveredElements } from '../engine/scripts/lib/diagram-model.mjs';
 
 const LIFECYCLE = 'kb/domain/order-lifecycle.md';
@@ -22,6 +25,25 @@ test('parseFootnotes ignores code fences and inline code', () => {
   const { defs, refs } = parseFootnotes('Text [^1] and `[^9]`.\n\n```\n[^8]: not a def\n```\n\n[^1]: [a] L1-1 "x"\n');
   assert.deepEqual(refs.map((r) => r.id), ['1']);
   assert.deepEqual(defs.map((d) => d.id), ['1']);
+});
+
+test('short code quote passes when it equals the full cited line', () => {
+  const { ws, order } = wsWithLearnRepos();
+  const commit = spawnSync('git', ['-C', order, 'rev-parse', '--short=7', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+  const resolver = createResolver(ws, loadManifest(ws), loadLocal(ws));
+  const cit = parseCitation(`[order-service@${commit}] src/main/java/com/fictionmart/order/OrderController.java:10-10 "@RestController"`).cit;
+  const res = resolver.resolve(cit, { pageCommit: commit });
+  assert.equal(res.status, 'ok', res.msg ?? res.code);
+  const partial = parseCitation(`[order-service@${commit}] src/main/java/com/fictionmart/order/OrderController.java:10-15 "@RestController"`).cit;
+  const bad = resolver.resolve(partial, { pageCommit: commit });
+  assert.equal(bad.status, 'error');
+  assert.equal(bad.code, 'citation-quote-short');
+});
+
+test('diagram legend line is exempt from needsCitation', () => {
+  const legend = 'Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache.';
+  assert.ok(isDiagramLegendLine(legend));
+  assert.equal(needsCitation({ kind: 'paragraph', text: legend, refs: [] }, {}), false);
 });
 
 test('segmentBody finds the units that need a citation, skipping the banner, comments, links-only lines and questions', () => {

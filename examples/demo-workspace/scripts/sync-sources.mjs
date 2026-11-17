@@ -24,6 +24,7 @@ import { SKIP_ADVICE } from './lib/folder-ingest.mjs';
 import { hint, inCursor, cliUsage } from './lib/cli-hint.mjs';
 import { lockOrExit } from './lib/workspace-lock.mjs';
 import { maybeUpdateCorpusIndex } from './lib/corpus-index.mjs';
+import { refreshRepoInventory, inventoryNeedsRefresh } from './lib/repo-inventory.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/sync-sources.mjs [--workspace <dir>] [--no-pull] [--pull]
 
@@ -121,7 +122,15 @@ async function syncOne(ws, local, src, { pull, warn }) {
     }
     let head;
     try { head = git(['-C', clone, 'rev-parse', 'HEAD']).trim(); } catch (e) { return { ...base, result: 'cannot', msg: `${clone} is not a readable git clone (${e.message.split('\n')[0]})` }; }
-    if (head === src.commit) return { ...base, result: 'unchanged', msg: `still at ${short(head)}`, notes };
+    if (head === src.commit) {
+      const unchangedNotes = [...notes];
+      if (inventoryNeedsRefresh(ws, src, { hasClone: true })) {
+        const inv = refreshRepoInventory(ws, src.id, { root: clone, commit: head });
+        if (inv.ok) unchangedNotes.push(`inventory: ${inv.skippedWrite ? 'unchanged' : 'refreshed'} (${inv.itemCount} item(s))`);
+        else unchangedNotes.push(`inventory: failed (${inv.message})`);
+      }
+      return { ...base, result: 'unchanged', msg: `still at ${short(head)}`, notes: unchangedNotes };
+    }
     let count = '';
     try { count = ` (${git(['-C', clone, 'rev-list', '--count', `${src.commit}..${head}`]).trim()} commit(s))`; } catch { /* old commit not in this clone */ }
     const remoteLooksLocal = /^\(local only\)/.test(src.location ?? '');

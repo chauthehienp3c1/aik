@@ -74,6 +74,19 @@ test('progress is recorded, read and reset: dates, numbers and page paths only, 
   assert.equal(onboard(ws, 'reset').status, 0, 'resetting nothing is fine');
 });
 
+test('coverage and verify marks are validated and stored', () => {
+  const ws = gitWs();
+  assert.equal(onboard(ws, 'mark', 'intake').status, 0);
+  const snap = path.join(ws, 'snap.json');
+  write(snap, JSON.stringify({ total: { doc_pct: 1, inventory_pct: 2, doc_lines_cited: 0, doc_lines_total: 1, inventory_items_cited: 0, inventory_items_total: 1 }, sources: [] }));
+  const cov = onboard(ws, 'mark', 'coverage', 'baseline', '--file', snap);
+  assert.equal(cov.status, 0, cov.stderr || cov.stdout);
+  assert.equal(onboard(ws, 'mark', 'verify', 'skipped', '--reason', 'no second agent').status, 0);
+  const p = stateOf(ws);
+  assert.equal(p.coverage.baseline.doc_pct, 1);
+  assert.equal(p.verify.status, 'skipped');
+});
+
 test('a step is checked before it is recorded: unknown questions, stages, roles, chunks and page paths are refused and nothing is written', () => {
   const ws = gitWs();
   for (const args of [['mark', 'intake', '--answered', 'shoe-size'], ['mark', 'stage', '5'], ['mark', 'stage', 'x'], ['mark', 'chunk', 'Bad Role', '1'], ['mark', 'chunk', 'qa', '0'], ['mark', 'chunk', 'qa'], ['mark', 'stage', '1', '--pages', '../secrets.md'], ['mark', 'stage', '1', '--pages', 'sources/exports/x.md'], ['mark', 'site', 'maybe'], ['mark', 'dance'], ['mark'], ['reset', '--stage', '9'], ['frobnicate']]) {
@@ -93,6 +106,8 @@ test('the resume point: intake, stage 1, stage 2, then each role\'s chunks (main
   const p = p0();
   assert.deepEqual(nextStep(p, ctx()), { kind: 'intake' });
   p.intake.done = '2026-11-16';
+  assert.deepEqual(nextStep(p, ctx()), { kind: 'inventory' });
+  p.inventory = { done: '2026-11-16' };
   assert.deepEqual(nextStep(p, ctx()), { kind: 'stage', stage: 1 });
   p.stages[1] = { done: 'd', pages: [] };
   assert.deepEqual(nextStep(p, ctx()), { kind: 'stage', stage: 2 });
@@ -116,18 +131,30 @@ test('the resume point: intake, stage 1, stage 2, then each role\'s chunks (main
   assert.deepEqual(nextStep(p, ctx()), { kind: 'complete' });
   // the person closed Stage 3 early (their time was used): the chunks left are not asked for
   const early = p0();
-  early.intake.done = 'd'; early.stages[1] = { done: 'd', pages: [] }; early.stages[2] = { done: 'd', pages: [] }; early.stages[3] = { done: 'd', pages: [] };
+  early.intake.done = 'd'; early.inventory = { done: 'd' }; early.stages[1] = { done: 'd', pages: [] }; early.stages[2] = { done: 'd', pages: [] }; early.stages[3] = { done: 'd', pages: [] };
   assert.deepEqual(nextStep(early, ctx()), { kind: 'finish' });
   // a role without a guide has no chunks: Stage 3 is closed by hand
   const noGuide = p0();
-  noGuide.intake.done = 'd'; noGuide.stages[1] = { done: 'd', pages: [] }; noGuide.stages[2] = { done: 'd', pages: [] };
+  noGuide.intake.done = 'd'; noGuide.inventory = { done: 'd' }; noGuide.stages[1] = { done: 'd', pages: [] }; noGuide.stages[2] = { done: 'd', pages: [] };
   assert.deepEqual(nextStep(noGuide, { roles: ['data-analyst'], chunksByRole: {} }).stage, 3);
+});
+
+test('after intake, status names inventory and coverage until mark inventory', () => {
+  const ws = copyDemo();
+  assert.equal(onboard(ws, 'mark', 'intake').status, 0);
+  const s = onboard(ws, 'status').stdout;
+  assert.match(s, /Inventory not yet/);
+  assert.match(s, /Next: inventory and coverage before stage 1/);
+  assert.equal(onboard(ws, 'mark', 'inventory').status, 0);
+  assert.match(onboard(ws, 'status').stdout, /Inventory done/);
+  assert.match(onboard(ws, 'status').stdout, /Next: stage 1/);
 });
 
 test('what the progress claims is checked against the files: a page that is gone, a placeholder again or out of date is redone first, and only that', () => {
   const ws = copyDemo();
   const p = p0();
   p.intake.done = '2026-11-16';
+  p.inventory = { done: 'd' };
   p.stages[1] = { done: 'd', pages: ['kb/orientation.md'] };
   p.stages[2] = { done: 'd', pages: ['kb/glossary.md', 'kb/flows/vanished.md'] };
   p.chunks['solution-designer'] = { 1: { done: 'd', pages: ['kb/system/integrations.md'] }, 2: { done: 'd', pages: ['kb/system/map.md'] } };
@@ -165,7 +192,7 @@ test('recording takes the workspace write lock and refuses while another writer 
     assert.equal(stateOf(ws).stages['1'], undefined, 'nothing was recorded');
     const read = onboard(ws, 'status');
     assert.equal(read.status, 0, read.stderr);
-    assert.match(read.stdout, /Next: stage 1/);
+    assert.match(read.stdout, /Next: inventory and coverage before stage 1/);
     assert.equal(onboard(ws, 'status', '--json').status, 0);
   } finally { child.kill('SIGKILL'); }
 });
@@ -193,18 +220,20 @@ test('the progress file stays out of git: new workspaces list .aik/onboard/, an 
 test('the onboard skill resumes from the progress file with one card, records at every stop point, and keeps the "already has content" fallback', () => {
   const t = readFile(path.join(ROOT, 'engine/skills/aik-onboard/SKILL.md'));
   const step0 = t.slice(t.indexOf('## Step 0'), t.indexOf('1. Read `aik.config.yaml`'));
-  assert.match(step0, /\*\*Resume first\.\*\* Run `node scripts\/onboard\.mjs status`/);
-  assert.match(step0, /say in one line where they stopped[\s\S]*ask in \*\*one question card\*\*[\s\S]*\*\*continue from there\*\* \(Recommended\) \/ \*\*start a stage again\*\*[\s\S]*`node scripts\/onboard\.mjs reset --stage N`[\s\S]*\*\*start over\*\* \(`node scripts\/onboard\.mjs reset`\)/);
+  assert.match(step0, /\*\*Resume first\.\*\*[\s\S]*`node scripts\/onboard\.mjs status`/);
+  assert.match(step0, /say in one line where they stopped[\s\S]*ask in \*\*one question card\*\*[\s\S]*\*\*continue from there\*\* \(Recommended\)[\s\S]*\*\*start a stage again\*\*[\s\S]*`node scripts\/onboard\.mjs reset --stage N`[\s\S]*\*\*start over\*\* \(`node scripts\/onboard\.mjs reset`\)/);
   assert.match(step0, /a `No longer true:` line names a page the progress says was written that is now missing, a placeholder again, or out of date; say so and redo only those pages/);
   assert.match(step0, /With no progress file \(a first session, or a teammate who cloned a workspace that already has content\), go on with the three situations below\./);
   assert.match(t, /\*\*Empty knowledge base\*\*[\s\S]*\*\*Knowledge base has content\*\*/);
   assert.match(t, /`mark intake --answered role,background,first-task,time,repos,outside-sources`/);
+  assert.match(t, /`mark inventory`/);
   assert.match(t, /Record it: `node scripts\/onboard\.mjs mark stage 1`\./);
   assert.match(t, /Record it: `node scripts\/onboard\.mjs mark stage 2 --pages <the pages you wrote>`\./);
   assert.match(t, /`node scripts\/onboard\.mjs mark chunk <role> <n> --pages <the pages it wrote>`/);
   assert.match(t, /`node scripts\/onboard\.mjs mark stage 3`/);
   assert.match(t, /When it is done record it: `node scripts\/onboard\.mjs mark stage 4`\./);
   assert.match(t, /Run `node scripts\/onboard\.mjs mark finish`\./);
+  assert.match(t, /mark verify done/);
   const agents = readFile(path.join(ROOT, 'engine/AGENTS.md'));
   assert.match(agents, /`scripts\/onboard\.mjs`/);
 });
@@ -246,7 +275,10 @@ test('the site answer is recorded once (built, later or already) so a re-run doe
   assert.match(t, /\*\*Offer a site preview, once\.\*\* Run `node scripts\/onboard\.mjs status --json` and read `site\.state` and `progress\.site`\./);
   assert.match(t, /If `progress\.site` is already set, or the site was already started \(`site\.state` is `published`, `previewed` or `configured`\), say so in one line[\s\S]*and do not ask; run `node scripts\/onboard\.mjs mark site already`\./);
   assert.match(t, /ask in \*\*one question card\*\*: \*\*build a site preview now\*\* \/ \*\*later\*\*\./);
-  assert.match(t, /follow the `aik-publish` skill \(`\.aik\/skills\/publish\/SKILL\.md`[^)]*\)[^\n]*`mark site built`/);
+  assert.match(t, /follow the `aik-publish` skill \(`\.aik\/skills\/publish\/SKILL\.md`\): if `publish-site`/);
+  assert.match(t, /section 1 \(Publish-site adapter first \(handover\)\)/);
+  assert.match(t, /sections 2–4/);
+  assert.match(t, /`mark site built`/);
   assert.match(t, /`mark site later`: it is not asked again unless the person asks for it\./);
   assert.match(t, /\*\*Never deploy from onboarding\*\*: deploying is the person's own terminal step \(`aik publish site --deploy`\)\./);
   assert.doesNotMatch(t.slice(t.indexOf('## Finish')), /publish\.mjs site --deploy/);
@@ -259,7 +291,7 @@ test('publish is the twelfth verb: a skill the workspace carries, a router gener
   assert.equal(skillVerbs().length, 13);
   assert.deepEqual([...AIK_VERBS].sort(), skillVerbs());
   const router = renderRouter('publish');
-  assert.match(router, /^---\nname: aik-publish\ndescription: Publishes the team knowledge base as a Docusaurus website/);
+  assert.match(router, /^---\nname: aik-publish\ndescription: Publishes the team knowledge base as a website preview/);
   assert.match(router, /disable-model-invocation: true/);
   assert.match(router, /aik resolve --json --verb publish/);
   assert.match(router, /Only its \*\*first word\*\* can name a workspace/, 'the same workspace pick as every router');
@@ -316,6 +348,17 @@ test('`aik resolve --verb publish` returns the workspace\'s skill; a workspace w
   // and the update brings it back
   assert.equal(aik(['upgrade', ws], { env: { AIK_HOME: home } }).status, 0);
   assert.ok(fs.existsSync(path.join(ws, '.aik', 'skills', 'publish', 'SKILL.md')));
+});
+
+test('explore first-task none skips stage 4 in onboard status', () => {
+  const ws = gitWs();
+  assert.equal(onboard(ws, 'mark', 'intake').status, 0);
+  assert.equal(onboard(ws, 'mark', 'inventory').status, 0);
+  for (const n of [1, 2, 3]) assert.equal(onboard(ws, 'mark', 'stage', String(n)).status, 0);
+  assert.equal(run(ws, 'explore', ['role', 'developer', '--first-task', 'none']).status, 0);
+  const out = onboard(ws, 'status').stdout;
+  assert.match(out, /Next: finish/);
+  assert.doesNotMatch(out, /Next: stage 4/);
 });
 
 test('the docs and README list /aik-publish, and the front door points at it', () => {

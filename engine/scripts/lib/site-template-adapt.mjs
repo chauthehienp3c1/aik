@@ -140,6 +140,15 @@ function mergeReturn() {
     if (markdownIn[key] !== undefined) markdown[key] = markdownIn[key];
   }
   markdown.format = 'md';
+  const searchEntry = [
+    require.resolve('@easyops-cn/docusaurus-search-local'),
+    { hashed: true, docsRouteBasePath: '/', language: ['en'] },
+  ];
+  const hasLocalSearch = (picked.plugins ?? []).some((p) => Array.isArray(p) && String(p[0] ?? '').includes('docusaurus-search-local'));
+  const plugins = hasLocalSearch ? picked.plugins : [...(picked.plugins ?? []), searchEntry];
+  const navbarItems = Array.isArray(site.navbar) && site.navbar.length
+    ? site.navbar
+    : (picked.themeConfig?.navbar?.items ?? []);
   return {
     ...picked,
     title: site.title ?? picked.title,
@@ -151,8 +160,14 @@ function mergeReturn() {
     onBrokenMarkdownLinks: onBrokenMarkdownLinks ?? 'warn',
     markdown,
     presets,
+    plugins,
     themeConfig: {
       ...(picked.themeConfig ?? {}),
+      navbar: {
+        ...(picked.themeConfig?.navbar ?? {}),
+        title: site.title ?? picked.themeConfig?.navbar?.title ?? picked.title,
+        items: navbarItems,
+      },
       footer: {
         style: picked.themeConfig?.footer?.style ?? 'light',
         ...(picked.themeConfig?.footer ?? {}),
@@ -230,6 +245,52 @@ export default merge();
  * After the template is copied into the working folder, merge aik's settings and sidebar when the template is not already integrated.
  * The original config is kept as docusaurus.config.aik-user.* in the working folder only.
  */
+export const SEARCH_DEPENDENCY = '@easyops-cn/docusaurus-search-local';
+export const SEARCH_VERSION = '0.55.3';
+
+export function hasSearchPlugin(text) {
+  return /@easyops-cn\/docusaurus-search-local|docusaurus-search-local|plugin-search-algolia|algolia:\s*\{/i.test(text);
+}
+
+function ensureSearchPackageJson(workdir) {
+  const pkgPath = path.join(workdir, 'package.json');
+  if (!fs.existsSync(pkgPath)) return;
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  if (pkg.dependencies?.[SEARCH_DEPENDENCY]) return;
+  pkg.dependencies = { ...pkg.dependencies, [SEARCH_DEPENDENCY]: SEARCH_VERSION };
+  fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+}
+
+/**
+ * Offline search in the git-ignored workdir only (never the user's template source).
+ * Bundled default ships the plugin + dependency; custom templates get search only when missing.
+ */
+export function ensureOfflineSearch(workdir, analysis) {
+  if (!analysis?.config) return { added: false };
+  const configPath = path.join(workdir, analysis.config.name);
+  let text = fs.readFileSync(configPath, 'utf8');
+  let configAdded = false;
+  if (!hasSearchPlugin(text) && analysis.integrated) {
+    const snippet = `  plugins: [
+    [
+      require.resolve('@easyops-cn/docusaurus-search-local'),
+      { hashed: true, docsRouteBasePath: '/', language: ['en'] },
+    ],
+  ],
+`;
+    if (!/^\s*plugins\s*:/m.test(text)) {
+      text = text.replace(/(\n\s*presets\s*:)/, `\n${snippet}$1`);
+      fs.writeFileSync(configPath, text);
+      configAdded = true;
+    }
+  }
+  const pkgPath = path.join(workdir, 'package.json');
+  const hadDep = fs.existsSync(pkgPath) && JSON.parse(fs.readFileSync(pkgPath, 'utf8')).dependencies?.[SEARCH_DEPENDENCY];
+  if (hasSearchPlugin(text) || analysis.needsAdaptation) ensureSearchPackageJson(workdir);
+  const hasDep = fs.existsSync(pkgPath) && JSON.parse(fs.readFileSync(pkgPath, 'utf8')).dependencies?.[SEARCH_DEPENDENCY];
+  return { added: configAdded || (!hadDep && Boolean(hasDep)) };
+}
+
 export function adaptTemplateInWorkdir(workdir, analysis) {
   if (!analysis.needsAdaptation || !analysis.config) return { adapted: false };
   const ext = path.extname(analysis.config.name);
