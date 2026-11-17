@@ -14,20 +14,80 @@ evidence: documented-only            # verified only after /aik-verify; until th
 
 > <The same one-line summary.>
 
-<!-- One service under kb/system/. Scripts supply facts; you write short prose and cite each line.
-     Unresolved facts become open questions, not arrows or sentences.
-     One context flowchart (≤12 nodes). Main request paths live on kb/flows/<repo>-<flow>.md (templates/service-flow.md).
-     Every statement ends with a footnote; definitions go in Evidence. See AGENTS.md and templates/page.md. -->
+<!-- Run `node scripts/learn.mjs outline <repo> --json` and fill each section from that output plus cited prose.
+     Every factual sentence ends with a footnote; unresolved outline items go to Open questions.
+     Main use-case sequences live on kb/flows/<repo>-<flow>.md (templates/service-flow.md); link them here.
+     See AGENTS.md and templates/page.md. -->
 
-## What it does
+## Purpose and structure
 
-<Three short sentences, each cited: responsibility, main neighbours, what it stores or emits.> [^1] [^2] [^3]
+<Business role in plain language — README, package metadata, or inventory.> [^1]
 
-## Input / output / storage
-
-| Kind | What | Evidence |
+| Area | What the code shows | Evidence |
 |---|---|---|
-| <REST in / Kafka in / DB / cache / …> | <as the cited fact names it> | [^4] |
+| Entry points | <@SpringBootApplication class or documented main> | [^2] |
+| Packages | <top-level Java packages or module layout> | [^3] |
+
+## Inbound surface
+
+### REST / HTTP
+
+| Method | Path | Purpose (as the handler or OpenAPI states) | Validation / auth | Downstream effects (cite) | Evidence |
+|---|---|---|---|---|---|
+| <POST> | </path> | <one line> | <@PreAuthorize, Bean Validation, or "not found"> | <Kafka, DB, Feign — cite lines> | [^4] |
+
+### gRPC
+
+| Service / method | Purpose | Evidence |
+|---|---|---|
+| <none — or method> | <detail or open question> | [^5] |
+
+### Consumed events
+
+| Channel | Producer (if known) | Topic / queue | Payload / schema | Handling | Evidence |
+|---|---|---|---|---|---|
+| <Kafka/MQ> | <repo or unknown> | <name> | <Avro/OpenAPI sample or open question> | <listener class purpose> | [^6] |
+
+## End-to-end flows
+
+| Flow | Page | What it covers |
+|---|---|---|
+| <Main use case> | [../flows/<repo>-<flow>.md](../flows/<repo>-<flow>.md) | <one cited line> [^7] |
+
+<!-- One sequenceDiagram per linked flow page (templates/service-flow.md). -->
+
+## Outbound surface
+
+### Downstream REST clients
+
+| Client | Method | Path / target | Timeouts / retries (if stated in config) | Evidence |
+|---|---|---|---|---|
+| <Feign / WebClient> | <POST> | </path> | <feign.client or open question> | [^8] |
+
+### Produced topics and queues
+
+| Channel | Name | Known consumers | Evidence |
+|---|---|---|---|
+| <Kafka> | <topic> | <matched repo or open question> | [^9] |
+
+## Schedulers and jobs
+
+| Schedule | Method / class | What it does | Why it exists | Side effects | Evidence |
+|---|---|---|---|---|---|
+| <cron / fixedRate / unresolved> | <method> | <behaviour from code comments or body> | <comment, doc, or open question> | <DB/Kafka/REST> | [^10] |
+
+## Database
+
+```mermaid
+erDiagram
+  <table_name> {
+    string <column> PK
+  }
+```
+
+| Table | Purpose | Columns (type, meaning, constraints) | Read / write code | Evidence |
+|---|---|---|---|---|
+| <orders> | <as migration or entity states> | <id VARCHAR PK, …> | <JpaRepository / SQL cite> | [^11] |
 
 ## Context
 
@@ -44,19 +104,15 @@ Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or c
 
 | From | To | Type | What | Evidence |
 |---|---|---|---|---|
-| <Service> | Postgres: <Datastore> | database | <Datastore> | [^8] |
-
-## Main flows
-
-- [<Main flow title>](../flows/<repo>-<flow>.md) — <one line what the flow covers, cited.> [^5]
+| <Service> | Postgres: <Datastore> | database | <Datastore> | [^12] |
 
 ## Business rules
 
-- <One plain line per rule or validation the code shows.> [^6]
+- <One plain line per rule or validation the code shows.> [^13]
 
 ## Code layout and main libraries
 
-<Package layout and main dependencies as the build files list them, cited.> [^7]
+<Package layout and main dependencies as the build files list them, cited.> [^14]
 
 ## Documents versus code
 
@@ -66,7 +122,7 @@ Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or c
 
 ## Open questions
 
-<Gaps and unresolved facts as questions, also on [open-questions](../open-questions.md).>
+<Gaps and unresolved facts as questions — also list each row from `learn.mjs outline` openQuestions.>
 
 ## Evidence
 
@@ -78,3 +134,9 @@ Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or c
 [^6]: [<source-id>@<commit>] <path>:<first>-<last>
 [^7]: [<source-id>@<commit>] <path>:<first>-<last>
 [^8]: [<source-id>@<commit>] <path>:<first>-<last>
+[^9]: [<source-id>@<commit>] <path>:<first>-<last>
+[^10]: [<source-id>@<commit>] <path>:<first>-<last>
+[^11]: [<source-id>@<commit>] <path>:<first>-<last>
+[^12]: [<source-id>@<commit>] <path>:<first>-<last>
+[^13]: [<source-id>@<commit>] <path>:<first>-<last>
+[^14]: [<source-id>@<commit>] <path>:<first>-<last>

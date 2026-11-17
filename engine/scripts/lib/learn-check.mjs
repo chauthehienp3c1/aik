@@ -11,6 +11,26 @@ import { safeJoin } from './fs-safe.mjs';
 const MAX_NODES = 12;
 const SAMPLE_LABEL_RE = /\*\*(real|derived from the class, not observed)\*\*/i;
 
+/** Catch-up service pages (templates/service.md) — legacy headings still accepted. */
+const SERVICE_SECTIONS = [
+  { re: /^##\s+Purpose and structure\b/m, label: 'Purpose and structure', legacy: /^##\s+What it does\b/m },
+  { re: /^##\s+Inbound surface\b/m, label: 'Inbound surface', legacy: /^##\s+Input \/ output \/ storage\b/m },
+  { re: /^##\s+End-to-end flows\b/m, label: 'End-to-end flows', legacy: /^##\s+Main flows\b/m },
+  { re: /^##\s+Outbound surface\b/m, label: 'Outbound surface' },
+  { re: /^##\s+Schedulers and jobs\b/m, label: 'Schedulers and jobs' },
+  { re: /^##\s+Database\b/m, label: 'Database' },
+  { re: /^##\s+Open questions\b/m, label: 'Open questions' },
+  { re: /^##\s+Evidence\b/m, label: 'Evidence' },
+];
+
+function isCatchUpServicePage(content, rel) {
+  if (!rel.startsWith('kb/system/') || rel.includes('service-map')) return false;
+  if (/^layer:\s*depth\b/m.test(content)) return false;
+  if (/^kind:\s*flow\b/m.test(content)) return false;
+  if (/^kind:\s*system\b/m.test(content)) return false;
+  return /^kind:\s*component\b/m.test(content);
+}
+
 function labelEq(a, b) {
   return tokens(a).trim() === tokens(b).trim();
 }
@@ -152,7 +172,7 @@ function rowMatchesEdge(row, model, edge, table) {
 }
 
 /** @returns {{ problems: { line: number, message: string }[] }} */
-export function checkLearnPage(text) {
+export function checkLearnPage(text, { rel = '' } = {}) {
   const problems = [];
   let bodyStart = 1;
   let content = text;
@@ -166,6 +186,18 @@ export function checkLearnPage(text) {
   const foot = parseFootnotes(content, 1);
   const defIds = new Set(foot.defs.map((d) => d.id));
   const table = parseWhoTable(content);
+
+  if (isCatchUpServicePage(text, rel)) {
+    for (const sec of SERVICE_SECTIONS) {
+      if (sec.re.test(content) || (sec.legacy && sec.legacy.test(content))) continue;
+      add(1, `service page is missing required section "## ${sec.label}"`);
+    }
+    const mermaidBlocks = extractMermaid(content, 1);
+    const hasEr = mermaidBlocks.some((b) => /^erDiagram\b/m.test(b.text.trim()));
+    if (!hasEr && /^##\s+Database\b/m.test(content)) {
+      add(content.split('\n').findIndex((l) => /^##\s+Database\b/.test(l)) + 1, 'Database section must include an erDiagram mermaid block built from migrations/entities');
+    }
+  }
 
   for (const ref of foot.refs) {
     if (!defIds.has(ref.id)) add(ref.line, `footnote [^${ref.id}] has no definition at the bottom of the page`);
@@ -237,5 +269,5 @@ export function checkLearnPage(text) {
 export function checkLearnPageFile(ws, rel) {
   const file = safeJoin(ws, rel);
   if (!fs.existsSync(file)) throw new Error(`${rel} does not exist`);
-  return checkLearnPage(fs.readFileSync(file, 'utf8'));
+  return checkLearnPage(fs.readFileSync(file, 'utf8'), { rel });
 }

@@ -135,7 +135,7 @@ Type these in Cursor chat, from any folder; each follows the workspace's own cop
 
 | Command | Use it to |
 |---|---|
-| `/aik-learn` | write cited per-service pages and a service map from registered code (Spring first) |
+| `/aik-learn` | write cited per-service pages (inbound/outbound, schedulers, erDiagram, flow links) and a service map from registered code (Spring first); `learn.mjs outline` groups facts for the agent |
 | `/aik-shape` | cut a long requirement or story to one cited screen, with what was left out |
 | `/aik-brief` | get what your role needs to start an approved story, cited |
 | `/aik-check` | compare a change with the story's criteria and scope |

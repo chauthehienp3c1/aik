@@ -32,14 +32,17 @@ Someone needs **short, true** pages about what each service does and how service
 
 For each repo in scope, in order:
 
-1. `node scripts/learn.mjs facts <repo> [--json]` — inventory REST, messaging, storage, rules, libraries. Treat `resolved: false` as questions, not bullets.
-2. Open `templates/service.md`. Fill `kb/system/<repo>.md` in the **fixed section order** of that template (What it does → Input/output/storage → Context → Connections → Main flows → Business rules → Code layout → Documents versus code → Open questions → Evidence).
-3. **Main flow page (catch-up):** copy `templates/service-flow.md` to `kb/flows/<repo>-<flow>.md` (one primary request path). Fill the sequence diagram, **Follow one request** table (`Step | What | Sample | Evidence`), and labelled samples. Link it from the service page **Main flows** section (one cited line each).
-4. **Context diagram:** label every `==>`, `-->`, and `-.->` arrow. The **Connections** table under the legend must have one row per flowchart arrow (`From | To | Type | What | Evidence`), with node labels matching the diagram.
-5. **Samples (flow pages):** label `**real**` or `**derived from the class, not observed**` directly above each JSON/YAML sample block. None in the sources → open question; **never invent** a payload. No secrets or personal data in samples or pages.
-6. **Doc versus code:** a rule or flow in an ingested document with no code anchor, or one that contradicts code → `node scripts/findings.mjs new ...` as in `/aik-explore` (both sides cited).
-7. Run `node scripts/learn.mjs check` on `kb/system/<repo>.md` and each `kb/flows/<repo>-*.md` you wrote — exit 0 before you treat them as structurally valid.
-8. **Stop.** Say what you wrote and ask the person to type **`continue`** for the next service (unless they asked for one service only).
+1. `node scripts/learn.mjs facts <repo> [--json]` — flat fact inventory (REST, messaging, storage, rules, libraries).
+2. `node scripts/learn.mjs outline <repo> [--json]` — grouped sections: purpose/entry points, inbound REST and events, outbound clients and topics, schedulers, database tables with an **erDiagram** skeleton, suggested flow slugs, and `openQuestions`. Treat `resolved: false` as questions, not bullets.
+3. Open `templates/service.md`. Fill `kb/system/<repo>.md` in the **fixed section order** (Purpose and structure → Inbound surface → End-to-end flows → Outbound surface → Schedulers and jobs → Database → Context → Connections → Business rules → Code layout → Documents versus code → Open questions → Evidence).
+4. **Main flow pages (catch-up):** for each row in `outline.suggestedFlows` you cover, copy `templates/service-flow.md` to `kb/flows/<repo>-<flow>.md`. Fill the sequence diagram (inbound API or consumed event → service logic → DB tables / topics / downstream REST), **Follow one request** table (`Step | What | Sample | Evidence`), and labelled samples. Link each from **End-to-end flows** (one cited line each).
+5. **Database:** paste the outline `erDiagramSkeleton` into **Database**, then extend the table with column meanings from migrations/entities and cite every JpaRepository or SQL touchpoint.
+6. **Inbound / outbound tables:** one row per resolved fact; for REST include validation (`rules/validation`, `@PreAuthorize`) and cited downstream calls where you can trace them in the same handler file — otherwise open question.
+7. **Context diagram:** label every `==>`, `-->`, and `-.->` arrow. The **Connections** table under the legend must have one row per flowchart arrow (`From | To | Type | What | Evidence`), with node labels matching the diagram.
+8. **Samples (flow pages):** label `**real**` or `**derived from the class, not observed**` directly above each JSON/YAML sample block. None in the sources → open question; **never invent** a payload. No secrets or personal data in samples or pages.
+9. **Doc versus code:** a rule or flow in an ingested document with no code anchor, or one that contradicts code → `node scripts/findings.mjs new ...` as in `/aik-explore` (both sides cited).
+10. Run `node scripts/learn.mjs check` on `kb/system/<repo>.md` and each `kb/flows/<repo>-*.md` you wrote — exit 0 before you treat them as structurally valid.
+11. **Stop.** Say what you wrote and ask the person to type **`continue`** for the next service (unless they asked for one service only).
 
 **One repo in scope:** write service page(s) only; do **not** create or update `kb/system/service-map.md`.
 
