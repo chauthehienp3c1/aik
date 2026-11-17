@@ -13,7 +13,6 @@ function systemRank(rel) {
   const short = docPathOf(rel);
   const i = SYSTEM_MAP_ORDER.indexOf(short);
   if (i >= 0) return i;
-  const short = docPathOf(rel);
   if (short.startsWith('system/')) {
     const name = path.posix.basename(short, '.md');
     if (!['map', 'service-map', 'system-map', 'overview'].includes(name)) return 100;

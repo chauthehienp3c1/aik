@@ -274,9 +274,9 @@ test('aik adapts a plain Docusaurus template in the staging folder: custom docs 
   assert.equal(readFile(path.join(out1, 'kb-pages', 'index.md')), docs[0].text);
   assert.ok(fs.existsSync(path.join(out1, 'docusaurus.config.aik-user.js')));
   const wrapped = readFile(path.join(out1, 'docusaurus.config.js'));
-  assert.match(wrapped, /format: 'md'/);
+  assert.match(wrapped, /markdown\.format = 'md'/);
   assert.match(wrapped, /routeBasePath = '\/'/);
-  assert.doesNotMatch(wrapped, /\bhooks\b/);
+  assert.match(wrapped, /onBrokenMarkdownLinks = markdownIn\.hooks/);
   assert.match(wrapped, /customFields:\s*\{/);
   assert.match(wrapped, /aik:\s*\{/);
   assert.deepEqual(JSON.parse(readFile(path.join(out1, 'sidebars.generated.json'))), ['index']);
@@ -406,7 +406,7 @@ test('a failing npm is reported with the tail of its output, a missing npm says 
   const dir = tmp('site-fail-');
   assembleSite(dir, BUNDLED, { docs: [{ path: 'index.md', text: '# H\n' }], sidebar: ['index'], settings: { title: 'T', url: 'u', baseUrl: '/', organizationName: 'o', projectName: 'p', footer: 'f' } });
   const failing = (cmd, args) => (args[0] === 'install' ? { status: 0, stdout: '', stderr: '' } : { status: 1, stdout: 'x\n'.repeat(50), stderr: 'Module not found: Error: Can\'t resolve \'left-pad\'' });
-  assert.throws(() => buildSite(dir, { run: failing }), /the site build failed \(npm run build\):[\s\S]*Can't resolve 'left-pad'/);
+  assert.throws(() => buildSite(dir, { run: failing }), /the site build failed \(npm run build\);[\s\S]*Can't resolve 'left-pad'/);
   fs.rmSync(path.join(dir, 'node_modules'), { recursive: true, force: true });
   assert.throws(() => buildSite(dir, { run: () => ({ status: null, error: Object.assign(new Error('x'), { code: 'ENOENT' }), stdout: '', stderr: '' }) }), /npm is not installed or not on PATH \(install Node\.js 20 or newer/);
   assert.throws(() => buildSite(dir, { run: (c, a) => ({ status: 1, stdout: '', stderr: 'ERESOLVE could not resolve' }) }), /npm install failed: ERESOLVE/);

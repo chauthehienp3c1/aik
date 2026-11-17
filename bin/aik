@@ -7,7 +7,7 @@ import { classifyWorkspaceFolder, errorMissingWorkspaceDir, errorNotStarterForAd
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { runDoctor, printDoctor } from '../engine/scripts/doctor.mjs';
 import { resolveWorkspace } from '../engine/scripts/lib/workspace.mjs';
-import { registerWorkspace, describeWorkspaces, aikHome } from '../src/home.mjs';
+import { registerWorkspace, removeWorkspace, describeWorkspaces, aikHome } from '../src/home.mjs';
 import { update } from '../src/update.mjs';
 import { diagnosePath, describeProblem } from '../src/pathsetup.mjs';
 import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript, takeWsFlag } from '../src/run.mjs';
@@ -103,6 +103,7 @@ async function main() {
     use: { clear: { type: 'boolean' }, folder: { type: 'string' } },
     list: {},
     add: { team: { type: 'string' } },
+    remove: {},
     update: { to: { type: 'string' }, main: { type: 'boolean' }, check: { type: 'boolean' }, 'no-workspaces': { type: 'boolean' }, 'after-move': { type: 'string' } },
   }[cmd];
   if (!spec) { console.error(`aik: unknown command "${cmd}". \`aik help\` lists them.`); process.exit(1); }
@@ -170,6 +171,14 @@ async function main() {
     try { r = useCommand({ name: positionals[0], clear: values.clear, folder: values.folder }); } catch (e) { console.error(`aik use: ${e.message.replace(/^aik: /, '')}`); process.exit(1); }
     (r.exit === 0 ? console.log : console.error)(r.lines.join('\n'));
     process.exit(r.exit);
+  }
+  if (cmd === 'remove') {
+    if (positionals.length !== 1) { console.error(`remove takes <name>.\n\n${USAGE}`); process.exit(1); }
+    try {
+      const e = removeWorkspace(positionals[0]);
+      console.log(`Removed ${e.name} (${e.team}) at ${e.path} from this machine's record (the folder was not deleted).`);
+    } catch (e) { console.error(`aik remove: ${e.message}`); process.exit(1); }
+    return;
   }
   if (cmd === 'add') {
     if (positionals.length > 1) { console.error(`add takes an optional <dir> (default: the workspace you are in).\n\n${USAGE}`); process.exit(1); }
