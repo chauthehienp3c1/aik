@@ -12,17 +12,20 @@ import { cliUsage, hint } from './lib/cli-hint.mjs';
 import { isMain } from './lib/fs-safe.mjs';
 import { listRepoSources, repoSource, resolveScopeRepos } from './lib/learn-repo.mjs';
 import { extractSpringFacts, joinEdges } from './lib/profiles/spring.mjs';
+import { buildLearnOutline } from './lib/learn-outline.mjs';
 import { checkLearnPageFile } from './lib/learn-check.mjs';
 
 const USAGE = cliUsage(`Usage:
   node scripts/learn.mjs scope [repo ...] [--json] [--workspace DIR]
   node scripts/learn.mjs facts <repo> [--json] [--workspace DIR]
+  node scripts/learn.mjs outline <repo> [--json] [--workspace DIR]
   node scripts/learn.mjs edges [repo ...] [--json] [--workspace DIR]
   node scripts/learn.mjs check <kb/page.md> [--json] [--workspace DIR]
 
 scope with no repo names lists every type:repo source in aik.config.yaml / the manifest.
 facts reads the local clone via .aik/local.yaml (same as cite.mjs code).
-check validates service-map and kb/system/*.md pages: mermaid arrow labels and footnotes, 12-node cap, sample labels, no secrets in samples.
+outline groups facts into catch-up page sections (inbound, outbound, schedulers, database erDiagram skeleton, suggested flows).
+check validates service-map and kb/system/*.md pages: required catch-up sections, mermaid arrow labels and footnotes, erDiagram on service pages, 12-node cap, sample labels, no secrets in samples.
 Exit status: 0 ok, 1 error, 2 (check) one or more problems.`);
 
 export function cmdScope(ws, ids, { json = false } = {}) {
@@ -31,6 +34,21 @@ export function cmdScope(ws, ids, { json = false } = {}) {
   else if (!repos.length && !ids?.length) console.log('No type:repo sources are registered.');
   else for (const r of repos) console.log(`${r.id} @ ${r.commit}`);
   return failed ? 1 : 0;
+}
+
+export function cmdOutline(ws, id, { json = false } = {}) {
+  const r = repoSource(ws, id);
+  if (r.error) {
+    if (r.error === 'unknown') throw new Error(`no source "${id}" with type repo in sources/manifest.yaml`);
+    if (r.error === 'no-clone') throw new Error(`no local clone of "${id}" in .aik/local.yaml; ${r.hint}`);
+    throw new Error(`"${id}" is not ready for learn: ${hint('ingest', `repo <url or clone path> --id ${id}`)}`);
+  }
+  const facts = extractSpringFacts(r.id, r.commit, r.root);
+  const outline = buildLearnOutline(r.id, r.commit, facts, { stack: 'spring' });
+  const out = { repo: r.id, commit: r.commit, profile: 'spring', outline };
+  if (json) console.log(JSON.stringify(out, null, 2));
+  else console.log(JSON.stringify(out));
+  return 0;
 }
 
 export function cmdFacts(ws, id, { json = false } = {}) {
@@ -92,6 +110,10 @@ function main() {
     case 'facts':
       if (pos.length !== 1) throw new Error('facts takes exactly one repo id');
       code = cmdFacts(ws, pos[0], { json });
+      break;
+    case 'outline':
+      if (pos.length !== 1) throw new Error('outline takes exactly one repo id');
+      code = cmdOutline(ws, pos[0], { json });
       break;
     case 'edges':
       code = cmdEdges(ws, pos, { json });

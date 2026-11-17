@@ -24,7 +24,7 @@ export const EVIDENCE = ['verified', 'documented-only', 'inferred'];
 export const DIAGRAMS_BY_KIND = {
   overview: ['flowchart'],
   'system-map': ['flowchart'],
-  component: ['flowchart'],
+  component: ['flowchart', 'er'],
   flow: ['sequence'],
   lifecycle: ['state'],
   data: ['er'],

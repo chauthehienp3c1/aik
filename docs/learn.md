@@ -21,7 +21,9 @@ Use this after code repos are registered and located. The first release reads **
 - One page per service: `kb/system/<repo>.md` (from `templates/service.md`), plus the main request path on `kb/flows/<repo>-<flow>.md` (`templates/service-flow.md`).
 - **Two or more repos in scope:** `kb/system/service-map.md` with matched edges only; others sit in **Not drawn**.
 
-Default **catch-up** covers what each service does, IO/storage, context diagram + **Connections** table, one linked main flow page (sequence + **Follow one request** table), rules on the surface, layout, doc-vs-code, and open questions.
+Default **catch-up** covers purpose and package layout, **inbound** REST/events and **outbound** clients/topics, **schedulers**, a cited **erDiagram** and table per database, linked flow pages (sequence + **Follow one request** table per main use case), context diagram + **Connections** table, rules on the surface, layout, doc-vs-code, and open questions.
+
+Run `node scripts/learn.mjs outline <repo> --json` before writing prose: it groups `facts` into page sections and emits an `erDiagram` skeleton from migrations and JPA entities.
 
 ## Map legend and table (shape)
 
@@ -43,6 +45,7 @@ One row per flowchart arrow:
 |---|---|
 | `aik run learn scope [repo ...]` | List repos in scope (from the workspace you are in or `--ws <name>`) |
 | `aik run learn facts <repo>` | JSON facts for one repo |
+| `aik run learn outline <repo>` | Grouped page outline + erDiagram skeleton |
 | `aik run learn edges [repo ...]` | Join edges across repos |
 | `aik run learn check <kb/page.md>` | Structural checks on a service or map page |
 

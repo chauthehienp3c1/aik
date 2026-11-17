@@ -304,7 +304,43 @@ function extractJava(rel, repoId, commit, text, facts, globalConsts) {
       }
     }
 
-    if (/@Scheduled\b/.test(line)) push(facts, { repo: repoId, commit, kind: 'in', subkind: 'scheduled', file: rel, first: ln, last: ln, name: '@Scheduled' });
+    if (/@Scheduled\b/.test(line)) {
+      const open = line.indexOf('(');
+      let args = '';
+      let last = ln;
+      if (open >= 0) {
+        if (line.indexOf(')', open) > open) args = line.slice(open + 1, line.lastIndexOf(')'));
+        else {
+          const slice = argSliceFrom(lines, i, open, 6);
+          if (slice) { args = slice.args; last = slice.last; }
+        }
+      }
+      const cron = args.match(/cron\s*=\s*"([^"]+)"/)?.[1] ?? null;
+      const fixedRate = args.match(/fixedRate(?:String)?\s*=\s*"([^"]+)"/)?.[1]
+        ?? args.match(/fixedRate(?:String)?\s*=\s*(\d+[L]?)/)?.[1] ?? null;
+      const fixedDelay = args.match(/fixedDelay(?:String)?\s*=\s*"([^"]+)"/)?.[1]
+        ?? args.match(/fixedDelay(?:String)?\s*=\s*(\d+[L]?)/)?.[1] ?? null;
+      const methodLine = lines.slice(i, Math.min(i + 12, lines.length)).find((l) => /\b(?:public|private|protected)\s+[\w<>,\s]+\s+(\w+)\s*\(/.test(l));
+      const methodName = methodLine?.match(/\b(\w+)\s*\(/)?.[1] ?? null;
+      push(facts, {
+        repo: repoId, commit, kind: 'in', subkind: 'scheduled', file: rel, first: ln, last,
+        name: methodName ?? '@Scheduled', methodName, cron, fixedRate, fixedDelay,
+        resolved: Boolean(cron || fixedRate || fixedDelay),
+      });
+    }
+
+    if (/@SpringBootApplication\b/.test(line)) {
+      const cls = classNameOf(text) ?? lines.slice(i, Math.min(i + 6, lines.length)).find((l) => /class\s+(\w+)/.test(l))?.match(/class\s+(\w+)/)?.[1];
+      push(facts, {
+        repo: repoId, commit, kind: 'structure', subkind: 'entrypoint', file: rel, first: ln, last: ln,
+        name: cls ?? '@SpringBootApplication', className: cls, resolved: Boolean(cls),
+      });
+    }
+
+    if (/@GrpcService\b/.test(line) || (/\bBindableService\b/.test(line) && /implements\b/.test(line))) {
+      const cls = classNameOf(text);
+      push(facts, { repo: repoId, commit, kind: 'in', subkind: 'grpc', file: rel, first: ln, last: ln, name: cls ?? 'GrpcService', resolved: true });
+    }
 
     if (/@(?:Get|Post|Put|Patch|Delete|Request)Mapping\b/.test(line)) {
       const ahead = lines.slice(i, Math.min(i + 4, lines.length)).join('\n');
@@ -431,7 +467,33 @@ function extractJava(rel, repoId, commit, text, facts, globalConsts) {
       else push(facts, { ...base, last, kind: 'out', subkind: 'rest', name: 'HTTP client', resolved: false, ...(dynamicUri ? { reason: 'non-literal uri' } : {}) });
     }
 
-    if (/@Entity\b/.test(line)) push(facts, { repo: repoId, commit, kind: 'store', subkind: 'jpa', file: rel, first: ln, last: ln, name: '@Entity' });
+    if (/@Entity\b/.test(line)) {
+      const entityTable = /@Table\s*\(\s*name\s*=\s*"([^"]+)"/.exec(text)?.[1]
+        ?? classNameOf(text)?.replace(/Entity$/, '').replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase()
+        ?? '@Entity';
+      const columns = [];
+      for (let j = i + 1; j < Math.min(i + 80, lines.length); j++) {
+        if (/^\s*\}\s*$/.test(lines[j])) break;
+        const field = lines[j].match(/^\s*(?:public|private|protected)\s+([\w.<>,\[\]]+)\s+(\w+)\s*;/)?.[2];
+        if (!field) continue;
+        const ann = [lines[j - 1], lines[j]].join(' ');
+        const colType = ann.match(/@Column[^)]*columnDefinition\s*=\s*"([^"]+)"/)?.[1]
+          ?? lines[j].match(/^\s*(?:private|protected)\s+([\w.<>,\[\]]+)/)?.[1]?.replace(/<.*>/, '') ?? 'string';
+        const isId = /@Id\b/.test(ann);
+        columns.push({ name: field, type: colType, pk: isId });
+        if (isId) {
+          push(facts, {
+            repo: repoId, commit, kind: 'rules', subkind: 'sql', file: rel, first: j + 1, last: j + 1,
+            name: `${entityTable}.${field} PRIMARY KEY`,
+          });
+        }
+      }
+      push(facts, {
+        repo: repoId, commit, kind: 'store', subkind: 'jpa', file: rel, first: ln, last: ln,
+        name: '@Entity', entityTable, table: entityTable, columns, resolved: true,
+      });
+      push(facts, { repo: repoId, commit, kind: 'store', subkind: 'db', file: rel, first: ln, last: ln, name: entityTable });
+    }
     const table = /@Table\s*\(\s*name\s*=\s*"([^"]+)"/.exec(line);
     if (table) push(facts, { repo: repoId, commit, kind: 'store', subkind: 'db', file: rel, first: ln, last: ln, name: table[1] });
     if (/extends\s+JpaRepository\b/.test(line)) push(facts, { repo: repoId, commit, kind: 'store', subkind: 'jpa', file: rel, first: ln, last: ln, name: 'JpaRepository' });
@@ -570,6 +632,27 @@ function scanGradle(text, rel, repoId, commit, facts) {
   });
 }
 
+function scanSpringYaml(lines, rel, repoId, commit, facts) {
+  let depth = 0;
+  let inFeign = false;
+  for (let i = 0; i < lines.length; i++) {
+    const ln = i + 1;
+    const line = lines[i];
+  if (/^\s*feign\s*:/.test(line) || /^\s*spring\.cloud\.openfeign/.test(line)) inFeign = true;
+    if (inFeign && /connectTimeout|readTimeout|loggerLevel/.test(line)) {
+      const key = line.match(/(\w+)\s*:/)?.[1];
+      const val = line.match(/:\s*(.+)$/)?.[1]?.trim();
+      if (key) {
+        push(facts, {
+          repo: repoId, commit, kind: 'out', subkind: 'client-config', file: rel, first: ln, last: ln,
+          name: `feign.${key}`, value: val, resolved: val != null && !/\$\{/.test(val),
+        });
+      }
+    }
+    if (/^\S/.test(line) && !/^\s*#/.test(line) && !/feign/.test(line)) inFeign = false;
+  }
+}
+
 function scanOpenApiExamples(lines, rel, repoId, commit, facts) {
   const base = path.basename(rel);
   for (let i = 0; i < lines.length; i++) {
@@ -612,6 +695,7 @@ export function extractSpringFacts(repoId, commit, root) {
       push(facts, { repo: repoId, commit, kind: 'samples', subkind: 'schema', file: rel, first: 1, last: lines.length, name: path.basename(rel) });
     }
     if (/openapi|swagger/i.test(rel)) scanOpenApiExamples(lines, rel, repoId, commit, facts);
+    if (/application(-\w+)?\.ya?ml$/i.test(rel) || /bootstrap\.ya?ml$/i.test(rel)) scanSpringYaml(lines, rel, repoId, commit, facts);
   }
   return facts;
 }

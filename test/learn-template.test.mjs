@@ -7,6 +7,8 @@ import { write, node, ROOT } from './helpers.mjs';
 import { lintWorkspace } from '../engine/scripts/lint-kb.mjs';
 import { wsWithLearnRepos, getLearnFixtureRepos } from './helpers-learn.mjs';
 import { loadManifest } from '../engine/scripts/lib/workspace.mjs';
+import { extractSpringFacts } from '../engine/scripts/lib/profiles/spring.mjs';
+import { buildLearnOutline } from '../engine/scripts/lib/learn-outline.mjs';
 
 const LEARN = path.join(ROOT, 'engine/scripts/learn.mjs');
 const SYNC = path.join(ROOT, 'engine/scripts/sync-status.mjs');
@@ -46,6 +48,11 @@ test('shipped service template fills to a page that passes learn check and lint-
   const { order } = getLearnFixtureRepos();
   const commit = shortRepoCommit(order);
   const summary = 'Learn fixture order-service summary.';
+  const facts = extractSpringFacts('order-service', commit, order);
+  const outline = buildLearnOutline('order-service', commit, facts);
+  const erBlock = outline.database.erDiagramSkeleton ?? 'erDiagram\n  orders {\n    string id PK\n  }';
+  const f = (file, lines, find) => citeFootnote(ws, 'order-service', file, lines, find);
+
   let page = stripTemplateComment(TPL('service.md'));
   for (const [a, b] of [
     ['<Service name, e.g. "order-service">', 'order-service'],
@@ -53,63 +60,91 @@ test('shipped service template fills to a page that passes learn check and lint-
     ['<Service>', 'order-service'],
     ['<source-id>', 'order-service'],
     ['<service/root/>', 'src/main/java/com/fictionmart/order/'],
-    ['paths: [<service/root/>]', 'paths: [src/main/java/com/fictionmart/order/, build.gradle.kts]'],
-    ['<Datastore>', 'payments'],
+    ['<Datastore>', 'orders'],
     ['YYYY-MM-DD', '2026-11-16'],
     ['<hex-commit-hash>', commit],
     ['<One line: what this service does in the system.>', summary],
-    ['<Three short sentences, each cited: responsibility, main neighbours, what it stores or emits.>', 'It posts charges to payment-service over REST. It publishes order events to Kafka. It maps the payments table for storage.'],
-    ['<REST in / Kafka in / DB / cache / …>', 'REST out'],
-    ['<as the cited fact names it>', 'POST /payments/charge'],
-    ['<One plain line per rule or validation the code shows.>', 'POST charge mapping on PaymentClient.'],
-    ['<Package layout and main dependencies as the build files list them, cited.>', 'Spring Boot web starter in build.gradle.kts.'],
+    ['<Business role in plain language — README, package metadata, or inventory.>', 'Fixture order API posts charges downstream.'],
+    ['<@SpringBootApplication class or documented main>', 'No @SpringBootApplication in fixture (open question).'],
+    ['<top-level Java packages or module layout>', 'com.fictionmart.order'],
+    ['<POST>', 'POST'],
+    ['</path>', '/api/orders'],
+    ['<one line>', 'Creates orders.'],
+    ['<@PreAuthorize, Bean Validation, or "not found">', 'not found in scan'],
+    ['<Kafka, DB, Feign — cite lines>', 'PaymentClient charge POST'],
+    ['<none — or method>', 'none'],
+    ['<detail or open question>', ''],
+    ['<Kafka/MQ>', 'Kafka'],
+    ['<repo or unknown>', 'payment-service'],
+    ['<name>', 'order.created'],
+    ['<Avro/OpenAPI sample or open question>', 'open question'],
+    ['<listener class purpose>', 'n/a inbound'],
+    ['<Main use case>', 'Place order'],
+    ['<repo>-<flow>', 'order-service-place-order'],
+    ['<one cited line>', 'OrderController posts charge via PaymentClient.'],
+    ['<Feign / WebClient>', 'PaymentClient'],
+    ['<POST>', 'POST'],
+    ['</path>', '/payments/charge'],
+    ['<feign.client or open question>', 'open question'],
+    ['<Kafka>', 'Kafka'],
+    ['<topic>', 'order.created'],
+    ['<matched repo or open question>', 'payment-service'],
+    ['<cron / fixedRate / unresolved>', 'none in fixture'],
+    ['<method>', 'n/a'],
+    ['<behaviour from code comments or body>', 'n/a'],
+    ['<comment, doc, or open question>', 'open question'],
+    ['<DB/Kafka/REST>', 'REST to payment-service'],
+    ['<table_name>', 'orders'],
+    ['string <column> PK', 'string id PK'],
+    ['<orders>', 'orders'],
+    ['<as migration or entity states>', 'orders table from migration'],
+    ['<id VARCHAR PK, …>', 'id VARCHAR PK'],
+    ['<JpaRepository / SQL cite>', 'OrderRepository'],
+    ['<One plain line per rule or validation the code shows.>', 'DuplicateOrderException on conflict.'],
+    ['<Package layout and main dependencies as the build files list them, cited.>', 'Spring Boot in build.gradle.kts.'],
+    ['<Gaps and unresolved facts as questions — also list each row from `learn.mjs outline` openQuestions.>', ''],
     ['| <claim from an ingested doc, cited> | <what the code shows, cited> | open finding / aligned / doc-only |', ''],
-    ['<Gaps and unresolved facts as questions, also on [open-questions](../open-questions.md).>', ''],
   ]) page = page.replaceAll(a, b);
 
   page = page.replace(/^summary:.*$/m, `summary: ${summary}`);
   page = page.replace('> <The same one-line summary.>', `> ${summary}`);
   page = page.replace(
-    'paths: [src/main/java/com/fictionmart/order/]',
-    'paths: [src/main/java/com/fictionmart/order/, build.gradle.kts]',
+    /paths: \[src\/main\/java\/com\/fictionmart\/order\/[^\]]*\]/,
+    'paths: [src/main/java/com/fictionmart/order/, build.gradle.kts, src/main/resources/db/migration/]',
   );
   page = page.replace(
-    /<Main flow title>/g,
-    'Place order',
-  );
-  page = page.replace(
-    /<repo>-<flow>/g,
-    'order-service-place-order',
-  );
-  page = page.replace(
-    /<one line what the flow covers, cited\.>/,
-    'Client places an order and the service posts a charge to payment-service.',
+    /```mermaid\nerDiagram[\s\S]*?```/,
+    `\`\`\`mermaid\n${erBlock}\n\`\`\``,
   );
   page = page.replace(
     /## Documents versus code[\s\S]*?## Open questions/,
-    '## Documents versus code\n\n| Doc says | Code says | Status |\n|---|---|---|\n\n## Open questions',
+    '## Documents versus code\n\n| Doc says | Code says | Status |\n|---|---|---|\n\n## Open questions\n\n',
   );
-  page = page.replace('## Open questions\n\n\n', '## Open questions\n\n');
   page = page.replace(
     'Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache.',
-    'Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache. [^7]',
+    'Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache. [^12]',
   );
-  const ctxNote = 'The context diagram names order-service and Postgres: payments. [^3]\n\n';
+  const ctxNote = 'Context diagram: order-service and Postgres orders. [^3]\n\n';
   page = page.replace('## Context\n', `${ctxNote}## Context\n`);
 
-  const f = (file, lines, find) => citeFootnote(ws, 'order-service', file, lines, find);
   page = page.replace(
     /^## Evidence[\s\S]*/m,
     `## Evidence
 
 [^1]: ${f('src/main/java/com/fictionmart/order/OrderController.java', '14-16', 'PostMapping')}
-[^2]: ${f('src/main/java/com/fictionmart/order/PaymentClient.java', '6-9', 'PostMapping')}
-[^3]: ${f('src/main/java/com/fictionmart/order/OrderPaymentsRef.java', '6-8', 'Table')}
-[^4]: ${f('src/main/java/com/fictionmart/order/PaymentClient.java', '8-9', 'PostMapping')}
-[^5]: ${f('src/main/java/com/fictionmart/order/PaymentClient.java', '6-9', 'PostMapping')}
-[^6]: ${f('src/main/java/com/fictionmart/order/PaymentClient.java', '8-8', 'PostMapping')}
-[^7]: ${f('build.gradle.kts', '5-6', 'spring-boot')}
-[^8]: ${f('src/main/java/com/fictionmart/order/OrderPaymentsRef.java', '7-8', 'payments')}
+[^2]: ${f('src/main/resources/db/migration/V1__orders.sql', '1-1', 'CREATE')}
+[^3]: ${f('src/main/resources/db/migration/V1__orders.sql', '1-3', 'orders')}
+[^4]: ${f('src/main/java/com/fictionmart/order/OrderController.java', '14-16', 'PostMapping')}
+[^5]: ${f('src/main/java/com/fictionmart/order/OrderController.java', '1-1', 'package')}
+[^6]: ${f('src/main/java/com/fictionmart/order/OrderEventProducer.java', '15-16', 'order.created')}
+[^7]: ${f('src/main/java/com/fictionmart/order/PaymentClient.java', '6-9', 'PostMapping')}
+[^8]: ${f('src/main/java/com/fictionmart/order/PaymentClient.java', '8-9', 'PostMapping')}
+[^9]: ${f('src/main/java/com/fictionmart/order/OrderEventProducer.java', '15-16', 'send')}
+[^10]: ${f('src/main/java/com/fictionmart/order/OrderController.java', '1-1', 'package')}
+[^11]: ${f('src/main/java/com/fictionmart/order/OrderRepository.java', '1-5', 'interface')}
+[^12]: ${f('src/main/java/com/fictionmart/order/OrderPaymentsRef.java', '7-8', 'payments')}
+[^13]: ${f('src/main/java/com/fictionmart/order/DuplicateOrderException.java', '1-3', 'class')}
+[^14]: ${f('build.gradle.kts', '5-6', 'spring-boot')}
 `,
   );
 
@@ -133,7 +168,6 @@ test('component service page with a sequenceDiagram fails lint-kb mermaid-type',
   page = page.replace('> <The same one-line summary.>', `> ${summary}`);
   page = page.replace('<hex-commit-hash>', commit);
   page = page.replace('<source-id>', 'order-service');
-  page = page.replace('order-service', 'order-service');
   page = page.replace(
     '## Context\n',
     '## Context\n\n```mermaid\nsequenceDiagram\n  A->>B: probe\n```\n\n',
