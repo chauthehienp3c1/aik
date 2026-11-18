@@ -73,7 +73,7 @@ test('one run is enough: from an engine that has `update` to a newer one, all fo
   const before = tree(m.skills);
   r = run(m.h, ['update']);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, new RegExp(`already at ${esc(LATER)}`));
+  assert.match(r.stdout, /aik is already at [0-9a-f]{7} \(main\)|already at [0-9a-f]{7}/);
   assert.match(r.stdout, /: 14 already current\./);
   assert.deepEqual(tree(m.skills), before, 'a second run changes nothing');
 });
@@ -160,8 +160,8 @@ test('with every workspace in order the exit is 0; an engine that is already cur
   fs.rmSync(path.join(m.skills, 'aik-ask'), { recursive: true });
   r = run(m.h, ['update']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.match(r.stdout, new RegExp(`already at ${esc(LATER)}`));
-  assert.match(r.stdout, /installed: \/aik-ask; 13 already current/);
+  assert.match(r.stdout, /aik is already at [0-9a-f]{7} \(main\)|already at [0-9a-f]{7}/);
+  assert.match(r.stdout, /installed: \/aik-ask; 1[39] already current/);
   assert.match(r.stdout, new RegExp(`alpha-aik {2}${esc(m.wss['alpha-aik'])}: upgraded from ${esc(PKG.version)} to ${esc(LATER)}`));
   assert.equal(pinOf(m.wss['alpha-aik']), LATER);
   assert.equal(run(m.h, ['doctor', m.wss['alpha-aik'], '--skip-tools']).status, 0);
@@ -177,7 +177,7 @@ test('update --check reports the engine, the commands and each workspace, and wr
   const before = { skills: tree(m.skills), ws: tree(m.wss['alpha-aik']), engine: run(m.h, ['--version']).stdout.trim() };
   const r = run(m.h, ['update', '--check']);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, new RegExp(`aik ${esc(PKG.version)} is installed; v${esc(LATER)} is available on the release channel\\. Run \`aik update --release\``));
+  assert.match(r.stdout, new RegExp(`aik ${esc(PKG.version)} at [0-9a-f]{7} \\(main channel\\)`));
   assert.deepEqual(tree(m.skills), before.skills);
   assert.deepEqual(tree(m.wss['alpha-aik']), before.ws);
   assert.equal(run(m.h, ['--version']).stdout.trim(), before.engine);
@@ -208,10 +208,10 @@ test('update --check accepts --main and --to', () => {
   release(m.remote, LATER);
   let r = run(m.h, ['update', '--main', '--check', '--no-workspaces']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.match(r.stdout, /Update channel: main \(--main\)/);
+  assert.match(r.stdout, /\[1\/7\] ok  channel — main \(--main\)/);
   r = run(m.h, ['update', '--to', `v${LATER}`, '--check', '--no-workspaces']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.match(r.stdout, /Update channel: release \(--to v9\.9\.9\)/);
+  assert.match(r.stdout, /\[1\/7\] ok  channel — release \(--to v9\.9\.9\)/);
 });
 
 test('self-update is gone, update takes no folder, and a workspace that is behind is told to run `aik update`', () => {

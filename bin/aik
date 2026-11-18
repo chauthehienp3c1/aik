@@ -111,7 +111,7 @@ async function main() {
     add: { team: { type: 'string' } },
     remove: {},
     uninstall: { yes: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, 'forget-records': { type: 'boolean' } },
-    update: { to: { type: 'string' }, main: { type: 'boolean' }, release: { type: 'boolean' }, check: { type: 'boolean' }, 'no-workspaces': { type: 'boolean' }, 'after-move': { type: 'string' } },
+    update: { to: { type: 'string' }, main: { type: 'boolean' }, release: { type: 'boolean' }, check: { type: 'boolean' }, 'no-workspaces': { type: 'boolean' }, 'after-move': { type: 'string' }, help: { type: 'boolean' } },
   }[cmd];
   if (!spec) { console.error(`aik: unknown command "${cmd}". \`aik help\` lists them.`); process.exit(1); }
   let parsed;
@@ -256,6 +256,7 @@ async function main() {
   }
   if (cmd === 'update') {
     if (positionals.length) { console.error(USAGE); process.exit(1); }
+    if (values.help) { console.log(USAGE); return; }
     const r = await update({ to: values.to, main: values.main, release: values.release, check: values.check, workspaces: !values['no-workspaces'], movedFrom: values['after-move'] });
     process.exitCode = r.exit ?? 0;
     return;

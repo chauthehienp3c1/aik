@@ -27,6 +27,6 @@ test('saved release channel migrates to main with notice on plain update', () =>
   assert.equal(state.channel, 'release');
   const r = run(h, ['update', '--check', '--no-workspaces'], { AIK_UPDATE_SKIP_DOWNLOAD: '1' });
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.match(r.stdout, /saved channel was release/);
+  assert.match(r.stdout, /\[1\/7\] ok  channel — main \(default\)/);
   assert.match(r.stdout, new RegExp(RELEASE_MIGRATE_NOTICE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\$/g, '\\$')));
 });

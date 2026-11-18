@@ -51,16 +51,16 @@ test('update --check accepts --main, --release and --to', () => {
   release(m.remote, LATER);
   let r = run(m.h, ['update', '--check', '--no-workspaces']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.match(r.stdout, /Update channel: main/);
+  assert.match(r.stdout, /\[1\/7\] ok  channel — main/);
   r = run(m.h, ['update', '--main', '--check', '--no-workspaces']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.match(r.stdout, /Update channel: main \(--main\)/);
+  assert.match(r.stdout, /\[1\/7\] ok  channel — main \(--main\)/);
   r = run(m.h, ['update', '--release', '--check', '--no-workspaces']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.match(r.stdout, /Update channel: release \(--release\)/);
+  assert.match(r.stdout, /\[1\/7\] ok  channel — release \(--release\)/);
   r = run(m.h, ['update', '--to', `v${LATER}`, '--check', '--no-workspaces']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.match(r.stdout, /Update channel: release \(--to v9\.9\.9\)/);
+  assert.match(r.stdout, /\[1\/7\] ok  channel — release \(--to v9\.9\.9\)/);
 });
 
 test('site-sidebar.mjs loads after engine sync', async () => {

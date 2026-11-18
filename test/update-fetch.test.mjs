@@ -97,7 +97,7 @@ test('failed staged install keeps previous engine version', () => {
   const src = path.join(h, 'aik-bad');
   assert.equal(gitc(remote.dir, 'clone', remote.url, src).status, 0);
   gitc(src, 'checkout', '--quiet', `v${LATER}`);
-  fs.chmodSync(path.join(src, 'install.sh'), 0);
+  fs.appendFileSync(path.join(src, 'install.sh'), '\nexit 1\n');
   const r = run(h, ['update'], {
     AIK_UPDATE_SKIP_DOWNLOAD: '1',
     AIK_SRC_DIR: src,

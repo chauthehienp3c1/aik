@@ -19,7 +19,7 @@ import { applyReleaseUpdate, applyMainChannelUpdate, gitHead } from './engine-re
 import { readUpdateState, writeInstallChannel } from './update-state.mjs';
 import { installEngineDeps, engineDepsState } from './engine-deps.mjs';
 import { writeDepsStatus, depsFixLine, depsDoctorLine } from './deps-status.mjs';
-import { createUpdateLog } from './update-log.mjs';
+import { createUpdateLog, formatChannelStepDetail, POST_HANDOVER_STEPS } from './update-log.mjs';
 
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 const ANY_TAG = /^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/;
@@ -188,7 +188,7 @@ export async function update(opts = {}) {
     ulog = result.ulog;
     if (result.changed) return handOver(opts, result);
   } else {
-    ulog = createUpdateLog({ log, total: 3 });
+    ulog = createUpdateLog({ log, onlySteps: POST_HANDOVER_STEPS });
   }
   const diag = diagnosePath({ engineRoot, aikHomeDir: home, env });
   const deps = refreshEngineDeps(engineRoot, log, { check, home, env, ulog });
@@ -209,6 +209,7 @@ export async function update(opts = {}) {
     ulog?.workspacesSkipped('--no-workspaces');
   }
   if (!deps.ok && !check && !deps.degraded) exit = 1;
+  ulog?.finish();
   return { ...result, exit };
 }
 
@@ -287,8 +288,7 @@ function updateEngine({ to, main, release, check = false, log = console.log, eng
   const state = readUpdateState(home);
   const ulog = passedLog ?? createUpdateLog({ log });
   const { channel, reason, migrateFromRelease } = resolveUpdateChannel({ state, to, main, release });
-  log(channelLine(channel, reason));
-  ulog.channel(`${channel} (${reason})`);
+  ulog.channel(formatChannelStepDetail(channel, reason));
   if (migrateFromRelease) ulog.channelNotice(RELEASE_MIGRATE_NOTICE);
 
   if (channel === 'main') {
@@ -307,6 +307,7 @@ function updateEngineMain({ check, log, engineRoot, home, env, ulog }) {
     log(`aik ${current} at ${shortSha(before)} (main channel); run without --check to pull the source clone and refresh.`);
     ulog?.syncSkipped('check only');
     ulog?.stageSkipped('check only');
+    ulog?.installSkipped('check only');
     return { changed: false, from: current, to: current, available: true };
   }
   try {
@@ -324,7 +325,14 @@ function updateEngineMain({ check, log, engineRoot, home, env, ulog }) {
     ulog?.installOk(`aik ${applied.previous ?? current} -> ${now}`);
     return { changed: true, from: applied.previous ?? current, to: now };
   } catch (e) {
-    ulog?.syncFailed(String(e.message).split('\n')[0], 'check git access to the engine repository and retry `aik update`');
+    const head = String(e.message).split('\n')[0];
+    const next = 'check git access to the engine repository and retry `aik update`';
+    if (/install from local files failed/i.test(String(e.message))) {
+      ulog?.stageFailed(head, next);
+    } else {
+      ulog?.syncFailed(head, next);
+    }
+    ulog?.finish();
     throw new Error(`Could not update the engine from main; the previous version (${current}) is still installed.\n${String(e.message).trim()}`);
   }
 }
@@ -368,6 +376,7 @@ function updateEngineRelease({ to, release, check, log, engineRoot, home, env, s
     log(`aik ${current} is installed; ${target ?? 'a newer release'} is available on the release channel. Run \`aik update --release\` or \`aik update --to ${target ?? 'vX.Y.Z'}\` to move to it.`);
     ulog?.syncSkipped('check only');
     ulog?.stageSkipped('check only');
+    ulog?.installSkipped('check only');
     return { changed: false, from: current, to: targetVersion ?? current, available: true };
   }
   if (target && compareVersions(targetVersion, current) < 0) {
@@ -388,6 +397,7 @@ function updateEngineRelease({ to, release, check, log, engineRoot, home, env, s
   }
 
   try {
+  ulog?.syncOk('release fetch');
     const applied = applyReleaseUpdate({
       tag: target,
       home,
@@ -398,10 +408,12 @@ function updateEngineRelease({ to, release, check, log, engineRoot, home, env, s
     });
     if (to || release) writeInstallChannel(home, { channel: 'release', releaseTag: target });
     log(`aik ${applied.previous ?? current} -> ${applied.now}`);
+    ulog?.stageOk(`staged ${target ?? `v${applied.now}`}`);
     ulog?.installOk(`aik ${applied.previous ?? current} -> ${applied.now}`);
     return { changed: true, from: applied.previous ?? current, to: applied.now };
   } catch (e) {
     ulog?.stageFailed(String(e.message).split('\n')[0], 'fix git or network access, then retry `aik update --release`');
+    ulog?.finish();
     throw new Error(`Could not update the engine; the previous version (${current}) is still installed.\n${String(e.message).trim()}`);
   }
 }
