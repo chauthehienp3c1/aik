@@ -8,7 +8,7 @@
 | Environment | SIT-2 |
 | Build | `payment-worker 2.18.0-rc3` |
 | Found by / date | QE / 12 Nov 2026 |
-| Related | [RCA INC-2026-1107](02-production-rca.md) |
+| Related | [RCA INC-2026-1107](02-production-rca.md) (linked on 13 Nov 2026, when the RCA was issued) |
 
 ## Summary
 

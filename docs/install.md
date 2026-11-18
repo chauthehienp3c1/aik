@@ -100,23 +100,25 @@ One run does three things, in this order. It moves `~/.aik/engine` to the latest
 | `~/.aik/defaults.json` | the default workspace saved for a folder by `aik use`: folder and workspace folder, nothing else | `aik use` |
 | `~/.cursor/skills/aik/SKILL.md` | the `/aik` skill: `/aik [@workspace] <verb>` dispatches to a command; with no verb it explains aik and finds or creates a workspace | the installer, `aik update` |
 | `~/.cursor/skills/aik-<verb>/SKILL.md` (14) | one thin router per verb, generated from one template: it finds the workspace (`aik resolve`) and follows that workspace's own `.aik/skills/<verb>/SKILL.md` | the installer, `aik update` |
-| `~/.cursor/rules/aik-professional-work.mdc` | the professional work rule, `alwaysApply: true`: how to understand a request, scale and verify an answer, and which playbook to read first | the installer, `aik update`, `aik init` |
+| `~/.cursor/rules/aik-professional-work.mdc` | the professional work rule, `alwaysApply: true`: how to understand a request, scale and verify an answer, and which playbook to read first | the installer, `aik update`, `aik init` (installed engine only) |
 | `~/.claude/rules/aik-professional-work.md` | the same rule for Claude Code, written only when `~/.claude` already exists ([user-level rules](https://code.claude.com/docs/en/memory): files there without a `paths` field load at launch) | the installer, `aik update`, `aik init` |
 
 The instructions of the thirteen skills are **not** installed globally. Each workspace carries its own copy under `.aik/skills/`, pinned to that workspace's engine version, because they run that workspace's scripts; Cursor does not scan that folder, so the routers are the only skills with those names, and they work from any folder. A skill folder under `~/.cursor/skills` is ours only if it holds just a `SKILL.md` carrying the `aik-global-skill` marker; install and `update` write and remove only such folders. Remote and cloud agents do not receive machine-wide skills (see the README).
+
+**Claude Code.** The rule is also written to `~/.claude/rules/aik-professional-work.md`, but only when `~/.claude` already exists. Claude Code documents `~/.claude/rules/` as the place for user-level rules that apply to every project, and loads files there that have no `paths` frontmatter at launch (source: [Claude Code memory docs](https://code.claude.com/docs/en/memory), section "User-level rules"). The Claude copy is plain Markdown without Cursor's frontmatter.
 
 The rule is short; the standard, three playbooks (engineering documents, code review, design and build), the shared engineering checks and the sample document packs it points to stay in the engine at `~/.aik/engine/global/standards/professional-work/`, and the installed rule carries that absolute path. A rule file is ours only if it is a regular file carrying the `aik-global-rule` marker; install and `update` write only such files (or an absent one), a file that is not ours (including a symlink) is left alone and reported, and writes are atomic, so a second run changes nothing. `aik update --check` reports what it would write and writes nothing, and `aik doctor` warns when the rule is missing or out of date. Explicit instructions from you and a project's own rules (inside an aik workspace, its `AGENTS.md` and `WORKING-AGREEMENT.md`) win over the rule.
 
 ## Removing it
 
 ```bash
+node ~/.aik/engine/src/globalrules.mjs remove
 rm -rf ~/.aik/engine "$(command -v aik)"
 grep -l aik-global-skill ~/.cursor/skills/aik*/SKILL.md | xargs -n1 dirname | xargs rm -rf
-grep -l aik-global-rule ~/.cursor/rules/aik-professional-work.mdc ~/.claude/rules/aik-professional-work.md 2>/dev/null | xargs rm -f
 rm -rf ~/.aik/repos && rm -f ~/.aik/workspaces.json ~/.aik/defaults.json && rmdir ~/.aik
 ```
 
-The second line removes `/aik` and the `/aik-<verb>` folders that carry the aik marker, and no other folder (one of someone else's named `aik-something` stays). The third removes the two rule files only if they carry the aik marker. To remove the rule and keep the rest, run `node ~/.aik/engine/src/globalrules.mjs remove` before deleting the engine.
+The first line removes the two rule files, and only if they carry the aik marker (it must run before the engine is deleted, and it alone removes the rule while keeping the rest). The third line removes `/aik` and the `/aik-<verb>` folders that carry the aik marker, and no other folder (one of someone else's named `aik-something` stays).
 
 If the installer added a PATH line, delete the line and its `# added by aik installer` comment from the startup file (or delete `~/.config/fish/conf.d/aik.fish`).
 

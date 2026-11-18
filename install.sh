@@ -145,6 +145,9 @@ main() {
   # An earlier install (before the command moved to a folder on PATH) may have left our link in ~/.local/bin.
   OLD_LINK=""
   if [ "$BIN_AUTO" = "1" ] && [ "$BIN_DIR" != "$HOME/.local/bin" ] && [ -L "$HOME/.local/bin/aik" ] && [ "$(readlink "$HOME/.local/bin/aik")" = "$ENGINE/bin/aik" ]; then OLD_LINK="$HOME/.local/bin/aik"; fi
+  RULE_CURSOR_STATE="$(rule_state "$RULES_DIR/aik-professional-work.mdc")"
+  RULE_CLAUDE_STATE="skip"
+  if [ -d "$HOME/.claude" ]; then RULE_CLAUDE_STATE="$(rule_state "$HOME/.claude/rules/aik-professional-work.md")"; fi
   SKILL_STATE="new"
   if [ "$ENGINE_ONLY" = "0" ]; then
     if [ -e "$SKILL_DIR" ] || [ -L "$SKILL_DIR" ]; then
@@ -170,10 +173,17 @@ main() {
   if [ "$ENGINE_ONLY" = "0" ]; then
     if [ "$SKILL_STATE" = "ours" ]; then say "  3. refresh the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; else say "  3. install the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; fi
     say "     and one Cursor command per verb $SKILLS_DIR/aik-<verb>/SKILL.md   (/aik-ask, /aik-onboard, ...; only folders that are ours)"
-    say "  4. install the always-applied rule  $RULES_DIR/aik-professional-work.mdc   (professional work standard)"
-    if [ -d "$HOME/.claude" ]; then say "     and for Claude Code               $HOME/.claude/rules/aik-professional-work.md"
-    else say "     (no ~/.claude folder, so nothing is written for Claude Code)"; fi
-    say "     (a file with that name that is not ours is left alone)"
+    case "$RULE_CURSOR_STATE" in
+      ours) say "  4. refresh the always-applied rule  $RULES_DIR/aik-professional-work.mdc   (professional work standard)" ;;
+      foreign) say "  4. leave alone                      $RULES_DIR/aik-professional-work.mdc   (exists and is not ours; the rule will not be installed for Cursor)" ;;
+      *) say "  4. install the always-applied rule  $RULES_DIR/aik-professional-work.mdc   (professional work standard)" ;;
+    esac
+    case "$RULE_CLAUDE_STATE" in
+      ours) say "     and refresh it for Claude Code    $HOME/.claude/rules/aik-professional-work.md" ;;
+      foreign) say "     and leave alone for Claude Code   $HOME/.claude/rules/aik-professional-work.md   (exists and is not ours)" ;;
+      new) say "     and install it for Claude Code    $HOME/.claude/rules/aik-professional-work.md" ;;
+      *) say "     (no ~/.claude folder, so nothing is written for Claude Code)" ;;
+    esac
   else say "  (Cursor commands and the rule are skipped; run \`aik update\` after the engine move.)"
   fi
   if [ "$BIN_ON_PATH" = "1" ]; then
@@ -385,6 +395,13 @@ probe_shell() {
 # A directory is ours if it is an aik checkout.
 is_our_engine() {
   [ -f "$1/package.json" ] && [ -f "$1/bin/aik" ] && node -e 'try{var p=require(process.argv[1]);process.exit(p&&p.name==="aik"?0:1)}catch(e){process.exit(1)}' "$1/package.json"
+}
+
+# A rule file is ours only if it is a regular file (not a link) carrying the aik marker: new | ours | foreign.
+rule_state() {
+  if [ -L "$1" ] || [ -e "$1" ]; then
+    if [ -f "$1" ] && [ ! -L "$1" ] && grep -q 'aik-global-rule' "$1"; then echo ours; else echo foreign; fi
+  else echo new; fi
 }
 
 real_path() {

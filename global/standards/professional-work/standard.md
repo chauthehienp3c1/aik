@@ -1,6 +1,6 @@
 # Professional work standard
 
-Read this before a moderate, complex, high-impact or regulated deliverable. The always-applied rule (`aik-professional-work`) holds the non-negotiables; this file holds the working detail behind them. The playbooks build on it and do not restate it.
+The always-applied rule (`aik-professional-work`) says when to read this file and holds the non-negotiables; this file holds the working detail behind them. The playbooks build on it and do not restate it.
 
 ## 1. Detect the working context
 

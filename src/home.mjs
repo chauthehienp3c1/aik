@@ -13,6 +13,13 @@ export const RULE_MARKER = 'aik-global-rule';
 export const RULE_NAME = 'aik-professional-work';
 export const MAX_WORKSPACES = 200;
 
+/** True when `engineRoot` is the engine inside the aik home (`<home>/engine`), the only one `aik update` and the global files are managed from. */
+export function isInstalledEngine(engineRoot = ENGINE_ROOT, home = aikHome()) {
+  const root = fs.realpathSync(engineRoot);
+  const installed = path.join(fs.existsSync(home) ? fs.realpathSync(home) : home, 'engine');
+  return { ok: root === installed, root, installed };
+}
+
 export function aikHome(env = process.env) {
   if (env.AIK_HOME) {
     if (!path.isAbsolute(env.AIK_HOME)) throw new Error('AIK_HOME must be an absolute path');

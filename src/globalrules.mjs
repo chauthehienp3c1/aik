@@ -59,11 +59,17 @@ function targetsFor({ cursorDir, claudeDir }) {
   ];
 }
 
-function writeAtomic(file, text) {
+/** Write through a temp file and rename; the temp file is removed if anything fails, so no `.tmp` is left behind. */
+export function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, file);
+  try {
+    fs.writeFileSync(tmp, text);
+    fs.renameSync(tmp, file);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
 }
 
 /**
@@ -117,12 +123,28 @@ const WORDS = {
   check: { installed: 'would be installed', updated: 'would be refreshed', unchanged: 'already current', skipped: 'skipped (no ~/.claude folder)', foreign: 'left alone (not an aik file)' },
 };
 
-/** The one-line summary `aik update` and `aik init` print for a set of rows, plus a note for each file that was left alone. */
+/** The one-line summary `aik update` and `aik init` print for a set of rows, a note for each file left alone, and the paths written. */
 export function summarizeRuleRows(rows, { check = false } = {}) {
   const words = check ? WORDS.check : WORDS.write;
   const line = rows.map((r) => `${LABEL[r.target]} ${words[r.action]}`).join('; ');
   const notes = rows.filter((r) => r.action === 'foreign').map((r) => `${shown(r.file)} exists and is not the aik rule, so it was left alone`);
-  return { line, notes };
+  const written = check ? [] : rows.filter((r) => r.action === 'installed' || r.action === 'updated').map((r) => shown(r.file));
+  return { line, notes, written };
+}
+
+/** The checks `aik doctor` adds for the rule. A failure to read the state becomes one warning, never an exception. */
+export function ruleDoctorChecks(opts = {}) {
+  try {
+    const rule = globalRuleStatus(opts);
+    const checks = [];
+    if (rule.cursor === 'current') checks.push({ level: 'ok', msg: `the professional-work rule is installed${rule.claude === 'current' ? ' for Cursor and Claude Code' : ' for Cursor'}` });
+    else if (rule.cursor === 'foreign') checks.push({ level: 'warn', msg: 'the professional-work rule file in ~/.cursor/rules is not the aik one, so it was left alone. Rename or remove it, then run `aik update`' });
+    else checks.push({ level: 'warn', msg: `the professional-work rule is ${rule.cursor === 'outdated' ? 'out of date' : 'not installed'} for Cursor. Run \`aik update\` (or the installer) to ${rule.cursor === 'outdated' ? 'refresh' : 'install'} it` });
+    if (rule.claude === 'outdated' || rule.claude === 'absent') checks.push({ level: 'warn', msg: `the professional-work rule is ${rule.claude === 'outdated' ? 'out of date' : 'not installed'} for Claude Code. Run \`aik update\` to ${rule.claude === 'outdated' ? 'refresh' : 'install'} it` });
+    return checks;
+  } catch (e) {
+    return [{ level: 'warn', msg: `could not check the professional-work rule: ${String(e.message).split('\n')[0]}` }];
+  }
 }
 
 function main(argv) {

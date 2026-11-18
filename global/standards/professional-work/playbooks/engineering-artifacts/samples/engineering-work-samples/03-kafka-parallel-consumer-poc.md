@@ -28,7 +28,7 @@ This is a throughput evaluation, not a solution to the ambiguous-outcome defect 
 | Measure | Observation |
 |---|---:|
 | Average downstream call | 1.2 s |
-| Peak input rate | 16 records/s (illustrative) |
+| Peak input rate | 10 records/s (illustrative) |
 | Topic partitions | 24 |
 | Consumer replicas | 6 |
 | Current processing | Sequential per partition |
@@ -36,7 +36,7 @@ This is a throughput evaluation, not a solution to the ambiguous-outcome defect 
 
 The current listener waits for each downstream call before processing the next record in that partition. Records for unrelated payments therefore wait behind slow calls.
 
-With one call in flight per partition, throughput cannot exceed 24 ÷ 1.2 s = 20 records/s. Peak input leaves 20% headroom, so any rise in downstream latency builds lag.
+With one call in flight per partition, throughput cannot exceed 24 ÷ 1.2 s = 20 records/s. Peak input is half of that ceiling, so lag builds only when calls average more than 2.4 s or fewer calls are in flight.
 
 ## 3. Options
 

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, tmp, write, readFile, aik, copyDemo } from './helpers.mjs';
 import { RULE_MARKER } from '../src/home.mjs';
-import { renderRule, installGlobalRules, removeGlobalRules, globalRuleStatus, summarizeRuleRows, standardsDir } from '../src/globalrules.mjs';
+import { renderRule, installGlobalRules, removeGlobalRules, globalRuleStatus, summarizeRuleRows, standardsDir, ruleDoctorChecks, writeAtomic } from '../src/globalrules.mjs';
 import { refreshGlobalRules } from '../src/update.mjs';
 
 const STANDARDS = path.join(ROOT, 'global', 'standards', 'professional-work');
@@ -136,37 +136,92 @@ test('a check run writes nothing: dryRun reports what would happen, and `aik upd
   }
 });
 
-test('the wiring: install.sh applies the rule and says so in its plan, `aik init` registers it, `aik doctor` warns when it is missing', () => {
+test('install.sh applies the rule, pre-checks ownership and words step 4 as install / refresh / leave alone', () => {
   const sh = readFile(path.join(ROOT, 'install.sh'));
   assert.match(sh, /node "\$ENGINE\/src\/globalrules\.mjs" apply/);
-  assert.match(sh, /install the always-applied rule/);
-  assert.match(sh, /AIK_INSTALL_ENGINE_ONLY|ENGINE_ONLY/);
+  assert.match(sh, /rule_state\(\) \{/);
+  assert.match(sh, /RULE_CURSOR_STATE="\$\(rule_state /);
+  assert.match(sh, /4\. refresh the always-applied rule/);
+  assert.match(sh, /4\. install the always-applied rule/);
+  assert.match(sh, /4\. leave alone/);
+  assert.match(sh, /\[ ! -L "\$1" \]/, 'a symlink is never ours');
+  assert.match(sh, /ENGINE_ONLY/);
+});
 
-  const home = tmp('rules-wire-');
+test('`aik init` from a clone installs nothing and says why; from the installed engine it installs and prints the written paths', () => {
+  const home = tmp('rules-init-');
   fs.mkdirSync(path.join(home, '.claude'));
   const ws = path.join(tmp('rules-ws-'), 'wire-aik');
   const init = aik(['init', 'wire-aik', ws, '--team', 'Wire', '--no-git'], { env: { HOME: home } });
   assert.equal(init.status, 0, init.stderr + init.stdout);
-  assert.match(init.stdout, /Professional-work rule .*Cursor installed; Claude Code installed/);
-  assert.ok(fs.existsSync(path.join(home, '.cursor', 'rules', 'aik-professional-work.mdc')));
-  assert.ok(fs.existsSync(path.join(home, '.claude', 'rules', 'aik-professional-work.md')));
+  assert.match(init.stdout, /Professional-work rule: not installed, because this aik is not the engine in the aik home .*aik update/);
+  assert.deepEqual(listFiles(home), ['.claude'], 'nothing was written under the home folder');
 
-  const bare = tmp('rules-bare-');
+  // the installed-engine branch: <aik home>/engine holds the engine files the rule needs
+  const aikHome = tmp('rules-aikhome-');
+  const engine = path.join(aikHome, 'engine');
+  fs.cpSync(path.join(ROOT, 'global'), path.join(engine, 'global'), { recursive: true });
+  const saved = process.env.HOME;
+  process.env.HOME = home;
+  try {
+    const lines = [];
+    refreshGlobalRules(engine, (l) => lines.push(l), { requireInstalled: true, home: aikHome });
+    const out = lines.join('\n');
+    assert.match(out, /Professional-work rule \(always applied, from any folder\): Cursor installed; Claude Code installed/);
+    assert.match(out, /wrote ~\/\.cursor\/rules\/aik-professional-work\.mdc/);
+    assert.match(out, /wrote ~\/\.claude\/rules\/aik-professional-work\.md/);
+    assert.ok(fs.existsSync(path.join(home, '.cursor', 'rules', 'aik-professional-work.mdc')));
+    assert.ok(fs.existsSync(path.join(home, '.claude', 'rules', 'aik-professional-work.md')));
+    const again = [];
+    refreshGlobalRules(engine, (l) => again.push(l), { requireInstalled: true, home: aikHome });
+    assert.match(again.join('\n'), /already current/);
+    assert.doesNotMatch(again.join('\n'), /wrote/);
+  } finally {
+    process.env.HOME = saved;
+  }
+});
+
+test('`aik doctor` warns when the rule is missing, confirms it when present, and degrades to a warning if it cannot be read', () => {
   const demo = copyDemo();
-  const doctor = aik(['doctor', demo, '--skip-tools'], { env: { HOME: bare } });
-  assert.match(doctor.stdout, /professional-work rule is not installed for Cursor/);
-  const cli = aik(['doctor', demo, '--skip-tools'], { env: { HOME: home } });
-  assert.match(cli.stdout, /professional-work rule is installed for Cursor and Claude Code/);
+  const bare = tmp('rules-bare-');
+  const missing = aik(['doctor', demo, '--skip-tools'], { env: { HOME: bare } });
+  assert.match(missing.stdout, /professional-work rule is not installed for Cursor/);
+
+  const h = fakeHome({ claude: true });
+  installGlobalRules(opts(h));
+  const ok = aik(['doctor', demo, '--skip-tools'], { env: { HOME: h.home } });
+  assert.match(ok.stdout, /professional-work rule is installed for Cursor and Claude Code/);
+
+  assert.deepEqual(ruleDoctorChecks(opts(h)).map((c) => c.level), ['ok']);
+  const brokenEngine = tmp('rules-broken-engine-');
+  const checks = ruleDoctorChecks(opts(h, { engineRoot: brokenEngine }));
+  assert.equal(checks.length, 1);
+  assert.equal(checks[0].level, 'warn');
+  assert.match(checks[0].msg, /could not check the professional-work rule/);
+});
+
+test('a failed write removes its temp file', () => {
+  const dir = tmp('rules-atomic-');
+  const dest = path.join(dir, 'rule.mdc');
+  fs.mkdirSync(path.join(dest, 'inner'), { recursive: true });
+  assert.throws(() => writeAtomic(dest, 'text'));
+  assert.deepEqual(listFiles(dir), ['rule.mdc', path.join('rule.mdc', 'inner')], 'no .tmp file left');
+  const ok = path.join(dir, 'ok.mdc');
+  writeAtomic(ok, 'text');
+  assert.equal(readFile(ok), 'text');
 });
 
 // ---- the content contract of what is installed --------------------------------------------------------------------------
 
 test('the installed rule is short, names its precedence, and its read orders point at files that exist', () => {
   const source = readFile(RULE_SOURCE);
-  assert.ok(source.split('\n').length <= 70, 'the always-applied rule stays short: it is paid for in every chat');
+  assert.ok(source.split('\n').length <= 60, 'the always-applied rule stays short: it is paid for in every chat');
   assert.match(source, /`AGENTS\.md` and `WORKING-AGREEMENT\.md`/);
   assert.match(source, /win over this rule, unless following them would conflict with safety or factual integrity/);
-  assert.match(source, /A localized change to existing code follows the project's own conventions/);
+  assert.match(source, /A localized change to existing code follows the non-negotiables and the project's own conventions/);
+  assert.match(source, /apply to all work in every project, including code/);
+  assert.match(source, /unless a playbook asks you to state it/);
+  assert.doesNotMatch(source, /moderate/, 'the standard trigger uses observable conditions');
   assert.match(source, /new product, screen, prototype, service, architecture or technology choice, or a new dependency/);
   assert.match(source, /Failure condition/);
 
@@ -290,6 +345,7 @@ test('the authentication pack: one ID scheme, a delivery path for every requirem
     const n = id.slice(-2);
     assert.ok(new RegExp(`BR-AUTH-001\\.(${n}|\\d\\d, \\.${n})`).test(matrix), `${id} has a Story in the traceability matrix`);
   }
+  assert.match(matrix, /BR-AUTH-001\.03 \| AUTH-112, AUTH-114/, 'AUTH-114 cites .03, so the matrix lists it for .03');
   assert.match(backlog, /### Story AUTH-114 – Lock login after repeated failures/);
   assert.ok(backlog.split('\n').length < 300, 'the backlog is the slimmed one');
   for (const story of backlog.split(/^### Story /m).slice(1).map((s) => s.split(/^## /m)[0])) assert.equal((story.match(/\*\*References\*\*/g) ?? []).length, 1, 'one References block per Story');
@@ -315,8 +371,12 @@ test('the PoC sample is dated after the incident and defect it cites, and its il
   const rca = readFile(path.join(dir, '02-production-rca.md'));
   const defect = readFile(path.join(dir, '01-qe-defect.md'));
   const day = (s, re) => Number(re.exec(s)[1]);
-  assert.ok(day(poc, /\| Date \| (\d+) Nov 2026/) > day(defect, /Found by \/ date \| QE \/ (\d+) Nov 2026/));
-  assert.ok(day(poc, /\| Date \| (\d+) Nov 2026/) > day(rca, /\| Date \| (\d+) Nov 2026/));
+  const incident = day(rca, /\| Incident date \| (\d+) Nov 2026/);
+  const found = day(defect, /Found by \/ date \| QE \/ (\d+) Nov 2026/);
+  const rcaDate = day(rca, /\| RCA date \| (\d+) Nov 2026/);
+  const pocDate = day(poc, /\| Date \| (\d+) Nov 2026/);
+  assert.ok(incident < found && found < rcaDate && rcaDate < pocDate, `incident ${incident} < defect ${found} < RCA ${rcaDate} < PoC ${pocDate}`);
+  assert.match(defect, /linked on 13 Nov 2026/, 'the defect cites the RCA only from the day the RCA was issued');
   assert.match(poc, /illustrative, not measured/);
 
   const call = Number(/Average downstream call \| ([\d.]+) s/.exec(poc)[1]);
@@ -328,6 +388,19 @@ test('the PoC sample is dated after the incident and defect it cites, and its il
   }
   const peak = Number(/Peak input rate \| (\d+) records\/s/.exec(poc)[1]);
   assert.ok(peak <= rows[0].inFlight / call, 'the stated peak input is something the sequential baseline can sustain');
+
+  // the RCA's figures follow from the same workload: late payments = peak backlog above normal lag; drain time = backlog / (ceiling - input)
+  const ceiling = rows[0].inFlight / call;
+  const peakLag = Number(/to ([\d,]+) records/.exec(rca)[1].replace(',', ''));
+  const normalLag = Number(/approximately (\d+) to/.exec(rca)[1]);
+  assert.equal(Number(/- ([\d,]+) payments were processed later/.exec(rca)[1].replace(',', '')), peakLag - normalLag);
+  assert.ok(peakLag < 5000, 'a backlog this size cannot have been built and drained at the stated rates if it is in the tens of thousands');
+  const drainSec = (peakLag - normalLag) / (ceiling - peak);
+  const [h, m] = /\| (10:\d\d) \| Lag returns to normal/.exec(rca)[1].split(':').map(Number);
+  const normalAt = h * 60 + m;
+  assert.ok(Math.abs(10 * 60 + 19 + drainSec / 60 - normalAt) < 1.5, 'lag returns to normal when the drain from 10:19 says it does');
+  assert.match(rca, /Per-instance concurrency reduced from 4 to 2/);
+  assert.match(rca, /restored to 4 and replicas increased from 6 to 9/);
 });
 
 test('the defect sample no longer carries a generic workflow diagram or asks to confirm a root cause the RCA states, and nothing links to the removed guide', () => {

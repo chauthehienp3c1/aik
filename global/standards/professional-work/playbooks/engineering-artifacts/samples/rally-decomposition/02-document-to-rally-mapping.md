@@ -20,7 +20,8 @@ The full matrix is in [RALLY-AUTH-001 §7](../authentication-document-pack/07-ra
 | Requirement | Rule | Story |
 |---|---|---|
 | BR-AUTH-001.01 | Username and password are submitted and validated before any dependency call | AUTH-111 |
-| BR-AUTH-001.02, .03 | Only an eligible user is authenticated; every unsuccessful result is the generic `AUTH-FAILED` | AUTH-112 |
+| BR-AUTH-001.02 | Only an eligible user is authenticated | AUTH-112 |
+| BR-AUTH-001.03 | Every unsuccessful result, including a lock, is the generic `AUTH-FAILED` | AUTH-112, AUTH-114 |
 | BR-AUTH-001.04 | Repeated failures lock login for a period (values TBC, DEC-01) | AUTH-114 |
 | BR-AUTH-001.05 | Session and tokens are issued after the durable commit | AUTH-113 |
 | BR-AUTH-001.09 | Login and logout events are recorded and published | AUTH-131, AUTH-132 |

@@ -5,26 +5,27 @@
 | Incident | INC-2026-1107 |
 | Service | `payment-worker` |
 | Severity | SEV-2 |
-| Date | 7 Nov 2026 |
+| Incident date | 7 Nov 2026 |
+| RCA date | 13 Nov 2026 |
 | Authors | Development / Production Support |
 | Status | Corrective actions in progress |
 | Related | [QE defect PAY-QE-1842](01-qe-defect.md) |
 
 ## 1. Summary
 
-Between 09:42 and 10:31 ICT, payment processing fell behind. Kafka consumer lag rose from approximately 200 to 48,000 records. A subset of payments remained in `PROCESSING` after downstream calls timed out.
+Between 09:42 and 10:21 ICT, payment processing fell behind. Kafka consumer lag rose from approximately 200 to 1,484 records. A subset of payments remained in `PROCESSING` after downstream calls timed out.
 
-The backlog was cleared after core banking latency returned to normal and worker capacity was increased. Reconciliation identified 37 payments requiring status checks. No duplicate settlement was found in the initial reconciliation.
+The backlog was cleared after core banking latency returned to normal and per-instance concurrency was restored. Reconciliation identified 37 payments requiring status checks. No duplicate settlement was found in the initial reconciliation.
 
 ## 2. Impact
 
-- 1,284 payments were processed later than the normal service target.
-- Maximum observed processing delay was 34 minutes.
+- 1,284 payments were processed later than the normal service target. This is the peak backlog above the normal lag of about 200 records (1,484 − 200).
+- Maximum observed processing delay was about 2.5 minutes (about 1,480 records ahead of a record that arrived at the peak, taken at 10 records/s).
 - 37 payment records required manual status reconciliation.
 - Merchant status queries returned `PROCESSING` for affected payments.
 - No confirmed duplicate debit or financial loss as of report time.
 
-Figures are based on Kafka metrics, database queries and the operations reconciliation sheet.
+Figures are based on Kafka metrics, database queries and the operations reconciliation sheet. The workload is the one in the [PoC](03-kafka-parallel-consumer-poc.md) section 2: 24 partitions, one call in flight per partition, 1.2 s per call (ceiling 20 records/s), peak input 10 records/s. Illustrative rates during the incident: about 9.8 records/s from 09:42 to 10:08, 8 records/s from 10:08 to 10:16 with half the calls in flight, 10 records/s from 10:16 to 10:19, and 20 records/s from 10:19.
 
 ## 3. Timeline
 
@@ -36,10 +37,10 @@ All times ICT.
 | 09:47 | Consumer-lag alert fires |
 | 09:51 | Elevated downstream timeout rate confirmed |
 | 10:02 | Core banking reports elevated response latency |
-| 10:08 | Worker concurrency reduced to protect downstream |
+| 10:08 | Per-instance concurrency reduced from 4 to 2 (12 calls in flight across 6 instances) to protect downstream |
 | 10:16 | Core banking latency returns to normal |
-| 10:19 | Worker replicas increased from 6 to 9 |
-| 10:31 | Lag returns to normal range |
+| 10:19 | Per-instance concurrency restored to 4 and replicas increased from 6 to 9 (the 24 partitions still cap calls in flight at 24, so the ceiling is 20 records/s) |
+| 10:21 | Lag returns to normal range (1,484 − 200 records at 20 − 10 records/s net drain is about 128 s) |
 | 11:05 | Reconciliation finds 37 stuck payments |
 | 12:20 | Status checks complete; no duplicate settlement found |
 
@@ -90,8 +91,8 @@ Scaling was a recovery measure, not the root cause.
 ## 7. Recovery
 
 - Confirmed core banking availability and normal response latency.
-- Reduced worker concurrency while the downstream system was degraded.
-- Increased worker replicas after downstream latency recovered.
+- Reduced per-instance concurrency from 4 to 2 while the downstream system was degraded.
+- Restored per-instance concurrency to 4 and increased replicas from 6 to 9 after downstream latency recovered. Restoring concurrency restored capacity; replicas beyond the partition count add none.
 - Queried core banking by client reference for affected payments.
 - Updated 37 payment records only after confirming downstream outcomes.
 - Reconciled the affected window against the core banking transaction report.
@@ -121,7 +122,7 @@ The incident is considered addressed when:
 - A timeout is an unknown outcome, not a rejection.
 - Idempotency must protect the business operation, not only Kafka delivery.
 - Consumer-lag alerts show throughput issues; business-state-age alerts show customer impact.
-- Scaling must be coordinated with downstream capacity.
+- Scaling must be coordinated with downstream capacity, and with the partition count that caps calls in flight.
 
 ## Related engineering work
 

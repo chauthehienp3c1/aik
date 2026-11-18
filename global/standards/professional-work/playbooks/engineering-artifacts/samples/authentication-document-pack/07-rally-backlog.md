@@ -271,7 +271,8 @@ A Story is done when:
 | Requirement | Story | API / mapping | Design |
 |---|---|---|---|
 | BR-AUTH-001.01 | AUTH-111 | API §3.1; MAP §2 | TDD §3.2 |
-| BR-AUTH-001.02, .03 | AUTH-112 | API §3.4; MAP §3 | TDD §3.2, §3.3 |
+| BR-AUTH-001.02 | AUTH-112 | API §3.4; MAP §3 | TDD §3.2, §3.3 |
+| BR-AUTH-001.03 | AUTH-112, AUTH-114 | API §3.4; MAP §3 | TDD §3.2, §3.3 |
 | BR-AUTH-001.04 | AUTH-114 | MAP §3; DATA §3 | TDD §3.2, §6 |
 | BR-AUTH-001.05 | AUTH-113 | API §3.3; MAP §2; DATA §2 | TDD §3.2, §5.2 |
 | BR-AUTH-001.06, .07 | AUTH-121 | API §4; MAP §4; DATA §2.2 | TDD §3.4, §5.2 |
