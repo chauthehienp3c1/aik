@@ -39,10 +39,10 @@ test('install: engine, command link and Cursor skill; the command works; with no
   assert.match(fs.readFileSync(path.join(h, '.cursor/skills/aik/SKILL.md'), 'utf8'), /aik-global-skill/);
   // one thin router per verb next to it, so /aik-<verb> works from any folder
   const verbs = fs.readdirSync(path.join(ROOT, 'engine/skills')).map((n) => n.replace(/^aik-/, '')).sort();
-  assert.equal(verbs.length, 13);
+  assert.equal(verbs.length, 19);
   for (const v of verbs) assert.match(fs.readFileSync(path.join(h, `.cursor/skills/aik-${v}/SKILL.md`), 'utf8'), new RegExp(`^---\\nname: aik-${v}\\n[\\s\\S]*aik-global-skill`), v);
   assert.deepEqual(fs.readdirSync(path.join(h, '.cursor/skills')).sort(), ['aik', ...verbs.map((v) => `aik-${v}`)].sort());
-  assert.match(r.out, /Cursor commands: 13 \/aik-<verb> commands/);
+  assert.match(r.out, /Cursor commands: 19 \/aik-<verb> commands/);
   assert.equal(run(h, ['--version']).stdout.trim(), PKG.version);
   const rc = path.join(h, process.platform === 'darwin' ? '.bash_profile' : '.bashrc');
   const text = fs.readFileSync(rc, 'utf8');

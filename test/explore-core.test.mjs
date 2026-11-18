@@ -29,9 +29,9 @@ const lockOf = (ws) => JSON.parse(readFile(path.join(ws, '.aik/engine.lock.json'
 // ---- the verb and the script ----------------------------------------------------------------------------------------
 
 
-test('explore is a verb, listed in help in the catch-up group, and the workspace carries the script and the skill', () => {
+test('explore is a verb, listed in help with the advanced Cursor names, and the workspace carries the script and the skill', () => {
   const help = aik(['help']).stdout;
-  assert.match(help, /CATCH UP[\s\S]*\/aik-explore[\s\S]*KEEP CURRENT/);
+  assert.match(help, /ADVANCED CURSOR[\s\S]*\/aik-explore[\s\S]*TERMINAL ON WORKSPACE/);
   const ws = initWs();
   for (const f of ['scripts/explore.mjs', 'scripts/lib/explore-state.mjs', '.aik/skills/explore/SKILL.md']) assert.ok(fs.existsSync(path.join(ws, f)), f);
   assert.match(ok(exp(ws, 'status')), /no role recorded yet, guided[\s\S]*No agenda yet\./);

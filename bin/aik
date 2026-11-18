@@ -39,7 +39,7 @@ ADVANCED CURSOR (same jobs, older names)
   /aik-onboard /aik-explore /aik-ingest /aik-shape /aik-brief /aik-check-change
   /aik-refresh /aik-verify /aik-reconcile /aik-own /aik-publish /aik-learn-code
 TERMINAL ON WORKSPACE
-  sync [--pull]  stale  lint  findings list  own due  publish markdown|site|confluence
+  sync [--pull]  stale  lint  cite  findings list  own due  publish markdown|site|confluence
   review <page>  findings decide  work approve  own sign   person confirms; needs a terminal
 WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywhere?)
   --ws <name>  or  AIK_WORKSPACE=<name>   else: the one you are in, a saved default, or a choice in

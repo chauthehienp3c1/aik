@@ -225,7 +225,7 @@ test('help fits one screen, is grouped by what you are trying to do, and shows t
   const lines = out.trimEnd().split('\n');
   assert.ok(lines.length <= 35, `${lines.length} lines`); // +1 for sign|verify in MORE
   assert.ok(Math.max(...lines.map((l) => l.length)) <= 100);
-  const order = ['SET UP', 'BRING MATERIAL IN', 'CATCH UP', 'KEEP CURRENT', 'SHARE'].map((h) => out.indexOf(`\n${h}\n`));
+  const order = ['SET UP', 'BRING MATERIAL IN', 'EVERYDAY', 'ADVANCED CURSOR', 'TERMINAL ON WORKSPACE'].map((h) => out.indexOf(`\n${h}`));
   assert.ok(order.every((n, i) => n > 0 && (i === 0 || n > order[i - 1])), 'groups in order');
   for (const skill of ['/aik-ingest', '/aik-onboard', '/aik-ask', '/aik-refresh', '/aik-verify']) assert.match(out, new RegExp(`Cursor: ${skill}|${skill}`));
   assert.match(out, /Cursor:.*not in this terminal/);
