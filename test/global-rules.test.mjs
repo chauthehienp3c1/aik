@@ -626,6 +626,7 @@ test('`aik init` from a clone installs nothing and says why; from the installed 
   const init = aik(['init', 'wire-aik', ws, '--team', 'Wire', '--no-git'], { env: { HOME: home } });
   assert.equal(init.status, 0, init.stderr + init.stdout);
   assert.match(init.stdout, /Professional-work rule: not installed, because this aik is not the engine in the aik home .*aik update/);
+  assert.match(init.stdout, /Cursor commands.*not installed.*not the engine in the aik home/);
   // other tools may write under HOME while init runs (CI runners have `gh`, which creates ~/.local/state/gh/device-id): look only for what aik would write
   assert.deepEqual(listFiles(home).filter((f) => /^\.cursor|aik-professional-work|^\.claude[\\/]rules|AGENTS\.md|^\.gemini[\\/]/.test(f)), [], 'no rule file and no rules folder were written');
   assert.equal(fs.existsSync(path.join(home, '.cursor')), false);

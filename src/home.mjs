@@ -123,17 +123,46 @@ export function globalSkillState(dir = path.join(globalSkillsDir(), 'aik')) {
   return 'foreign';
 }
 
-/** Copies the skill in. Returns 'installed' | 'updated' | 'unchanged' | 'foreign' (nothing written). */
-export function installGlobalSkill(engineRoot = ENGINE_ROOT, dir = path.join(globalSkillsDir(), 'aik')) {
-  const state = globalSkillState(dir);
+function clearAikSkillDir(dir) {
+  let st;
+  try { st = fs.lstatSync(dir); } catch { return { ok: true }; }
+  if (st.isSymbolicLink()) {
+    fs.rmSync(dir);
+    return { ok: true };
+  }
+  if (st.isDirectory()) {
+    fs.rmSync(dir, { recursive: true });
+    return { ok: true };
+  }
+  return { ok: false };
+}
+
+/** Copies the skill in. Returns 'installed' | 'updated' | 'unchanged' | 'foreign' | 'forced' (nothing written when foreign). */
+export function installGlobalSkill(engineRoot = ENGINE_ROOT, dir = path.join(globalSkillsDir(), 'aik'), { dryRun = false, force = false } = {}) {
+  let state = globalSkillState(dir);
+  let replacedForeign = false;
+  if (state === 'foreign' && force) {
+    if (dryRun) return 'forced';
+    const cleared = clearAikSkillDir(dir);
+    if (!cleared.ok) return 'foreign';
+    replacedForeign = true;
+    state = 'absent';
+  }
   if (state === 'foreign') return 'foreign';
   const text = fs.readFileSync(globalSkillSource(engineRoot), 'utf8');
   if (!text.includes(SKILL_MARKER)) throw new Error('Engine bug: the global skill lacks its marker');
   const dest = path.join(dir, 'SKILL.md');
-  if (state === 'ours' && fs.readFileSync(dest, 'utf8') === text) return 'unchanged';
-  fs.mkdirSync(dir, { recursive: true });
-  const tmp = `${dest}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, dest);
-  return state === 'ours' ? 'updated' : 'installed';
+  const same = state === 'ours' && fs.readFileSync(dest, 'utf8') === text;
+  let action = same ? 'unchanged' : (state === 'ours' ? 'updated' : 'installed');
+  if (replacedForeign && (action === 'installed' || action === 'updated')) action = 'forced';
+  else if (force && action === 'unchanged') action = 'forced';
+  else if (force && action === 'updated') action = 'forced';
+  if (dryRun) return action;
+  if (action === 'installed' || action === 'updated' || action === 'forced') {
+    fs.mkdirSync(dir, { recursive: true });
+    const tmp = `${dest}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, text);
+    fs.renameSync(tmp, dest);
+  }
+  return action;
 }

@@ -64,10 +64,22 @@ function fetchTags(root, env = process.env) {
 }
 
 /** Install or refresh the machine-wide Cursor skills from the engine at `root`, and say what happened. */
-function refreshGlobalSkills(root, log) {
-  const { line, notes } = summarizeRows(installGlobalSkills({ engineRoot: root }));
-  for (const n of notes) log(`note: ~/.cursor/skills/${n}.`);
-  log(`Cursor commands (/aik and /aik-<verb>, from any folder): ${line}.`);
+export function refreshGlobalSkills(root, log, { check = false, force = false, requireInstalled = false, home = aikHome() } = {}) {
+  try {
+    if (requireInstalled) {
+      const { ok, installed } = isInstalledEngine(root, home);
+      if (!ok) {
+        log(`Cursor commands (/aik and /aik-<verb>): not installed, because this aik is not the engine in the aik home (${installed}). Run \`aik update\` (or the installer) from the installed aik to install them.`);
+        return;
+      }
+    }
+    let { line, notes } = summarizeRows(installGlobalSkills({ engineRoot: root, dryRun: check, force }));
+    if (check && force) line = line.replace(/\bforced:/g, 'would be forced:');
+    for (const n of notes) log(`note: ~/.cursor/skills/${n}.`);
+    log(`Cursor commands (/aik and /aik-<verb>, from any folder): ${line}.`);
+  } catch (e) {
+    log(`note: the global Cursor commands could not be ${check ? 'checked' : 'installed'}: ${String(e.message).split('\n')[0]}`);
+  }
 }
 
 /**
@@ -110,7 +122,7 @@ export function refreshEngineDeps(root, log, { check = false, requireInstalled =
  * Install or refresh the always-applied professional-work rule from the engine at `root`, and say what happened. With `check` nothing is
  * written. A failure here is reported and does not stop the workspaces from being updated.
  */
-export function refreshGlobalRules(root, log, { check = false, requireInstalled = false, home = aikHome() } = {}) {
+export function refreshGlobalRules(root, log, { check = false, force = false, requireInstalled = false, home = aikHome() } = {}) {
   try {
     if (requireInstalled) {
       const { ok, installed } = isInstalledEngine(root, home);
@@ -119,7 +131,7 @@ export function refreshGlobalRules(root, log, { check = false, requireInstalled 
         return;
       }
     }
-    const { line, notes, written } = summarizeRuleRows(installGlobalRules({ engineRoot: root, dryRun: check }), { check });
+    const { line, notes, written } = summarizeRuleRows(installGlobalRules({ engineRoot: root, dryRun: check, force }), { check });
     for (const n of notes) log(`note: ${n}.`);
     log(`Professional-work rule (always applied, from any folder): ${line}.`);
     for (const w of written) log(`  wrote ${w}`);
@@ -132,7 +144,7 @@ export function refreshGlobalRules(root, log, { check = false, requireInstalled 
  * Bring every recorded workspace level with the engine at `engineRoot`. A folder that is gone, is not a workspace, or fails does not
  * stop the others. Returns { failed } (how many were not brought level).
  */
-export async function updateWorkspaces({ log = console.log, engineRoot = ENGINE_ROOT, home = aikHome(), check = false } = {}) {
+export async function updateWorkspaces({ log = console.log, engineRoot = ENGINE_ROOT, home = aikHome(), check = false, force = false } = {}) {
   let list;
   try { list = describeWorkspaces(home); } catch (e) { log(`Workspaces: could not read the record (${e.message}).`); return { failed: 1 }; }
   if (!list.length) { log('Workspaces: none recorded on this machine (aik init or aik add records one).'); return { failed: 0 }; }
@@ -153,14 +165,14 @@ export async function updateWorkspaces({ log = console.log, engineRoot = ENGINE_
     }
     const quiet = [];
     try {
-      const r = await upgradeWorkspace(w.path, { check, log: (l) => quiet.push(l), engineRoot });
+      const r = await upgradeWorkspace(w.path, { check, force, log: (l) => quiet.push(l), engineRoot });
       if (check) {
-        if (r.changes > 0) { failed++; log(`${label}: behind (engine ${w.pinned}); \`aik update\` brings it to ${version}`); } else log(`${label}: already current (engine ${version})`);
+        if (r.changes > 0) { failed++; log(`${label}: ${force ? 'would be forced' : 'behind'} (engine ${w.pinned}); \`aik update${force ? ' --force' : ''}\` brings it to ${version}`); } else log(`${label}: already current (engine ${version})`);
       } else if (!r.applied) {
         log(`${label}: already current (engine ${version})`);
       } else {
-        const edited = new Set(r.plan.edited).size;
-        const what = w.pinned === version ? `refreshed ${r.changes} engine change${r.changes === 1 ? '' : 's'} at engine ${version}` : `upgraded from ${w.pinned} to ${version}`;
+        const edited = force ? 0 : new Set(r.plan.edited).size;
+        const what = force ? `forced ${r.changes} engine file${r.changes === 1 ? '' : 's'} at engine ${version}` : (w.pinned === version ? `refreshed ${r.changes} engine change${r.changes === 1 ? '' : 's'} at engine ${version}` : `upgraded from ${w.pinned} to ${version}`);
         log(`${label}: ${what}${edited ? `; ${edited} hand-edited engine file${edited === 1 ? '' : 's'} saved under .aik/backup/ first` : ''}`);
         for (const l of quiet) if (/^ {2}(migration:|new in this release)/.test(l)) log(`  ${l}`);
         log('    the changed files are uncommitted in this workspace\'s repository: commit them when convenient (git was not touched)');
@@ -179,7 +191,7 @@ export async function updateWorkspaces({ log = console.log, engineRoot = ENGINE_
  * With `check` nothing is written: the engine, the commands and the workspaces are only reported on.
  */
 export async function update(opts = {}) {
-  const { check = false, log = console.log, engineRoot = ENGINE_ROOT, home = aikHome(), env = process.env, workspaces = true, movedFrom } = opts;
+  const { check = false, force = false, log = console.log, engineRoot = ENGINE_ROOT, home = aikHome(), env = process.env, workspaces = true, movedFrom } = opts;
   const here = engineInfo(engineRoot).version;
   let result = { changed: false, from: here, to: here };
   let ulog = null;
@@ -192,8 +204,8 @@ export async function update(opts = {}) {
   }
   const diag = diagnosePath({ engineRoot, aikHomeDir: home, env });
   const deps = refreshEngineDeps(engineRoot, log, { check, home, env, ulog });
-  if (!check) refreshGlobalSkills(engineRoot, log);
-  refreshGlobalRules(engineRoot, log, { check });
+  refreshGlobalSkills(engineRoot, log, { check, force });
+  refreshGlobalRules(engineRoot, log, { check, force });
   ulog?.globalsOk('Cursor commands and rule refreshed');
   if (diag?.state === 'not-on-path') {
     if (check) log(`warning: ${describeProblem(diag, env)}`);
@@ -201,7 +213,7 @@ export async function update(opts = {}) {
   }
   let exit = 0;
   if (workspaces) {
-    const w = await updateWorkspaces({ log, engineRoot, home, check });
+    const w = await updateWorkspaces({ log, engineRoot, home, check, force });
     if (w.failed && !check) exit = 1;
     ulog?.workspacesOk(w.failed ? `${w.failed} not brought level` : 'done');
   } else {
@@ -221,13 +233,13 @@ export { depsDoctorLine };
  * handed over to: say so and stop.
  */
 function handOver(opts, result) {
-  const { log = console.log, engineRoot = ENGINE_ROOT, env = process.env, workspaces = true } = opts;
+  const { log = console.log, engineRoot = ENGINE_ROOT, env = process.env, workspaces = true, check = false, force = false } = opts;
   const root = fs.realpathSync(engineRoot);
   if (!fs.existsSync(path.join(root, 'src', 'update.mjs'))) {
     log(`note: ${result.to} has no \`aik update\`, so the Cursor commands and the workspaces were left as they are. Run its own self-update command, or move back with \`git -C ${root} checkout v${result.from}\`.`);
     return { ...result, exit: 0 };
   }
-  const args = [path.join(root, 'bin', 'aik'), 'update', '--after-move', result.from, ...(workspaces ? [] : ['--no-workspaces'])];
+  const args = [path.join(root, 'bin', 'aik'), 'update', '--after-move', result.from, ...(force ? ['--force'] : []), ...(check ? ['--check'] : []), ...(workspaces ? [] : ['--no-workspaces'])];
   const r = spawnSync(process.execPath, args, { stdio: 'inherit', env });
   return { ...result, exit: r.status ?? 1 };
 }

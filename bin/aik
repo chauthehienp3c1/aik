@@ -8,7 +8,7 @@ import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { runDoctor, printDoctor } from '../engine/scripts/doctor.mjs';
 import { resolveWorkspace } from '../engine/scripts/lib/workspace.mjs';
 import { registerWorkspace, removeWorkspace, describeWorkspaces, aikHome } from '../src/home.mjs';
-import { update, refreshGlobalRules, depsDoctorLine } from '../src/update.mjs';
+import { update, refreshGlobalRules, refreshGlobalSkills, depsDoctorLine } from '../src/update.mjs';
 import { diagnosePath, describeProblem } from '../src/pathsetup.mjs';
 import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript, takeWsFlag } from '../src/run.mjs';
 import { pickWorkspace, resolveReport, formatReport, useCommand, defaultFor, WorkspaceChooseError, isInteractive, readLineSync } from '../src/resolve.mjs';
@@ -48,7 +48,7 @@ WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywher
 MORE
   sign|verify <dir>     provenance manifest for a publish output folder
   search index coverage work run  search/index/coverage/banners; work/run scripts
-  update  uninstall  list  add  upgrade <dir>  --version  uninstall keeps your data
+  update [--force]  uninstall  list  add  upgrade <dir>  --version  uninstall keeps your data
 Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.`;
 
 const RESOLVE_HELP = `Usage: aik resolve [--ws <name>] [--from <file or folder>] [--verb <verb>] [--intent "<chat text>"] [--json]
@@ -111,7 +111,7 @@ async function main() {
     add: { team: { type: 'string' } },
     remove: {},
     uninstall: { yes: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, 'forget-records': { type: 'boolean' } },
-    update: { to: { type: 'string' }, main: { type: 'boolean' }, release: { type: 'boolean' }, check: { type: 'boolean' }, 'no-workspaces': { type: 'boolean' }, 'after-move': { type: 'string' }, help: { type: 'boolean' } },
+    update: { to: { type: 'string' }, main: { type: 'boolean' }, release: { type: 'boolean' }, check: { type: 'boolean' }, force: { type: 'boolean' }, 'no-workspaces': { type: 'boolean' }, 'after-move': { type: 'string' }, help: { type: 'boolean' } },
   }[cmd];
   if (!spec) { console.error(`aik: unknown command "${cmd}". \`aik help\` lists them.`); process.exit(1); }
   let parsed;
@@ -162,6 +162,7 @@ async function main() {
     }
     try { registerWorkspace(r.target); } catch (e) { console.error(`note: could not record this workspace in ${aikHome()}: ${e.message}`); }
     refreshGlobalRules(ENGINE_ROOT, console.log, { requireInstalled: true });
+    refreshGlobalSkills(ENGINE_ROOT, console.log, { requireInstalled: true });
     console.log(`\nNext:\n  1. run: aik status    (it says what to do next, each time; from ${r.target} or, with --ws ${r.name}, from anywhere)\n  2. bring material in: aik ingest repo <clone paths or git URLs>, then aik ingest folder <folder of documents>; then, in Cursor chat from any folder, type /aik-onboard\n  3. when it is ready: git add -A && git commit, and push it to a repository your team can reach.`);
     if (r.doctor.failed) process.exit(1);
     return;
@@ -257,7 +258,7 @@ async function main() {
   if (cmd === 'update') {
     if (positionals.length) { console.error(USAGE); process.exit(1); }
     if (values.help) { console.log(USAGE); return; }
-    const r = await update({ to: values.to, main: values.main, release: values.release, check: values.check, workspaces: !values['no-workspaces'], movedFrom: values['after-move'] });
+    const r = await update({ to: values.to, main: values.main, release: values.release, check: values.check, force: values.force, workspaces: !values['no-workspaces'], movedFrom: values['after-move'] });
     process.exitCode = r.exit ?? 0;
     return;
   }

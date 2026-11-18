@@ -46,27 +46,62 @@ export function renderRouter(verb, engineRoot = ENGINE_ROOT) {
   return out;
 }
 
-function writeSkill(dir, text) {
-  const state = globalSkillState(dir);
+function clearSkillInstallDir(dir) {
+  let st;
+  try { st = fs.lstatSync(dir); } catch { return { ok: true }; }
+  if (st.isSymbolicLink()) {
+    fs.rmSync(dir);
+    return { ok: true };
+  }
+  if (st.isDirectory()) {
+    fs.rmSync(dir, { recursive: true });
+    return { ok: true };
+  }
+  return { ok: false, reason: 'is not a folder or symlink' };
+}
+
+function finishSkillAction(action, { force, replacedForeign = false } = {}) {
+  if (replacedForeign && (action === 'installed' || action === 'updated')) return 'forced';
+  if (action === 'unchanged' && force) return 'forced';
+  if (action === 'updated' && force) return 'forced';
+  return action;
+}
+
+function writeSkill(dir, text, { dryRun = false, force = false } = {}) {
+  let state = globalSkillState(dir);
+  let replacedForeign = false;
+  if (state === 'foreign' && force) {
+    if (dryRun) return 'forced';
+    const cleared = clearSkillInstallDir(dir);
+    if (!cleared.ok) return 'foreign';
+    replacedForeign = true;
+    state = 'absent';
+  }
   if (state === 'foreign') return 'foreign';
   const dest = path.join(dir, 'SKILL.md');
-  if (state === 'ours' && fs.readFileSync(dest, 'utf8') === text) return 'unchanged';
-  fs.mkdirSync(dir, { recursive: true });
-  const tmp = `${dest}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, dest);
-  return state === 'ours' ? 'updated' : 'installed';
+  const same = state === 'ours' && fs.readFileSync(dest, 'utf8') === text;
+  const raw = same ? 'unchanged' : (state === 'ours' ? 'updated' : 'installed');
+  const action = finishSkillAction(raw, { force, replacedForeign });
+  if (dryRun) return action;
+  if (action === 'installed' || action === 'updated' || action === 'forced') {
+    fs.mkdirSync(dir, { recursive: true });
+    const tmp = `${dest}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, text);
+    fs.renameSync(tmp, dest);
+  }
+  return action;
 }
 
 /**
  * Install or refresh the front door and the per-verb routers; remove routers of ours that this engine no longer has.
  * @returns {{ name: string, action: 'installed' | 'updated' | 'unchanged' | 'foreign' | 'removed' }[]} one row per folder looked at, `aik` first
  */
-export function installGlobalSkills({ engineRoot = ENGINE_ROOT, skillsDir = globalSkillsDir() } = {}) {
-  const rows = [{ name: 'aik', action: installGlobalSkill(engineRoot, path.join(skillsDir, 'aik')) }];
+export function installGlobalSkills({ engineRoot = ENGINE_ROOT, skillsDir = globalSkillsDir(), dryRun = false, force = false } = {}) {
+  const opts = { dryRun, force };
+  const rows = [{ name: 'aik', action: installGlobalSkill(engineRoot, path.join(skillsDir, 'aik'), opts) }];
   const verbs = skillVerbs(engineRoot);
   for (const verb of verbs) {
-    rows.push({ name: `aik-${verb}`, action: writeSkill(path.join(skillsDir, `aik-${verb}`), renderRouter(verb, engineRoot)) });
+    rows.push({ name: `aik-${verb}`, action: writeSkill(path.join(skillsDir, `aik-${verb}`), renderRouter(verb, engineRoot), opts) });
   }
   let existing = [];
   try { existing = fs.readdirSync(skillsDir); } catch { /* no skills folder yet */ }
@@ -112,7 +147,7 @@ export function globalSkillStatus({ engineRoot = ENGINE_ROOT, skillsDir = global
 export function summarizeRows(rows) {
   const by = (a) => rows.filter((r) => r.action === a).map((r) => `/${r.name}`);
   const parts = [];
-  for (const [action, label] of [['installed', 'installed'], ['updated', 'updated'], ['removed', 'removed']]) if (by(action).length) parts.push(`${label}: ${by(action).join(' ')}`);
+  for (const [action, label] of [['installed', 'installed'], ['updated', 'updated'], ['forced', 'forced'], ['removed', 'removed']]) if (by(action).length) parts.push(`${label}: ${by(action).join(' ')}`);
   const unchanged = rows.filter((r) => r.action === 'unchanged').length;
   if (unchanged) parts.push(`${unchanged} already current`);
   const notes = rows.filter((r) => r.action === 'foreign').map((r) => `${r.name} exists and is not the aik skill, so it was left alone (/${r.name} will not be available)`);

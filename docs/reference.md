@@ -71,6 +71,7 @@ aik update                            # default: main channel (git pull of AIK_E
 aik update --release                  # latest release tag (HTTP download when allowed, else git)
 aik update --main                     # same as plain update (accepted alias)
 aik update --check                    # report only; --no-workspaces skips the workspace pass; --to vX.Y.Z or --release for release channel
+aik update --force                    # overwrite aik-owned globals and re-pin every recorded workspace (no .aik/backup)
 aik upgrade ../my-team-aik --check  # ONE workspace: show what would change (exit 1 if anything would)
 aik upgrade ../my-team-aik          # apply; the changes are left uncommitted, so review `git diff` and commit them when convenient
 ```

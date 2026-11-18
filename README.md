@@ -71,6 +71,7 @@ The terminal installs, registers workspaces, and imports. **Cursor is required f
 
    ```bash
    aik update
+   aik update --force      # overwrite aik globals and every engine-managed workspace file (no backup)
    aik update --release
    aik update --to vX.Y.Z
    ```
@@ -122,7 +123,7 @@ Grouped like `aik help` (workspace verbs run on the workspace you are in, or nam
 | Which workspace | `aik use [<name>\|--clear]` | Default workspace for this folder |
 | | `aik resolve [--json]` | Which workspace would run |
 | | `aik list` / `aik add` / `aik remove` | Registered workspaces |
-| More | `aik update` / `--release` / `--to vX.Y.Z` | Engine, Cursor skills, workspaces |
+| More | `aik update` / `--force` / `--release` / `--to vX.Y.Z` | Engine, Cursor skills, workspaces |
 | | `aik upgrade <dir>` | One workspace engine bump |
 | | `aik uninstall` | Remove install; keep workspaces |
 | | `aik --version` | Installed engine version |
