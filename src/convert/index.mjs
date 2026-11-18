@@ -133,14 +133,15 @@ async function convertZip({ name, buffer, depth, budget }) {
   unzip.register(UnzipPassThrough);
   unzip.onfile = (file) => {
     filesSeen += 1;
+    // every entry is charged to the entry budget, folders and hidden or system files too, so an archive of nothing but those cannot run on
+    if (!halted && budget.entries >= budget.maxEntries) halted = `the archive limit of ${budget.maxEntries} files was reached`;
+    if (!halted) budget.entries += 1;
     if (file.name.endsWith('/')) return; // a folder entry
     const clean = cleanEntryName(file.name);
     if (!clean) return;
-    if (clean.startsWith('__MACOSX/') || clean.split('/').some((s) => s.startsWith('.'))) { ignored.push(clean); return; }
+    if (clean.startsWith('__MACOSX/') || clean.split('/').some((s) => s.startsWith('.'))) { if (!halted) ignored.push(clean); return; }
     const shown = uniqueName(clean, seen);
     if (halted) { left.push({ name: shown, why: halted }); return; }
-    if (budget.entries >= budget.maxEntries) { halted = `the archive limit of ${budget.maxEntries} files was reached`; left.push({ name: shown, why: halted }); return; }
-    budget.entries += 1;
     const chunks = [];
     let size = 0;
     let dropped = false;
