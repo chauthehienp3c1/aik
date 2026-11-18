@@ -17,19 +17,29 @@ async function libs() {
   return { parseHTML, Readability: readability.Readability, TurndownService: turndown.default ?? turndown };
 }
 
-function absolutize(document, baseUrl) {
-  if (!baseUrl) return;
+const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+const SAFE_SCHEMES = new Set(['https', 'http', 'mailto']);
+
+/**
+ * Every link and picture address is made safe, with or without a base address: anything with a scheme other than https, http or
+ * mailto (javascript:, data:, file:, vbscript:, ...) is removed, and the rest is made absolute when there is a base. Characters a browser
+ * ignores inside a scheme (tabs, line breaks, spaces) are ignored here too, so `java\tscript:` is not a way round.
+ */
+function cleanLinks(document, baseUrl) {
   const fix = (el, attr) => {
     const v = el.getAttribute(attr);
-    if (!v || v.startsWith('#')) return;
+    if (!v) return;
+    const probe = v.replace(/[\u0000-\u0020\u007f-\u009f]/g, '');
+    const scheme = SCHEME.exec(probe)?.[1];
+    if (scheme && !SAFE_SCHEMES.has(scheme.toLowerCase())) { el.removeAttribute(attr); return; }
+    if (!baseUrl || probe.startsWith('#')) return;
     try {
-      const u = new URL(v, baseUrl);
-      if (u.protocol === 'https:' || u.protocol === 'http:' || u.protocol === 'mailto:') el.setAttribute(attr, u.href);
-      else el.removeAttribute(attr); // javascript:, data:, ...
+      const u = new URL(probe, baseUrl);
+      if (SAFE_SCHEMES.has(u.protocol.slice(0, -1))) el.setAttribute(attr, u.href); else el.removeAttribute(attr);
     } catch { el.removeAttribute(attr); }
   };
-  for (const a of document.querySelectorAll('a[href]')) fix(a, 'href');
-  for (const i of document.querySelectorAll('img[src]')) fix(i, 'src');
+  for (const a of Array.from(document.querySelectorAll('a[href], area[href]'))) fix(a, 'href');
+  for (const i of Array.from(document.querySelectorAll('img[src]'))) fix(i, 'src');
 }
 
 /** One Turndown service with table support and counters for what cannot be carried over. */
@@ -96,7 +106,7 @@ export async function htmlToMarkdown(html, { baseUrl, wholePage = false } = {}) 
   const parse = () => {
     const { document } = parseHTML(html);
     for (const el of document.querySelectorAll(CHROME)) el.remove();
-    absolutize(document, baseUrl);
+    cleanLinks(document, baseUrl);
     return document;
   };
   const full = parse();

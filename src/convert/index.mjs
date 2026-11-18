@@ -13,9 +13,15 @@ import { frame } from './util.mjs';
 import { SKIP_ADVICE } from '../../engine/scripts/lib/folder-ingest.mjs';
 
 export const MAX_FILE_BYTES = 100 * 1024 * 1024;
-const MAX_ZIP_ENTRIES = 1000;
-const MAX_ZIP_TOTAL = 500 * 1024 * 1024;
-const MAX_ZIP_DEPTH = 3;
+const SLICE = 64 * 1024;
+
+/**
+ * One budget for a whole archive tree: files read, bytes actually decompressed (counted as they come out, never trusted from the
+ * archive's own headers) and nesting depth are shared by every level, so an archive inside an archive cannot start again from zero.
+ */
+export function makeBudget({ maxEntries = 1000, maxBytes = 300 * 1024 * 1024, maxDepth = 3 } = {}) {
+  return { entries: 0, bytes: 0, maxEntries, maxBytes, maxDepth };
+}
 
 const PASSTHROUGH = new Set(['.md', '.markdown', '.txt', '.vtt']);
 const IMAGE = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.heic', '.tif', '.tiff', '.bmp', '.svg']);
@@ -67,7 +73,7 @@ function adviceFor(ext) {
  * Convert one file's bytes. `name` is the display name (a path inside an archive uses `/`).
  * @returns {Promise<object[]>} leaves; a zip returns its contents' leaves (and a leaf for the archive itself only if it is empty or unreadable)
  */
-export async function convertBytes({ name, buffer, depth = 0 }) {
+export async function convertBytes({ name, buffer, depth = 0, budget = makeBudget() }) {
   const ext = path.posix.extname(name).toLowerCase();
   const kind = kindOf(ext);
   if (!kind) return [notRead(name, ext.slice(1) || 'unknown', adviceFor(ext))];
@@ -83,7 +89,7 @@ export async function convertBytes({ name, buffer, depth = 0 }) {
         if (!r.markdown.trim()) return [notRead(name, 'html', 'the page has no text that could be read', { gaps: r.gaps })];
         return [{ name, format: 'html', status: 'converted', meta: { label: 'web page file' }, gaps: r.gaps, notes: r.notes, markdown: frame({ name, label: 'HTML file', title: r.title, body: r.markdown, gaps: r.gaps }) }];
       }
-      case 'zip': return await convertZip({ name, buffer, depth });
+      case 'zip': return await convertZip({ name, buffer, depth, budget });
       default: return [notRead(name, kind, adviceFor(ext))];
     }
   } catch (e) {
@@ -92,37 +98,92 @@ export async function convertBytes({ name, buffer, depth = 0 }) {
   }
 }
 
-async function convertZip({ name, buffer, depth }) {
-  if (depth >= MAX_ZIP_DEPTH) return [notRead(name, 'zip', `archives inside archives are read ${MAX_ZIP_DEPTH} levels deep; unzip this one yourself and add its contents`)];
-  const { unzipSync } = await need('fflate');
-  const listing = [];
-  try {
-    unzipSync(new Uint8Array(buffer), { filter: (f) => { listing.push({ name: f.name, size: f.originalSize }); return false; } });
-  } catch (e) {
-    return [notRead(name, 'zip', `could not be opened (${String(e?.message ?? e).split('\n')[0]}). A password-protected or damaged archive cannot be read; unzip it yourself and add the contents`, { failed: true })];
+const NOT_READ_LIMIT = 20; // entries named one by one; any more are counted in one line
+
+/** `a/../../b.md` -> `b.md`: no empty, `.` or `..` segments, forward slashes only. */
+const cleanEntryName = (raw) => raw.replace(/\\/g, '/').split('/').filter((s) => s && s !== '.' && s !== '..').join('/');
+
+/** `b.md` -> `b-2.md`, `b-3.md`, ... for the second and later entries that clean to the same name. */
+function uniqueName(clean, seen) {
+  if (!seen.has(clean.toLowerCase())) { seen.add(clean.toLowerCase()); return clean; }
+  const dot = path.posix.extname(clean);
+  const stem = clean.slice(0, clean.length - dot.length);
+  for (let n = 2; ; n++) {
+    const cand = `${stem}-${n}${dot}`;
+    if (!seen.has(cand.toLowerCase())) { seen.add(cand.toLowerCase()); return cand; }
   }
-  const ignored = [];
-  const wanted = new Map();
-  let total = 0;
-  const tooBig = [];
-  for (const f of listing) {
-    if (f.name.endsWith('/')) continue; // a folder entry
-    const clean = f.name.replace(/\\/g, '/').split('/').filter((s) => s && s !== '.' && s !== '..').join('/');
-    if (!clean) continue;
-    if (clean.startsWith('__MACOSX/') || clean.split('/').some((s) => s.startsWith('.'))) { ignored.push(clean); continue; }
-    if (wanted.size >= MAX_ZIP_ENTRIES) { tooBig.push(clean); continue; }
-    if (f.size > MAX_FILE_BYTES || total + f.size > MAX_ZIP_TOTAL) { tooBig.push(clean); continue; }
-    total += f.size;
-    wanted.set(f.name, clean);
-  }
-  const files = wanted.size ? unzipSync(new Uint8Array(buffer), { filter: (f) => wanted.has(f.name) }) : {};
+}
+
+/**
+ * Reads the archive as a stream, one file at a time, converting each as soon as it is complete, so only one decompressed file (and the
+ * archive itself) is alive at once. Sizes are counted from the bytes that really come out. Every file that is not read is named, with why.
+ */
+async function convertZip({ name, buffer, depth, budget }) {
+  if (depth >= budget.maxDepth) return [notRead(name, 'zip', `archives inside archives are read ${budget.maxDepth} levels deep; unzip this one yourself and add its contents`)];
+  const { Unzip, UnzipInflate, UnzipPassThrough } = await need('fflate');
   const leaves = [];
-  for (const [raw, clean] of wanted) {
-    if (!files[raw]) continue;
-    leaves.push(...await convertBytes({ name: `${name}/${clean}`, buffer: Buffer.from(files[raw]), depth: depth + 1 }));
+  const left = []; // { name, why }
+  const ignored = [];
+  const seen = new Set();
+  const done = [];
+  let halted = null;
+  let filesSeen = 0;
+  const unzip = new Unzip();
+  unzip.register(UnzipInflate);
+  unzip.register(UnzipPassThrough);
+  unzip.onfile = (file) => {
+    filesSeen += 1;
+    if (file.name.endsWith('/')) return; // a folder entry
+    const clean = cleanEntryName(file.name);
+    if (!clean) return;
+    if (clean.startsWith('__MACOSX/') || clean.split('/').some((s) => s.startsWith('.'))) { ignored.push(clean); return; }
+    const shown = uniqueName(clean, seen);
+    if (halted) { left.push({ name: shown, why: halted }); return; }
+    if (budget.entries >= budget.maxEntries) { halted = `the archive limit of ${budget.maxEntries} files was reached`; left.push({ name: shown, why: halted }); return; }
+    budget.entries += 1;
+    const chunks = [];
+    let size = 0;
+    let dropped = false;
+    file.ondata = (err, chunk, final) => {
+      if (dropped) return;
+      if (err) { dropped = true; left.push({ name: shown, why: `could not be unpacked (${String(err.message ?? err).split('\n')[0]})`, failed: true }); return; }
+      if (size + chunk.length > MAX_FILE_BYTES) { dropped = true; file.terminate(); chunks.length = 0; left.push({ name: shown, why: `larger than ${MAX_FILE_BYTES / 1048576} MB once unpacked (the archive's own size figure may be wrong)` }); return; }
+      if (budget.bytes + chunk.length > budget.maxBytes) {
+        dropped = true; file.terminate(); chunks.length = 0;
+        halted = `the archive limit of ${Math.round(budget.maxBytes / 1048576)} MB unpacked was reached`;
+        left.push({ name: shown, why: halted });
+        return;
+      }
+      size += chunk.length;
+      budget.bytes += chunk.length;
+      chunks.push(chunk);
+      if (final) done.push({ shown, data: Buffer.concat(chunks) });
+    };
+    try { file.start(); } catch (e) { dropped = true; left.push({ name: shown, why: `uses a compression method aik cannot unpack (${String(e.message ?? e).split('\n')[0]})`, failed: true }); }
+  };
+  const drain = async () => {
+    while (done.length) {
+      const { shown, data } = done.shift();
+      leaves.push(...await convertBytes({ name: `${name}/${shown}`, buffer: data, depth: depth + 1, budget }));
+    }
+  };
+  try {
+    const bytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.length);
+    for (let at = 0; at < bytes.length && !halted; at += SLICE) {
+      unzip.push(bytes.subarray(at, Math.min(at + SLICE, bytes.length)), at + SLICE >= bytes.length);
+      await drain();
+    }
+    if (halted) await drain();
+  } catch (e) {
+    return [...leaves, notRead(name, 'zip', `could not be opened (${String(e?.message ?? e).split('\n')[0]}). A password-protected or damaged archive cannot be read; unzip it yourself and add the contents`, { failed: true })];
   }
-  if (tooBig.length) leaves.push(notRead(`${name} (${plural(tooBig.length, 'entry', 'entries')})`, 'zip', `${plural(tooBig.length, 'entry', 'entries')} left out because the archive holds more than ${MAX_ZIP_ENTRIES} files or they are too large (${tooBig.slice(0, 3).join(', ')}${tooBig.length > 3 ? ', ...' : ''}); unzip it and add the parts that matter`));
+  await drain();
+  for (const l of left.slice(0, NOT_READ_LIMIT)) leaves.push(notRead(`${name}/${l.name}`, 'zip', l.why, l.failed ? { failed: true } : {}));
+  if (left.length > NOT_READ_LIMIT) leaves.push(notRead(`${name} (${plural(left.length - NOT_READ_LIMIT, 'more file')})`, 'zip', `${plural(left.length - NOT_READ_LIMIT, 'more file')} not read for the same reasons; unzip the archive and add the parts that matter`));
   if (ignored.length) leaves.push({ name, format: 'zip', status: 'note', meta: {}, gaps: [], notes: [`${plural(ignored.length, 'hidden or system file')} inside the archive ignored (${ignored.slice(0, 3).join(', ')}${ignored.length > 3 ? ', ...' : ''})`] });
+  if (!filesSeen && !(buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x05 && buffer[3] === 0x06)) {
+    return [notRead(name, 'zip', 'could not be opened (no zip entries were found). A password-protected or damaged archive cannot be read; unzip it yourself and add the contents', { failed: true })];
+  }
   if (!leaves.length) leaves.push(notRead(name, 'zip', 'the archive is empty'));
   return leaves;
 }

@@ -2,9 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zipSync, strToU8 } from 'fflate';
-import { convertBytes } from '../src/convert/index.mjs';
+import { convertBytes, makeBudget } from '../src/convert/index.mjs';
 import { need, DepsMissing } from '../src/convert/util.mjs';
-import { makeDocx, makeXlsx, makePdf, makeZip, HTML_PAGE } from './convert-fixtures.mjs';
+import unzipper from 'unzipper';
+import ExcelJS from 'exceljs';
+import { makeDocx, makeXlsx, makeXlsxWithDataBar, makePdf, makeZip, makeUnderstatedZip, makeNestedBomb, HTML_PAGE } from './convert-fixtures.mjs';
 
 const one = async (name, buffer) => {
   const leaves = await convertBytes({ name, buffer });
@@ -100,6 +102,76 @@ test('zip: entry names that try to leave the archive are flattened, never used a
   const leaves = await convertBytes({ name: 'evil.zip', buffer: evil });
   for (const l of leaves) assert.ok(!l.name.includes('..'), l.name);
   assert.deepEqual(leaves.map((l) => l.name).sort(), ['evil.zip/a/b.md', 'evil.zip/escape.md']);
+});
+
+test('zip: entries whose names clean to the same name all appear, the later ones with a suffix', async () => {
+  const zip = Buffer.from(zipSync({ 'b.md': strToU8('# first\n'), './b.md': strToU8('# second\n'), '../b.md': strToU8('# third\n') }));
+  const leaves = await convertBytes({ name: 'dup.zip', buffer: zip });
+  assert.deepEqual(leaves.map((l) => l.name).sort(), ['dup.zip/b-2.md', 'dup.zip/b-3.md', 'dup.zip/b.md']);
+  const text = leaves.map((l) => l.bytes.toString('utf8')).sort();
+  assert.deepEqual(text, ['# first\n', '# second\n', '# third\n']);
+});
+
+test('zip: one budget runs through every level; a nested bomb stops inside it and every file left out is named', async () => {
+  const bomb = makeNestedBomb({ levels: 3, per: 20, size: 200_000 }); // 3 x 20 x 200 kB unpacked (12 MB) from a few kB
+  assert.ok(bomb.length < 100_000);
+  const budget = makeBudget({ maxEntries: 30, maxBytes: 3_000_000, maxDepth: 3 });
+  const leaves = await convertBytes({ name: 'bomb.zip', buffer: bomb, budget });
+  assert.ok(budget.bytes <= 3_000_000, `unpacked ${budget.bytes} bytes`);
+  assert.ok(budget.entries <= 30, `${budget.entries} entries`);
+  const read = leaves.filter((l) => l.status === 'passthrough' || l.status === 'converted');
+  const left = leaves.filter((l) => l.status === 'not-read');
+  assert.ok(read.length > 0 && read.length <= 30);
+  assert.ok(left.length > 0, 'the files that were not read are named');
+  assert.ok(left.every((l) => /limit of (30 files|3 MB unpacked)|levels deep/.test(l.why)), left.map((l) => l.why).join('; '));
+  // depth: a budget of two levels does not open the third
+  const shallow = await convertBytes({ name: 'bomb.zip', buffer: makeNestedBomb({ levels: 3, per: 1, size: 10 }), budget: makeBudget({ maxDepth: 2 }) });
+  assert.ok(shallow.some((l) => /2 levels deep/.test(l.why ?? '')));
+});
+
+test('zip: declared sizes that understate the real ones are not trusted, and nothing is cut short quietly', async () => {
+  const lying = makeUnderstatedZip({ real: 1_000_000, declared: 100 });
+  const whole = await convertBytes({ name: 'lie.zip', buffer: lying, budget: makeBudget({ maxBytes: 10_000_000 }) });
+  assert.equal(whole.length, 1);
+  assert.equal(whole[0].bytes.length, 1_000_000, 'the real content, not the 100 bytes the header claimed');
+  const budget = makeBudget({ maxBytes: 200_000 });
+  const cut = await convertBytes({ name: 'lie.zip', buffer: lying, budget });
+  assert.equal(cut.length, 1);
+  assert.equal(cut[0].status, 'not-read');
+  assert.match(cut[0].why, /limit of \d+ MB unpacked/);
+  assert.ok(budget.bytes <= 200_000, 'counted from what came out, so it stopped inside the budget');
+});
+
+test('html: javascript:, data: and look-alike schemes are removed from links and pictures, with or without a base address', async () => {
+  const html = '<p><a href="javascript:alert(1)">a</a> <a href=" JaVa\tScRiPt:alert(2)">b</a> <a href="data:text/html;base64,PHNjcmlwdD4=">c</a> <a href="vbscript:x">d</a> <a href="file:///etc/passwd">e</a> <a href="https://example.com/ok">f</a> <a href="mailto:x@example.org">g</a> <a href="/rel/path">h</a> <img src="data:image/png;base64,AAAA" alt="pic"></p>';
+  const r = await one('links.html', Buffer.from(html));
+  for (const bad of ['javascript', 'JaVa', 'data:', 'vbscript', 'file:']) assert.ok(!r.markdown.includes(bad), `${bad} survived: ${r.markdown}`);
+  assert.match(r.markdown, /\[f\]\(https:\/\/example\.com\/ok\)/);
+  assert.match(r.markdown, /\[g\]\(mailto:x@example\.org\)/);
+  assert.match(r.markdown, /\[h\]\(\/rel\/path\)/);
+  const { htmlToMarkdown } = await import('../src/convert/html.mjs');
+  const based = await htmlToMarkdown(html, { baseUrl: 'https://base.example/dir/' });
+  assert.ok(!/javascript|data:|vbscript|file:/i.test(based.markdown), based.markdown);
+  assert.match(based.markdown, /\[h\]\(https:\/\/base\.example\/rel\/path\)/);
+});
+
+test('docx: a javascript: or data: hyperlink is removed and its text kept', async () => {
+  const docx = makeDocx({ extras: false, links: [{ text: 'run me', href: 'javascript:alert(1)' }, { text: 'inline', href: 'data:text/html;base64,PHNjcmlwdD4=' }, { text: 'docs', href: 'https://example.com/docs' }] });
+  const r = await one('links.docx', docx);
+  assert.ok(!/javascript|data:/i.test(r.markdown), r.markdown);
+  assert.match(r.markdown, /run me/);
+  assert.match(r.markdown, /\[docs\]\(https:\/\/example\.com\/docs\)/);
+});
+
+test('the uuid and unzipper overrides still work with exceljs: a generated id is written and read back, and unzipper opens an xlsx', async () => {
+  const bars = await makeXlsxWithDataBar();
+  const r = await one('bars.xlsx', bars);
+  assert.equal(r.status, 'converted');
+  assert.match(r.markdown, /\| 5 \|/);
+  const dir = await unzipper.Open.buffer(bars);
+  const sheet = dir.files.find((f) => f.path === 'xl/worksheets/sheet1.xml');
+  assert.match((await sheet.buffer()).toString('utf8'), /<x14:id>\{[0-9A-F-]{36}\}<\/x14:id>/, 'exceljs wrote an id made by uuid');
+  assert.ok(ExcelJS.Workbook, 'exceljs loads with the pinned unzipper');
 });
 
 test('a damaged archive is a failure with a reason', async () => {
