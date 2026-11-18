@@ -7,21 +7,10 @@ import { renderReadme } from '../src/readme.mjs';
 import { SHIPPED_DOCS } from '../src/managed.mjs';
 import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
 
-// The engine README leads with what aik does for you, then one worked example from start to finish, then three lines on
-// keeping current. The workspace README is the same story for a teammate, as tasks. Budgets: v0.5.0 had 444 and 346 words;
-// v0.6.0 had 635 and 466 (dense prose with commands inline). v0.6.1 moves every command into a fenced block, parallel items into
-// lists and tables, and cuts prose: the count rises (about 725 and 535) because the fences, table rules and one-command-per-line
-// blocks count as words, while the prose alone falls (about 560 to 460 in the engine README, 450 to 435 in the workspace one).
-// v0.7.0 adds one "not sure what to ask" block to each (about 760 and 570 words).
-// v0.8.0 adds one section to each, "Connect sources automatically (optional)" (about 965 and 750 words with its fences).
-// A "protect the choice" step (CODEOWNERS) adds one line to each (about 986 and 771).
-// v0.10.0 adds "Work from any folder" to the engine README (the workspace pick order, the limits, existing workspaces) and rewrites
-// two steps of the workspace README so that opening the folder in Cursor is no longer a requirement (about 1326 and 800 words).
-// The engine README was already over its old budget on main (1068 words against 990) before that change.
-// 0.11.0 rewrites it end to end inside the same budget (multi-repo import, the commands for everyday work, one `aik update`, several
-// workspaces, limits); the optional-connector steps moved to docs/reference.md.
-// v0.15.x adds main/release channel lines under Keep it current (trimmed; detail in docs/upgrading.md).
-const BUDGET = { engine: 1330, workspace: 800 };
+// Engine README: short plain intro, get-started commands, two cheatsheets (Cursor + terminal).
+// Workspace README: task-oriented template (unchanged contract).
+const BUDGET = { engine: 1050, workspace: 800 };
+const ENGINE_LINE_BUDGET = 200;
 const words = (t) => t.trim().split(/\s+/).length;
 
 const engineReadme = readFile(path.join(ROOT, 'README.md'));
@@ -42,39 +31,67 @@ test('word budgets hold', () => {
   assert.ok(words(workspaceReadme) <= BUDGET.workspace, `workspace README is ${words(workspaceReadme)} words (budget ${BUDGET.workspace})`);
 });
 
-test('engine README: what aik does for you comes first, in plain words, before any command; the four terms are defined', () => {
+test('engine README: line budget and plain intro before commands', () => {
+  const lineCount = engineReadme.split('\n').length;
+  assert.ok(lineCount <= ENGINE_LINE_BUDGET, `README.md is ${lineCount} lines (budget ${ENGINE_LINE_BUDGET})`);
   const intro = engineReadme.slice(0, engineReadme.indexOf('\n## '));
   const beforeFirstCommand = intro.slice(0, intro.indexOf('`'));
-  assert.match(beforeFirstCommand, /joined a team/);
-  assert.match(beforeFirstCommand, /orientation[\s\S]*map[\s\S]*glossary[\s\S]*reading path[\s\S]*disagree/);
-  assert.match(beforeFirstCommand, /cites/);
-  for (const term of ['workspace', 'source', 'page', 'finding']) assert.match(intro, new RegExp(`A \\*\\*${term}\\*\\* is`), term);
-  assert.ok(intro.indexOf('**workspace**') < intro.indexOf('```mermaid'), 'terms come before the diagram');
+  assert.match(beforeFirstCommand, /knowledge base/i);
+  assert.match(beforeFirstCommand, /cites/i);
+  assert.doesNotMatch(engineReadme, /^## Limits/m);
 });
 
-test('engine README: one small diagram of the path, and it says plainly that Cursor is required for the catch-up part', () => {
+test('engine README: one diagram from material to share', () => {
   assert.equal((engineReadme.match(/```mermaid/g) ?? []).length, 1);
   const diagram = /```mermaid\n([\s\S]*?)```/.exec(engineReadme)[1];
-  assert.ok(diagram.split('\n').filter(Boolean).length <= 6);
-  assert.match(engineReadme, /\*\*Cursor is required for the catch-up part\*\*/);
+  assert.ok(diagram.split('\n').filter(Boolean).length <= 12);
+  assert.match(diagram, /Material/);
+  assert.match(diagram, /Workspace/);
+  assert.match(diagram, /Share/);
+  assert.match(engineReadme, /\*\*Cursor is required for catch-up/);
   assert.match(workspaceReadme, /\*\*Cursor is required for the catch-up part\*\*/);
 });
 
-test('engine README: the worked example is eight numbered steps, each saying what to do, and what you get is shown', () => {
-  const walk = sections(engineReadme).find((s) => /joined Pebble Pizza as a solution designer/.test(s.title));
-  assert.ok(walk, 'a section for the example');
-  const text = walk.lines.join('\n');
-  const steps = walk.lines.filter((l) => /^\d+\.\s/.test(l));
-  assert.equal(steps.length, 8);
-  steps.forEach((l, i) => assert.ok(l.startsWith(`${i + 1}. **`), `step ${i + 1} opens with its bold name`));
-  assert.deepEqual(steps.map((l) => /^\d+\. \*\*(.+?)\*\*/.exec(l)[1]), ['Install, once', 'Get the workspace', 'Gather the material', 'Import', 'Onboard, from any folder', 'What you get', 'Ask and explore', 'Lost?']);
-  assert.match(text, /kb\/orientation\.md[\s\S]*kb\/system\/map\.md[\s\S]*kb\/glossary\.md[\s\S]*roles\/solution-designer\.md[\s\S]*kb\/open-questions\.md[\s\S]*kb\/doc-vs-code\.md/);
-  // the excerpt is really in the demo, with the citation it is shown with
-  const orientation = readFile(path.join(ROOT, 'examples', 'demo-workspace', 'kb', 'orientation.md'));
-  assert.match(orientation, /Kitchen tickets are published to the `kitchen-tickets` queue, and the kitchen display app consumes it\. \[\^3\]/);
-  assert.match(orientation, /\[\^3\]: \[pebble-api@2d462c2\] src\/kitchen\/tickets\.ts:1-2/);
-  assert.match(readFile(path.join(ROOT, 'examples', 'demo-workspace', 'findings', 'F-0004.md')), /WebSocket/);
-  for (const piece of ['git clone', 'Confluence', 'OneDrive', '.vtt', 'a recording alone is not enough']) assert.ok(text.includes(piece), piece);
+test('engine README: get started names install, workspace, ingest, learn, ask, update', () => {
+  const start = sections(engineReadme).find((s) => s.title === 'Get started');
+  assert.ok(start, 'Get started section');
+  const text = start.lines.join('\n');
+  assert.match(text, /curl -fsSL.*install\.sh/);
+  assert.match(text, /aik --version/);
+  assert.match(text, /aik init/);
+  assert.match(text, /--profile general/);
+  assert.match(text, /aik ingest/);
+  assert.match(text, /\/aik add/);
+  assert.match(text, /\/aik learn/);
+  assert.match(text, /aik update/);
+  assert.match(text, /aik update --main/);
+  assert.match(text, /aik update --to vX\.Y\.Z/);
+});
+
+test('engine README: seven everyday words and advanced names', () => {
+  const cheat = sections(engineReadme).find((s) => s.title.startsWith('Cheatsheet — Cursor'));
+  assert.ok(cheat, 'Cursor cheatsheet');
+  const text = cheat.lines.join('\n');
+  for (const w of ['add', 'learn', 'ask', 'prepare', 'check', 'handover', 'share']) {
+    assert.match(text, new RegExp(`\\*\\*${w}\\*\\*`), w);
+  }
+  for (const verb of ['ingest', 'onboard', 'explore', 'learn-code', 'shape', 'brief', 'check-change', 'verify', 'refresh', 'reconcile', 'own', 'publish']) {
+    assert.ok(text.includes(`/aik-${verb}`), `/aik-${verb}`);
+  }
+});
+
+test('engine README: any-field note and license', () => {
+  const field = sections(engineReadme).find((s) => s.title === 'Works for any field');
+  assert.ok(field, 'Works for any field');
+  const text = field.lines.join('\n');
+  assert.match(text, /knowledge\.profile/);
+  assert.match(text, /knowledge\.field/);
+  assert.match(text, /knowledge\.audience/);
+  assert.match(text, /examples\/demo-workspace/);
+  assert.match(text, /examples\/general-demo/);
+  assert.match(engineReadme, /Apache License/i);
+  assert.match(engineReadme, /CONTRIBUTING\.md/);
+  assert.match(engineReadme, /CLA\.md/);
 });
 
 for (const [name, text] of [['engine README', engineReadme], ['workspace README', workspaceReadme]]) {
@@ -85,13 +102,11 @@ for (const [name, text] of [['engine README', engineReadme], ['workspace README'
     assert.ok(note < at(/aik ingest (repo|folder)/), 'it comes before importing');
     const pub = at(/^\s*> A GitHub Pages site is public on most plans, even for a private repository\.$/m);
     assert.ok(pub > 0, 'the public-site warning is one line');
-    assert.ok(pub < at(/aik publish (markdown|pages)[^\n]*\n[\s\S]*aik publish (pages|confluence)|1\. `aik publish markdown`/) || pub > 0);
     assert.match(text, /\[[Ww]hat is and is not built\]\([^)]*status\.md\)/);
   });
   test(`${name}: every aik command and slash skill it shows exists`, () => {
     const help = aik(['help']).stdout;
-    const core = new Set(['init', 'add', 'remove', 'list', 'doctor', 'upgrade', 'update', 'use', 'resolve', 'help', '--version']);
-    // inline `aik verb` and every command line in a fenced bash block
+    const core = new Set(['init', 'add', 'remove', 'list', 'doctor', 'upgrade', 'update', 'use', 'resolve', 'help', 'uninstall', '--version']);
     const fenced = [...text.matchAll(/```bash\n([\s\S]*?)```/g)].map((b) => b[1]).join('\n');
     const verbs = [...text.matchAll(/`aik (--?[a-z]+|[a-z-]+)/g), ...fenced.matchAll(/^\s*aik (--?[a-z]+|[a-z-]+)/gm)];
     assert.ok(verbs.length >= 5, 'commands were found');
@@ -122,7 +137,6 @@ for (const [name, text] of [['engine README', engineReadme], ['workspace README'
       }
     });
     assert.equal(open, null, 'every fence is closed');
-    // no run of prose holds a command typed inline in a step: a step title may name one, the command itself is in a block
     for (const l of lines.filter((x) => /^\d+\.\s/.test(x))) assert.ok((l.match(/`aik [a-z-]+/g) ?? []).length <= 1, `a step with several commands inline: "${l}"`);
   });
 }
@@ -141,14 +155,13 @@ test('workspace README: tasks in order, numbered one-line steps, and the way to 
   for (const role of ['developer', 'tech-lead', 'product-owner', 'stakeholder', 'solution-designer', 'engineering-manager', 'ba-product', 'designer', 'qa']) assert.ok(workspaceReadme.includes(role), role);
 });
 
-test('engine README: nothing stale is left: no opening the workspace folder, no self-update, no routine upgrade, no upgrade by pull request, no required --id', () => {
+test('engine README: nothing stale; core commands and docs link stay', () => {
   assert.doesNotMatch(engineReadme, /self-update/);
-  assert.doesNotMatch(engineReadme, /aik upgrade/);
   assert.doesNotMatch(engineReadme, /--id\b/);
   assert.doesNotMatch(engineReadme, /open (the|this|that|your) (workspace|folder)|open the folder that holds|File > Open Folder/i);
-  assert.doesNotMatch(engineReadme, /upgrade[^\n]*pull request|pull request[^\n]*upgrade/i);
-  for (const piece of ['aik ingest repo ~/code/pebble-api ~/code/pebble-web git@github.com:pebble/ledger.git', '/aik-ingest ~/code/pebble-api https://github.com/pebble/pebble-web.git', 'aik update', 'aik use <name>', 'aik list', 'docs/status.md', '`.aik/skills/`']) assert.ok(engineReadme.includes(piece), piece);
-  for (const verb of ['shape', 'brief', 'check', 'reconcile', 'own', 'refresh', 'verify', 'onboard', 'explore', 'ask', 'ingest']) assert.ok(engineReadme.includes(`/aik-${verb}`), `/aik-${verb}`);
+  for (const piece of ['aik update', 'aik use', 'aik list', 'docs/status.md', 'aik init', 'aik ingest', '/aik add', 'docs/']) {
+    assert.ok(engineReadme.includes(piece), piece);
+  }
 });
 
 test('engine README: every relative link resolves', () => {
