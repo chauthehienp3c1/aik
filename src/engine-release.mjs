@@ -225,7 +225,7 @@ export function installEngineStaged({ sourceDir, version, home, env = process.en
       AIK_BIN_CANDIDATES: `${stageBin}:/nonexistent/aik-update-candidates`,
       PATH: `/usr/bin:/bin:${path.dirname(process.execPath)}`,
     },
-    timeout: 120_000,
+    timeout: 300_000, // includes npm ci of the engine's libraries
   });
   const out = (r.stdout || '') + (r.stderr || '');
   if (r.status !== 0 || !fs.existsSync(path.join(stagedEngine, 'bin', 'aik'))) {

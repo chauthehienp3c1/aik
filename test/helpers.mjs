@@ -42,6 +42,8 @@ export const TEST_HOME = tmp('home-');
 process.env.HOME = TEST_HOME;
 delete process.env.AIK_WORKSPACE;
 delete process.env.CODEX_HOME;
+// The installer and `aik update` install the engine's npm libraries; no test goes to the npm registry (test/engine-deps.test.mjs uses a stand-in npm).
+process.env.AIK_SKIP_DEPS = '1';
 export function cleanEnv(env = process.env) {
   const out = { ...env, AIK_CURSOR_HOME: TEST_CURSOR_HOME };
   for (const k of Object.keys(out)) {

@@ -29,7 +29,7 @@ export function tagAtHead(dir, tag) {
 export function makeRemote(extraVersions = []) {
   const dir = path.join(tmp('aik-remote-'), 'aik');
   fs.mkdirSync(dir, { recursive: true });
-  for (const p of ['package.json', 'install.sh', 'bin', 'src', 'engine', 'global', 'workspace-template', 'docs']) {
+  for (const p of ['.gitignore', 'package.json', 'package-lock.json', 'install.sh', 'bin', 'src', 'engine', 'global', 'workspace-template', 'docs']) {
     fs.cpSync(path.join(ROOT, p), path.join(dir, p), { recursive: true, filter: (s) => !s.includes('node_modules') });
   }
   gitc(dir, 'init', '-q', '-b', 'main');
@@ -90,6 +90,7 @@ export function run(h, args, extraEnv = {}) {
     SHELL: '/bin/bash',
     AIK_HOME: path.join(h, '.aik'),
     AIK_UPDATE_SKIP_DOWNLOAD: '1',
+    AIK_SKIP_DEPS: '1',
     PATH: minimalPath(path.join(h, '.local', 'bin')),
     TZ: process.env.TZ,
     ...extraEnv,
