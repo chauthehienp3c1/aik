@@ -54,7 +54,7 @@ test('handover page set and link resolution match the Docusaurus convertPages pa
   assert.equal(bundle.unresolved.length, site.unresolved.length);
 });
 
-test('handover bundle layout, neutral front matter, landing, all-pages, legacy sidebar', () => {
+test('handover bundle layout, neutral front matter, landing, all-pages, shipped sidebar', () => {
   const ws = copyDemo();
   const skillDir = path.join(ws, 'adapters', 'site-pub');
   fs.mkdirSync(skillDir, { recursive: true });
@@ -69,7 +69,7 @@ test('handover bundle layout, neutral front matter, landing, all-pages, legacy s
   const outRel = '_handover-test';
   const sidebarBefore = buildSidebar(
     convertPages(pages, siteConvertOpts(config, entry, { ws, commit: 'abc', stamp: null, left })).pages,
-    { roleOrder: [] },
+    { roleOrder: [], siteUx: true },
   );
   const bundle = buildHandoverBundle(ws, {
     pages, left, outRel, team: 'T', workspace: 'w', commit: 'abc', config: { workspace: 'w', roles: [] },
