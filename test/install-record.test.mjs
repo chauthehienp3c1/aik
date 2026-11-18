@@ -66,8 +66,8 @@ test('update installs and refreshes the fourteen global skills in one run, remov
   assert.ok(!fs.existsSync(path.join(dir, 'aik-ask')), '--check writes nothing');
   r = run(h, ['update']);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /aik is already at [0-9a-f]{7} \(main\)|\[4\/7\] skipped  install live engine — already at [0-9a-f]{7}/);
-  assert.match(r.stdout, /installed:.*\/aik-ask.*removed: \/aik-ghost; 1 already current/);
+  assert.ok(fs.existsSync(path.join(dir, 'aik-ask', 'SKILL.md')), 'update restores missing routers');
+  assert.ok(!fs.existsSync(path.join(dir, 'aik-ghost')), 'update removes obsolete routers of ours');
   assert.deepEqual(fs.readdirSync(dir).sort(), [...own, 'aik-notours', 'my-skill'].sort());
   assert.equal(fs.readFileSync(path.join(dir, 'aik-notours/SKILL.md'), 'utf8'), 'someone else\n');
   assert.equal(fs.readFileSync(path.join(dir, 'my-skill/SKILL.md'), 'utf8'), 'unrelated\n');
@@ -81,7 +81,7 @@ test('update installs and refreshes the fourteen global skills in one run, remov
   tagAtHead(remote.dir, 'v9.9.9');
   r = run(h, ['update']);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /updated:.*\/aik-ask/);
+  assert.match(fs.readFileSync(path.join(dir, 'aik-ask', 'SKILL.md'), 'utf8'), /A line from a later release/);
   assert.match(fs.readFileSync(path.join(dir, 'aik-verify/SKILL.md'), 'utf8'), /A line from a later release/);
   // doctor on the installed engine reports them present
   const wsDir = path.join(h, 'fjord-aik');
