@@ -15,6 +15,7 @@ import { readLock } from '../engine/scripts/lib/lock.mjs';
 import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
 import { legacyNestedSkills } from '../engine/scripts/lib/skill-layout.mjs';
 import { findWorkspace, pickWorkspace, explainFailure, WorkspaceChooseError, isAgentMode } from './resolve.mjs';
+import { ENGINE_ROOT } from './managed.mjs';
 
 export { VERBS, findWorkspace };
 
@@ -98,7 +99,7 @@ export function runWorkspaceScript(script, args, { cwd = process.cwd(), verb = s
   }
   if (!isInside(path.join(fs.realpathSync(ws), 'scripts'), real)) throw new Error(`scripts/${script}.mjs points outside the workspace's scripts folder; refusing to run it`);
 
-  const childEnv = { ...env, AIK_CLI: '1' };
+  const childEnv = { ...env, AIK_CLI: '1', AIK_ENGINE_ROOT: ENGINE_ROOT }; // the url adapter uses the engine's HTML converter when it is started this way
   if (isAgentMode(env)) childEnv.AIK_AGENT = '1';
   const r = spawnSync(process.execPath, [real, '--workspace', ws, ...args], { cwd, stdio, env: childEnv });
   if (r.error) throw new Error(`could not start ${script}: ${r.error.message}`);
