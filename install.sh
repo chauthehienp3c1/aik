@@ -13,6 +13,9 @@
 #   3. installs the Cursor skills that provide /aik at    ~/.cursor/skills/aik/SKILL.md
 #      and one thin /aik-<verb> command per verb at        ~/.cursor/skills/aik-<verb>/SKILL.md
 #      (so the commands work from any folder; each finds the team workspace and follows its own instructions)
+#   4. installs one always-applied rule, the professional-work standard, at   ~/.cursor/rules/aik-professional-work.mdc
+#      and, only if ~/.claude already exists, at                              ~/.claude/rules/aik-professional-work.md
+#      (it points at the standard and playbooks kept in the engine; a file with that name that is not ours is left alone)
 # It never uses sudo, never edits a startup file unless it had to fall back to a folder that is not on your PATH (and
 # never with AIK_NO_MODIFY_PATH=1: then it prints the line to add), and stops without changing anything if an `aik` that
 # is not ours, or a ~/.cursor/skills/aik that is not ours, already exists. A ~/.cursor/skills/aik-<verb> that is not
@@ -24,6 +27,7 @@
 #               list)   AIK_NO_MODIFY_PATH=1 (do not edit shell startup files)
 #               AIK_REPO (owner/name on GitHub, for a fork)   AIK_REPO_URL (a full git URL; overrides AIK_REPO)
 #               AIK_INSTALL_SOURCE (absolute path to a local aik git checkout; no network fetch for the engine)
+# Remove the rule later with: node ~/.aik/engine/src/globalrules.mjs remove
 # Works on macOS, Linux and WSL. Native Windows is not covered. Needs Node 18.17+ and git.
 
 # Everything is inside main(), called on the last line, so a download cut short cannot run half a script.
@@ -43,7 +47,7 @@ main() {
         [ $# -ge 2 ] || die "--version needs a value, for example --version v0.9.0"
         VERSION="$2"; EXPLICIT=1; shift ;;
       -h|--help)
-        say "aik installer. Puts the engine in ~/.aik/engine, links the aik command in a folder already on your PATH (else ~/.local/bin and a marked line in your shell startup file), installs the /aik Cursor skill and one /aik-<verb> Cursor command per verb (they work from any folder)."
+        say "aik installer. Puts the engine in ~/.aik/engine, links the aik command in a folder already on your PATH (else ~/.local/bin and a marked line in your shell startup file), installs the /aik Cursor skill and one /aik-<verb> Cursor command per verb (they work from any folder), and the always-applied professional-work rule for Cursor (and for Claude Code if ~/.claude exists)."
         say "Options: --dry-run (say what would happen, change nothing)   --version <tag> (default $DEFAULT_VERSION)"
         say "Environment: AIK_VERSION  AIK_HOME  AIK_BIN_DIR  AIK_BIN_CANDIDATES  AIK_NO_MODIFY_PATH=1  AIK_REPO  AIK_REPO_URL  AIK_INSTALL_SOURCE"
         return 0 ;;
@@ -67,6 +71,7 @@ main() {
   case "$HOME" in /*) ;; *) die "HOME must be an absolute path" ;; esac
   AIK_HOME="${AIK_HOME:-$HOME/.aik}"
   SKILLS_DIR="$HOME/.cursor/skills"
+  RULES_DIR="$HOME/.cursor/rules"
   ENGINE="$AIK_HOME/engine"
   SKILL_DIR="$SKILLS_DIR/aik"
   case "${AIK_NO_MODIFY_PATH:-}" in ""|0) NO_MODIFY=0 ;; *) NO_MODIFY=1 ;; esac
@@ -165,7 +170,11 @@ main() {
   if [ "$ENGINE_ONLY" = "0" ]; then
     if [ "$SKILL_STATE" = "ours" ]; then say "  3. refresh the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; else say "  3. install the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; fi
     say "     and one Cursor command per verb $SKILLS_DIR/aik-<verb>/SKILL.md   (/aik-ask, /aik-onboard, ...; only folders that are ours)"
-  else say "  (Cursor commands are skipped; run \`aik update\` after the engine move.)"
+    say "  4. install the always-applied rule  $RULES_DIR/aik-professional-work.mdc   (professional work standard)"
+    if [ -d "$HOME/.claude" ]; then say "     and for Claude Code               $HOME/.claude/rules/aik-professional-work.md"
+    else say "     (no ~/.claude folder, so nothing is written for Claude Code)"; fi
+    say "     (a file with that name that is not ours is left alone)"
+  else say "  (Cursor commands and the rule are skipped; run \`aik update\` after the engine move.)"
   fi
   if [ "$BIN_ON_PATH" = "1" ]; then
     say "$BIN_DIR is already on your PATH, so no shell startup file is edited. Nothing uses sudo."
@@ -232,6 +241,22 @@ main() {
         say "  ok  Cursor commands: $SK_N /aik-<verb> commands in $SKILLS_DIR (they work from any folder)"
       else
         say "  note: the per-verb Cursor commands could not be installed; run: aik update"
+      fi
+    fi
+    if [ -f "$ENGINE/src/globalrules.mjs" ]; then
+      if RL_OUT="$(node "$ENGINE/src/globalrules.mjs" apply 2>/dev/null)"; then
+        printf '%s\n' "$RL_OUT" | while IFS= read -r _l; do
+          _t="$(printf '%s' "$_l" | sed -n 's/^rule=\([a-z]*\) .*/\1/p')"
+          _a="$(printf '%s' "$_l" | sed -n 's/^rule=[a-z]* action=\([a-z]*\) .*/\1/p')"
+          _f="$(printf '%s' "$_l" | sed -n 's/^rule=[a-z]* action=[a-z]* file=//p')"
+          case "$_a" in
+            installed|updated|unchanged) say "  ok  professional-work rule ($_t): $_f" ;;
+            foreign) say "  note: $_f exists and is not the aik rule, so it was left alone" ;;
+            skipped) say "  ok  professional-work rule ($_t): skipped, no ~/.claude folder" ;;
+          esac
+        done
+      else
+        say "  note: the professional-work rule could not be installed; run: aik update"
       fi
     fi
   fi

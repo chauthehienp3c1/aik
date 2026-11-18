@@ -1,5 +1,5 @@
 // The per-machine side of aik: where the engine is installed ($AIK_HOME, default ~/.aik), the small record of
-// workspaces created or added on this machine, and the one global Cursor skill (/aik).
+// workspaces created or added on this machine, the one global Cursor skill (/aik), and where the global rule files go.
 // Nothing here is read by a workspace, and nothing in a workspace reads it.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,6 +9,8 @@ import { readLock } from '../engine/scripts/lib/lock.mjs';
 import { ENGINE_ROOT } from './managed.mjs';
 
 export const SKILL_MARKER = 'aik-global-skill';
+export const RULE_MARKER = 'aik-global-rule';
+export const RULE_NAME = 'aik-professional-work';
 export const MAX_WORKSPACES = 200;
 
 export function aikHome(env = process.env) {
@@ -20,6 +22,9 @@ export function aikHome(env = process.env) {
 }
 
 export const globalSkillsDir = () => path.join(os.homedir(), '.cursor', 'skills');
+/** Cursor's user-level rules folder, and Claude Code's (documented at https://code.claude.com/docs/en/memory, section User-level rules). */
+export const globalRulesDir = () => path.join(os.homedir(), '.cursor', 'rules');
+export const claudeRulesDir = () => path.join(os.homedir(), '.claude', 'rules');
 
 // ---- the workspace record: ~/.aik/workspaces.json -------------------------------------------------------------
 // One entry per workspace: { name, team, path, added }. Nothing else is recorded (no contents, no remotes, no tokens).

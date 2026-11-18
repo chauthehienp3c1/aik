@@ -8,11 +8,12 @@ import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { runDoctor, printDoctor } from '../engine/scripts/doctor.mjs';
 import { resolveWorkspace } from '../engine/scripts/lib/workspace.mjs';
 import { registerWorkspace, removeWorkspace, describeWorkspaces, aikHome } from '../src/home.mjs';
-import { update } from '../src/update.mjs';
+import { update, refreshGlobalRules } from '../src/update.mjs';
 import { diagnosePath, describeProblem } from '../src/pathsetup.mjs';
 import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript, takeWsFlag } from '../src/run.mjs';
 import { pickWorkspace, resolveReport, formatReport, useCommand, defaultFor, WorkspaceChooseError } from '../src/resolve.mjs';
 import { globalSkillStatus } from '../src/globalskills.mjs';
+import { globalRuleStatus } from '../src/globalrules.mjs';
 import { checkAdapterFlags, runAdapterStep } from '../src/adapters-step.mjs';
 
 const USAGE = `aik - catch up on a team's code, docs and meetings; every claim cites its source
@@ -131,6 +132,7 @@ async function main() {
       console.log(renderDiscoverReport(suggestions));
     }
     try { registerWorkspace(r.target); } catch (e) { console.error(`note: could not record this workspace in ${aikHome()}: ${e.message}`); }
+    refreshGlobalRules(ENGINE_ROOT, console.log);
     console.log(`\nNext:\n  1. run: aik status    (it says what to do next, each time; from ${r.target} or, with --ws ${r.name}, from anywhere)\n  2. bring material in: aik ingest repo <clone paths or git URLs>, then aik ingest folder <folder of documents>; then, in Cursor chat from any folder, type /aik-onboard\n  3. when it is ready: git add -A && git commit, and push it to a repository your team can reach.`);
     if (r.doctor.failed) process.exit(1);
     return;
@@ -226,6 +228,11 @@ async function main() {
     const g = globalSkillStatus();
     if (g.missing.length) r.checks.push({ level: 'warn', msg: `the global Cursor commands are not installed for: ${g.missing.map((n) => `/${n}`).join(' ')}. Run \`aik update\` (or the installer) to install them` });
     else r.checks.push({ level: 'ok', msg: `the global Cursor commands are installed (/aik and ${g.installed.length - 1} /aik-<verb> routers)` });
+    const rule = globalRuleStatus();
+    if (rule.cursor === 'current') r.checks.push({ level: 'ok', msg: `the professional-work rule is installed${rule.claude === 'current' ? ' for Cursor and Claude Code' : ' for Cursor'}` });
+    else if (rule.cursor === 'foreign') r.checks.push({ level: 'warn', msg: 'the professional-work rule file in ~/.cursor/rules is not the aik one, so it was left alone. Rename or remove it, then run `aik update`' });
+    else r.checks.push({ level: 'warn', msg: `the professional-work rule is ${rule.cursor === 'outdated' ? 'out of date' : 'not installed'} for Cursor. Run \`aik update\` (or the installer) to ${rule.cursor === 'outdated' ? 'refresh' : 'install'} it` });
+    if (rule.claude === 'outdated' || rule.claude === 'absent') r.checks.push({ level: 'warn', msg: `the professional-work rule is ${rule.claude === 'outdated' ? 'out of date' : 'not installed'} for Claude Code. Run \`aik update\` to ${rule.claude === 'outdated' ? 'refresh' : 'install'} it` });
     printDoctor(r);
     process.exit(r.failed ? 1 : 0);
   }
