@@ -5,7 +5,7 @@
 ```bash
 aik update              # the engine, the Cursor commands, and every workspace in `aik list`
 aik update --check      # only report
-aik update -f|--force   # overwrite every aik-owned global file and every engine-managed workspace file (no .aik/backup)
+aik update -f|--force   # overwrite every aik-owned global file and every engine-managed workspace file (no .aik/backup); not README.md or kb/ team edits
 aik update --no-workspaces
 ```
 

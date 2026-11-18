@@ -10,7 +10,14 @@ import { installGlobalSkills, renderRouter } from '../src/globalskills.mjs';
 import { update } from '../src/update.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { refreshGlobalSkills } from '../src/update.mjs';
+import { renderTemplate } from '../src/init.mjs';
+import { renderReadme } from '../src/readme.mjs';
+import { textHash } from '../src/placeholders.mjs';
 import { PKG, home, installFromRemote, makeRemote, run } from './install-helpers.mjs';
+
+const README_HIST = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'readme-history.json'), 'utf8'));
+const oldReadme = (version, name, team) => renderTemplate(README_HIST[version], { name, team, engine_version: version.slice(1), engine_source: 'https://github.com/chauthehienp3c1/aik', schema_version: '1', date: '2026-11-15' });
+const KB_PAGE = 'kb/delivery/overview.md';
 
 const skills = () => tmp('cursor-skills-');
 const ruleFile = (cursorDir) => path.join(cursorDir, `${RULE_NAME}.mdc`);
@@ -159,6 +166,42 @@ test('hand-edited engine file overwritten with no backup under force', async () 
   await upgradeWorkspace(ws, { force: true, engineRoot: ROOT });
   assert.ok(!fs.existsSync(path.join(ws, '.aik', 'backup')));
   assert.doesNotMatch(readFile(file), /HAND EDIT/);
+});
+
+test('force leaves edited README and edited placeholder kb page alone; still rewrites engine files and updates pins', async () => {
+  const ws = copyWs();
+  const readmeSnap = readFile(path.join(ws, 'README.md')) + '\nOur on-call rota.\n';
+  fs.writeFileSync(path.join(ws, 'README.md'), readmeSnap);
+  const kbAbs = path.join(ws, KB_PAGE);
+  const oldPlaceholder = `${readFile(kbAbs).trimEnd()}\n\nOld wording.\n`;
+  const kbSnap = `${oldPlaceholder}Team wording.\n`;
+  const lockPath = path.join(ws, '.aik', 'engine.lock.json');
+  const lock = JSON.parse(readFile(lockPath));
+  lock.placeholders[KB_PAGE] = textHash(oldPlaceholder);
+  fs.writeFileSync(lockPath, JSON.stringify(lock, null, 2) + '\n');
+  fs.writeFileSync(kbAbs, kbSnap);
+  const agents = path.join(ws, 'AGENTS.md');
+  fs.writeFileSync(agents, readFile(agents) + '\nHAND EDIT\n');
+  await upgradeWorkspace(ws, { force: true, engineRoot: ROOT });
+  assert.equal(readFile(path.join(ws, 'README.md')), readmeSnap);
+  assert.equal(readFile(kbAbs), kbSnap);
+  assert.ok(!fs.existsSync(path.join(ws, '.aik', 'backup')));
+  assert.doesNotMatch(readFile(agents), /HAND EDIT/);
+  const lockAfter = JSON.parse(readFile(lockPath));
+  assert.equal(lockAfter.engine_version, PKG.version);
+  const cfg = readFile(path.join(ws, 'aik.config.yaml'));
+  assert.match(cfg, new RegExp(`engine_version:\\s*"?${PKG.version.replace(/\./g, '\\.')}"?`));
+});
+
+test('force still refreshes an unedited README from an earlier release', async () => {
+  const ws = copyWs();
+  fs.writeFileSync(path.join(ws, 'README.md'), oldReadme('v0.3.0', 'f-aik', 'F'));
+  const lockPath = path.join(ws, '.aik', 'engine.lock.json');
+  const lock = JSON.parse(readFile(lockPath));
+  delete lock.rendered;
+  fs.writeFileSync(lockPath, JSON.stringify(lock, null, 2) + '\n');
+  await upgradeWorkspace(ws, { force: true, engineRoot: ROOT });
+  assert.equal(readFile(path.join(ws, 'README.md')), renderReadme(ROOT, { name: 'f-aik', team: 'F' }));
 });
 
 test('second force run is idempotent', async () => {

@@ -12,7 +12,7 @@ import { safeJoin, sha256File, writeFileEnsured } from '../engine/scripts/lib/fs
 import { LOCK_PATH, readLock, isManagedPath } from '../engine/scripts/lib/lock.mjs';
 import { loadConfig, setTopLevelScalar } from '../engine/scripts/lib/workspace.mjs';
 import { ENGINE_ROOT, engineInfo, managedFileMap, managedHashes, compareVersions } from './managed.mjs';
-import { planPlaceholderRefresh, applyPlaceholderRefresh, recordPlaceholders, templateKbPages, textHash } from './placeholders.mjs';
+import { planPlaceholderRefresh, applyPlaceholderRefresh, recordPlaceholders } from './placeholders.mjs';
 import { planReadmeRefresh, applyReadmeRefresh, recordRendered } from './readme.mjs';
 import { CONNECTORS } from '../engine/scripts/lib/connectors.mjs';
 import { lockWorkspace } from '../engine/scripts/lib/workspace-lock.mjs';
@@ -65,23 +65,13 @@ export async function upgradeWorkspace(wsArg, { check = false, force = false, lo
     migrations.push(path.join(dir, hit));
   }
 
-  let placeholders = planPlaceholderRefresh(ws, engineRoot, lock);
-  let readme = planReadmeRefresh(ws, engineRoot, lock, cfg);
+  const placeholders = planPlaceholderRefresh(ws, engineRoot, lock);
+  const readme = planReadmeRefresh(ws, engineRoot, lock, cfg);
 
   if (force) {
     for (const rel of plan.same) plan.update.push(rel);
     plan.same = [];
     plan.edited = [];
-    if (readme.action === 'left-alone') readme = { ...readme, action: 'refresh' };
-    const extra = [];
-    for (const rel of placeholders.leftAlone) {
-      const abs = safeJoin(ws, rel);
-      if (!fs.existsSync(abs)) continue;
-      const tpl = templateKbPages(engineRoot).get(rel);
-      if (tpl) extra.push({ rel, from: textHash(fs.readFileSync(abs, 'utf8')), to: tpl.hash });
-    }
-    if (extra.length) placeholders = { refresh: [...placeholders.refresh, ...extra], leftAlone: [] };
-    else placeholders = { ...placeholders, leftAlone: [] };
   }
 
   const versionChange = pinned !== info.version || cfg.engine_version !== info.version;
