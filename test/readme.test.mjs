@@ -56,15 +56,17 @@ test('engine README: get started names install, workspace, ingest, learn, ask, u
   const start = sections(engineReadme).find((s) => s.title === 'Get started');
   assert.ok(start, 'Get started section');
   const text = start.lines.join('\n');
-  assert.match(text, /curl -fsSL.*install\.sh/);
+  assert.match(text, /git clone.*aik\.git/);
   assert.match(text, /aik --version/);
   assert.match(text, /aik init/);
   assert.match(text, /--profile general/);
   assert.match(text, /aik ingest/);
   assert.match(text, /\/aik add/);
   assert.match(text, /\/aik learn/);
+  assert.match(text, /git clone.*aik\.git/);
+  assert.match(text, /bin\/install/);
   assert.match(text, /aik update/);
-  assert.match(text, /aik update --main/);
+  assert.match(text, /aik update --release/);
   assert.match(text, /aik update --to vX\.Y\.Z/);
 });
 

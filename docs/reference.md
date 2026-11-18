@@ -67,16 +67,17 @@ The three commands that need a person at a terminal (`aik review`, `aik findings
 The workspace records the engine version it came from (`engine_version` in `aik.config.yaml`) and carries a copy of the engine's skills, scripts and templates, so it works with nothing else installed. To take a new engine release:
 
 ```bash
-aik update                            # move the installed engine, refresh the Cursor commands, and bring every workspace in `aik list` level
-aik update --main                     # follow the source clone on main (commit-to-commit; install records channel in ~/.aik/update-state.json)
-aik update --check                    # report only; --no-workspaces skips the workspace pass; --to vX.Y.Z pins release channel
+aik update                            # default: main channel (git pull of AIK_ENGINE_SOURCE / AIK_SRC_DIR / ~/aik)
+aik update --release                  # latest release tag (HTTP download when allowed, else git)
+aik update --main                     # same as plain update (accepted alias)
+aik update --check                    # report only; --no-workspaces skips the workspace pass; --to vX.Y.Z or --release for release channel
 aik upgrade ../my-team-aik --check  # ONE workspace: show what would change (exit 1 if anything would)
 aik upgrade ../my-team-aik          # apply; the changes are left uncommitted, so review `git diff` and commit them when convenient
 ```
 
-`aik update` prints one line per workspace (`upgraded from X to Y`, `already current`, or `skipped` with the reason), keeps going when one fails, and exits 1 if any workspace was not brought level. It never runs git in a workspace. It also installs the engine's own document libraries (the readers behind `aik ingest <item>...`) with `npm ci --omit=dev` when they are missing or the release changed them; that needs network access to the npm registry, and when it fails `aik update` says so and exits 1 after finishing the rest. To remove aik from the machine: `aik uninstall` ([install.md](install.md)); it keeps your workspaces. `aik upgrade <dir>` is the same step for one folder, for a workspace that is not recorded yet (a fresh clone: `aik add` it, then `aik update`).
+`aik update` prints numbered steps `[n/N]` (channel, sync, stage, document libraries, install, commands, workspaces), then one line per workspace (`upgraded from X to Y`, `already current`, or `skipped` with the reason). It keeps going when one workspace fails, and exits 1 if any workspace was not brought level. It never runs git in a workspace. Document libraries use `npm ci --omit=dev` when missing or stale; when the registry is blocked the engine still updates and records `depsStatus: degraded` (ingest of .docx, .xlsx, .pdf, .html, .zip disabled until you run `aik update` again or `npm ci --omit=dev` in `~/.aik/engine`). Set `AIK_REQUIRE_DEPS=1` to abort instead. `aik doctor` reports deps status. To remove aik from the machine: `aik uninstall` ([install.md](install.md)); it keeps your workspaces. `aik upgrade <dir>` is the same step for one folder.
 
-**Release channel** (curl, `bin/install vX.Y.Z`, or `aik update --to vX.Y.Z`): the engine step tries a short HTTP download first (about 5s connect, 20s total, one attempt). If that fails it uses git and the latest release tag (or the tag you named). **Main channel** (`bash ~/aik/bin/install` with no tag, or `aik update --main`): fetches and ff-only pulls `${AIK_SRC_DIR:-$HOME/aik}` (or `AIK_ENGINE_SOURCE`), compares **commits**, and moves the engine to that HEAD even when `package.json` version matches an existing tag. Each run prints `Update channel: main|release (…)`.
+**Release channel** (`aik update --release`, `aik update --to vX.Y.Z`, `bin/install vX.Y.Z`): short HTTP download when allowed, else git to the tag. **Main channel** (default: plain `aik update`, `bash ~/aik/bin/install` with no tag): pulls `${AIK_SRC_DIR:-$HOME/aik}` or `AIK_ENGINE_SOURCE`. Each run prints `Update channel: main|release (…)`.
 
 Install and update record the channel, source path and engine commit in `~/.aik/update-state.json`. Older installs without a marker are detected: engine HEAD exactly on a release tag ⇒ release, otherwise main. Staged swap safety is unchanged: a new tree is installed beside the live engine and swapped only after `aik --version` succeeds. A dirty source clone skips `git pull`. When HTTP download has failed before, the state file skips the wait. Offline: see README / [install.md](install.md) (git archive).
 

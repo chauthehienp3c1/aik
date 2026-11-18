@@ -13,8 +13,8 @@ const snapshot = (dir) => fs.readdirSync(dir, { recursive: true }).filter((f) =>
 
 
 
-test('the installer pins the release it ships with', () => {
-  assert.match(fs.readFileSync(INSTALL, 'utf8'), new RegExp(`DEFAULT_VERSION="${TAG.replace(/\./g, '\\.')}"`), 'install.sh DEFAULT_VERSION must equal package.json version');
+test('the installer defaults to main unless --version pins a tag', () => {
+  assert.match(fs.readFileSync(INSTALL, 'utf8'), /DEFAULT_VERSION="main"/, 'install.sh default install branch is main');
   assert.ok(fs.statSync(INSTALL).mode & 0o111, 'install.sh is executable');
 });
 

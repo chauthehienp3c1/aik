@@ -8,7 +8,7 @@ import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { runDoctor, printDoctor } from '../engine/scripts/doctor.mjs';
 import { resolveWorkspace } from '../engine/scripts/lib/workspace.mjs';
 import { registerWorkspace, removeWorkspace, describeWorkspaces, aikHome } from '../src/home.mjs';
-import { update, refreshGlobalRules } from '../src/update.mjs';
+import { update, refreshGlobalRules, depsDoctorLine } from '../src/update.mjs';
 import { diagnosePath, describeProblem } from '../src/pathsetup.mjs';
 import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript, takeWsFlag } from '../src/run.mjs';
 import { pickWorkspace, resolveReport, formatReport, useCommand, defaultFor, WorkspaceChooseError, isInteractive, readLineSync } from '../src/resolve.mjs';
@@ -111,7 +111,7 @@ async function main() {
     add: { team: { type: 'string' } },
     remove: {},
     uninstall: { yes: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, 'forget-records': { type: 'boolean' } },
-    update: { to: { type: 'string' }, main: { type: 'boolean' }, check: { type: 'boolean' }, 'no-workspaces': { type: 'boolean' }, 'after-move': { type: 'string' } },
+    update: { to: { type: 'string' }, main: { type: 'boolean' }, release: { type: 'boolean' }, check: { type: 'boolean' }, 'no-workspaces': { type: 'boolean' }, 'after-move': { type: 'string' }, help: { type: 'boolean' } },
   }[cmd];
   if (!spec) { console.error(`aik: unknown command "${cmd}". \`aik help\` lists them.`); process.exit(1); }
   let parsed;
@@ -256,7 +256,8 @@ async function main() {
   }
   if (cmd === 'update') {
     if (positionals.length) { console.error(USAGE); process.exit(1); }
-    const r = await update({ to: values.to, main: values.main, check: values.check, workspaces: !values['no-workspaces'], movedFrom: values['after-move'] });
+    if (values.help) { console.log(USAGE); return; }
+    const r = await update({ to: values.to, main: values.main, release: values.release, check: values.check, workspaces: !values['no-workspaces'], movedFrom: values['after-move'] });
     process.exitCode = r.exit ?? 0;
     return;
   }
@@ -288,6 +289,8 @@ async function main() {
     if (g.missing.length) r.checks.push({ level: 'warn', msg: `the global Cursor commands are not installed for: ${g.missing.map((n) => `/${n}`).join(' ')}. Run \`aik update\` (or the installer) to install them` });
     else r.checks.push({ level: 'ok', msg: `the global Cursor commands are installed (/aik and ${g.installed.length - 1} /aik-<verb> routers)` });
     r.checks.push(...ruleDoctorChecks());
+    const depsLine = depsDoctorLine(aikHome());
+    if (depsLine) r.checks.push({ level: depsLine.startsWith('Document libraries: degraded') ? 'warn' : 'ok', msg: depsLine });
     printDoctor(r);
     process.exit(r.failed ? 1 : 0);
   }
