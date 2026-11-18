@@ -256,7 +256,7 @@ test('every sample the engineering playbook cites exists, and each sample pack i
   const cited = [...new Set([...playbook.matchAll(/`(samples\/[^`\s]+)`/g)].map((m) => m[1]))];
   assert.ok(cited.length >= 8);
   for (const c of cited) assert.ok(fs.existsSync(path.join(PLAYBOOKS, 'engineering-artifacts', c)), c);
-  for (const pack of ['authentication-document-pack', 'rally-decomposition', 'engineering-work-samples']) {
+  for (const pack of ['authentication-document-pack', 'backlog-decomposition', 'engineering-work-samples']) {
     assert.ok(cited.some((c) => c.startsWith(`samples/${pack}`)), pack);
   }
 });
@@ -341,7 +341,7 @@ test('the authentication pack: one ID scheme, a delivery path for every requirem
 
   const requirements = [...readFile(path.join(pack, '01-business-requirements.md')).matchAll(/^\| (BR-AUTH-001\.\d\d) \|/gm)].map((m) => m[1]);
   assert.equal(requirements.length, 10);
-  const backlog = readFile(path.join(pack, '07-rally-backlog.md'));
+  const backlog = readFile(path.join(pack, '07-delivery-backlog.md'));
   const matrix = backlog.slice(backlog.indexOf('## 7. Traceability'));
   for (const id of requirements) {
     const n = id.slice(-2);
@@ -355,14 +355,14 @@ test('the authentication pack: one ID scheme, a delivery path for every requirem
   assert.match(backlog, /`REQ-INVALID`/);
 });
 
-test('the Rally decomposition pack uses the authentication pack IDs and has no single-Story Feature', () => {
-  const dir = path.join(SAMPLES, 'rally-decomposition');
+test('the backlog decomposition pack uses the authentication pack IDs and has no single-Story Feature', () => {
+  const dir = path.join(SAMPLES, 'backlog-decomposition');
   const text = fs.readdirSync(dir).map((n) => readFile(path.join(dir, n))).join('\n');
   assert.doesNotMatch(text, /US-AUTH-|AUTH-F0|AUTH-EPIC|BR-AUTH-0\d\b|AUTH-001 for|UserLoginSucceeded|AUTH-TDD|AUTH-BR/);
   assert.match(text, /BR-AUTH-001\.04/);
   assert.match(text, /AUTH-FAILED/);
   assert.match(text, /REQ-INVALID/);
-  const pack = readFile(path.join(SAMPLES, 'authentication-document-pack', '07-rally-backlog.md'));
+  const pack = readFile(path.join(SAMPLES, 'authentication-document-pack', '07-delivery-backlog.md'));
   const stories = (feature) => [...pack.matchAll(new RegExp(`\\*\\*Parent Feature:\\*\\* ${feature}`, 'g'))].length;
   for (const feature of ['AUTH-110', 'AUTH-120', 'AUTH-130']) assert.ok(stories(feature) >= 2, `${feature} holds at least two Stories`);
 });
@@ -411,4 +411,29 @@ test('the defect sample no longer carries a generic workflow diagram or asks to 
   assert.doesNotMatch(defect, /stateDiagram|Defect workflow|Investigation requested/);
   assert.match(defect, /02-production-rca\.md/);
   for (const f of fs.readdirSync(dir)) assert.doesNotMatch(readFile(path.join(dir, f)), /04-pr-review-guide|PR review guide/);
+});
+
+// ---- tool and lifecycle neutrality --------------------------------------------------------------------------------------
+
+test('no tracker is named as THE tool: Rally appears under global/ only on the one examples line that also names Jira', () => {
+  const offenders = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { walk(p); continue; }
+      if (/\brally\b/i.test(e.name)) offenders.push(`${path.relative(ROOT, p)} (file name)`);
+      readFile(p).split('\n').forEach((line, i) => {
+        if (/\brally\b/i.test(line) && !line.includes('Jira')) offenders.push(`${path.relative(ROOT, p)}:${i + 1}`);
+      });
+    }
+  };
+  walk(path.join(ROOT, 'global'));
+  assert.deepEqual(offenders, []);
+});
+
+test('the engineering playbook is lifecycle-neutral and says the level names are its own, once each', () => {
+  const playbook = readFile(path.join(PLAYBOOKS, 'engineering-artifacts', 'playbook.md'));
+  assert.equal((playbook.match(/any delivery lifecycle \(SDLC, PDLC, waterfall, iterative, agile, hybrid, AI-assisted\)/g) ?? []).length, 1);
+  assert.equal((playbook.match(/neutral level names: use the tool's own names/g) ?? []).length, 1);
+  assert.equal((playbook.match(/Show only the levels the work justifies/g) ?? []).length, 1, 'the drop-a-level rule stays in section 8 only');
 });

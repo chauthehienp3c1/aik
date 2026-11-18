@@ -285,4 +285,4 @@ sequenceDiagram
 - Frontend error behavior: [ERR-AUTH-001](04-frontend-api-error-mapping.md)
 - DB/Redis/Kafka mapping: [DATA-AUTH-001](05-data-and-kafka-mapping.md)
 - Technical implementation: [TDD-AUTH-001](06-technical-design.md)
-- Rally ACs: [RALLY-AUTH-001](07-rally-backlog.md)
+- Backlog acceptance criteria: [BKL-AUTH-001](07-delivery-backlog.md)

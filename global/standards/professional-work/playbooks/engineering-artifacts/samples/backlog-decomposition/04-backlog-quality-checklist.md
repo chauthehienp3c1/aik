@@ -1,4 +1,4 @@
-# Rally backlog quality review
+# Backlog quality review
 
 Use this before a backlog refinement or before moving Stories to Ready. It is intended for BA/PO, designer/technical lead, developer and QE review.
 
@@ -30,7 +30,7 @@ Use this before a backlog refinement or before moving Stories to Ready. It is in
 - [ ] Links to exact requirement/design/mapping sections.
 - [ ] Does not copy entire source documents into the ticket.
 
-A technical enabler Story is acceptable when the work has a real technical outcome that cannot sensibly be represented as a task under a behaviour Story. Do not create technical enablers merely to make every component visible in Rally.
+A technical enabler Story is acceptable when the work has a real technical outcome that cannot sensibly be represented as a task under a behaviour Story. Do not create technical enablers merely to make every component visible in the backlog.
 
 ## 4. Acceptance criteria review
 
@@ -111,4 +111,4 @@ flowchart TD
 | QE | Testability, scenarios, data and expected results |
 | Developer representative | Feasibility, sizing and implementation understanding |
 
-A Story is ready when all four roles understand the same expected behaviour. It is not ready merely because all fields in Rally have been filled in.
+A Story is ready when all four roles understand the same expected behaviour. It is not ready merely because all fields in the tracker have been filled in.

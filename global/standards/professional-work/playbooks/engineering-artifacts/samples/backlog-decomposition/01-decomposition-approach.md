@@ -1,4 +1,4 @@
-# Traditional approach: Decomposing requirements and design into Rally
+# Traditional approach: Decomposing requirements and design into a backlog
 
 ## 1. Start with the business flow, not the document headings
 
@@ -18,7 +18,7 @@ For Authentication Service, the business flow is not “build login API, build R
 
 The API, database, Redis, JWT and Kafka are design elements used to deliver that behaviour.
 
-## 2. Decide the Rally hierarchy
+## 2. Decide the backlog hierarchy
 
 | Level | Use it for | Do not use it for |
 |---|---|---|
@@ -44,7 +44,7 @@ Keep work in the same Feature when it is part of one capability and splitting it
 
 ### Example
 
-Good Feature: `Authenticate a user` (AUTH-110 in the [authentication pack](../authentication-document-pack/07-rally-backlog.md))
+Good Feature: `Authenticate a user` (AUTH-110 in the [authentication pack](../authentication-document-pack/07-delivery-backlog.md))
 
 Its Stories:
 - Submit login details (AUTH-111).
@@ -97,7 +97,7 @@ Do not split every failure outcome into its own Story. Unknown username, wrong p
 
 A traditional BA/PO defines what the system must do. The designer/technical lead defines the technical approach. Developers decide implementation details within that design and standards.
 
-| Requirement / design statement | Likely Rally treatment |
+| Requirement / design statement | Likely backlog treatment |
 |---|---|
 | User can authenticate with valid credentials | Story behaviour |
 | Repeated failures lock login for a period | Separate Story when it has its own policy, configuration and open decision (AUTH-114); otherwise an acceptance scenario |
@@ -147,7 +147,7 @@ References
 - Design: TDD-AUTH-001 §3.2
 ```
 
-Use the actual Rally artifact links and document URLs in the project. Do not rely on filenames alone if the document is stored in a managed repository.
+Use the actual tracker links and document URLs in the project. Do not rely on filenames alone if the document is stored in a managed repository.
 
 Do not copy whole mapping tables into every Story. Include only the fields, codes or events relevant to that Story, or link to the exact rows/section.
 
@@ -182,7 +182,7 @@ Use these rules:
 - One mapping document may support many Stories.
 - One error mapping table does not mean one Story per error code.
 - One Feature may involve several services or layers.
-- Do not create a Story solely to make a design section appear in Rally.
+- Do not create a Story solely to make a design section appear in the backlog.
 - Keep cross-cutting work visible as tasks or shared Stories only when there is a real delivery/acceptance outcome.
 
 The goal is not maximum traceability through ticket count. The goal is enough traceability to answer: why are we doing this, what must happen, where is it designed, how will QE prove it, and who owns it?

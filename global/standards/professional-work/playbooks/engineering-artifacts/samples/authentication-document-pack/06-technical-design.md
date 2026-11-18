@@ -16,7 +16,7 @@
 | Field mapping | [MAP-AUTH-001](03-api-field-and-business-mapping.md) |
 | Frontend errors | [ERR-AUTH-001](04-frontend-api-error-mapping.md) |
 | Data/event mapping | [DATA-AUTH-001](05-data-and-kafka-mapping.md) |
-| Rally backlog | [RALLY-AUTH-001](07-rally-backlog.md) |
+| Delivery backlog | [BKL-AUTH-001](07-delivery-backlog.md) |
 
 ## 1. Purpose and scope
 
@@ -537,4 +537,4 @@ com.bank.payment.auth
 - Field mapping: [MAP-AUTH-001](03-api-field-and-business-mapping.md)
 - Frontend errors: [ERR-AUTH-001](04-frontend-api-error-mapping.md)
 - DB/Kafka mapping: [DATA-AUTH-001](05-data-and-kafka-mapping.md)
-- Rally delivery records: [RALLY-AUTH-001](07-rally-backlog.md)
+- Delivery backlog records: [BKL-AUTH-001](07-delivery-backlog.md)

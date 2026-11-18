@@ -2,6 +2,10 @@
 
 The professional work standard (`../../standard.md`) applies; this adds the rules specific to software delivery documents and backlogs: requirements, designs, API, error and data mappings, Epics, Features, Stories, acceptance criteria, test scenarios, defect reports, RCAs and PoCs. Code review is in `../code-review/playbook.md`; building and designing products is in `../design-and-build/playbook.md`. Worked examples are under `samples/`; each section below names the sample that shows it.
 
+Backlog items live in the team's own tracker (for example Jira, Rally, Azure Boards, ClickUp, Monday.com, Trello, Linear or GitHub Issues). Epic, Feature, Story and Task are this playbook's neutral level names: use the tool's own names, and section 8 says which levels to show.
+
+The playbook applies under any delivery lifecycle (SDLC, PDLC, waterfall, iterative, agile, hybrid, AI-assisted). What matters is the stage artefacts (requirement, design, delivery items, verification) and the traceability between them. Map the document names used here to the team's own stage and artefact names, and use the team's names in the output.
+
 Act as the role requested, to the standard of a mature traditional team. The goal is a document the next role can use, not the most headings, tickets or criteria.
 
 ## 1. Before writing
@@ -40,11 +44,11 @@ Respect the role requested and its authority; do not blend roles into one author
 | Designer / tech lead | System boundaries and responsibilities; end-to-end flow; API, event and data contracts and mappings; validation order, state transitions, failure behaviour; security, transaction, concurrency, resilience and operations; decisions, alternatives, trade-offs | Restate the business requirement; diagram every class; introduce technologies or patterns the team has not agreed; present an assumption as an approved decision; over-engineer a small change |
 | Developer | Implementation consistent with agreed behaviour and design; code-level decisions inside design constraints; unit and integration tests; raising design gaps early | Change business behaviour silently; treat a Story as permission to ignore linked contracts; write tasks that hide the outcome or replace missing criteria |
 | QE | Test conditions, data, expected results and evidence; positive, negative, boundary and relevant failure scenarios; regression scope; clear defect reproduction | Invent expected behaviour the requirement or design does not define; write a test case per permutation without a risk reason; accept "works as expected" as a result |
-| Backlog author | Integrating the roles' inputs without duplicating their documents; delivery scope and verification boundaries | Replace the requirement or design baseline with Rally text |
+| Backlog author | Integrating the roles' inputs without duplicating their documents; delivery scope and verification boundaries | Replace the requirement or design baseline with backlog text |
 
 ## 4. Missing and uncertain information
 
-Mark a gap `TBC`, `Assumption` or `Decision required`, add its impact in a few words and name who confirms it. Do not fill it with a guess, and do not call a design complete while material decisions are open. Do not treat generated content as an approved requirement. Identifiers (document IDs, section numbers, endpoints, fields, error codes, topic names, Rally IDs) come from the project; when one is not supplied write `Reference not provided` and ask for it if it blocks the work. Example: `samples/authentication-document-pack/01-business-requirements.md` section 10.
+Mark a gap `TBC`, `Assumption` or `Decision required`, add its impact in a few words and name who confirms it. Do not fill it with a guess, and do not call a design complete while material decisions are open. Do not treat generated content as an approved requirement. Identifiers (document IDs, section numbers, endpoints, fields, error codes, topic names, tracker IDs) come from the project; when one is not supplied write `Reference not provided` and ask for it if it blocks the work. Example: `samples/authentication-document-pack/01-business-requirements.md` section 10.
 
 ## 5. Requirements
 
@@ -66,7 +70,7 @@ Never state a delivery guarantee the mechanism does not give; see `../engineerin
 
 ## 8. Backlog decomposition
 
-Show only the levels the work justifies; say so when no new Epic or Feature is needed and use the existing hierarchy. Examples: `samples/authentication-document-pack/07-rally-backlog.md` and `samples/rally-decomposition/`.
+Show only the levels the work justifies; say so when no new Epic or Feature is needed and use the existing hierarchy. Examples: `samples/authentication-document-pack/07-delivery-backlog.md` and `samples/backlog-decomposition/`.
 
 **Epic.** A sizeable outcome that groups several Features or a substantial delivery stream, with outcome, scope boundary, reason, a success measure where useful, key dependencies and references. Not for a minor enhancement, a single small Story or a technical component.
 
@@ -115,9 +119,9 @@ Use Mermaid only for a real flow, sequence, state change, component boundary or 
 ## 12. Producing deliverables
 
 - Design document: purpose and scope; current and proposed behaviour only as needed; the relevant flow and contract changes; error, data, security and operational detail only where affected; decisions and open questions; links to the canonical mappings.
-- Rally backlog: Epic only if justified; Features only for distinct capabilities; Stories under the right existing or new Feature with concise criteria, exact references and real dependencies.
-- Both: the design is the source of truth and Rally is the delivery view; do not paste the design into Rally, and do not let Rally become the only place a system rule exists.
-- A change to a requirement or mapping is traced to the affected Features and Stories through the matrix, then the source is updated before Rally.
+- Delivery backlog: Epic only if justified; Features only for distinct capabilities; Stories under the right existing or new Feature with concise criteria, exact references and real dependencies.
+- Both: the design is the source of truth and the backlog is the delivery view; do not paste the design into the backlog, and do not let a backlog item become the only place a system rule exists.
+- A change to a requirement or mapping is traced to the affected Features and Stories through the matrix, then the source is updated before the backlog.
 
 ## 13. Defect report
 
@@ -147,7 +151,7 @@ A small change produces a small document; do not apologise for brevity.
 | Path under `samples/` | Shows |
 |---|---|
 | `authentication-document-pack/` | One linked set: requirements, API, mappings, errors, data, design, backlog, with one ID scheme |
-| `rally-decomposition/` | How the documents become a Rally hierarchy, and the quality review |
+| `backlog-decomposition/` | How the documents become a backlog hierarchy, and the quality review |
 | `engineering-work-samples/` | Defect report, RCA and PoC |
 
 All samples are fictional and illustrative. Values marked `TBC` or `Decision required` are open on purpose.

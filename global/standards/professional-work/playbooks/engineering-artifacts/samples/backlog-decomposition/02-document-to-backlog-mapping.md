@@ -1,10 +1,10 @@
-# Source-document to Rally mapping
+# Source-document to backlog mapping
 
-How a documentation set maps into Rally without turning every document section into a ticket. IDs and sections below are those of the [authentication document pack](../authentication-document-pack/00-README-and-document-index.md).
+How a documentation set maps into the backlog without turning every document section into a ticket. IDs and sections below are those of the [authentication document pack](../authentication-document-pack/00-README-and-document-index.md).
 
-## 1. Source documents and what Rally takes from them
+## 1. Source documents and what the backlog takes from them
 
-| Source document | What it owns | Rally references it from |
+| Source document | What it owns | Backlog references it from |
 |---|---|---|
 | Business requirements (`BR-AUTH-001`) | Actors, business goals, rules, scope, priority | Epic, Feature and Story references |
 | REST API and processing (`API-AUTH-001`) | Endpoint behaviour, sequence, validation order, responses | Stories implementing the API flow |
@@ -15,7 +15,7 @@ How a documentation set maps into Rally without turning every document section i
 
 ## 2. Traceability matrix (excerpt)
 
-The full matrix is in [RALLY-AUTH-001 §7](../authentication-document-pack/07-rally-backlog.md). The excerpt shows the shape.
+The full matrix is in [BKL-AUTH-001 §7](../authentication-document-pack/07-delivery-backlog.md). The excerpt shows the shape.
 
 | Requirement | Rule | Story |
 |---|---|---|
@@ -58,8 +58,8 @@ This is one reasonable split. A smaller service could fold AUTH-130 into AUTH-11
 | Kafka topic and event schema | Event name and condition, plus link | Data mapping |
 | Sequence diagram | Link it; include one only if it explains the ticket boundary | Technical design |
 | Implementation breakdown | Tasks under the Story | Technical design may explain the approach |
-| Test evidence | Link or attach to the Rally test result | QE artefacts |
+| Test evidence | Link or attach to the work item's test result | QE artefacts |
 
 ## 5. Change impact
 
-When a requirement or mapping changes, use the matrix to find the affected Stories, assess scope, estimate and test impact, update the source document, then update the Rally references and criteria and review with Dev and QE. When a Story changes, update the source document only if the agreed requirement or design changed. Do not let a Rally ticket become the only place an important system rule exists.
+When a requirement or mapping changes, use the matrix to find the affected Stories, assess scope, estimate and test impact, update the source document, then update the backlog references and criteria and review with Dev and QE. When a Story changes, update the source document only if the agreed requirement or design changed. Do not let a backlog item become the only place an important system rule exists.
