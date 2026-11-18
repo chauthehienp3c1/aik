@@ -1,7 +1,7 @@
 #!/bin/sh
 # aik installer: run once per machine.
 #
-#   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.17.0/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.18.0/install.sh | bash
 #
 # What it does (it prints this before doing it, and --dry-run prints it and stops):
 #   1. puts the engine (a git checkout of a release) in   $AIK_HOME/engine      default ~/.aik/engine
@@ -39,7 +39,7 @@
 main() {
   set -eu
 
-  DEFAULT_VERSION="v0.17.0"
+  DEFAULT_VERSION="v0.18.0"
   DRY_RUN=0
   VERSION="${AIK_VERSION:-}"
   EXPLICIT=0
