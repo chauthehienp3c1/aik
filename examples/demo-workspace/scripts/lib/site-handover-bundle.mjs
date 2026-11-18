@@ -37,7 +37,7 @@ function writeBundleFile(abs, relPath, content) {
  * Processed site pages + handover.json. Runs convertPages (links, citations, landing, link check).
  */
 export function buildHandoverBundle(ws, {
-  pages, left, outRel, team, workspace, commit, stamp, config, adapter, roleOrder = [],
+  pages, left, outRel, team, workspace, commit, stamp, config, adapter,
   entry = {}, siteStamp, engineVersion,
   teamSkillPath = null,
 }) {
@@ -45,12 +45,11 @@ export function buildHandoverBundle(ws, {
   writeBundleFile(abs, HANDOVER_MARKER, `Created by "aik publish site" (publish-site adapter handover). Your team's publisher owns the next step. Edit the workspace and publish again.\n`);
 
   const convertOpts = siteConvertOpts(config, entry, { ws, commit, stamp: siteStamp, left });
-  if (roleOrder?.length) convertOpts.roleOrder = roleOrder;
   const { docs, pages: all, unresolved, navbar } = convertPages(pages, convertOpts);
   const clickableCitations = convertOpts.clickableCitations;
   const gitlabHosts = convertOpts.gitlabHosts;
   const stats = publishStats(ws, all, left);
-  const sidebar = buildSidebar(all, { roleOrder, siteUx: true });
+  const sidebar = buildSidebar(all, { siteUx: true, profile: convertOpts.profile });
 
   const byRel = new Map(all.map((p) => [p.rel, p]));
   const pageIndex = [];
@@ -65,7 +64,7 @@ export function buildHandoverBundle(ws, {
       path: relPath,
       title: resolvePageTitle(page),
       section: sectionOf(page.rel),
-      kind: page.rel.startsWith('roles/') ? 'role' : page.rel.startsWith('kb/') ? 'kb' : path.posix.dirname(page.rel).split('/')[0] ?? '—',
+      kind: page.rel.startsWith('kb/') ? 'kb' : path.posix.dirname(page.rel).split('/')[0] ?? '—',
       evidence: pageEvidenceLabel(page),
       checked: page.data?.verified_at?.date ?? '—',
       human_reviewed: human ? 'yes' : 'no',

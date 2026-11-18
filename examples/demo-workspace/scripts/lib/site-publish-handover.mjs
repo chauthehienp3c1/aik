@@ -1,5 +1,6 @@
 // When the workspace sets a publish-site adapter (skill, MCP or CLI), aik exports a processed bundle and hands off to the team publisher.
 import path from 'node:path';
+import { resolveField, resolveProfile } from './profile.mjs';
 import { resolveAdapter, providerLabel, providerStatus } from './adapters.mjs';
 import { resolveTeamSkillPath } from './adapters.mjs';
 import { buildHandoverBundle, HANDOVER_MARKER } from './site-handover-bundle.mjs';
@@ -19,7 +20,8 @@ export function siteConvertOpts(config, entry, { ws, commit, stamp, left }) {
     ws,
     siteUx: true,
     clickableCitations: entry.clickable_citations !== false,
-    roleOrder: config.roles ?? [],
+    field: resolveField(config),
+    profile: resolveProfile(config),
     gitlabHosts: Array.isArray(entry.gitlab_hosts) ? entry.gitlab_hosts : [],
   };
 }
@@ -47,7 +49,6 @@ export function exportSiteHandover(ws, {
   stamp,
   config,
   adapter,
-  roleOrder = [],
   entry = {},
   siteStamp = null,
   engineVersion,
@@ -59,7 +60,7 @@ export function exportSiteHandover(ws, {
     teamSkillPath = r.path;
   }
   const bundle = buildHandoverBundle(ws, {
-    pages, left, outRel, team, workspace: config.workspace, commit, stamp, config, adapter, roleOrder,
+    pages, left, outRel, team, workspace: config.workspace, commit, stamp, config, adapter,
     entry, siteStamp, engineVersion, teamSkillPath,
   });
   return {

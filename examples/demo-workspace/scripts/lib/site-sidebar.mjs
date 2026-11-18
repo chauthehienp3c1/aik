@@ -1,7 +1,7 @@
 // Newcomer-ordered Docusaurus sidebar: hide index-only pages, flatten single-child folders.
 import path from 'node:path';
 import { ALL_PAGES_REL } from './site-ux.mjs';
-import { newcomerSectionOf, NEWCOMER_SECTIONS, sectionSummaryFromPages } from './kb-sections.mjs';
+import { newcomerSectionOf, newcomerSections, sectionSummaryFromPages } from './kb-sections.mjs';
 
 const docPathOf = (rel) => (rel.startsWith('kb/') ? rel.slice(3) : rel);
 const docIdOf = (rel) => docPathOf(rel).replace(/\.md$/, '');
@@ -119,18 +119,19 @@ function sectionItems(sectionPages) {
 }
 
 /**
- * Sidebar for publish site UX: newcomer path, no empty categories, reading paths last.
+ * Sidebar for publish site UX: newcomer path, no empty categories, optional folders (work, findings, roles) last.
  */
-export function buildNewcomerSidebar(pages, { roleOrder = [] } = {}) {
+export function buildNewcomerSidebar(pages, { profile = 'software' } = {}) {
+  const sections = newcomerSections(profile);
   const hasAllPages = pages.some((p) => p.rel === ALL_PAGES_REL);
-  const bySection = new Map(NEWCOMER_SECTIONS.map((s) => [s.key, []]));
+  const bySection = new Map(sections.map((s) => [s.key, []]));
   for (const p of pages) {
     if (p.rel === 'kb/index.md') continue;
     const sec = newcomerSectionOf(p.rel);
     if (sec && bySection.has(sec)) bySection.get(sec).push(p);
   }
   const out = ['index', ...(hasAllPages ? ['aik-all-pages'] : [])];
-  for (const { key, label } of NEWCOMER_SECTIONS) {
+  for (const { key, label } of sections) {
     const secPages = bySection.get(key) ?? [];
     if (!secPages.length) continue;
     const items = sectionItems(secPages);
@@ -144,21 +145,7 @@ export function buildNewcomerSidebar(pages, { roleOrder = [] } = {}) {
       items,
     });
   }
-  const roles = pages.filter((p) => p.rel.startsWith('roles/'));
-  if (roles.length) {
-    const sorted = roles.slice().sort((a, b) => {
-      const ia = roleOrder.indexOf(path.posix.basename(a.rel, '.md'));
-      const ib = roleOrder.indexOf(path.posix.basename(b.rel, '.md'));
-      return (ia < 0 ? 1e6 : ia) - (ib < 0 ? 1e6 : ib) || a.rel.localeCompare(b.rel);
-    });
-    out.push({
-      type: 'category',
-      label: 'Reading paths',
-      collapsed: false,
-      items: sorted.map((p) => docIdOf(p.rel)),
-    });
-  }
-  for (const top of ['work', 'findings']) {
+  for (const top of ['work', 'findings', 'roles']) {
     const ps = pages.filter((p) => p.rel.startsWith(`${top}/`));
     if (ps.length) {
       out.push({

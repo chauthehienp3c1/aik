@@ -31,7 +31,7 @@ const MAX_TEMPLATE_BYTES = 20 * 1024 * 1024;
 
 // ---- the pages ---------------------------------------------------------------------------------------------------------------------
 
-/** Where a published page lives under docs/: kb/ is the root of the site, roles/ and the rest keep their folder. */
+/** Where a published page lives under docs/: kb/ is the root of the site, every other folder (work/, findings/, roles/ when a team lists it) keeps its name. */
 export const docPathOf = (rel) => (rel.startsWith('kb/') ? rel.slice(3) : rel);
 const docIdOf = (rel) => docPathOf(rel).replace(/\.md$/, '');
 
@@ -278,12 +278,12 @@ export function assertNavbarRoutes(navbar, docs) {
 /** Every page as a document, with a landing home page when kb/index.md is not published. */
 export function convertPages(pages, {
   workspace, team, commit, date = today(), stamp, left = [], ws = null, siteUx = false,
-  clickableCitations = true, roleOrder = [], manifest = null, gitlabHosts = [],
+  clickableCitations = true, field = null, profile = 'software', manifest = null, gitlabHosts = [],
 } = {}) {
   let list = pages.slice().map((p) => ({ ...p, title: resolvePageTitle(p) }));
   let byRel = new Map(list.map((p) => [p.rel, p]));
   if (siteUx && ws) {
-    const augmented = augmentPagesForSite(ws, list, left, { team, roleOrder });
+    const augmented = augmentPagesForSite(ws, list, left, { team, field, profile });
     list = augmented.pages;
     byRel = new Map(list.map((p) => [p.rel, p]));
   } else if (!byRel.has('kb/index.md')) {
@@ -309,15 +309,16 @@ export function convertPages(pages, {
 
 // ---- the sidebar -------------------------------------------------------------------------------------------------------------------
 
+/** Published roots other than kb/, in sidebar order. roles/ appears only when a team lists it in include. */
+const OTHER_ROOTS = ['work', 'findings', 'roles'];
 const titleCase = (s) => s.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
 /**
  * The sidebar: the home page, the knowledge base (pages in the order kb/index.md lists them, then the rest by name; folders become
- * categories) and the reading paths of roles/ in the order of `roles:` in aik.config.yaml. Folders other than kb/ and roles/ (work/,
- * findings/, when a team publishes them) are categories of their own.
+ * categories). Folders other than kb/ (work/, findings/, roles/, when a team publishes them) are categories of their own.
  */
-export function buildSidebar(pages, { roleOrder = [], siteUx = false } = {}) {
-  if (siteUx) return buildNewcomerSidebar(pages, { roleOrder });
+export function buildSidebar(pages, { siteUx = false, profile = 'software' } = {}) {
+  if (siteUx) return buildNewcomerSidebar(pages, { profile });
   const index = pages.find((p) => p.rel === 'kb/index.md');
   const hasAllPages = pages.some((p) => p.rel === SITE_ALL_PAGES);
   const order = new Map();
@@ -325,10 +326,7 @@ export function buildSidebar(pages, { roleOrder = [], siteUx = false } = {}) {
     const rel = path.posix.normalize(path.posix.join('kb', m[1]));
     if (!order.has(rel)) order.set(rel, order.size);
   }
-  const rank = (p) => {
-    if (p.rel.startsWith('roles/')) { const i = roleOrder.indexOf(path.posix.basename(p.rel, '.md')); return i < 0 ? 1e6 : i; }
-    return order.get(p.rel) ?? 1e6;
-  };
+  const rank = (p) => order.get(p.rel) ?? 1e6;
   const sorted = (list) => list.slice().sort((a, b) => rank(a) - rank(b) || a.rel.localeCompare(b.rel));
   const tree = (list, depth) => {
     const files = [];
@@ -347,9 +345,7 @@ export function buildSidebar(pages, { roleOrder = [], siteUx = false } = {}) {
   const out = ['index', ...(hasAllPages ? ['aik-all-pages'] : [])];
   const kb = group((p) => p.rel.startsWith('kb/') && p.rel !== SITE_ALL_PAGES);
   if (kb.length) out.push({ type: 'category', label: 'Knowledge base', collapsed: false, items: tree(kb, 0) });
-  const roles = group((p) => p.rel.startsWith('roles/'));
-  if (roles.length) out.push({ type: 'category', label: 'Reading paths', collapsed: false, items: sorted(roles).map((p) => docIdOf(p.rel)) });
-  for (const top of ['work', 'findings']) {
+  for (const top of OTHER_ROOTS) {
     const ps = group((p) => p.rel.startsWith(`${top}/`));
     if (ps.length) out.push({ type: 'category', label: titleCase(top), collapsed: true, items: tree(ps, 1) });
   }
