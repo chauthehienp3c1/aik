@@ -33,6 +33,8 @@ The terminal installs, registers workspaces, and imports. **Cursor is required f
    aik --version
    ```
 
+   The seven words and the general profile are on `main` and not yet in a release: run `aik update --main` after installing, until the next release.
+
 2. **Create or register a workspace**
 
    ```bash
@@ -77,7 +79,7 @@ The terminal installs, registers workspaces, and imports. **Cursor is required f
 
 ## Cheatsheet — Cursor chat
 
-Type `/aik`, a plain sentence (`/aik reconcile the handover pack`), or `/aik-<word>`. Seven everyday words (menus in **bold**):
+Type `/aik`, a plain sentence (`/aik is the refund policy page still right?`), or `/aik-<word>`. Seven everyday words (menus in **bold**):
 
 | Word | One line | Menu |
 |---|---|---|
@@ -87,7 +89,7 @@ Type `/aik`, a plain sentence (`/aik reconcile the handover pack`), or `/aik-<wo
 | **prepare** | Get ready to start work | Shorten material · Prepare me to start |
 | **check** | Compare, verify, refresh, or list disagreements | Compare a change · Second opinion on a page · Update stale pages · List disagreements |
 | **handover** | Record what you can explain; sign in a terminal | Hidden when `knowledge.audience` is `individual` |
-| **share** | Preview or publish a one-way copy | Follows publish skill |
+| **share** | Preview or publish a one-way copy | Markdown copy · Site preview · Confluence; deploying stays your step |
 
 **Advanced names** (same jobs): `/aik-ingest` · `/aik-onboard` · `/aik-explore` · `/aik-learn-code` · `/aik-shape` · `/aik-brief` · `/aik-check-change` · `/aik-verify` · `/aik-refresh` · `/aik-reconcile` · `/aik-own` · `/aik-publish`
 
@@ -116,7 +118,7 @@ Grouped like `aik help` (workspace verbs run on the workspace you are in, or nam
 | | `aik review <page>` | Record that you reviewed a page |
 | | `aik publish markdown\|site\|confluence` | One-way export |
 | | `aik sign <dir>` / `aik verify <dir>` | Provenance on a publish folder |
-| | `aik explore` / `aik adapters` / `aik run <script>` | Scripts via verb or `run` |
+| | `aik explore` / `aik run <script>` | Scripts via verb or `run` |
 | Which workspace | `aik use [<name>\|--clear]` | Default workspace for this folder |
 | | `aik resolve [--json]` | Which workspace would run |
 | | `aik list` / `aik add` / `aik remove` | Registered workspaces |
