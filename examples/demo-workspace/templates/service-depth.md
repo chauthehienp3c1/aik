@@ -14,11 +14,13 @@ evidence: documented-only
 
 # <Service or repo id>
 
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
+
 > <The same one-line summary.>
 
 <!-- Depth reference page: no reading-time cap; several diagrams allowed (≤12 nodes each).
-     Fill every section from sources/inventory/<id>.json items and ingested docs; use tables where noted.
-     Empty section → state "No evidence found" and add an open question. End with Not covered yet for inventory gaps.
+     Fill the sections that sources/inventory/<id>.json items and ingested docs support; use tables where noted.
+     Skip a section with no evidence instead of leaving it empty; if the gap matters, add an open question. End with Not covered yet for inventory gaps.
      Delete this comment before you save. -->
 
 ## Purpose and boundaries

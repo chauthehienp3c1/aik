@@ -40,7 +40,7 @@ Completion gate kinds are defined once in `engine/scripts/lib/high-value-kinds.m
 1. List each repo id and count inventory items by kind (from JSON or `aik coverage` output).
 2. For each repo with a clone, schedule one `kb/system/<id>.md` from `templates/service-depth.md` (`layer: depth`).
 3. Map skim pages (orientation, map, glossary, start-here) to the inventory items they will cite.
-4. Cross-check `kb/index.md` and `roles/`: remove or fill any `status: placeholder` page still linked; record unfilled topics on `kb/open-questions.md` with what source would close them.
+4. Cross-check `kb/index.md`: remove or fill any `status: placeholder` page still linked; record unfilled topics on `kb/open-questions.md` with what source would close them.
 
 ## Depth page sections (fixed order)
 
@@ -54,9 +54,9 @@ Allow **several** Mermaid blocks on depth pages (`layer: depth`); each diagram s
 
 Print:
 
-- **Wrote:** list of `kb/` and `roles/` paths created or changed this stage.
+- **Wrote:** list of `kb/` paths created or changed this stage.
 - **Coverage:** baseline vs now (doc line %, inventory item %, and high-value kind cited/total); if coverage script missing, say so.
-- **Remains:** repos without depth pages, high-value uncited items, placeholders still in the index, open role-path gaps.
-- **Not complete:** one line `Onboarding is NOT complete. Next: <exact action — stage number, chunk, coverage re-run, or finish criteria>.`
+- **Remains:** repos without depth pages, high-value uncited items, placeholders still in the index, topics the person still needs.
+- **Not complete:** one line `Onboarding is NOT complete. Next: <exact action — stage number, topic, coverage re-run, or finish criteria>.`
 
 When `pace` is `continuous`, do not wait for "continue" between stages unless blocked on the person (ingest yes/no, missing clone, or `aik update`).

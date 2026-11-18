@@ -12,6 +12,8 @@ evidence: verified            # verified only if every statement cites code or g
 
 # <Component name>
 
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
+
 > <The same one-line summary.>
 
 <!-- Describe one component: its job, boundaries, what it talks to, how to run it, who owns it.

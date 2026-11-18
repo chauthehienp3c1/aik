@@ -12,6 +12,8 @@ evidence: verified            # verified only if every statement cites code or g
 
 # <Flow name>
 
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
+
 > <The same one-line summary.>
 
 <!-- A flow page traces one end-to-end path. Name the actors, then the steps, then what goes wrong.

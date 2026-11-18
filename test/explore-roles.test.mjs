@@ -139,9 +139,9 @@ test('a person can have several roles: recorded in order once each, the first is
   assert.equal(state.role, 'developer');
   assert.deepEqual(state.roles, ['developer', 'solution-designer', 'tech-lead']);
   assert.deepEqual(JSON.parse(ok(exp(ws, 'status', '--json'))).roles, ['developer', 'solution-designer', 'tech-lead']);
-  refused(exp(ws, 'role', 'developer', 'Not A Role'), /"Not A Role" is not a role id/);
+  refused(exp(ws, 'role', 'developer', 'x'.repeat(LIMITS.role + 1)), /limit is 120/);
   assert.deepEqual(loadExplore(ws).roles, ['developer', 'solution-designer', 'tech-lead'], 'a refused call changes nothing');
-  refused(exp(ws, 'role'), /role takes one or more role ids/);
+  refused(exp(ws, 'role'), /role takes one or more roles/);
   // back to one
   ok(exp(ws, 'role', 'qa'));
   assert.deepEqual(loadExplore(ws).roles, ['qa']);
@@ -155,39 +155,40 @@ test('a progress file from an engine that knew one role still loads, and the rol
   assert.equal(s.role, 'solution-designer');
   assert.deepEqual(s.roles, ['solution-designer']);
   assert.match(ok(exp(ws, 'status')), /role solution-designer, guided/);
-  assert.match(ok(exp(ws, 'candidates')), /for a solution-designer/);
+  assert.match(ok(exp(ws, 'candidates')), /for a person who is solution-designer /);
 });
 
-test('candidates for several roles take each role\'s guide, label the chunks, list a shared page once, and --role a,b overrides', () => {
+test('several free-text personas: candidates name them all, list a shared page once, mark pages meant for the reader, and --role a,b overrides', () => {
   const ws = copyDemoWithClone();
-  ok(exp(ws, 'role', 'solution-designer', 'tech-lead', 'engineering-manager'));
+  ok(exp(ws, 'role', 'solution-designer', 'tech lead on call', 'someone from finance who reviews refunds'));
   const c = JSON.parse(ok(exp(ws, 'candidates', '--json')));
   assert.equal(c.role, 'solution-designer');
-  assert.deepEqual(c.roles, ['solution-designer', 'tech-lead', 'engineering-manager']);
-  assert.deepEqual([...new Set(c.guide.chunks.map((x) => x.role))], ['solution-designer', 'tech-lead', 'engineering-manager']);
-  assert.equal(c.readingPaths['solution-designer'], 'roles/solution-designer.md');
-  assert.equal(c.readingPaths['engineering-manager'], null, 'no reading path yet for a role the workspace has not met');
+  assert.deepEqual(c.roles, ['solution-designer', 'tech lead on call', 'someone from finance who reviews refunds']);
+  assert.equal(c.guide, undefined, 'there is no role guide to dispatch on');
+  assert.equal(c.readingPaths, undefined, 'and no reading-path file to look for');
   const paths = c.placeholders.map((p) => p.path);
-  assert.equal(new Set(paths).size, paths.length, 'a page two roles need is listed once');
+  assert.equal(new Set(paths).size, paths.length, 'a page two personas need is listed once');
+  assert.ok(c.placeholders.every((p) => typeof p.forRole === 'boolean'));
   const out = ok(exp(ws, 'candidates'));
-  assert.match(out, /for a person who is solution-designer \+ tech-lead \+ engineering-manager/);
-  assert.match(out, /No reading path for engineering-manager yet\./);
-  assert.match(out, /\n {3}tech-lead: 1\. Architecture and boundaries/);
-  assert.match(out, /\n {3}engineering-manager: 1\. What the team owns and who to ask/);
-  const only = JSON.parse(ok(exp(ws, 'candidates', '--role', 'qa,designer', '--json')));
-  assert.deepEqual(only.roles, ['qa', 'designer']);
+  assert.match(out, /for a person who is solution-designer \+ tech lead on call \+ someone from finance who reviews refunds/);
+  assert.doesNotMatch(out, /Reading path|roles\/|chunk/i);
+  const only = JSON.parse(ok(exp(ws, 'candidates', '--role', 'qa,plant supervisor', '--json')));
+  assert.deepEqual(only.roles, ['qa', 'plant supervisor']);
   assert.deepEqual(JSON.parse(ok(exp(ws, 'candidates', '--role', 'developer', '--json'))).roles, ['developer']);
 });
 
-test('product-owner and stakeholder roles record, expose guide chunks, and resolve reading paths on a new workspace', () => {
+test('a persona from a field with no software words works end to end, and the engine writes no per-role file or config entry', () => {
   const ws = initWs();
   write(path.join(ws, 'sources/manifest.yaml'), 'schema_version: 2\nsources:\n  - id: stub\n    type: markdown\n    location: stub.md\n    trust: human-docs\n    fetched: 2026-11-16\n');
   write(path.join(ws, 'sources/normalized/stub.md'), '# stub\n\nPlaceholder for explore.\n');
-  assert.match(ok(exp(ws, 'role', 'product-owner', '--first-task', 'Prioritise the checkout epic')), /Recorded role product-owner/);
-  assert.match(ok(exp(ws, 'candidates')), /for a product-owner/);
-  assert.match(ok(exp(ws, 'candidates')), /product-owner: 1\. Backlog and priorities|Backlog and priorities as sources state them/);
-  assert.ok(fs.existsSync(path.join(ws, 'roles/product-owner.md')));
-  ok(exp(ws, 'role', 'stakeholder'));
-  assert.match(ok(exp(ws, 'candidates')), /stakeholder: 1\. Orientation and vocabulary|Orientation and vocabulary/);
-  assert.ok(fs.existsSync(path.join(ws, 'roles/stakeholder.md')));
+  const cfgBefore = readFile(path.join(ws, 'aik.config.yaml'));
+  assert.match(ok(exp(ws, 'role', 'claims handler in a motor insurance team', '--first-task', 'Settle the backlog of windscreen claims')), /Recorded role claims handler in a motor insurance team and your first task/);
+  assert.match(ok(exp(ws, 'candidates')), /for a person who is claims handler in a motor insurance team/);
+  const st = loadExplore(ws);
+  assert.equal(st.role, 'claims handler in a motor insurance team');
+  assert.equal(readFile(path.join(ws, 'aik.config.yaml')), cfgBefore, 'the config is not edited to add a role');
+  assert.equal(fs.existsSync(path.join(ws, 'roles')), false, 'no roles/ folder is created');
+  // the persona survives a status round trip with commas, parentheses and quotes
+  ok(exp(ws, 'role', 'ops "night" lead: plant 2, line (A)'));
+  assert.equal(loadExplore(ws).role, 'ops "night" lead: plant 2, line (A)');
 });

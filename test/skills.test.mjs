@@ -78,3 +78,33 @@ test('every page template carries frontmatter and an Evidence section', () => {
     assert.match(text, /^---\ntitle:/, `${f}: frontmatter`);
   }
 });
+
+test('skills infer the reader\'s field and role and say it in one line; none offers a fixed role list or writes a per-role reading-path file', () => {
+  for (const verb of ['onboard', 'explore', 'ask', 'learn', 'learn-code', 'brief', 'prepare']) {
+    const text = fs.readFileSync(path.join(skillsDir, `aik-${verb}`, 'SKILL.md'), 'utf8');
+    assert.match(text, /state the inference in ONE line/i, `aik-${verb}: one-line inference instruction`);
+    assert.match(text, /knowledge\.field|their own words|what (?:they|the person) (?:typed|said)/i, `aik-${verb}: infers from the person's words or the workspace`);
+    assert.doesNotMatch(text, /One option per entry of `roles:`|ask once for the role id|\*\*Ask which role\*\*/, `aik-${verb}: no fixed role list`);
+  }
+  for (const f of walk(skillsDir).filter((x) => x.endsWith('.md'))) {
+    const text = fs.readFileSync(path.join(skillsDir, f), 'utf8');
+    assert.doesNotMatch(text, /roles\/<role>\.md|roles\/\$\{?role/, `${f}: no instruction to write roles/<role>.md`);
+    assert.doesNotMatch(text, /(?:create|write)[^\n]{0,40}`roles\//i, `${f}: no instruction to create files under roles/`);
+  }
+  for (const f of ['global/skills/aik/SKILL.md', 'global/router.template.md']) {
+    const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.match(text, /infer/i, `${f}: the front door leaves role inference to the workspace skill`);
+    assert.doesNotMatch(text, /roles\/<role>\.md/, f);
+  }
+});
+
+test('page templates are optional starting points: every one says so, none points at a per-role reading path, and start-here has no role section', () => {
+  const dir = path.join(ROOT, 'engine', 'templates');
+  for (const f of walk(dir).filter((x) => x.endsWith('.md') && !x.includes('/'))) {
+    const text = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.match(text, /Optional starting point/, `${f}: says it is not a schema`);
+    assert.doesNotMatch(text, /roles\/<role>|Reading path for/, `${f}: no per-role path`);
+  }
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'start-here.md'), 'utf8'), /Your reading path/);
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'service-depth.md'), 'utf8'), /Fill every section/);
+});

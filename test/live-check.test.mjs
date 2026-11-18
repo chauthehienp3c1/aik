@@ -242,30 +242,33 @@ test('status never prints the CODEOWNERS placeholder warning; doctor does, until
 
 // ---- 7. the onboard intake is one question card ------------------------------------------------------------------------------
 
-test('the onboard intake is ONE Cursor question card with multi-select roles, background from the sources, and every answer combined with its free text', () => {
+test('the onboard intake infers the field and role (one line to correct), offers no role list, and is ONE Cursor question card for what is left, with every answer combined with its free text', () => {
   const t = readFile(path.join(ROOT, 'engine/skills/aik-onboard/SKILL.md'));
   const intake = t.slice(t.indexOf('## Intake'), t.indexOf('## Stage 1'));
+  assert.match(intake, /Infer the field and role as described above and state it in one line; that replaces a role question/);
+  assert.doesNotMatch(intake, /\*\*Role\*\*|One option per entry of `roles:`/, 'no role question and no option list built from config roles');
   assert.match(intake, /once, in ONE Cursor question card\*\* \(the `AskQuestion` tool, several questions on the one card\), not as a list of open questions in chat/);
   assert.match(intake, /If the card is not available, put the same questions in chat as a numbered list with lettered options, answered like `1 A,C  2 B/);
   assert.match(intake, /\*\*Combine\*\* what was picked with what was typed, never drop either/);
-  assert.match(intake, /1\. \*\*Role\*\* \(multi-select\)\. One option per entry of `roles:` in `aik\.config\.yaml`, in words \(developer, tech lead, product owner, stakeholder[^\n]*the first picked is the main one/);
-  assert.match(intake, /2\. \*\*Background\*\* \(multi-select\)[^\n]*`## File types` of each repository snapshot[^\n]*"the business domain", "similar systems" and "new to all of it"/);
-  assert.match(intake, /3\. \*\*First task or area\*\*[^\n]*"none yet \/ skip"/);
-  assert.match(intake, /4\. \*\*Time available\*\* \(single choice: half a day, 1 day, 3 days, 1 week, 2 weeks or more\)/);
-  assert.match(intake, /5\. \*\*Other code repositories\*\*[^\n]*"these are all for now" and "I will add more"[^\n]*single\*\* `node scripts\/ingest\.mjs repo <repo> <repo> \.\.\.` call/);
-  assert.match(intake, /6\. \*\*Sources outside the code\*\* \(multi-select\): Confluence, OneDrive or SharePoint, Jira or Rally, meeting recordings or transcripts, shared drives, "I will provide them later", "none"/);
-  assert.match(intake, /a recorded role is not asked again[^\n]*a kind of source that is already in it is not asked about/);
-  assert.match(intake, /`node scripts\/explore\.mjs role <role> \[<role> \.\.\.\] --first-task/);
+  assert.match(intake, /1\. \*\*Background\*\* \(multi-select\)[^\n]*`## File types` of each repository snapshot[^\n]*"the business domain", "similar systems" and "new to all of it"/);
+  assert.match(intake, /2\. \*\*First task or area\*\*[^\n]*"none yet \/ skip"/);
+  assert.match(intake, /3\. \*\*Time available\*\* \(single choice: half a day, 1 day, 3 days, 1 week, 2 weeks or more\)/);
+  assert.match(intake, /4\. \*\*Other code repositories\*\*[^\n]*"these are all for now" and "I will add more"[^\n]*single\*\* `node scripts\/ingest\.mjs repo <repo> <repo> \.\.\.` call/);
+  assert.match(intake, /5\. \*\*Sources outside the code\*\* \(multi-select\): Confluence, OneDrive or SharePoint, Jira or Rally, meeting recordings or transcripts, shared drives, "I will provide them later", "none"/);
+  assert.match(intake, /a recorded persona is not asked again[^\n]*a kind of source that is already in it is not asked about/);
+  assert.match(intake, /`node scripts\/explore\.mjs role "<the role in their words>" --first-task/);
   assert.doesNotMatch(intake, /Ask these before starting, in one message/);
   // the same pattern as aik-own, which it mirrors
   assert.match(readFile(path.join(ROOT, 'engine/skills/aik-own/SKILL.md')), /one Cursor question card, with "Not sure" as a choice \(a numbered list in chat if the card is unavailable/);
-  // several roles flow through to stage 3, the role guide and /aik-explore
-  assert.match(t, /follow the section for each of the person's roles[^\n]*\n[^\n]*do the "everyone" block once[^\n]*write that page once/);
-  assert.match(t, /one per role the person picked/);
+  // stage 3 adapts examples to the person: no dispatch on role names, no per-role reading-path file
+  assert.match(t, /\*\*to adapt, not to look up by role name\*\*/);
+  assert.match(t, /Do not write a reading-path file for the person's role\. When they want a path, generate it in chat from the `kb\/` pages that exist/);
   const guides = readFile(path.join(ROOT, 'engine/skills/aik-onboard/role-guides.md'));
-  assert.match(guides, /^## Engineering manager$/m);
-  assert.match(guides, /or each of their roles when they have several/);
+  assert.match(guides, /illustrations, not a dispatch table/);
+  for (const field of ['Software', 'Operations', 'Finance', 'Manufacturing', 'Policy or compliance']) assert.match(guides, new RegExp(`^## ${field}`, 'm'), `${field} example`);
+  assert.doesNotMatch(guides, /^## (Developer|Tech lead|QA|Designer|Engineering manager|Stakeholder)$/m, 'no per-role dispatch sections');
+  assert.ok(guides.split('\n').length < 60, 'short examples, not a catalogue');
   const explore = readFile(path.join(ROOT, 'engine/skills/aik-explore/SKILL.md'));
-  assert.match(explore, /role or roles `\/aik-onboard` recorded \(a person can have several; the first is the main one\)/);
-  assert.match(explore, /`node scripts\/explore\.mjs role <role> \[<role> \.\.\.\]/);
+  assert.match(explore, /persona `\/aik-onboard` recorded \(free text, in the person's words\)/);
+  assert.match(explore, /`node scripts\/explore\.mjs role "<the role in their words>"/);
 });

@@ -266,3 +266,75 @@ Legend: Kafka appears here in the table only.
   const { problems } = checkLearnPage(body);
   assert.ok(problems.some((p) => /no legend under it|does not describe dotted/.test(p.message)));
 });
+// ---- structure is the author's, grounding is the check's ----------------------------------------------------------------------
+
+const servicePage = (body) => `---
+title: ledger-service
+kind: component
+evidence: documented-only
+summary: A service page whose sections follow its sources, not templates/service.md.
+sources: []
+---
+
+# ledger-service
+
+${body}`;
+
+const groundedBody = `## Evidence
+
+[^1]: [ledger-service@abcdef0] src/main/java/Poster.java:3-9 "Poster posts a journal entry"
+[^2]: [ledger-service@abcdef0] src/main/java/Gateway.java:5-5 "Gateway calls the bank"
+
+## How a journal entry is posted
+
+The poster writes one entry per request. [^1]
+
+## What it calls
+
+\`\`\`mermaid
+flowchart LR
+  ledger["ledger-service"]
+  bank["bank-gateway"]
+  ledger -->|"REST POST /entries"| bank
+\`\`\`
+
+Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache.
+
+| From | To | Type | What | Evidence |
+|------|-----|------|------|----------|
+| ledger-service | bank-gateway | REST | POST /entries | [^2] |
+`;
+
+test('learn check passes a service page with its own section order: no template section is required, none is ordered', () => {
+  const page = servicePage(groundedBody);
+  for (const must of ['Purpose and structure', 'Inbound surface', 'End-to-end flows', 'Outbound surface', 'Schedulers and jobs', 'Database', 'Open questions']) assert.ok(!page.includes(`## ${must}`), `fixture has no "## ${must}"`);
+  assert.deepEqual(checkLearnPage(page).problems, []);
+  const ws = copyDemo();
+  write(path.join(ws, 'kb/system/ledger-service.md'), page);
+  const r = learn(ws, 'check', 'kb/system/ledger-service.md');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  // a page with no database section needs no erDiagram, and a page that mentions one is not asked for it
+  assert.equal(checkLearnPage(servicePage(`${groundedBody}\n## Database\n\nThe ledger table holds one row per entry. [^1]\n`)).problems.length, 0);
+});
+
+test('learn check still fails a service page with an uncited claim: a dangling footnote, an arrow no cited row backs, or a diagram with no legend', () => {
+  const dangling = checkLearnPage(servicePage(groundedBody.replace(/\[\^1\]: [^\n]*\n/, '')));
+  assert.ok(dangling.problems.some((p) => /footnote \[\^1\] has no definition/.test(p.message)), JSON.stringify(dangling.problems));
+  const unbacked = checkLearnPage(servicePage(groundedBody.replace('| ledger-service | bank-gateway | REST | POST /entries | [^2] |', '| ledger-service | audit-log | REST | POST /audit | [^2] |')));
+  assert.ok(unbacked.problems.some((p) => /bank-gateway" has no matching row|not backed by a cited who-talks-to-whom row/.test(p.message)), JSON.stringify(unbacked.problems));
+  const noLegend = checkLearnPage(servicePage(groundedBody.replace(/Legend:[^\n]*\n/, '')));
+  assert.ok(noLegend.problems.some((p) => /no legend under it/.test(p.message)), JSON.stringify(noLegend.problems));
+  const ws = copyDemo();
+  write(path.join(ws, 'kb/system/ledger-service.md'), servicePage(groundedBody.replace(/\[\^1\]: [^\n]*\n/, '')));
+  const r = learn(ws, 'check', 'kb/system/ledger-service.md');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stdout, /footnote \[\^1\] has no definition/);
+});
+
+test('learn check keeps its other grounding guards on a free-form page: the node cap and unlabelled or secret-looking samples', () => {
+  const nodes = Array.from({ length: 13 }, (_, i) => `  n${i}["N${i}"]`).join('\n');
+  const big = checkLearnPage(servicePage(`\`\`\`mermaid\nflowchart LR\n${nodes}\n\`\`\`\n`));
+  assert.ok(big.problems.some((p) => /13 nodes; the limit is 12/.test(p.message)), JSON.stringify(big.problems));
+  const sample = checkLearnPage(servicePage('```json\n{"token": "ghp_abcdefghijklmnopqrstuvwxyz0123456789"}\n```\n'));
+  assert.ok(sample.problems.some((p) => /no \*\*real\*\* or \*\*derived/.test(p.message)));
+});

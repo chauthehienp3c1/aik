@@ -13,6 +13,8 @@ evidence: documented-only
 
 # <Process name>
 
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
+
 > <The same one-line summary.>
 
 ## Purpose

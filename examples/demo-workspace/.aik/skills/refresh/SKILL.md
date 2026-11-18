@@ -33,7 +33,7 @@ agent (`aik-verify`) checks the result. Changing a citation's commit number with
 
 ## 2. Re-verify only the affected pages
 
-For each page in the report, in order of how many readers depend on it (use the `roles` field and `kb/index.md`):
+For each page in the report, in order of how many readers depend on it (use `kb/index.md` and each page's `roles:` audience hint):
 
 1. **See what changed.** For repo sources: `git -C <clone> diff <old-commit>..HEAD -- <paths>` (and `git log` for intent: commit messages and PRs tell you why).
    For documents: compare the new normalized file with what the page says.

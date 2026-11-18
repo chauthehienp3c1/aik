@@ -13,6 +13,8 @@ evidence: documented-only     # documented-only when the reason comes from a doc
 
 # <Decision>
 
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
+
 > <The same one-line summary.>
 
 <!-- One page per decision. State only what the sources record: what the code shows (cited to code), and what a record says about WHY

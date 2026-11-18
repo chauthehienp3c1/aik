@@ -48,7 +48,7 @@ Read `standards_dir` from the JSON when present; workspace skills name which pla
 
 ### A workspace was found
 
-Hand off by situation (ingest/add first, learn/onboard for new members, ask for questions, explore when stuck, check/refresh when stale, share for preview). Use the seven words in chat; use `/aik-<verb>` in instructions.
+Hand off by situation (ingest/add first, learn/onboard for new members, ask for questions, explore when stuck, check/refresh when stale, share for preview). Use the seven words in chat; use `/aik-<verb>` in instructions. Do not ask which role the person has from a fixed list: the workspace skill infers their field and role from what they typed and from the material, and states it in one line so they can correct it.
 
 ### No workspace yet
 

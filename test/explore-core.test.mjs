@@ -39,14 +39,19 @@ test('explore is a verb, listed in help in the catch-up group, and the workspace
   refused(exp(ws, 'nonsense'), /unknown command/);
 });
 
-test('the role is recorded once (onboarding does it), kept as typed, and a bad role or a long first task is refused', () => {
+test('the role is recorded once (onboarding does it) as free text in the person\'s words; an old role id still works; a long role or first task is refused', () => {
   const ws = initWs();
   assert.match(ok(exp(ws, 'role', 'solution-designer', '--first-task', 'Design the notification hand-off')), /Recorded role solution-designer and your first task/);
   assert.match(ok(exp(ws, 'status')), /role solution-designer, guided\n {2}First task: Design the notification hand-off/);
-  assert.match(ok(exp(ws, 'role', 'data-analyst')), /not in roles: of aik\.config\.yaml/);
+  // a persona that is in no config list: recorded as typed, and nothing says it must be added anywhere
+  const out = ok(exp(ws, 'role', 'Plant supervisor, night shift (packaging line)'));
+  assert.match(out, /Recorded role Plant supervisor, night shift \(packaging line\) for \/aik-explore/);
+  assert.doesNotMatch(out, /roles:|aik\.config|roles\//);
+  assert.match(ok(exp(ws, 'status')), /role Plant supervisor, night shift \(packaging line\), guided/);
   assert.match(readFile(stateFile(ws)), /first_task: Design the notification hand-off/, 'a role change keeps the first task');
-  refused(exp(ws, 'role', 'Solution Designer'), /not a role id/);
-  refused(exp(ws, 'role', '../x'), /not a role id/);
+  assert.equal(loadExplore(ws).role, 'Plant supervisor, night shift (packaging line)');
+  refused(exp(ws, 'role', 'x'.repeat(LIMITS.role + 1)), /limit is 120/);
+  refused(exp(ws, 'role'), /role takes one or more roles/);
   refused(exp(ws, 'role', 'qa', '--first-task', 'x'.repeat(LIMITS.firstTask + 1)), /limit is 200/);
   ok(exp(ws, 'mode', 'unattended'));
   refused(exp(ws, 'mode', 'loud'), /guided or unattended/);
@@ -60,18 +65,18 @@ test('with no sources registered it adds and lists nothing: there is nothing abo
   assert.ok(!/q1/.test(readFile(stateFile(ws))));
 });
 
-test('candidates need a role, then list the gaps, findings and recent activity of THIS workspace, with lines to cite', () => {
+test('candidates list the gaps, findings and recent activity of THIS workspace, with lines to cite, for a free-text persona or none at all', () => {
   const ws = copyDemoWithClone();
-  refused(exp(ws, 'candidates'), /no role recorded/);
-  ok(exp(ws, 'role', 'solution-designer'));
+  const none = ok(exp(ws, 'candidates'));
+  assert.match(none, /for this person \(no role recorded: infer it from what they say and the material, say it in one line\)/);
+  ok(exp(ws, 'role', 'solution designer who owns the kitchen hand-off'));
   const out = ok(exp(ws, 'candidates'));
-  assert.match(out, /Sources: 6 .*Orientation page: written\. Reading path: roles\/solution-designer\.md/);
-  // the role guide's chunks, with what each page is now
-  assert.match(out, /Boundaries and integrations -> kb\/system\/map\.md \(written\), kb\/system\/integrations\.md \(still a placeholder\)/);
-  assert.match(out, /Data and contracts -> kb\/system\/data-and-contracts\.md \(does not exist yet\)/);
-  assert.match(out, /kb\/decisions\/NNNN-<slug>\.md \(a page to create\)/);
-  // placeholders, the one in the role's guide first
-  assert.match(out, /kb\/system\/integrations\.md {2}\[in your guide\]/);
+  assert.match(out, /for a person who is solution designer who owns the kitchen hand-off/);
+  assert.match(out, /Sources: 6 .*Orientation page: written\./);
+  // no reading-path file and no per-role guide chunks: the engine looks up neither
+  assert.doesNotMatch(out, /Reading path|roles\/|its guide|\[in your guide\]/);
+  // placeholders are listed
+  assert.match(out, /Pages that are still placeholders[^\n]*: \d+\n[\s\S]*kb\/system\/integrations\.md/);
   // every open finding of the demo, by id
   for (let i = 1; i <= 7; i++) assert.match(out, new RegExp(`F-000${i}  `));
   assert.match(out, /F-0004  Design draft says kitchen tickets use a WebSocket/);
@@ -85,9 +90,11 @@ test('candidates need a role, then list the gaps, findings and recent activity o
   // json for tools
   const j = JSON.parse(ok(exp(ws, 'candidates', '--json')));
   assert.equal(j.findings.length, 7);
-  assert.equal(j.role, 'solution-designer');
-  // another role reads its own guide
-  assert.match(ok(exp(ws, 'candidates', '--role', 'qa')), /Test strategy as practised -> kb\/delivery\/test-strategy\.md \(does not exist yet\)/);
+  assert.equal(j.role, 'solution designer who owns the kitchen hand-off');
+  assert.equal(j.guide, undefined);
+  assert.equal(j.readingPaths, undefined);
+  // --role overrides the recorded persona with free text too
+  assert.match(ok(exp(ws, 'candidates', '--role', 'qa')), /for a person who is qa /);
 });
 
 test('add: a question ends with ?, stays short, names something real in this team\'s material, and cannot repeat', () => {

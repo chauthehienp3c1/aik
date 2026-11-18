@@ -12,6 +12,8 @@ evidence: documented-only            # verified only after /aik-verify; until th
 
 # <Service name>
 
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
+
 > <The same one-line summary.>
 
 <!-- Run `node scripts/learn.mjs outline <repo> --json` and fill each section from that output plus cited prose.
