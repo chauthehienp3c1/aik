@@ -118,8 +118,8 @@ bin/aik                  CLI: init | update | upgrade | doctor | list | add | us
 src/                       the CLI's implementation (init, update, upgrade, running a workspace's scripts, choosing a workspace (resolve.mjs), the per-machine home, the global skills (globalskills.mjs), the global rule (globalrules.mjs), README refresh, managed-file mapping)
 global/skills/aik/       the front-door and router skill (/aik), installed into ~/.cursor/skills by install.sh and `aik update`; not copied into workspaces
 global/router.template.md  the one template the thirteen /aik-<verb> router skills are generated from (with each real skill's description), installed the same way
-global/rules/              the always-applied professional-work rule, installed into ~/.cursor/rules (and ~/.claude/rules if it exists) by src/globalrules.mjs; not copied into workspaces
-global/standards/professional-work/  the standard, the engineering-artifacts, code-review and design-and-build playbooks, the shared engineering checks and the sample document packs the rule points to; they stay in the engine
+global/rules/              the always-applied professional-work rule, installed by src/globalrules.mjs into ~/.cursor/rules, and, when the tool's folder exists, ~/.claude/rules (Claude Code), a marked block in the Codex home's AGENTS.md (OpenAI Codex) and ~/.gemini/config/rules (Google Antigravity); not copied into workspaces
+global/standards/professional-work/  the standard, the engineering-artifacts, code-review and design-and-build playbooks (tool- and lifecycle-neutral: backlog tool, tracker and stage names are the team's own), the shared engineering checks and the sample document packs the rule points to; they stay in the engine
 engine/                    copied into every workspace by init/upgrade
   AGENTS.md                always-on agent rules: trust order, grounding rules, page style
   WORKING-AGREEMENT.md     one page: stages, tiers, budgets, who decides what (role-neutral)

@@ -35,7 +35,9 @@ This will, and nothing else:
   3. install the Cursor skill       ~/.cursor/skills/aik/SKILL.md   (/aik)
      and one Cursor command per verb ~/.cursor/skills/aik-<verb>/SKILL.md   (/aik-ask, /aik-onboard, ...; only folders that are ours)
   4. install the always-applied rule  ~/.cursor/rules/aik-professional-work.mdc   (professional work standard)
-     and for Claude Code               ~/.claude/rules/aik-professional-work.md   (only if ~/.claude exists)
+     and install it for Claude Code    ~/.claude/rules/aik-professional-work.md   (only if ~/.claude exists)
+     and install it for Codex          ~/.codex/AGENTS.md   (only if the Codex home exists; one marked block, your own text stays as it is)
+     and install it for Antigravity    ~/.gemini/config/rules/aik-professional-work.md   (only if ~/.gemini exists)
      (a file with that name that is not ours is left alone)
 /opt/homebrew/bin is already on your PATH, so no shell startup file is edited. Nothing uses sudo.
 ```
@@ -102,10 +104,31 @@ One run does three things, in this order. It moves `~/.aik/engine` to the latest
 | `~/.cursor/skills/aik-<verb>/SKILL.md` (14) | one thin router per verb, generated from one template: it finds the workspace (`aik resolve`) and follows that workspace's own `.aik/skills/<verb>/SKILL.md` | the installer, `aik update` |
 | `~/.cursor/rules/aik-professional-work.mdc` | the professional work rule, `alwaysApply: true`: how to understand a request, scale and verify an answer, and which playbook to read first | the installer, `aik update`, `aik init` (installed engine only) |
 | `~/.claude/rules/aik-professional-work.md` | the same rule for Claude Code, written only when `~/.claude` already exists ([user-level rules](https://code.claude.com/docs/en/memory): files there without a `paths` field load at launch) | the installer, `aik update`, `aik init` |
+| `~/.codex/AGENTS.md` (or `$CODEX_HOME/AGENTS.md`) | the same rule for OpenAI Codex, as one marked block inside your own file, written only when the Codex home already exists and no non-empty `AGENTS.override.md` is there | the installer, `aik update`, `aik init` |
+| `~/.gemini/config/rules/aik-professional-work.md` | the same rule for Google Antigravity (app and CLI), with `trigger: always_on` frontmatter, written only when `~/.gemini` already exists | the installer, `aik update`, `aik init` |
 
 The instructions of the thirteen skills are **not** installed globally. Each workspace carries its own copy under `.aik/skills/`, pinned to that workspace's engine version, because they run that workspace's scripts; Cursor does not scan that folder, so the routers are the only skills with those names, and they work from any folder. A skill folder under `~/.cursor/skills` is ours only if it holds just a `SKILL.md` carrying the `aik-global-skill` marker; install and `update` write and remove only such folders. Remote and cloud agents do not receive machine-wide skills (see the README).
 
 **Claude Code.** The rule is also written to `~/.claude/rules/aik-professional-work.md`, but only when `~/.claude` already exists. Claude Code documents `~/.claude/rules/` as the place for user-level rules that apply to every project, and loads files there that have no `paths` frontmatter at launch (source: [Claude Code memory docs](https://code.claude.com/docs/en/memory), section "User-level rules"). The Claude copy is plain Markdown without Cursor's frontmatter.
+
+### The four agent tools
+
+The same rule text, with the same absolute path to the standard, is registered for four tools. Each location comes from that tool's own documentation:
+
+| Tool | File | When aik writes it | Documentation |
+|---|---|---|---|
+| Cursor | `~/.cursor/rules/aik-professional-work.mdc`, `alwaysApply: true` | always (the folder is created) | [cursor.com/docs/context/rules](https://cursor.com/docs/context/rules) (documents the `alwaysApply` frontmatter; it describes project rules in `.cursor/rules`, not a `~/.cursor/rules` folder) |
+| Claude Code | `~/.claude/rules/aik-professional-work.md`, no `paths` frontmatter | only when `~/.claude` exists | [code.claude.com/docs/en/memory](https://code.claude.com/docs/en/memory) |
+| OpenAI Codex | `~/.codex/AGENTS.md` (`$CODEX_HOME` replaces `~/.codex`): one block between `<!-- aik-global-rule:begin professional-work -->` and `<!-- aik-global-rule:end -->` | only when the Codex home exists and no non-empty `AGENTS.override.md` is in it | [learn.chatgpt.com/docs/agent-configuration/agents-md](https://learn.chatgpt.com/docs/agent-configuration/agents-md) |
+| Google Antigravity (app and CLI) | `~/.gemini/config/rules/aik-professional-work.md`, frontmatter `trigger: always_on` plus a `description` | only when `~/.gemini` exists (`config/rules` is created inside it) | [antigravity.google/docs/rules](https://antigravity.google/docs/rules/) |
+
+aik never creates a Claude Code, Codex or Antigravity setup by itself, so a tool you do not use gets nothing. `aik update` and the installer say per tool what happened: installed, refreshed, already current, skipped (no folder for that tool), overridden, or left alone.
+
+**Codex.** `AGENTS.md` is your own file, so aik writes only the marked block and never touches anything outside it: your text before and after the block stays as you wrote it, and `remove` deletes only the block (the file goes only if nothing else is in it). Codex reads global guidance from the Codex home as `AGENTS.override.md` when that exists and is not empty, otherwise `AGENTS.md`, and uses only the first non-empty file; so while a non-empty `AGENTS.override.md` exists aik writes nothing, reports `overridden`, and `aik doctor` warns. Codex stops adding instruction files at 32 KiB combined (`project_doc_max_bytes`); the block is about 5 KB of that. A begin or end marker that is unterminated, repeated, nested or not alone on its line, or an `AGENTS.md` that is a symlink, is treated as not ours: aik refuses to edit it and says so.
+
+**Antigravity.** A file in `config/rules` must start with YAML frontmatter that declares a valid `trigger`; without one Antigravity silently discards it, so the file aik writes starts with `trigger: always_on`. The folder is scanned one level deep, so the file sits directly in it.
+
+**Not yet confirmed live.** The Claude Code, Codex and Antigravity locations and loading rules above are as those tools' own documentation states them (read on 2026-11-18). That Codex and Antigravity actually load the rule has not yet been confirmed on a machine. For Cursor, the `alwaysApply` frontmatter is documented but a global `~/.cursor/rules` folder is not described in the page above; aik has installed there since v0.16.0 and that was not re-verified here. To check any of them yourself, ask the tool to summarize its current instructions and look for "Professional work".
 
 The rule is short; the standard, three playbooks (engineering documents, code review, design and build), the shared engineering checks and the sample document packs it points to stay in the engine at `~/.aik/engine/global/standards/professional-work/`, and the installed rule carries that absolute path. A rule file is ours only if it is a regular file carrying the `aik-global-rule` marker; install and `update` write only such files (or an absent one), a file that is not ours (including a symlink) is left alone and reported, and writes are atomic, so a second run changes nothing. `aik update --check` reports what it would write and writes nothing, and `aik doctor` warns when the rule is missing or out of date. Explicit instructions from you and a project's own rules (inside an aik workspace, its `AGENTS.md` and `WORKING-AGREEMENT.md`) win over the rule.
 
@@ -118,7 +141,7 @@ grep -l aik-global-skill ~/.cursor/skills/aik*/SKILL.md | xargs -n1 dirname | xa
 rm -rf ~/.aik/repos && rm -f ~/.aik/workspaces.json ~/.aik/defaults.json && rmdir ~/.aik
 ```
 
-The first line removes the two rule files, and only if they carry the aik marker (it must run before the engine is deleted, and it alone removes the rule while keeping the rest). The third line removes `/aik` and the `/aik-<verb>` folders that carry the aik marker, and no other folder (one of someone else's named `aik-something` stays).
+The first line removes the rule files for Cursor, Claude Code and Antigravity, and only the marked block in Codex's `AGENTS.md`, each only if it carries the aik marker (it must run before the engine is deleted, and it alone removes the rule while keeping the rest). The third line removes `/aik` and the `/aik-<verb>` folders that carry the aik marker, and no other folder (one of someone else's named `aik-something` stays).
 
 If the installer added a PATH line, delete the line and its `# added by aik installer` comment from the startup file (or delete `~/.config/fish/conf.d/aik.fish`).
 
