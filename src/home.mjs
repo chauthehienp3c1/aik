@@ -41,7 +41,10 @@ export const codexHome = (env = process.env) => {
   if (!env.CODEX_HOME) return path.join(os.homedir(), '.codex');
   return path.isAbsolute(env.CODEX_HOME) ? path.resolve(env.CODEX_HOME) : null;
 };
-/** Google Antigravity's global modular rules folder, ~/.gemini/config/rules (https://antigravity.google/docs/rules/); scanned one level deep. */
+/**
+ * Google Antigravity's global modular rules folder, ~/.gemini/config/rules (https://antigravity.google/docs/rules/); scanned one level deep.
+ * ~/.gemini is also Gemini CLI's folder, which does not read config/rules, so on a machine with only Gemini CLI the file sits unused.
+ */
 export const geminiRulesDir = () => path.join(os.homedir(), '.gemini', 'config', 'rules');
 
 // ---- the workspace record: ~/.aik/workspaces.json -------------------------------------------------------------

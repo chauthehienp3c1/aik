@@ -11,7 +11,7 @@ import { ROOT, tmp, write, readFile, aik, copyDemo } from './helpers.mjs';
 import { RULE_MARKER, codexHome } from '../src/home.mjs';
 import {
   renderRule, installGlobalRules, removeGlobalRules, globalRuleStatus, summarizeRuleRows, standardsDir, ruleDoctorChecks, writeAtomic,
-  ANTIGRAVITY_FRONTMATTER, CODEX_BEGIN, CODEX_END, TARGETS,
+  ANTIGRAVITY_FRONTMATTER, CODEX_BEGIN, CODEX_END, CODEX_CREATED, CODEX_MAX_BYTES, TARGETS, findCodexBlock, withCodexBlock,
 } from '../src/globalrules.mjs';
 import { refreshGlobalRules } from '../src/update.mjs';
 
@@ -144,10 +144,12 @@ test('removal deletes only the files of ours and leaves foreign files and the fo
 
 test('a check run writes nothing: dryRun reports what would happen, and `aik update --check` logic never creates a file', () => {
   const h = fakeHome({ claude: true });
-  const rows = installGlobalRules(opts(h, { dryRun: true }));
+  const rows = withEnv({ HOME: h.home, CODEX_HOME: undefined }, () => installGlobalRules(opts(h, { dryRun: true })));
   assert.deepEqual(actions(rows), ['installed', 'installed', 'skipped', 'skipped']);
   assert.deepEqual(listFiles(h.home), ['.claude']);
-  assert.equal(summarizeRuleRows(rows, { check: true }).line, 'Cursor would be installed; Claude Code would be installed; Codex skipped (no ~/.codex folder); Antigravity skipped (no ~/.gemini folder)');
+  withEnv({ HOME: h.home, CODEX_HOME: undefined }, () => {
+    assert.equal(summarizeRuleRows(rows, { check: true }).line, 'Cursor would be installed; Claude Code would be installed; Codex skipped (no ~/.codex folder); Antigravity skipped (no ~/.gemini folder)');
+  });
 
   withEnv({ HOME: h.home, CODEX_HOME: undefined }, () => {
     const lines = [];
@@ -318,7 +320,7 @@ test('codex: install then remove on a user file that ends in a newline gives bac
 test('codex: AGENTS.md is created inside an existing Codex home when absent, and deleted on removal only when nothing else remains', () => {
   const h = fakeHome({ codex: true });
   assert.equal(only('codex', h).action, 'installed');
-  assert.equal(readFile(h.files.codex), renderRule('codex'), 'a file we created holds just the block');
+  assert.equal(readFile(h.files.codex), renderRule('codex').replace('\n', `\n${CODEX_CREATED}\n`), 'a file we created holds just the block, marked as created by aik');
   assert.deepEqual(listFiles(h.codexDir), ['AGENTS.md']);
   assert.equal(removeGlobalRules(opts(h)).find((r) => r.target === 'codex').action, 'removed');
   assert.deepEqual(listFiles(h.codexDir), [], 'the file went with the block');
@@ -328,6 +330,169 @@ test('codex: AGENTS.md is created inside an existing Codex home when absent, and
   removeGlobalRules(opts(h));
   assert.equal(readFile(h.files.codex), 'x\n', 'the user text stays, so the file stays');
   assert.equal(removeGlobalRules(opts(h)).find((r) => r.target === 'codex').action, 'absent', 'no block, nothing to remove');
+});
+
+test('codex: bytes outside the block survive install, update and remove exactly (non-UTF-8, BOM, CRLF, no final newline)', () => {
+  const E9 = Buffer.from([0xe9]);
+  const cases = {
+    'non-UTF-8 byte before and after': [Buffer.concat([Buffer.from('caf'), E9, Buffer.from('\n')]), Buffer.concat([Buffer.from('\nna'), E9, Buffer.from('ve \xFF\xFE tail')])],
+    'UTF-8 BOM first': [Buffer.from('\xEF\xBB\xBF# Notes\n\nplain\n', 'latin1'), Buffer.from('\nafter\n')],
+    'CRLF throughout': [Buffer.from('one\r\ntwo\r\n'), Buffer.from('\r\nthree\r\nfour\r\n')],
+    'no final newline after the block': [Buffer.from('before\n'), Buffer.from('\nlast line, no newline')],
+  };
+  for (const [name, [before, after]] of Object.entries(cases)) {
+    const h = fakeHome({ codex: true });
+    // 1. install: the original bytes are a prefix
+    fs.writeFileSync(h.files.codex, before);
+    assert.equal(only('codex', h).action, 'installed', name);
+    let bytes = fs.readFileSync(h.files.codex);
+    assert.ok(bytes.subarray(0, before.length).equals(before), `${name}: install keeps the file's bytes in front of the block`);
+    // 2. the user adds a stale block with text around it; update changes only the block
+    const eol = /\r\n/.test(before.toString('latin1')) ? '\r\n' : '\n';
+    const stale = Buffer.concat([before, Buffer.from(`${eol}${CODEX_BEGIN}${eol}old${eol}${CODEX_END}${eol}`), after]);
+    fs.writeFileSync(h.files.codex, stale);
+    assert.equal(only('codex', h).action, 'updated', name);
+    bytes = fs.readFileSync(h.files.codex);
+    const start = before.length + eol.length;
+    assert.ok(bytes.subarray(0, start).equals(stale.subarray(0, start)), `${name}: bytes before the block are identical after update`);
+    assert.ok(bytes.subarray(bytes.length - after.length).equals(after), `${name}: bytes after the block are identical after update`);
+    assert.equal(only('codex', h).action, 'unchanged', name);
+    // 3. remove: before and after come back exactly, with the blank line that separated them
+    assert.equal(removeGlobalRules(opts(h)).find((r) => r.target === 'codex').action, 'removed', name);
+    bytes = fs.readFileSync(h.files.codex);
+    assert.ok(bytes.equals(Buffer.concat([before, Buffer.from(eol), after])), `${name}: remove restores the bytes around the block`);
+  }
+  // the exact round trip when the text ends in a newline, for a non-UTF-8 file
+  const h = fakeHome({ codex: true });
+  const original = Buffer.concat([Buffer.from('latin1 caf'), E9, Buffer.from('\n')]);
+  fs.writeFileSync(h.files.codex, original);
+  installGlobalRules(opts(h));
+  removeGlobalRules(opts(h));
+  assert.ok(fs.readFileSync(h.files.codex).equals(original));
+});
+
+test('codex: the block follows the file\'s dominant line ending, and a BOM-only or empty file gets the block directly', () => {
+  const h = fakeHome({ codex: true });
+  fs.writeFileSync(h.files.codex, 'a\r\nb\r\n');
+  installGlobalRules(opts(h));
+  const crlf = readFile(h.files.codex);
+  assert.equal(crlf.replace(/\r\n/g, '').includes('\n'), false, 'every line ends in CRLF');
+  assert.ok(crlf.includes(`${CODEX_BEGIN}\r\n`) && crlf.includes(`${CODEX_END}\r\n`));
+  assert.equal(only('codex', h).action, 'unchanged');
+  removeGlobalRules(opts(h));
+  assert.equal(readFile(h.files.codex), 'a\r\nb\r\n');
+
+  fs.writeFileSync(h.files.codex, 'a\nb\r\nc\n');
+  installGlobalRules(opts(h));
+  assert.equal(/\r\n/.test(readFile(h.files.codex).slice('a\nb\r\nc\n'.length)), false, 'mostly LF, so the block is LF');
+
+  fs.writeFileSync(h.files.codex, '\xEF\xBB\xBF', 'latin1');
+  installGlobalRules(opts(h));
+  assert.ok(fs.readFileSync(h.files.codex).subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf])));
+  assert.ok(fs.readFileSync(h.files.codex).subarray(3, 3 + CODEX_BEGIN.length).toString() === CODEX_BEGIN);
+});
+
+test('codex: only a file aik created is deleted on removal; an existing empty AGENTS.md stays; a marker-free edit helper refuses a malformed file', () => {
+  const h = fakeHome({ codex: true });
+  fs.writeFileSync(h.files.codex, '');
+  installGlobalRules(opts(h));
+  removeGlobalRules(opts(h));
+  assert.equal(fs.existsSync(h.files.codex), true, 'it existed before install, so it stays');
+  assert.equal(readFile(h.files.codex), '');
+
+  fs.rmSync(h.files.codex);
+  installGlobalRules(opts(h));
+  assert.ok(readFile(h.files.codex).includes(CODEX_CREATED));
+  installGlobalRules(opts(h));
+  write(h.files.codex, readFile(h.files.codex).replace('\n## ', '\n## STALE '));
+  installGlobalRules(opts(h));
+  assert.ok(readFile(h.files.codex).includes(CODEX_CREATED), 'the created mark survives a refresh');
+  removeGlobalRules(opts(h));
+  assert.equal(fs.existsSync(h.files.codex), false);
+
+  assert.throws(() => withCodexBlock(Buffer.from(`${CODEX_BEGIN}\nnever closed\n`), renderRule('codex')), /malformed/);
+  assert.equal(findCodexBlock(Buffer.from(`${CODEX_BEGIN}\nnever closed\n`)).kind, 'malformed');
+});
+
+test('codex: the block says aik update rewrites the block, not the file, and the other targets keep their wording', () => {
+  assert.match(renderRule('codex'), /`aik update` rewrites this block; anything typed between the markers is replaced/);
+  assert.doesNotMatch(renderRule('codex'), /rewrites this file/);
+  for (const t of ['cursor', 'claude', 'antigravity']) assert.match(renderRule(t), /`aik update` rewrites this file/);
+});
+
+test('codex: a file that would pass 24 KiB with the block is not written, in install, --check, status, summary and doctor; exactly 24 KiB is', () => {
+  const blockBytes = Buffer.byteLength(renderRule('codex'));
+  const userBytes = (total) => `${'a'.repeat(total - 2 - blockBytes)}\n`; // user text + one blank line + block = total
+  const h = fakeHome({ codex: true });
+  write(h.files.codex, userBytes(CODEX_MAX_BYTES));
+  assert.equal(only('codex', h, { dryRun: true }).action, 'installed');
+  assert.equal(only('codex', h).action, 'installed');
+  assert.equal(fs.statSync(h.files.codex).size, CODEX_MAX_BYTES, 'exactly at the limit is allowed');
+  assert.equal(globalRuleStatus(opts(h)).codex, 'current');
+
+  const over = userBytes(CODEX_MAX_BYTES + 1);
+  write(h.files.codex, over);
+  for (const dryRun of [true, false]) {
+    const rows = installGlobalRules(opts(h, { dryRun }));
+    const codex = rows.find((r) => r.target === 'codex');
+    assert.equal(codex.action, 'too-large');
+    assert.match(codex.reason, /would be 24577 bytes with the aik block, over the 24 KiB limit .*32 KiB combined/);
+    const { line, notes, written } = summarizeRuleRows(rows, { check: dryRun });
+    assert.match(line, /Codex left alone \(AGENTS\.md would pass 24 KiB\)/);
+    assert.ok(notes.some((n) => /over the 24 KiB limit/.test(n)));
+    assert.equal(written.some((w) => /AGENTS\.md/.test(w)), false);
+  }
+  assert.equal(readFile(h.files.codex), over, 'nothing was written');
+  assert.equal(globalRuleStatus(opts(h)).codex, 'too-large');
+  assert.ok(ruleDoctorChecks(opts(h)).some((c) => c.level === 'warn' && /past 24 KiB/.test(c.msg)));
+  assert.equal(removeGlobalRules(opts(h)).find((r) => r.target === 'codex').action, 'absent', 'nothing of ours to remove');
+});
+
+test('codex: a hard-linked AGENTS.md is foreign (a rewrite would silently unlink it), and an unreadable AGENTS.override.md still means no write, with its own reason', () => {
+  const h = fakeHome({ codex: true });
+  const other = path.join(h.home, 'other-name.md');
+  write(other, 'shared text\n');
+  fs.linkSync(other, h.files.codex);
+  const codex = installGlobalRules(opts(h)).find((r) => r.target === 'codex');
+  assert.equal(codex.action, 'foreign');
+  assert.match(codex.reason, /hard link/);
+  assert.equal(readFile(other), 'shared text\n');
+  assert.equal(removeGlobalRules(opts(h)).find((r) => r.target === 'codex').action, 'foreign');
+  assert.equal(globalRuleStatus(opts(h)).codex, 'foreign');
+
+  fs.rmSync(h.files.codex);
+  fs.rmSync(other);
+  const loop = path.join(h.codexDir, 'AGENTS.override.md');
+  fs.symlinkSync(loop, loop); // ELOOP: neither empty nor readable
+  const rows = installGlobalRules(opts(h));
+  const over = rows.find((r) => r.target === 'codex');
+  assert.equal(over.action, 'overridden');
+  assert.match(over.reason, /cannot be read/);
+  assert.equal(fs.existsSync(h.files.codex), false, 'no write');
+  assert.match(summarizeRuleRows(rows).notes.join('\n'), /AGENTS\.override\.md exists but cannot be read/);
+});
+
+test('codex: a skipped row never names ~/AGENTS.md, its label comes from the codexDir given, and a git repository above it is noted', () => {
+  const h = fakeHome();
+  const missing = path.join(h.home, 'some', 'codex-home');
+  withEnv({ HOME: h.home, CODEX_HOME: tmp('rules-other-codex-') }, () => {
+    const rows = installGlobalRules(opts(h, { codexDir: missing }));
+    const codex = rows.find((r) => r.target === 'codex');
+    assert.equal(codex.action, 'skipped');
+    assert.equal(codex.file, path.join(missing, 'AGENTS.md'));
+    assert.match(summarizeRuleRows(rows).line, /Codex skipped \(no ~\/some\/codex-home folder\)/, 'the label follows the folder given, not CODEX_HOME');
+    const relative = installGlobalRules(opts(h, { codexDir: null })).find((r) => r.target === 'codex');
+    assert.equal(relative.file, undefined);
+    assert.notEqual(relative.file, path.join(h.home, 'AGENTS.md'));
+    assert.match(summarizeRuleRows([relative]).line, /Codex skipped \(CODEX_HOME is not an absolute path, so it is ignored\)/);
+  });
+
+  const g = fakeHome({ codex: true });
+  assert.equal(installGlobalRules(opts(g)).find((r) => r.target === 'codex').gitRoot, undefined);
+  fs.mkdirSync(path.join(g.home, '.git'));
+  const rows = installGlobalRules(opts(g, { dryRun: true }));
+  assert.equal(rows.find((r) => r.target === 'codex').gitRoot, g.home);
+  assert.match(summarizeRuleRows(rows).notes.join('\n'), /is inside the git repository at .*, so the aik block may be committed with it/);
 });
 
 test('codex: the file mode of the user AGENTS.md survives a refresh', { skip: process.platform === 'win32' }, () => {
@@ -447,6 +612,11 @@ test('install.sh applies the rule, pre-checks ownership and words step 4 as inst
   assert.match(sh, /and install it for Antigravity/);
   assert.match(sh, /and leave alone for Antigravity/);
   assert.match(sh, /AGENTS\.override\.md/);
+  assert.ok(sh.includes(CODEX_BEGIN) && sh.includes(CODEX_END), 'install.sh matches the exported Codex markers exactly');
+  assert.ok(sh.includes(RULE_MARKER), 'install.sh matches the rule marker exactly');
+  assert.match(sh, /toolarge\) say .*24 KiB/);
+  assert.match(sh, /badhome\) say .*CODEX_HOME is not an absolute path/);
+  assert.doesNotMatch(sh, /no \$_h folder/, 'the skipped clause holds the whole per-target text');
 });
 
 test('`aik init` from a clone installs nothing and says why; from the installed engine it installs and prints the written paths', () => {
@@ -724,20 +894,28 @@ test('the defect sample no longer carries a generic workflow diagram or asks to 
 
 // ---- tool and lifecycle neutrality --------------------------------------------------------------------------------------
 
-test('no tracker is named as THE tool: Rally appears under global/ only on the one examples line that also names Jira', () => {
-  const offenders = [];
+test('the tracker examples and the neutral level-names rule each appear once under global/, and Rally nowhere else', () => {
+  const hits = { tracker: [], levels: [], rally: [] };
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) { walk(p); continue; }
-      if (/\brally\b/i.test(e.name)) offenders.push(`${path.relative(ROOT, p)} (file name)`);
+      if (/\brally\b/i.test(e.name)) hits.rally.push(`${path.relative(ROOT, p)} (file name)`);
       readFile(p).split('\n').forEach((line, i) => {
-        if (/\brally\b/i.test(line) && !line.includes('Jira')) offenders.push(`${path.relative(ROOT, p)}:${i + 1}`);
+        const at = `${path.relative(ROOT, p)}:${i + 1}`;
+        const isList = line.includes('for example Jira, Rally, Azure Boards, ClickUp, Monday.com, Trello, Linear or GitHub Issues');
+        if (isList) hits.tracker.push(at);
+        if (/neutral level names/i.test(line)) hits.levels.push(at);
+        if (/\brally\b/i.test(line) && !isList) hits.rally.push(at);
       });
     }
   };
   walk(path.join(ROOT, 'global'));
-  assert.deepEqual(offenders, []);
+  assert.equal(hits.tracker.length, 1, `one line with the tracker list: ${hits.tracker}`);
+  assert.equal(hits.levels.length, 1, `one line with the neutral level-names rule: ${hits.levels}`);
+  assert.ok(hits.tracker[0].endsWith('engineering-artifacts/playbook.md:5') || hits.tracker[0].includes(path.join('engineering-artifacts', 'playbook.md')), 'both live in the engineering-artifacts playbook');
+  assert.ok(hits.levels[0].includes(path.join('engineering-artifacts', 'playbook.md')));
+  assert.deepEqual(hits.rally, []);
 });
 
 test('the engineering playbook is lifecycle-neutral and says the level names are its own, once each', () => {

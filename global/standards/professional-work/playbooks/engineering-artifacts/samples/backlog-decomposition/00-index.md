@@ -1,8 +1,6 @@
 # Requirements-to-Backlog Working Pack
 
-How a BA/PO, solution designer and technical lead turn agreed requirements and design documents into a maintainable backlog in the team's own tracker (for example Jira, Rally, Azure Boards, ClickUp, Monday.com, Trello, Linear or GitHub Issues).
-
-Epic, Feature, Story and Task are the playbook's neutral level names: use the tool's own names. Where the tool has fewer levels, drop the level the work does not justify (playbook section 8: [playbook](../../playbook.md)). Tracker IDs come from the project; `AUTH-100` and the other IDs here are illustrative.
+How a BA/PO, solution designer and technical lead turn agreed requirements and design documents into a maintainable backlog in the team's own tracker. Which trackers this applies to and what the level names mean: the [playbook](../../playbook.md) scope paragraph. Tracker IDs come from the project; `AUTH-100` and the other IDs here are illustrative.
 
 The example is the Authentication Service in [the authentication document pack](../authentication-document-pack/00-README-and-document-index.md). It uses that pack's IDs, scope and error behaviour (`BR-AUTH-001.04`, `AUTH-110`, `AUTH-FAILED`). The full backlog text is [BKL-AUTH-001](../authentication-document-pack/07-delivery-backlog.md); this pack explains how it was derived and how to review one.
 
