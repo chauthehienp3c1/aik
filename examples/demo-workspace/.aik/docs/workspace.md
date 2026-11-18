@@ -7,7 +7,7 @@ Everyday commands, how the checks work, what is where. The steps for the main ta
 | I want to... | Do this |
 |---|---|
 | Ask how something works | **`/aik-ask`** (or just ask in a Cursor chat). It answers only from the sources, with citations, says so when the sources do not contain the answer (and records the question), and writes what it learned back as a new or updated page. |
-| Not know what to ask | **`/aik-explore`**. It plays a curious newcomer in your role, proposes about ten questions this system raises, and answers them one at a time from the sources, citing each. [explore.md](explore.md). |
+| Not know what to ask | **`/aik-explore`**. It plays a curious newcomer in your role (inferred from what you say), proposes about ten questions this system raises, and answers them one at a time from the sources, citing each. [explore.md](explore.md). |
 | Check a page independently | **`/aik-verify`**. A separate agent checks every statement and diagram element against the text it cites. The other skills run it before proposing changes. |
 | Add sources | [sources.md](sources.md): `aik ingest folder`, or **`/aik-add`** in Cursor (same ingest skill; spot-check included). |
 | Bring stale pages up to date | [refresh.md](refresh.md): `aik sync`, then **`/aik-refresh`**. |
@@ -50,9 +50,8 @@ Residual risks: a paraphrase the second agent misjudges; a source that is itself
 ## How this workspace is laid out
 
 ```text
-aik.config.yaml          engine version pin, roles, declared sources, publish settings    (yours)
+aik.config.yaml          engine version pin, declared sources, publish settings           (yours)
 kb/                        the knowledge base people read; index.md is generated           (yours)
-roles/                     reading paths per role; links into kb/, no copied content       (yours)
 work/<ID>/                 one folder per work item: slim artifacts, briefs, checks         (yours; update never touches it)
 findings/                  one small file per mismatch; index.md is generated               (yours; update never touches it)
 ownership/                 owners' answers about what they hand over; index.md is generated (yours; update never touches it)
@@ -100,7 +99,7 @@ Run `aik <verb>` from the workspace, from any folder inside it, or from anywhere
 | `aik review <page>` | A person records that they reviewed a page (interactive terminal only) |
 | `aik findings list\|new\|decide\|index` | Mismatches between two layers. `decide` is for a person at a terminal |
 | `aik work new\|list\|approve` | Work artifacts. `approve` is for the owner at a terminal |
-| `aik onboard status\|mark\|reset` | Where you are in `/aik-onboard` (stage reached, chunks done per role, whether the site preview was offered): `/aik-onboard` reads it to continue exactly there. Yours alone: `.aik/onboard/progress.json`, git-ignored |
+| `aik onboard status\|mark\|reset` | Where you are in `/aik-onboard` (stage reached, topics done, whether the site preview was offered): `/aik-onboard` reads it to continue exactly there. Yours alone: `.aik/onboard/progress.json`, git-ignored |
 | `aik use [<name>\|--clear]` | Saves, shows or removes the default workspace for the current folder and everything below it (kept in `~/.aik`, never in a repository) |
 | `aik resolve [--json]` | Shows which workspace would be used from here, and how it was chosen. Changes nothing |
 
