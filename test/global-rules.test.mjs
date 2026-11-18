@@ -235,7 +235,7 @@ for (const target of TARGETS) {
     const dir = standardsDir();
     assert.ok(fs.existsSync(path.join(dir, 'standard.md')));
     const cited = [...text.matchAll(/`(\/[^`]+\.md)`/g)].map((m) => m[1]);
-    assert.equal(cited.length, 4, 'four read orders');
+    assert.equal(cited.length, 5, 'five read orders');
     for (const p of cited) { assert.ok(p.startsWith(dir), p); assert.ok(fs.existsSync(p), `${p} exists`); }
     assert.ok(text.includes(RULE_MARKER));
     assert.doesNotMatch(text, /\{\{/);
@@ -708,10 +708,20 @@ test('the installed rule is short, names its precedence, and its read orders poi
 
   const text = renderRule('cursor');
   const cited = [...text.matchAll(/`(\/[^`]+\.md)`/g)].map((m) => m[1]);
-  assert.equal(cited.length, 4, 'four read orders');
+  assert.equal(cited.length, 5, 'five read orders');
   for (const p of cited) assert.ok(fs.existsSync(p), `${p} exists`);
   assert.ok(cited.every((p) => p.startsWith(standardsDir())), 'every path is under the engine standards folder');
   assert.ok(cited.some((p) => p.endsWith(path.join('code-review', 'playbook.md'))));
+  assert.ok(cited.some((p) => p.endsWith(path.join('knowledge-work', 'playbook.md'))));
+});
+
+test('the rule names field continuity and routes knowledge work to its playbook', () => {
+  const source = readFile(RULE_SOURCE);
+  assert.match(source, /^## Field and role, kept current$/m);
+  assert.match(
+    source,
+    /Ingest, structure, document, map, search, onboard, or explain from a body of material.*knowledge-work\/playbook\.md/,
+  );
 });
 
 test('every relative path and link in the shipped standard, playbooks and samples resolves to a file that exists', () => {
@@ -760,7 +770,7 @@ function units(file) {
 
 test('no normative sentence appears in more than one of the core rule, the standard, the playbooks and the checks', () => {
   const files = shippedFiles().filter((f) => !f.includes(`${path.sep}samples${path.sep}`));
-  assert.equal(files.length, 7, 'core rule, standard, three playbooks, engineering checks, stack checks');
+  assert.equal(files.length, 8, 'core rule, standard, four playbooks, engineering checks, stack checks');
   const seen = new Map();
   const shingles = new Map();
   for (const f of files) {
@@ -916,6 +926,28 @@ test('the tracker examples and the neutral level-names rule each appear once und
   assert.ok(hits.tracker[0].endsWith('engineering-artifacts/playbook.md:5') || hits.tracker[0].includes(path.join('engineering-artifacts', 'playbook.md')), 'both live in the engineering-artifacts playbook');
   assert.ok(hits.levels[0].includes(path.join('engineering-artifacts', 'playbook.md')));
   assert.deepEqual(hits.rally, []);
+});
+
+test('the knowledge-work playbook names no specific product as required', () => {
+  const playbook = readFile(path.join(PLAYBOOKS, 'knowledge-work', 'playbook.md'));
+  // Common doc platforms and search products — must not appear as mandatory tooling.
+  const products = [
+    'Confluence',
+    'Notion',
+    'SharePoint',
+    'Docusaurus',
+    'MediaWiki',
+    'Elasticsearch',
+    'Algolia',
+    'Jira',
+    'GitBook',
+    'Slab',
+  ];
+  const required = /\b(must use|required to use|you must adopt|mandatory tool|required platform)\b/i;
+  for (const name of products) {
+    const re = new RegExp(`${required.source}[^\\n]{0,80}${name}|${name}[^\\n]{0,80}${required.source}`, 'i');
+    assert.doesNotMatch(playbook, re, `${name} must not be named as required`);
+  }
 });
 
 test('the engineering playbook is lifecycle-neutral and says the level names are its own, once each', () => {
