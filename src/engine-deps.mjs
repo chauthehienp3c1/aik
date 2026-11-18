@@ -1,8 +1,8 @@
 // The engine's own npm libraries (the Word, Excel, PDF and HTML readers in src/convert/), installed from package-lock.json with
 // `npm ci --omit=dev`. install.sh and `aik update` run this; it needs network access to the npm registry.
 // A stamp (the hash of package-lock.json) in node_modules says the installed libraries match the lock, so a second run costs nothing.
-// AIK_SKIP_DEPS=1 skips the step (tests, and installs where node_modules is supplied some other way); a converter then says plainly
-// that its library is missing. Workspaces never need these libraries: only `aik ingest <item...>` does.
+// AIK_SKIP_DEPS=1 skips the step ONLY together with AIK_TEST=1 (the tests set both; nothing else should): on a real machine the libraries
+// are always installed or the command fails clearly. Workspaces never need these libraries: only `aik ingest <item...>` does.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -31,14 +31,14 @@ export function engineDepsState(engineRoot = ENGINE_ROOT) {
  * @returns {{ status: 'none'|'current'|'installed'|'skipped'|'failed', message?: string }}
  */
 export function installEngineDeps({ engineRoot = ENGINE_ROOT, env = process.env, run = spawnSync } = {}) {
-  if (String(env.AIK_SKIP_DEPS ?? '') === '1') return { status: 'skipped', message: 'AIK_SKIP_DEPS=1 is set' };
+  if (String(env.AIK_SKIP_DEPS ?? '') === '1' && String(env.AIK_TEST ?? '') === '1') return { status: 'skipped', message: 'AIK_SKIP_DEPS=1 with AIK_TEST=1' };
   const state = engineDepsState(engineRoot);
   if (state === 'none' || state === 'current') return { status: state };
   if (!fs.existsSync(path.join(engineRoot, 'package-lock.json'))) return { status: 'failed', message: `${engineRoot} has no package-lock.json, so the libraries cannot be installed from a fixed list` };
-  const r = run('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: engineRoot, encoding: 'utf8', env: { ...env, npm_config_update_notifier: 'false' }, timeout: 600_000 });
+  const r = run('npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: engineRoot, encoding: 'utf8', env: { ...env, npm_config_update_notifier: 'false' }, timeout: 600_000 });
   if (r.error || r.status !== 0) {
     const tail = String(r.error?.code === 'ENOENT' ? 'npm is not installed (it comes with Node.js)' : `${r.stderr ?? ''}${r.stdout ?? ''}`).trim().split('\n').filter(Boolean).slice(-3).join(' | ').replace(/(https?:\/\/)[^/@\s]+@/g, '$1');
-    return { status: 'failed', message: `could not install aik's document libraries with \`npm ci --omit=dev\` (it needs network access to the npm registry). Connect to the internet and run this again.${tail ? ` npm said: ${tail}` : ''}` };
+    return { status: 'failed', message: `could not install aik's document libraries with \`npm ci --omit=dev\` (it needs network access to the npm registry; there is no offline bundle yet, so on a machine without internet access install on a connected one first). Connect to the internet and run this again.${tail ? ` npm said: ${tail}` : ''}` };
   }
   fs.mkdirSync(path.join(engineRoot, 'node_modules'), { recursive: true });
   fs.writeFileSync(path.join(engineRoot, STAMP), `${lockHash(engineRoot)}\n`);

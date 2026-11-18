@@ -90,6 +90,7 @@ export function run(h, args, extraEnv = {}) {
     SHELL: '/bin/bash',
     AIK_HOME: path.join(h, '.aik'),
     AIK_UPDATE_SKIP_DOWNLOAD: '1',
+    AIK_TEST: '1',
     AIK_SKIP_DEPS: '1',
     PATH: minimalPath(path.join(h, '.local', 'bin')),
     TZ: process.env.TZ,

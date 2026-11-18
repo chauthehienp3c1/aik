@@ -92,7 +92,7 @@ async function main() {
   // `aik ingest <folder|file|URL|repo> ...` (the mixed form) is the engine's own; `aik ingest folder|repo|...` is the workspace's script, as before.
   if (cmd === 'ingest') {
     const mixed = parseMixed(rest);
-    if (mixed) process.exit(await runMixedIngest(mixed, { wsName }));
+    if (mixed) { process.exitCode = await runMixedIngest(mixed, { wsName }); return; }
   }
   // Workspace verbs run the workspace's own script; arguments go through untouched (including --help).
   if (cmd === 'run' || Object.hasOwn(VERBS, cmd)) {

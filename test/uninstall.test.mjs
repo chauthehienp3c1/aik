@@ -97,3 +97,23 @@ test('uninstall twice is harmless', () => {
   assert.equal(second.status, 0, second.stderr);
   assert.ok(exists(path.join(m.ws, 'aik.config.yaml')));
 });
+
+test('a folder at the engine path that is not an aik engine is never deleted; nor is anything the plan did not name', () => {
+  const m = machine();
+  fs.rmSync(m.engine, { recursive: true });
+  write(path.join(m.engine, 'notes.txt'), 'somebody else\'s folder');
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'aik'), 'uninstall', '--yes'], { encoding: 'utf8', env: { ...process.env, HOME: m.h, AIK_HOME: m.aikHome, AIK_BIN_DIR: m.bin, PATH: minimalPath(m.bin) } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /exists but is not an aik engine/);
+  assert.equal(fs.readFileSync(path.join(m.engine, 'notes.txt'), 'utf8'), "somebody else's folder");
+  assert.ok(!exists(m.rule), 'the rule (ours) was removed');
+  assert.ok(exists(path.join(m.ws, 'aik.config.yaml')));
+  // a command link that points somewhere else is not ours either
+  const other = path.join(m.h, 'bin2');
+  fs.mkdirSync(other);
+  write(path.join(other, 'real-aik'), '#!/bin/sh\n');
+  fs.symlinkSync(path.join(other, 'real-aik'), path.join(other, 'aik'));
+  const again = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'aik'), 'uninstall', '--yes'], { encoding: 'utf8', env: { ...process.env, HOME: m.h, AIK_HOME: m.aikHome, AIK_BIN_DIR: other, PATH: minimalPath(other) } });
+  assert.equal(again.status, 0);
+  assert.ok(exists(path.join(other, 'aik')), 'a link to another program stays');
+});

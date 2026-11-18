@@ -9,10 +9,16 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { aikHome, isInstalledEngine, readRegistry } from './home.mjs';
+import { aikHome, isInstalledEngine, readRegistry, globalSkillState } from './home.mjs';
 import { ENGINE_ROOT } from './managed.mjs';
-import { removeGlobalRules } from './globalrules.mjs';
-import { removeGlobalSkills } from './globalskills.mjs';
+import { removeGlobalRules, ruleFileState } from './globalrules.mjs';
+
+/** An engine folder is ours only if it is an aik checkout: package.json named "aik" and a bin/aik. Anything else at that path is not deleted. */
+export function isAikEngine(dir) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).name === 'aik' && fs.statSync(path.join(dir, 'bin', 'aik')).isFile();
+  } catch { return false; }
+}
 
 const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 const SCRATCH = [/^engine\.backup\./, /^engine\.new\./, /^stage-home\./, /^update-dl\./, /^source-clone$/, /^update-state\.json$/];
@@ -44,14 +50,17 @@ export function startupFilesWithMarker(home = os.homedir()) {
  * @returns {{ rules: object[], skills: string[], links: string[], engine: string|null, engineNote?: string, scratch: string[], records: string[], clones: string|null, kept: string[], workspaces: object[], pathLines: string[] }}
  */
 export function planUninstall({ home = aikHome(), engineRoot = ENGINE_ROOT, env = process.env, userHome = os.homedir(), forgetRecords = false } = {}) {
-  const engine = path.join(home, 'engine');
-  const installed = fs.existsSync(engine) && isInstalledEngine(engineRoot, home).ok;
+  const engineDir = path.join(home, 'engine');
+  const present = fs.existsSync(engineDir);
+  const ours = present && isAikEngine(engineDir);
+  const engine = ours ? engineDir : null;
+  const installed = ours && isInstalledEngine(engineRoot, home).ok;
   const plan = {
     rules: removeGlobalRules({ dryRun: true }).filter((r) => r.action === 'removed'),
     skills: [],
-    links: fs.existsSync(engine) ? findCommandLinks({ engine, env, home: userHome }) : [],
-    engine: fs.existsSync(engine) ? engine : null,
-    engineNote: !fs.existsSync(engine) ? `no installed engine at ${engine}` : installed ? undefined : `the aik running now is ${engineRoot}, not the installed engine`,
+    links: ours ? findCommandLinks({ engine: engineDir, env, home: userHome }) : [],
+    engine,
+    engineNote: !present ? `no installed engine at ${engineDir}` : !ours ? `${engineDir} exists but is not an aik engine (no package.json named "aik" with a bin/aik), so it was left alone` : installed ? undefined : `the aik running now is ${engineRoot}, not the installed engine`,
     scratch: [],
     records: [],
     clones: null,
@@ -76,16 +85,30 @@ export function planUninstall({ home = aikHome(), engineRoot = ENGINE_ROOT, env 
   return plan;
 }
 
-/** Do it. Returns the lines to print and what was removed. The engine goes last: nothing after it needs a file inside it. */
+/**
+ * Do exactly what the plan says, and nothing it does not: each path is checked again as it is removed (a rule file or skill folder must
+ * still carry its marker, a link must still be a link, the engine must still be an aik checkout). The engine goes last.
+ */
 export function applyUninstall(plan, { home = aikHome() } = {}) {
   const removed = [];
-  for (const r of removeGlobalRules()) if (r.action === 'removed') removed.push(r.file);
-  for (const name of removeGlobalSkills()) removed.push(path.join(os.homedir(), '.cursor', 'skills', name));
-  for (const l of plan.links) { fs.rmSync(l, { force: true }); removed.push(l); }
+  const skillsDir = path.join(os.homedir(), '.cursor', 'skills');
+  const planned = new Set(plan.rules.map((r) => r.file));
+  for (const r of plan.rules.filter((x) => x.target !== 'codex')) {
+    if (ruleFileState(r.file) === 'ours') { fs.rmSync(r.file); removed.push(r.file); }
+  }
+  if (plan.rules.some((r) => r.target === 'codex')) {
+    // Codex's file is the user's own: only the marked block goes, by the module that knows how to cut it out
+    for (const r of removeGlobalRules()) if (r.action === 'removed' && planned.has(r.file) && r.target === 'codex') removed.push(r.file);
+  }
+  for (const name of plan.skills) {
+    const dir = path.join(skillsDir, name);
+    if (globalSkillState(dir) === 'ours') { fs.rmSync(dir, { recursive: true }); removed.push(dir); }
+  }
+  for (const l of plan.links) { try { if (fs.lstatSync(l).isSymbolicLink()) { fs.rmSync(l, { force: true }); removed.push(l); } } catch { /* already gone */ } }
   for (const s of plan.scratch) { fs.rmSync(s, { recursive: true, force: true }); removed.push(s); }
   for (const r of plan.records) { fs.rmSync(r, { force: true }); removed.push(r); }
   if (plan.clones) { fs.rmSync(plan.clones, { recursive: true, force: true }); removed.push(plan.clones); }
-  if (plan.engine) { fs.rmSync(plan.engine, { recursive: true, force: true }); removed.push(plan.engine); }
+  if (plan.engine && isAikEngine(plan.engine)) { fs.rmSync(plan.engine, { recursive: true, force: true }); removed.push(plan.engine); }
   try { if (fs.readdirSync(home).length === 0) { fs.rmdirSync(home); removed.push(home); } } catch { /* not empty, or gone */ }
   return { removed };
 }
