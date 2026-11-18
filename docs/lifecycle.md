@@ -18,7 +18,7 @@ So: keep the artifacts a person owns to about one screen and say what must chang
 | Define | `epic` | `epic.md` | opportunity | Objective, in scope, out of scope, open questions |
 | Define | `feature`, `story` | `feature.md`, `story.md` | epic / feature / opportunity | Objective, in scope, out of scope, **numbered acceptance criteria**, open questions; a tier |
 | Design | `design-note` | `design-note.md` | feature, story | Context, decision, consequences, open questions (required for the high tier) |
-| Build, Verify | `brief` | `brief-<role>.md` | story, feature | Per role, generated: goal, what exists today (cited), **proposed** (labelled), scope, open questions |
+| Build, Verify | `brief` | `brief-<role>.md` | story, feature | Written for the reader's role, generated: goal, what exists today (cited), **proposed** (labelled), scope, open questions |
 | Verify | `check` | `check.md` | story, feature | One verdict per acceptance criterion with cited evidence, scope of the change, open questions |
 | Release | `release-note` | `release-note.md` | story, feature, epic | What changed, not included, open questions |
 | Learn | `outcome` | `outcome.md` | story, feature, epic, opportunity | Expected, result (only from an ingested report), open questions |
@@ -55,7 +55,7 @@ A new kind needs a template at `templates/work/<kind>.md` (engine upgrades never
 |---|---|
 | `enabled` | `false` switches the kind off |
 | `stage` | which stage it belongs to (a name from `stages`) |
-| `owner_role` | the role that owns it; checked against `roles` when you set it |
+| `owner_role` | the role that owns it; free text, not checked against anything |
 | `parents` | kinds it may hang under; `[]` means no parent |
 | `budget` | `human` (default 300 words), `brief` (default 600), or a number |
 | `sections` | the required `##` sections |

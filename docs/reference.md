@@ -16,7 +16,6 @@ flowchart LR
   subgraph WS[Workspace: one git repo per team]
     N[sources/normalized and manifest]
     K[kb pages and index]
-    RL[roles reading paths]
   end
   subgraph OUT[Outputs: publishers]
     C[Confluence]
@@ -178,8 +177,8 @@ Each skill is a set of instructions (`SKILL.md`, some with companion files). The
 | `scripts/review.mjs` | A teammate records, at an interactive terminal, that they reviewed a page. |
 | `scripts/ingest.mjs` | Runs an adapter and registers the source. `repo <repo> [<repo> ...]` ingests several code repositories at once (each a clone path or a git URL; ids from the repository names; a URL is cloned under `<aik home>/repos/<workspace>/<id>`); writes `sources/inventory/<id>.json` ([reference-inventory.md](reference-inventory.md)); `folder` ingests a whole folder of mixed exports; `locate` records where a clone is. |
 | `scripts/sync-sources.mjs` | Brings each source up to date where it can, then prints the freshness report. Repo refresh re-ingests and rebuilds `sources/inventory/<id>.json`. [Refresh](refresh.md). |
-| `scripts/coverage.mjs` | `aik coverage`: how much of each normalized doc and each repo inventory appears in `kb/` and `roles/` citations (`--json`, `--min <pct>`). |
-| `scripts/onboard.mjs` | `status` (where the person stopped in `/aik-onboard`, what is next, and what the progress claims that is no longer true), `mark intake\|stage\|chunk\|finish\|site\|pace\|coverage\|verify`, `reset [--stage N]`. Progress may also store coverage snapshots (`mark coverage baseline\|latest --file`) and second-agent verify outcome (`mark verify done` or `skipped --reason`) at Finish. The per-person file `.aik/onboard/progress.json` holds dates, step numbers and kb page paths, never an answer; the roles and first task are read from the explore record. Writing takes the workspace write lock. |
+| `scripts/coverage.mjs` | `aik coverage`: how much of each normalized doc and each repo inventory appears in `kb/` citations (`--json`, `--min <pct>`). |
+| `scripts/onboard.mjs` | `status` (where the person stopped in `/aik-onboard`, what is next, and what the progress claims that is no longer true), `mark intake\|stage\|topic\|finish\|site\|pace\|coverage\|verify`, `reset [--stage N]`. Progress may also store coverage snapshots (`mark coverage baseline\|latest --file`) and second-agent verify outcome (`mark verify done` or `skipped --reason`) at Finish. The per-person file `.aik/onboard/progress.json` holds dates, step numbers and kb page paths, never an answer; the roles and first task are read from the explore record. Writing takes the workspace write lock. |
 | `scripts/explore.mjs` | `status`, `candidates` (what questions can be drawn from: pages still placeholders, open findings, recent commits and pull requests, each with the line to cite), and the progress file `.aik/explore/` that `/aik-explore` keeps (role, agenda, covered / unanswered / skipped; limits on agenda size and digest length; refuses a question that names a finding, page or commit that does not exist). [Explore](explore.md). |
 | `scripts/learn.mjs` | `scope [repo ...]`, `facts <repo>`, `edges [repo ...]`, `check <kb/page.md>` — Spring profile static facts and integration edges for `/aik-learn`; run `check` on service, flow, and map pages; exit `2` when `check` finds diagram, sample, or table problems. [Learn](learn.md). |
 | `scripts/adapters.mjs` | `aik adapters`: which provider brings each source type in (manual unless someone chose otherwise), who chose it (default, team or personal) and what is wrong with it; `set` and `remove` edit only the `adapters:` block (or, with `--personal`, `.aik/local.yaml`), and a built-in connector is set up only after a yes to that one connector. [Contract, pinned connectors, safety](../engine/adapters/README.md). |
@@ -209,7 +208,7 @@ A team can choose a provider that fetches a type's content into `sources/exports
 
 ### Repo structural inventory and KB coverage (unreleased engine)
 
-When the workspace engine ships `aik coverage`, each code source has `sources/inventory/<id>.json` (schema `aik-inventory-1`) produced by `aik ingest repo` / `aik sync`. `aik coverage [--json] [--min <pct>]` measures how much of ingested document lines and repo inventory items are cited in `kb/` and `roles/`. `/aik-onboard` records coverage baselines in `.aik/onboard/progress.json`, reports deltas at stage ends, and treats coverage thresholds as a Finish gate. Workspaces on an older engine without the command are told to run `aik update` — agents do not invent percentages. Contract detail: `docs/reference-inventory.md` (shipped with the inventory release).
+When the workspace engine ships `aik coverage`, each code source has `sources/inventory/<id>.json` (schema `aik-inventory-1`) produced by `aik ingest repo` / `aik sync`. `aik coverage [--json] [--min <pct>]` measures how much of ingested document lines and repo inventory items are cited in `kb/`. `/aik-onboard` records coverage baselines in `.aik/onboard/progress.json`, reports deltas at stage ends, and treats coverage thresholds as a Finish gate. Workspaces on an older engine without the command are told to run `aik update` — agents do not invent percentages. Contract detail: `docs/reference-inventory.md` (shipped with the inventory release).
 
 ### Refresh and versioning
 

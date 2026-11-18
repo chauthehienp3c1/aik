@@ -41,7 +41,7 @@ You build it on your own machine first and look at it; nothing goes online until
 
 The site is built in `.aik/site/` (git-ignored; `--out` picks another folder). It keeps each page's review banner, evidence line, footnotes and diagrams; a link to a page that is not published shows as plain text, and the command says how many.
 
-The bundled default template adds **offline full-text search** (no API key) and replaces the long generated `kb/index.md` catalogue with a **landing page** (start here, role paths, status, sources) plus a separate **All pages** table. Footnote **code citations** link to the file and line range on GitHub, GitLab or Bitbucket when the source manifest entry has a recognised remote, or when the manifest records a **local clone path** and the clone's `origin` is a recognised remote (from `.aik/local.yaml`, no network). Opt out with `clickable_citations: false`. For self-hosted GitLab, add hostnames under `gitlab_hosts:` on the `site` publish entry.
+The bundled default template adds **offline full-text search** (no API key) and replaces the long generated `kb/index.md` catalogue with a **landing page** (start here, an Ask in Cursor block, status, sources) plus a separate **All pages** table. Footnote **code citations** link to the file and line range on GitHub, GitLab or Bitbucket when the source manifest entry has a recognised remote, or when the manifest records a **local clone path** and the clone's `origin` is a recognised remote (from `.aik/local.yaml`, no network). Opt out with `clickable_citations: false`. For self-hosted GitLab, add hostnames under `gitlab_hosts:` on the `site` publish entry.
 
 ### Your own look
 
@@ -136,16 +136,16 @@ Good to know:
 
 ## What goes out
 
-Only `kb/` and `roles/`, and never a page that is still a placeholder. `kb/open-questions.md` and `kb/doc-vs-code.md` are published by default. To leave them off the site, list them under `exclude:` (links then show as plain text with a note):
+Only `kb/`, and never a page that is still a placeholder. `kb/open-questions.md` and `kb/doc-vs-code.md` are published by default. To leave them off the site, list them under `exclude:` (links then show as plain text with a note):
 
 ```yaml
 publish:
   - target: site
-    include: [kb/**, roles/**]
+    include: [kb/**]
     exclude: [kb/open-questions.md, kb/doc-vs-code.md]
 ```
 
-On the site, links to pages that did not publish (placeholders, excluded paths) are rewritten to plain text with a short note. Role pages may use `../kb/foo.md` or bare kb paths such as `orientation` or `system/map`; both resolve to the published kb page. After conversion, publish refuses to build when a generated page still contains an internal link to a page that is not published.
+On the site, links to pages that did not publish (placeholders, excluded paths) are rewritten to plain text with a short note. Pages may link `../kb/foo.md` or bare kb paths such as `orientation` or `system/map`; both resolve to the published kb page. After conversion, publish refuses to build when a generated page still contains an internal link to a page that is not published.
 
 `work/` and `findings/` can be added to `include`. `sources/` and `.aik/` never can be.
 

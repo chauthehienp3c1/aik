@@ -82,7 +82,7 @@ export function workspaceStatus(ws) {
   } else if (noClone.length) {
     next = { here: `The code (${noClone.join(', ')}) is registered, but this machine does not know where your clone is.`, do: hint('ingest', `locate ${noClone[0]} <path to your clone>`), then: 'Without the clone, code citations cannot be opened, so pages cannot be checked against it.' };
   } else if (written === 0 || orientationPlaceholder) {
-    next = { here: written === 0 ? 'Material is in, but no knowledge-base page has been written yet.' : 'The orientation page is still a placeholder.', cursor: '/aik-onboard', then: 'It asks for your role, then writes the orientation, glossary, system map and your reading path from the registered sources.' };
+    next = { here: written === 0 ? 'Material is in, but no knowledge-base page has been written yet.' : 'The orientation page is still a placeholder.', cursor: '/aik-onboard', then: 'It infers your field and role from what you say, then writes the orientation, glossary and system map, and the topics you need, from the registered sources.' };
   } else if (outOfDate) {
     next = { here: `${outOfDate} page${outOfDate === 1 ? '' : 's'} may be out of date.`, do: hint('sync-sources'), then: `Then, ${inCursor('/aik-refresh')}: it re-checks only those pages.` };
   } else if (!explore || explore.total === 0 || explore.planned > 0) {

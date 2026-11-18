@@ -131,7 +131,7 @@ Grouped like `aik help` (workspace verbs run on the workspace you are in, or nam
 
 ## Works for any field
 
-In `aik.config.yaml`, optional `knowledge.profile` is `software` (default) or `general`; `knowledge.field` names the domain (for example retail banking operations); `knowledge.audience` is `team` or `individual` (individual hides **handover** on the front door). Software workspaces use service templates and code learn; general ones use process, policy, and obligation templates and general default roles. See [examples/demo-workspace](examples/demo-workspace) (fictional pizza software) and [examples/general-demo](examples/general-demo) (fictional retail banking operations).
+In `aik.config.yaml`, optional `knowledge.profile` is `software` (default) or `general`; `knowledge.field` names the domain (for example retail banking operations); `knowledge.audience` is `team` or `individual` (individual hides **handover** on the front door). Software workspaces use service templates and code learn; general ones use process, policy, and obligation templates. Templates are optional; roles are inferred, not configured. See [examples/demo-workspace](examples/demo-workspace) (fictional pizza software) and [examples/general-demo](examples/general-demo) (fictional retail banking operations).
 
 ## License
 

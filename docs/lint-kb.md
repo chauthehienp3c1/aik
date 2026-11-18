@@ -8,10 +8,10 @@
 
 | Check | Level |
 |---|---|
-| Every `kb/` page has frontmatter that parses (the YAML subset in `engine/schema/README.md`) and matches `frontmatter.schema.json` (types, enums, required fields; placeholders need only title, summary, roles, status) | error |
+| Every `kb/` page has frontmatter that parses (the YAML subset in `engine/schema/README.md`) and matches `frontmatter.schema.json` (types, enums, required fields; placeholders need only title, summary, roles, status; `roles:` is a free audience tag or `all`) | error |
 | `verified` evidence requires at least one `repo` source; a page citing a repo source needs `verified_at.commit` | error |
-| Roles are listed in `aik.config.yaml` (or are `all`); source ids exist in `sources/manifest.yaml` and have the matching type; `verified_at.date` is a real date | error |
-| Internal Markdown links resolve to existing files inside the workspace (`kb/` and `roles/` pages, and the index) | error |
+| Source ids exist in `sources/manifest.yaml` and have the matching type; `verified_at.date` is a real date | error |
+| Internal Markdown links resolve to existing files inside the workspace (`kb/` pages, the index, and `roles/` pages an older workspace still has) | error |
 | `#anchor` fragments match a heading in the target file | warning |
 | Mermaid blocks: closed; first line is a known diagram type; the type is allowed for the page kind (`flowchart` for overview, system map and components; `sequenceDiagram` for flows; `stateDiagram`/`stateDiagram-v2` for lifecycles; `erDiagram` for data; the page kind comes from `kind:` or the folder); brackets, `subgraph`/`end`, `alt`/`end` and `{}` balance | error |
 | Diagram size: about 12 nodes is the aim (warning above 12), error above 15. Node counts are estimated from the diagram text, so they are approximate | warning / error |
