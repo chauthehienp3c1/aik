@@ -3,18 +3,18 @@
 ## Ways to install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.18.0/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.19.0/install.sh | bash
 ```
 
 | Way | Command |
 |---|---|
-| **curl one-liner** (default in the README) | `curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.18.0/install.sh \| bash` |
+| **curl one-liner** (default in the README) | `curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.19.0/install.sh \| bash` |
 | **git clone + `bin/install`** (no curl; engine from local files) | `git clone https://github.com/chauthehienp3c1/aik.git ~/aik && bash ~/aik/bin/install` |
-| **Update from the same clone** | `bash ~/aik/bin/install` (latest `main`, ff-only) or `bash ~/aik/bin/install v0.18.0` |
+| **Update from the same clone** | `bash ~/aik/bin/install` (latest `main`, ff-only) or `bash ~/aik/bin/install v0.19.0` |
 | **Company mirror** | `AIK_REPO_URL=https://git.example.com/aik.git bash ~/aik/bin/install` |
-| **Offline** | On a connected machine: `git archive --format=tar.gz -o aik.tgz v0.18.0`; copy the tarball; extract; `bash <dir>/bin/install v0.18.0` |
+| **Offline** | On a connected machine: `git archive --format=tar.gz -o aik.tgz v0.19.0`; copy the tarball; extract; `bash <dir>/bin/install v0.19.0` |
 
-The release is in the curl URL (`v0.18.0`), so what you run is exactly the file at that tag, and it installs that same release. To read it first: `curl -fsSL <url> | less`. To see what it would do without doing it: `curl -fsSL <url> | bash -s -- --dry-run`.
+The release is in the curl URL (`v0.19.0`), so what you run is exactly the file at that tag, and it installs that same release. To read it first: `curl -fsSL <url> | less`. To see what it would do without doing it: `curl -fsSL <url> | bash -s -- --dry-run`.
 
 `bin/install` keeps (or clones) a source tree at `${AIK_SRC_DIR:-$HOME/aik}`, checks out `main` or a tag, runs `install.sh` with `AIK_INSTALL_SOURCE` (no second network fetch for the engine), then `aik update` and `aik --version`. For later `aik update` without hitting GitHub, export `AIK_ENGINE_SOURCE` to the same clone path (`bin/install` sets this when it runs).
 
@@ -26,7 +26,7 @@ It prints this before doing anything:
 
 ```text
 aik installer
-  release:   v0.18.0  (from https://github.com/chauthehienp3c1/aik.git)
+  release:   v0.19.0  (from https://github.com/chauthehienp3c1/aik.git)
 
 This will, and nothing else:
   1. put the engine in              ~/.aik/engine   (a git checkout; no sudo)

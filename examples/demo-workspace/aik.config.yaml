@@ -7,7 +7,7 @@ workspace: demo-workspace
 team: "Pebble Pizza"
 
 # The engine release this workspace was initialised or last upgraded from (pinned; see README).
-engine_version: "0.18.0"
+engine_version: "0.19.0"
 engine_source: "https://github.com/chauthehienp3c1/aik"
 
 # Reading paths live in roles/<role>.md. To add a role, list it here and create roles/<role>.md.
@@ -73,7 +73,7 @@ grounding:
 #     release-note:
 #       enabled: false               # switch a default kind off
 
-# Engine 0.18.0 (schema 4). Optional; uncomment to change defaults.
+# Engine 0.19.0 (schema 4). Optional; uncomment to change defaults.
 #
 # adapters_policy:
 #   enforce_team: true          # every team skill/mcp/cli adapter entry is required (beats personal env)

@@ -1,5 +1,5 @@
 {
-  "engine_version": "0.18.0",
+  "engine_version": "0.19.0",
   "schema_version": 5,
   "files": {
     ".aik/adapters/confluence.md": "062c37d55720604b6eb1e4d84be74f66df36cfe53116ab0925890ba189ae98d4",
