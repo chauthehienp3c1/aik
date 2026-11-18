@@ -42,7 +42,7 @@ test('ingest skill reports inventory counts and recommended ingest without widen
 
 test('start-here and service-depth templates pin required sections', () => {
   const sh = startHereTpl();
-  for (const h of ['## What this is', '## Repositories', '## Run order', '## Configuration', '## Who to ask', '## Your reading path', '## Evidence']) assert.ok(sh.includes(h), h);
+  for (const h of ['## What this is', '## Sources', '## Run order', '## Configuration', '## Who to ask', '## Your reading path', '## Evidence']) assert.ok(sh.includes(h), h);
   const d = depthTpl();
   assert.match(d, /layer: depth/);
   for (const h of [

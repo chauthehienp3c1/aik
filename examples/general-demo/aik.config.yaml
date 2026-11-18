@@ -1,0 +1,86 @@
+# Riverbank Operations Policy knowledge base - configuration. Owned by the team.
+# The engine rewrites only engine_version and schema_version (during `aik upgrade`) and the
+# `sources` block (when a source is ingested). Everything else is yours; comments are preserved.
+
+schema_version: 5
+workspace: general-demo
+team: "Riverbank Operations Policy"
+
+# The engine release this workspace was initialised or last upgraded from (pinned; see README).
+engine_version: "0.19.0"
+engine_source: "https://github.com/chauthehienp3c1/aik"
+
+# Reading paths live in roles/<role>.md. To add a role, list it here and create roles/<role>.md.
+roles: [owner, operator, reviewer, approver, analyst, newcomer, other]
+
+# Sources the team keeps in this knowledge base. Filled by scripts/ingest.mjs (details live in sources/manifest.yaml).
+sources:
+  - id: ops-policy
+    type: markdown
+    location: ops-policy.md
+
+# Publish settings (optional). `node scripts/publish.mjs site|markdown|confluence` works without any, with cautious defaults.
+# The first `aik publish site` asks which Docusaurus template to use and records it here. To set it yourself, or a Confluence space:
+#   - target: site
+#     template: default     # or { repo: owner/name, commit: <sha> } or { path: my-template }; npm runs a template's code
+#   - target: confluence
+#     base_url: https://yourteam.atlassian.net/wiki
+#     space: PAY
+# Details: .aik/docs/publishing.md
+publish: []
+
+# How strictly pages stay within their sources.
+#   inference: forbid  (default) no statement in a kb/ page may be the agent's own inference; it becomes a question in kb/open-questions.md.
+#   inference: label   pages may contain statements labelled "**Inferred:**" (each still citing what it rests on).
+grounding:
+  inference: forbid
+
+refresh:
+  # Pages not re-verified for this many days are listed as "aging" by check-stale.
+  max_age_days: 90
+
+# Working agreement (engine 0.3.0). The stages, artifact kinds, tiers and word budgets in WORKING-AGREEMENT.md are the
+# engine's defaults and apply as they are. To change them, uncomment and edit; anything you leave out keeps its default.
+# Overrides merge per kind and per setting. See docs/lifecycle.md in the engine for every setting.
+#
+# lifecycle:
+#   budgets: { human_words: 300, brief_words: 600 }
+#   tiers:
+#     high_triggers:
+#       - a contract, schema or event that other teams or systems consume changes
+#       - money moves
+#   kinds:
+#     story:
+#       sections: [Objective, In scope, Out of scope, Acceptance criteria, Open questions]
+#     spike:                         # a new kind: needs a stage and sections, and templates/work/spike.md
+#       stage: discover
+#       owner_role: tech-lead
+#       sections: [Question, Findings, Open questions]
+#     release-note:
+#       enabled: false               # switch a default kind off
+
+# Ownership notes (optional). When someone hands over an artifact, a pull request or an ingested document, /aik-own asks its owner a
+# few questions about it and records the answers with the lines they rest on; the owner signs at a terminal. It only ever warns.
+# These are the defaults; uncomment and edit to change them. See docs/lifecycle.md in the engine ("Ownership notes").
+#
+# ownership:
+#   mode: suggest                  # off | suggest (expected for expect_tiers) | expect (expected for every approved artifact)
+#   questions: 3                   # 2 to 5
+#   expect_tiers: [high]
+#   place_default: ask             # ask | repo | workspace: where notes for a document in another repo go
+
+# Connecting sources automatically (optional, engine 0.8.0). Every source type is brought in by hand unless you choose
+# otherwise: export it, then `aik ingest folder`. Nothing here installs anything. `aik adapters` shows what is chosen;
+# `aik adapters set <type> <value>` edits this block (comments elsewhere stay). To use it, uncomment and edit:
+#
+# adapters:
+#   confluence: { kind: skill, name: confluence-export, path: adapters/confluence-export }   # your own skill; its SKILL.md says "provides: docs.fetch"
+#   rally: { use: own, todo: true }       # you will supply your own later; `aik adapters` keeps reminding you
+#   transcript:
+#     zoom: { use: own, todo: true }
+#
+# A skill lives in adapters/<name>/ (never under .aik/, which upgrades overwrite). Personal choices go in .aik/local.yaml.
+# Never put a token or a password here: credentials stay in your own environment. Details: .aik/adapters/README.md
+knowledge:
+  profile: general
+  field: retail banking operations

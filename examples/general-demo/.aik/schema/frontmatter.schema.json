@@ -1,0 +1,103 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "kb/ page frontmatter",
+  "description": "Every page under kb/ (except the generated index) starts with this block. Indexing, refresh and linting all read it. A page with status: placeholder only needs title, summary, roles and status; a page with generated: findings needs only title, summary and roles.",
+  "type": "object",
+  "required": ["title", "summary", "roles"],
+  "additionalProperties": false,
+  "properties": {
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "roles": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" }
+    },
+    "kind": {
+      "enum": ["overview", "system-map", "component", "flow", "lifecycle", "data", "domain", "decision", "delivery", "current", "reference"]
+    },
+    "layer": {
+      "enum": ["skim", "depth"],
+      "description": "Skim pages stay short (~five minutes, one diagram). Depth pages have no reading-time cap and may use several diagrams (each still ≤12 nodes)."
+    },
+    "status": { "enum": ["current", "placeholder"] },
+    "generated": {
+      "enum": ["findings"],
+      "description": "Set on a page the engine writes from other files (kb/doc-vs-code.md is written from findings/). Such a page has no citations of its own; lint-kb checks that it matches what the generator would write now. Never edit it by hand."
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "oneOfMessage": "each source needs exactly one type key (repo, markdown, pdf, transcript, github-pr, confluence, onedrive or rally) naming a source id from sources/manifest.yaml",
+        "properties": {
+          "repo": { "type": "string" },
+          "markdown": { "type": "string" },
+          "pdf": { "type": "string" },
+          "transcript": { "type": "string" },
+          "github-pr": { "type": "string" },
+          "confluence": { "type": "string" },
+          "onedrive": { "type": "string" },
+          "rally": { "type": "string" },
+          "paths": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{7,64}$",
+            "patternHint": "hex commit hash for this repo source on multi-repo pages"
+          }
+        },
+        "oneOf": [
+          { "required": ["repo"] },
+          { "required": ["markdown"] },
+          { "required": ["pdf"] },
+          { "required": ["transcript"] },
+          { "required": ["github-pr"] },
+          { "required": ["confluence"] },
+          { "required": ["onedrive"] },
+          { "required": ["rally"] }
+        ]
+      }
+    },
+    "verified_at": {
+      "type": "object",
+      "required": ["date"],
+      "additionalProperties": false,
+      "properties": {
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "patternHint": "YYYY-MM-DD" },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{7,64}$", "patternHint": "a hex commit hash" }
+      }
+    },
+    "evidence": { "enum": ["verified", "documented-only", "inferred"] },
+    "verification": {
+      "type": "object",
+      "description": "Written only by scripts/verify-stamp.mjs after a second agent checked every claim. content_hash ties the record to the exact page text.",
+      "required": ["verified_by", "date", "claims_checked", "content_hash"],
+      "additionalProperties": false,
+      "properties": {
+        "verified_by": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "patternHint": "YYYY-MM-DD" },
+        "claims_checked": { "type": "string", "pattern": "^[1-9]\\d*$", "patternHint": "a whole number (frontmatter numbers are read as text)" },
+        "content_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "human_review": {
+      "type": "object",
+      "description": "Written only by scripts/review.mjs, run by a team member at a terminal. An agent must never write or edit it.",
+      "required": ["reviewed_by", "date", "content_hash"],
+      "additionalProperties": false,
+      "properties": {
+        "reviewed_by": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "patternHint": "YYYY-MM-DD" },
+        "content_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    }
+  },
+  "if": { "required": ["status"], "properties": { "status": { "const": "placeholder" } } },
+  "then": {},
+  "else": {
+    "if": { "required": ["generated"] },
+    "then": {},
+    "else": { "required": ["sources", "verified_at", "evidence"] }
+  }
+}

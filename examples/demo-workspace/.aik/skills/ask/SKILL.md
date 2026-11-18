@@ -7,9 +7,9 @@ description: Answers a question about the team's system with evidence and labels
 
 **Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/knowledge-work/playbook.md` first; otherwise follow `AGENTS.md`.
 
-Someone on the team has a question about the system. Answer it in a way they can trust and repeat, and make sure the next person
-who asks the same thing gets the answer from the knowledge base instead of from another investigation. This is the main way the knowledge
-base grows after onboarding: every good answer is a page waiting to be written.
+Someone has a question about the team's **material** (the registered sources and pages). Answer in a way they can trust and repeat, and make sure the next person who asks the same thing gets the answer from the knowledge base instead of from another investigation.
+
+**When profile is software** (default), repository, service, and story naming in sources and pages is expected. **When profile is general**, prefer material, work item, and part; use `templates/process.md`, `policy.md`, `responsibilities.md`, or `obligations.md` for new pages instead of `service*.md` or `component.md`.
 
 `AGENTS.md` (trust order, grounding rules, page style) governs everything below. The reason for the order of work: the knowledge base is
 cheaper and already organised, but may be stale; the sources are authoritative but expensive. So you use the first to find your way and the

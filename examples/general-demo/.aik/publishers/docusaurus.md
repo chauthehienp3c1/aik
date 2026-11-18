@@ -1,0 +1,69 @@
+# Publisher: site (Docusaurus)
+
+`aik publish site` turns the published pages (`kb/`, `roles/`, ...) into a [Docusaurus](https://docusaurus.io) site. It **builds on the person's own machine to be looked at, and stops**. `aik publish site --deploy` pushes the build to GitHub Pages only after the person confirms.
+
+The engine itself is Node-standard-library only and never runs npm, except in this explicit build step, where it runs the person's own `npm` (Node.js 20 or newer) in the working folder. **npm runs the template's code during the build**, so only use a template you trust. `aik doctor` warns when Node or npm is missing and a site is configured.
+
+## What it does
+
+1. Checks `lint-kb` is clean (secrets included) and picks the pages (`include` / `exclude` as for the other targets; placeholders never publish; `kb/open-questions.md` and `kb/doc-vs-code.md` publish by default unless `exclude:` lists them). Relative links are rewritten for the site (including bare kb paths from `roles/`); links to unpublished pages become plain text. A link check refuses publish when a generated page still contains an internal link to a page that is not published.
+2. Chooses the template (below), fetches it, and checks that it can build (package.json, a build script, `@docusaurus/core`, a Docusaurus config with docs enabled).
+3. Assembles a working folder (`.aik/site/`, git-ignored; `--out` for another, even outside the workspace): a **staging copy** of the template (the template folder and git are never modified) with what aik writes into it; when the template is not already wired for aik, aik wraps the config in that copy only.
+4. Scans the staged config for `process.env.*` references, resolves each from the shell environment, `publish.site.env` in `aik.config.yaml`, or inference (for example `GITHUB_ORGANISATION` / `GITHUB_REPO` from `origin` or `gh`), prints one line per variable (`name=value (source)`), and passes them only to `npm run build` (never written into the template). If anything is still missing or only a low-confidence guess exists, it stops before npm with exit **12** and, with `--json`, prints the list for an agent to ask once; answers belong under `env:` on the `site` publish entry.
+5. `npm install` (only when the template's `package.json` changed or `node_modules` is missing), then `npm run build`.
+6. Prints the page count, anything left out, links to unpublished pages (shown as plain text), Docusaurus's own warnings, and how to look at it. A failed build is reported as **not published**.
+
+**Looking at it.** The build is for `http://localhost:3000` (site root), so it is shown with Docusaurus's own `serve`, not by opening a file: `cd .aik/site && npm run serve`, or `aik publish site --serve` (stays in the foreground until Ctrl-C). The plain command returns as soon as the build is done, so an agent can run it and relay where to look.
+
+**Deploying** (`--deploy`): needs a real terminal and refuses without one. It prints that on most GitHub plans a Pages site is public even when the repository is private, that Pages for a private repository needs GitHub Pro, Team or Enterprise at all, and that only Enterprise Cloud can make it private; then the person types `owner/name` of the workspace's own `origin`. Then it builds again with the address GitHub Pages will use (`https://<owner>.github.io/<repo>/`, or the site root for `<owner>.github.io`), commits the build as the content of the `gh-pages` branch in a temporary folder and pushes it (a normal push, never forced) with the person's existing git authentication; nothing is stored or written. It refuses when `gh-pages` already holds files aik did not publish (no `.aik-site` marker), when `origin` carries a credential, or is not a github.com repository. **It never changes a repository setting**: it ends by telling the person the one setting to switch on (Settings > Pages > Source: Deploy from a branch > `gh-pages`, folder `/`).
+
+## Choosing a template
+
+| `template:` under the `site` entry of `publish:` in `aik.config.yaml` | Meaning |
+|---|---|
+| `default` | the template bundled with the engine: `.aik/publishers/docusaurus/default/` in the workspace |
+| `{ repo: owner/name, commit: <sha> }` | a GitHub repository (or any git address), cloned with the person's own git into the aik home (`<AIK_HOME>/templates/`) and pinned to the commit recorded here |
+| `{ path: ../my-template }` | a folder, relative to the workspace or absolute |
+
+The first time a person publishes with none set, aik asks once at a terminal (Enter = the bundled default); `--template default|owner/name|<folder>` sets it without a terminal. Without a terminal and without a choice the bundled default is used and nothing is recorded. A repository is pinned at its current head the first time; choose it again with `--template` to move the pin.
+
+## What aik writes
+
+A template is a Docusaurus 3 project. aik writes **only** these into the **staging copy** on every publish (it detects the docs folder from `docs.path` in the config when it is not `docs/`):
+
+| Path | What |
+|---|---|
+| `<docs.path>/` (default `docs/`) | the pages as plain `.md` (not MDX): front matter `id`, `title`, `description`, and `slug: /` for the home page; the review banner in the page; the evidence line under the title; footnotes; Mermaid blocks; a note at the end that the page is a generated copy |
+| `sidebars.generated.json` | the sidebar: landing home, **All pages**, newcomer-ordered KB sections (start → system → flows → current work → reference; section overviews are category links only, not duplicated; single-page folders flatten), then reading paths under `roles/` |
+| `aik-site.json` | `title`, `tagline`, `url`, `baseUrl`, `organizationName`, `projectName`, `footer`, `navbar`, `generated`, `commit`, `workspace`, `team` |
+
+## What a template must have
+
+- `package.json` with a `build` script that builds into `build/` and a dependency on `@docusaurus/core`;
+- a `docusaurus.config.(js|cjs|mjs|ts)` that enables documentation (`@docusaurus/preset-classic` with docs, or `@docusaurus/plugin-content-docs`);
+- stay under 20 MB (without `node_modules` and `build`) and contain no symbolic links.
+
+If anything here is missing, `aik publish site` stops with a short list of what to add and why — not a generic "contract" error.
+
+## Optional integration (recommended)
+
+Your own template does **not** need to read `aik-site.json` or `sidebars.generated.json` up front. In the staging folder, aik can wrap a stock Docusaurus config so that:
+
+- `markdown.format` is `'md'` (knowledge-base pages use `{`, `<` and footnotes; MDX would break the build);
+- docs are served at the site root (`routeBasePath: '/'`) so the home page can use `slug: /`;
+- the sidebar comes from `sidebars.generated.json`;
+- `title`, `url`, `baseUrl` and the footer come from `aik-site.json` when the template leaves them unset.
+
+The wrapper touches only keys Docusaurus 3.x validates at the top level (for example `url`, `baseUrl`, `presets`, `markdown`, `themeConfig`). Anything else from your template config is preserved under `customFields` (including legacy top-level `docs`). aik metadata (`workspace`, `team`, `commit`, `generated`) is under `customFields.aik`. Invalid nested keys such as `markdown.hooks` are not copied; `onBrokenMarkdownLinks` is set at the top level instead.
+
+The bundled default (`.aik/publishers/docusaurus/default/`) already does this without a wrapper. For a template you maintain, matching that wiring avoids the wrapper and is a good long-term choice.
+
+**Bring your own publisher:** set `publish.site.command` in `aik.config.yaml` to skip Docusaurus entirely. aik stages the Markdown pages and sidebar, then runs your command with `AIK_SITE_DOCS_DIR`, `AIK_SITE_SIDEBAR`, `AIK_SITE_OUT`, and `AIK_SITE_SETTINGS`. See `docs/publishing.md`.
+
+Everything else (theme, CSS, favicon, logo, extra pages in `src/`) is the template's. The bundled default enables `@docusaurus/theme-mermaid` and **offline search** via `@easyops-cn/docusaurus-search-local` (pinned in the template `package.json`). aik adds the same plugin in the staging copy when a custom template does not already configure local search.
+
+On the `site` publish entry, `clickable_citations: false` keeps footnote locators as plain text (default is true).
+
+## Files here
+
+`docusaurus/default/` is the bundled default template. The owner keeps a master copy as a private GitHub template repository, `aik-docusaurus-template`; the engine's copy is the one that ships.

@@ -22,6 +22,7 @@ import { locateSkill, legacyNestedSkills } from '../engine/scripts/lib/skill-lay
 import { aikHome, describeWorkspaces } from './home.mjs';
 import { compareVersions, ENGINE_ROOT } from './managed.mjs';
 import { skillVerbs } from './globalskills.mjs';
+import { frontDoorWords, resolveAudience, resolveField, resolveProfile } from '../engine/scripts/lib/profile.mjs';
 import { standardsDir } from './globalrules.mjs';
 import { resolveIntent } from './intent.mjs';
 import { stripWorkspaceNameSuffix } from '../engine/scripts/lib/workspace-name.mjs';
@@ -375,6 +376,16 @@ export function skillFor(workspace, verb) {
 export function resolveReport({ cwd = process.cwd(), from, name, verb, env = process.env, home = aikHome() } = {}) {
   const r = resolveWorkspaceChoice({ cwd, from, name, env, home });
   if (r.status === 'ok') {
+    let knowledge;
+    try {
+      const cfg = loadConfig(r.workspace.path);
+      knowledge = {
+        profile: resolveProfile(cfg),
+        audience: resolveAudience(cfg),
+        ...(resolveField(cfg) ? { field: resolveField(cfg) } : {}),
+        everyday_words: frontDoorWords(cfg),
+      };
+    } catch { /* config unreadable */ }
     const out = {
       status: 'ok',
       exit: EXIT.ok,
@@ -384,6 +395,7 @@ export function resolveReport({ cwd = process.cwd(), from, name, verb, env = pro
       using_line: usingLine(r),
       legacy_nested_skills: legacyNestedSkills(r.workspace.path),
       standards_dir: standardsDir(ENGINE_ROOT),
+      ...(knowledge ? { knowledge } : {}),
     };
     if (verb) out.skill = skillFor(r.workspace, verb);
     return out;

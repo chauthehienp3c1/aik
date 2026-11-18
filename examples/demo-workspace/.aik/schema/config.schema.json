@@ -177,6 +177,17 @@
           "type": "string",
           "enum": ["software", "general"],
           "description": "software: learn check requires catch-up service sections and an erDiagram under Database (default when knowledge is omitted). general: those two checks are skipped; every other learn check is unchanged."
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Optional. What field or domain this material belongs to, for example retail banking operations. Written by a person during orientation when the sources do not make it obvious."
+        },
+        "audience": {
+          "type": "string",
+          "enum": ["team", "individual"],
+          "description": "Optional. team (default): shared team knowledge base with handover and team wording. individual: one person's workspace; handover is hidden and skills avoid team language."
         }
       }
     },

@@ -1,0 +1,13 @@
+{
+  "title": "Sample knowledge base",
+  "tagline": "This sample is replaced by aik on every publish",
+  "url": "http://localhost:3000",
+  "baseUrl": "/",
+  "organizationName": "your-org",
+  "projectName": "your-workspace-aik",
+  "footer": "Sample content. aik writes docs/, sidebars.generated.json and aik-site.json before every build.",
+  "generated": "1970-01-01",
+  "commit": "unknown",
+  "workspace": "sample-aik",
+  "team": "Sample"
+}

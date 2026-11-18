@@ -81,6 +81,7 @@ export const FULL_ONLY_FILES = [
   'test/kb-coverage.test.mjs',
   'test/kb-sections.test.mjs',
   'test/knowledge-profile.test.mjs',
+  'test/general-profile.test.mjs',
 ];
 
 export const FULL_FILES = [...GATE_FILES, ...FULL_ONLY_FILES];

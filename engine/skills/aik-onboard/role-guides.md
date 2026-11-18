@@ -147,3 +147,24 @@ sources would tell them, and how reliable are those. Build the pages from that l
 Add the role to `aik.config.yaml` under `roles` (a lowercase id such as `data-analyst`) and create `roles/<role>.md`.
 
 A role whose guide is above but is not in this workspace's `roles` list (a workspace made before the guide existed, for example `solution-designer`): add it to `roles` and create `roles/<role>.md` the same way, as a reading path of links into `kb/` in the order of the guide's chunks. Never overwrite an existing `roles/<role>.md`: it is the team's.
+
+## General profile
+
+When `knowledge.profile` is `general`, default roles are **owner**, **operator**, **reviewer**, **approver**, **analyst**, **newcomer**, and **other**. On intake, always offer **Other — describe your job**; add a custom role id to `roles:` and `roles/<role>.md` when they pick it.
+
+Use `templates/policy.md`, `process.md`, `responsibilities.md`, and `obligations.md` for new pages. Do not use `service*.md` or `component.md` unless the workspace is switched to software profile.
+
+### Everyone (general)
+
+- `kb/start-here.md`, glossary, and current overview from cited sources (policies, process docs, tickets — not code repos unless registered).
+- Depth: one page per major policy or process (`kb/policies/…`, `kb/process/…`) with citations.
+
+### Owner / operator / analyst / newcomer
+
+Follow the general "everyone" block first, then role-specific policy and process pages from the sources.
+
+### Reviewer / approver
+
+Policies, obligations, and decision records; cite only what each source states.
+
+Repo inventory, `templates/service-depth.md`, and `/aik-learn` code catch-up are **when profile is software** only.

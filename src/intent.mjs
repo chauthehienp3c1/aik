@@ -4,6 +4,7 @@ import path from 'node:path';
 import { ENGINE_ROOT } from './managed.mjs';
 import { aikHome } from './home.mjs';
 import { loadConfig } from '../engine/scripts/lib/workspace.mjs';
+import { frontDoorWords, isIndividualWorkspace } from '../engine/scripts/lib/profile.mjs';
 import { skillVerbs } from './globalskills.mjs';
 
 const INTENTS_FILE = ['global', 'intents.json'];
@@ -84,8 +85,17 @@ function autoRoute(text, data) {
 export function resolveIntent(text, { engineRoot = ENGINE_ROOT, home = aikHome(), workspacePath, env = process.env } = {}) {
   const data = loadIntents(engineRoot);
   const local = loadLocal(home);
+  let config = null;
+  if (workspacePath) {
+    try {
+      config = loadConfig(workspacePath);
+    } catch { /* not a workspace */ }
+  }
+  const everydayWords = frontDoorWords(config, { words: data.words });
   const raw = String(text ?? '').trim();
-  if (!raw) return { action: 'choose', confidence: 'choose', write: false, guesses: data.words.slice(0, 2) };
+  if (!raw) {
+    return { action: 'choose', confidence: 'choose', write: false, guesses: everydayWords.slice(0, 2), everyday_words: everydayWords };
+  }
 
   const low = raw.toLowerCase();
   const folded = foldDiacritics(low);
@@ -98,69 +108,74 @@ export function resolveIntent(text, { engineRoot = ENGINE_ROOT, home = aikHome()
   }
 
   const auto = autoRoute(raw, data);
-  if (auto) return { ...auto, write: isWrite(auto.action, data) };
+  if (auto) return finish(auto.action, auto.confidence, data, auto.source, config, everydayWords);
 
   if (local.picks?.[folded]) {
     const pick = local.picks[folded];
     if (skillVerbs(engineRoot).includes(pick)) {
-      return { action: pick, confidence: 'high', write: isWrite(pick, data), source: 'learned' };
+      return finish(pick, 'high', data, 'learned', config, everydayWords);
     }
   }
 
-  let teamSyn = {};
-  if (workspacePath) {
-    try {
-      const cfg = loadConfig(workspacePath);
-      teamSyn = cfg?.intents?.synonyms ?? {};
-    } catch { /* not a workspace */ }
-  }
+  const teamSyn = config?.intents?.synonyms ?? {};
 
   if (/\b(pr|pull request)\b/i.test(raw) || data.auto_route['check-change'].some((n) => low.includes(n))) {
     if (/\b(check|verify|review|kiem|kiểm|so sanh|so sánh)\b/i.test(raw) || tokens[0] === 'check') {
-      return finish('check-change', 'high', data, 'auto');
+      return finish('check-change', 'high', data, 'auto', config, everydayWords);
     }
   }
 
   const first = tokens[0];
   if (data.words.includes(first)) {
     const sub = first === 'check' && (/\bpr\b/i.test(raw) || /github\.com|gitlab\.com/i.test(raw)) ? 'check-change' : first;
-    return finish(sub === first ? first : sub, 'high', data, sub === first ? 'word' : 'auto');
+    return finish(sub === first ? first : sub, 'high', data, sub === first ? 'word' : 'auto', config, everydayWords);
   }
   if (data.old_verbs.includes(first)) {
-    return finish(first, 'high', data, 'verb');
+    return finish(first, 'high', data, 'verb', config, everydayWords);
   }
   const alias = data.old_verb_aliases?.[first];
-  if (alias) return finish(alias, 'high', data, 'legacy');
+  if (alias) return finish(alias, 'high', data, 'legacy', config, everydayWords);
 
   for (const [word, phrases] of Object.entries(data.synonyms)) {
     const extra = teamSyn[word] ?? [];
     for (const ph of [...phrases, ...extra]) {
-      if (matchSynonym(tokens, ph, folded)) return finish(word, 'medium', data, 'synonym');
+      if (matchSynonym(tokens, ph, folded)) return finish(word, 'medium', data, 'synonym', config, everydayWords);
     }
   }
 
   for (const word of data.words) {
     if (oneEdit(first, word) && !data.never_typo_to.includes(word)) {
-      return finish(word, 'medium', data, 'typo');
+      return finish(word, 'medium', data, 'typo', config, everydayWords);
     }
   }
   for (const v of READ_ONLY_WORDS) {
     if (skillVerbs(engineRoot).includes(v) && oneEdit(first, v) && !data.never_typo_to.includes(v)) {
-      return finish(v, 'medium', data, 'typo');
+      return finish(v, 'medium', data, 'typo', config, everydayWords);
     }
   }
 
   const guesses = scoreGuesses(tokens, folded, data);
-  if (guesses.length === 1) return finish(guesses[0], 'medium', data, 'guess');
+  if (guesses.length === 1) return finish(guesses[0], 'medium', data, 'guess', config, everydayWords);
   if (guesses.length >= 2) {
-    return { action: 'choose', confidence: 'choose', write: false, guesses: guesses.slice(0, 2), source: 'choose' };
+    return { action: 'choose', confidence: 'choose', write: false, guesses: guesses.filter((g) => everydayWords.includes(g)).slice(0, 2), source: 'choose', everyday_words: everydayWords };
   }
-  return { action: 'choose', confidence: 'choose', write: false, guesses: data.words.slice(0, 2), source: 'choose' };
+  return { action: 'choose', confidence: 'choose', write: false, guesses: everydayWords.slice(0, 2), source: 'choose', everyday_words: everydayWords };
 }
 
-function finish(action, confidence, data, source) {
+function finish(action, confidence, data, source, config, everydayWords) {
+  if (config && isIndividualWorkspace(config) && (action === 'handover' || action === 'own')) {
+    return {
+      action: 'choose',
+      confidence: 'choose',
+      write: false,
+      guesses: everydayWords.filter((w) => w !== 'handover').slice(0, 2),
+      source: 'individual',
+      everyday_words: everydayWords.filter((w) => w !== 'handover'),
+      hidden_actions: ['handover'],
+    };
+  }
   const mapped = menuDispatch(action, data);
-  return { action: mapped, confidence, write: isWrite(mapped, data), source };
+  return { action: mapped, confidence, write: isWrite(mapped, data), source, everyday_words: everydayWords };
 }
 
 /** Seven-word menus stay as menu verbs unless input clearly names a sub-skill elsewhere. */

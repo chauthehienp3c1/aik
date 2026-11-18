@@ -16,6 +16,8 @@ as far as they are concerned.
 `AGENTS.md` has the trust order. Remember why it matters here: a source's tier decides how its claims are treated, and an AI-generated or undated
 document is a set of claims to check, however fluent.
 
+**Wording:** call registered inputs **material** or **sources** in general-profile workspaces; say repository or service only **when profile is software** (default).
+
 **Ingest is also what makes citations checkable.** Pages cite lines of `sources/normalized/<id>.md`, with a verbatim quote, and the manifest records a hash of that file at ingest (`normalized_hash`). `lint-kb` refuses a quote against a normalized file that no longer matches its hash, so
 a source cannot be quietly edited to agree with a page. Never edit a normalized file by hand: fix the problem in the export and re-ingest. Re-ingesting changed content changes the hash, and pages that quoted the old text will fail lint until they are re-checked, which is the intended
 way for a changed source to reach the pages built on it.

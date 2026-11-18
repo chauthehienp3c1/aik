@@ -1,0 +1,34 @@
+# Raw exports (Confluence, OneDrive, Rally, transcripts, PDFs...) can contain credentials, customer data or HR content.
+# Only sources/manifest.yaml and sources/normalized/ are committed.
+sources/exports/*
+!sources/exports/.gitkeep
+
+# Machine-local: where this checkout keeps the team's code repos, this person's own adapter choices, and backups of hand-edited engine files.
+.aik/local.yaml
+.aik/discover/
+.aik/backup/
+
+# Held while a script writes here, so two agents cannot write at once (aik removes it when done).
+.aik/write.lock
+
+# Local keyword search index over sources/ and kb/ (rebuild with aik index).
+.aik/index.db
+
+# One person's MCP servers (aik adapters can add one, after a yes). Never committed: it can name credentials, and a teammate must say yes to their own.
+.cursor/mcp.json
+
+# Where one person is in /aik-explore (their role, agenda, progress): per person, so not shared.
+.aik/explore/
+
+# Where one person is in /aik-onboard (stage reached, chunks done): per person, so not shared.
+.aik/onboard/
+
+# Verification packets and reports (aik-verify): regenerated, not committed.
+.aik/verify/
+
+# Generated copies made by scripts/publish.mjs (commit one only if you mean to). The site is built in .aik/site/ (with node_modules).
+.aik/site/
+_markdown/
+
+.DS_Store
+node_modules/
