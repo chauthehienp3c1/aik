@@ -45,7 +45,7 @@ This will, and nothing else:
 
 Then it does those four things (the third installs `/aik` and the thirteen `/aik-<verb>` commands, the fourth the professional-work rule), runs `aik --version` to check, and ends with either `aik is ready` or exactly one command to run in the current terminal.
 
-Between steps 1 and 2 it installs the engine's document libraries, the readers behind `aik ingest <item>...` (Word, Excel, PDF, HTML, zip), from the release's `package-lock.json` with `npm ci --omit=dev`. That needs network access to the npm registry. It runs before the command is linked, so an offline install stops with one clear message and changes nothing else; run it again when connected. `AIK_SKIP_DEPS=1` skips the step (a converter then says its library is missing); a vendored offline bundle is a later addition. Workspaces need none of these libraries.
+Between steps 1 and 2 it installs the engine's document libraries, the readers behind `aik ingest <item>...` (Word, Excel, PDF, HTML, zip), from the release's `package-lock.json` with `npm ci --omit=dev`. That needs network access to the npm registry. It runs before the command is linked, so an offline install stops with one clear message and changes nothing else; run it again when connected. There is no offline bundle yet (a vendored one is a later addition), so a machine without internet access cannot install them; the step cannot be skipped on a real machine (`AIK_SKIP_DEPS` is honoured only together with `AIK_TEST=1`, which the tests set). Workspaces need none of these libraries.
 
 ## Updating
 
