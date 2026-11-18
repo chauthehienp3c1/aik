@@ -1,7 +1,7 @@
 ---
 title: <Service or repo id>
 summary: <One line: responsibility and boundaries of this service or repository.>
-roles: [developer, tech-lead]
+roles: [all]
 kind: component
 layer: depth
 sources:

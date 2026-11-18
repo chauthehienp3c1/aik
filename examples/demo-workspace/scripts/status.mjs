@@ -73,7 +73,6 @@ export function workspaceStatus(ws) {
   const stale = checkStale(ws);
   const outOfDate = stale.summary.stale + stale.summary.possibly + stale.summary.unknown + stale.summary.aging;
   const open = stale.openFindings.length;
-  const roles = fs.existsSync(path.join(ws, 'roles')) ? fs.readdirSync(path.join(ws, 'roles')).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)).sort() : [];
 
   let next;
   if (manifest.sources.length === 0 && pending.length === 0) {
@@ -90,9 +89,9 @@ export function workspaceStatus(ws) {
     // Sources are in, an orientation exists and nothing is stale: the newcomer's next problem is not knowing what to ask.
     next = explore?.planned > 0
       ? { here: `You are partway through /aik-explore: ${explore.covered + explore.unanswered + explore.skipped} of ${explore.total} questions dealt with.`, cursor: '/aik-explore', then: 'It picks up where you left off.' }
-      : { here: 'Pages exist and nothing is out of date.', cursor: '/aik-explore', then: `Not sure what to ask? It plays a curious newcomer in your role, proposes the questions this system raises and answers them from the sources, citing each. Or ${roles.length ? 'read roles/<your role>.md, or ' : ''}ask one thing: /aik-ask.` };
+      : { here: 'Pages exist and nothing is out of date.', cursor: '/aik-explore', then: `Not sure what to ask? It plays a curious newcomer in your role, proposes the questions this system raises and answers them from the sources, citing each. Or ask one thing: /aik-ask.` };
   } else {
-    next = { here: 'Pages exist and nothing is out of date.', do: roles.length ? `open roles/<your role>.md (${roles.join(', ')}) and read it top to bottom` : 'read kb/orientation.md', then: `${placeholders ? `${placeholders} page${placeholders === 1 ? ' is' : 's are'} still placeholders (a reading path links to them): ${inCursor('/aik-onboard')}, then "continue", writes the next stage. ` : ''}Ask anything: ${inCursor('/aik-ask')} and your question.` };
+    next = { here: 'Pages exist and nothing is out of date.', do: 'read kb/orientation.md', then: `${placeholders ? `${placeholders} page${placeholders === 1 ? ' is' : 's are'} still placeholders (the orientation page links to them): ${inCursor('/aik-onboard')}, then "continue", writes the next stage. ` : ''}Ask anything: ${inCursor('/aik-ask')} and your question.` };
   }
   if (open && !next.also) next.also = `${open} place${open === 1 ? '' : 's'} where two documents or a document and the code disagree: ${hint('findings', 'list')}`;
 

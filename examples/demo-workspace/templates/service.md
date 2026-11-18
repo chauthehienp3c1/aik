@@ -1,7 +1,7 @@
 ---
 title: <Service name, e.g. "order-service">
 summary: <One line: what this service does in the system.>
-roles: [developer, tech-lead]
+roles: [all]
 kind: component
 sources:
   - repo: <source-id>

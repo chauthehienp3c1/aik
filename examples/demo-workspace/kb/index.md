@@ -2,7 +2,7 @@
 
 # Pebble Pizza knowledge base - index
 
-> Start here, then open only the pages you need. Pick your reading path in [`roles/`](../roles/).
+> Start here, then open only the pages you need.
 
 15 page(s) (1 generated): 4 verified, 5 documented only, 0 inferred, 5 not filled in yet.
 
@@ -48,44 +48,3 @@ Review status of the 9 filled-in page(s): 0 confirmed by a human, 0 checked by a
 - [Doc vs code](doc-vs-code.md) - Every mismatch found between a document, an artifact and the code, from findings/. Generated; do not edit. _(generated from findings/, not reviewed as prose)_
 - [Open questions](open-questions.md) - What the sources do not say, and who to ask. _(Documented only, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
 - [Risks and debt](risks-and-debt.md) - Fragile areas, debt and risks, ranked by likelihood and how soon they would matter. _(not filled in yet)_
-
-## By role
-
-### Everyone
-
-- [Current work](current/overview.md) - Work in flight and current priorities, from recent commits, PRs and tickets. _(not filled in yet)_
-- [Doc vs code](doc-vs-code.md) - Every mismatch found between a document, an artifact and the code, from findings/. Generated; do not edit. _(generated from findings/, not reviewed as prose)_
-- [Flows](flows/overview.md) - The end-to-end flows documented so far; each has its own page. _(Verified, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
-- [Glossary](glossary.md) - The team's vocabulary for the ordering system, one line per term, each as the code or a meeting defines it. _(Documented only, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
-- [Open questions](open-questions.md) - What the sources do not say, and who to ask. _(Documented only, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
-- [Pebble Pizza ordering - orientation](orientation.md) - What the ordering backend does, its main parts, the flows that matter and what the team has been working on. _(Documented only, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
-
-### developer
-
-- [Kitchen tickets go through a queue](decisions/0001-kitchen-tickets-via-queue.md) - Checkout publishes kitchen tickets to a queue instead of calling the kitchen display directly; the reason on record is one person's account in a meeting. _(Documented only, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
-- [Delivery](delivery/overview.md) - How to run, test, release and operate the system; environments. _(not filled in yet)_
-- [Order lifecycle](domain/order-lifecycle.md) - The statuses an order moves through, and from which statuses it can be cancelled. _(Verified, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
-- [Placing an order](flows/place-order.md) - How an order goes from cart to paid and into the kitchen queue, as the code stood on 20 Oct (flagged as possibly out of date). _(Verified, checked 2026-10-20; no second-agent check; NOT human-reviewed)_
-- [Risks and debt](risks-and-debt.md) - Fragile areas, debt and risks, ranked by likelihood and how soon they would matter. _(not filled in yet)_
-- [Integrations](system/integrations.md) - Which external systems this system talks to, how, and who owns each connection. _(not filled in yet)_
-- [System map](system/map.md) - The modules of the ordering backend as they appear in the code, and the two things they hand off to outside the repository. _(Verified, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
-
-### tech-lead
-
-- [Kitchen tickets go through a queue](decisions/0001-kitchen-tickets-via-queue.md) - Checkout publishes kitchen tickets to a queue instead of calling the kitchen display directly; the reason on record is one person's account in a meeting. _(Documented only, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
-- [Decisions](decisions/overview.md) - The decisions documented so far and where the reason for each comes from. _(Documented only, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
-- [Risks and debt](risks-and-debt.md) - Fragile areas, debt and risks, ranked by likelihood and how soon they would matter. _(not filled in yet)_
-- [Integrations](system/integrations.md) - Which external systems this system talks to, how, and who owns each connection. _(not filled in yet)_
-- [System map](system/map.md) - The modules of the ordering backend as they appear in the code, and the two things they hand off to outside the repository. _(Verified, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
-
-### ba-product
-
-- [Order lifecycle](domain/order-lifecycle.md) - The statuses an order moves through, and from which statuses it can be cancelled. _(Verified, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
-- [Domain](domain/overview.md) - Business processes and rules as the system implements them. _(not filled in yet)_
-- [Placing an order](flows/place-order.md) - How an order goes from cart to paid and into the kitchen queue, as the code stood on 20 Oct (flagged as possibly out of date). _(Verified, checked 2026-10-20; no second-agent check; NOT human-reviewed)_
-
-### qa
-
-- [Delivery](delivery/overview.md) - How to run, test, release and operate the system; environments. _(not filled in yet)_
-- [Order lifecycle](domain/order-lifecycle.md) - The statuses an order moves through, and from which statuses it can be cancelled. _(Verified, checked 2026-11-15; no second-agent check; NOT human-reviewed)_
-- [Placing an order](flows/place-order.md) - How an order goes from cart to paid and into the kitchen queue, as the code stood on 20 Oct (flagged as possibly out of date). _(Verified, checked 2026-10-20; no second-agent check; NOT human-reviewed)_

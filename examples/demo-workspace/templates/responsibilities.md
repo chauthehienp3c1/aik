@@ -1,7 +1,7 @@
 ---
 title: <Responsibilities — role or function>
 summary: <One line: who is responsible for what.>
-roles: [owner, operator]
+roles: [all]
 kind: reference
 layer: skim
 sources:

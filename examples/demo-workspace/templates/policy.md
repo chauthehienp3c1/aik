@@ -1,7 +1,7 @@
 ---
 title: <Policy title>
 summary: <One line: what obligation or rule this policy states.>
-roles: [reviewer, approver, owner]
+roles: [all]
 kind: reference
 layer: skim
 sources:

@@ -24,10 +24,10 @@ import { adapterFindings } from './lib/adapters.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/lint-kb.mjs [--workspace <dir>] [--strict] [--require-checked] [--mermaid-cli] [--json]
 
-Checks every page under kb/ (and links/diagrams in roles/*.md).
+Checks every page under kb/ (and links/diagrams in roles/*.md when a workspace still has that optional folder).
   errors    frontmatter that does not match the schema; evidence rules (a "verified" page needs a code or
-            history citation on every statement; a repo source needs verified_at.commit); roles not in
-            aik.config.yaml; sources not in sources/manifest.yaml; broken internal links;
+            history citation on every statement; a repo source needs verified_at.commit);
+            sources not in sources/manifest.yaml; broken internal links;
             Mermaid blocks that are unclosed, of the wrong type for the page kind, unbalanced, or over
             ${DIAGRAM_NODES_ERROR} nodes; secret-shaped strings (also in the adapters block of aik.config.yaml and in .cursor/mcp.json); a stale kb/index.md; a stale review-status banner.
             GROUNDING: a paragraph, list item, table row or code block with no footnote citation; a footnote
@@ -79,7 +79,6 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
   const manifest = loadManifest(ws);
   const sourceIds = new Set(manifest.sources.map((s) => s.id));
   const sourceById = new Map(manifest.sources.map((s) => [s.id, s]));
-  const allowedRoles = new Set([...config.roles, 'all']);
   const fmSchema = loadSchema('frontmatter');
   const lifecycle = resolveLifecycle(config);
   const useCli = mermaidCli;
@@ -281,9 +280,6 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
     if (!page.data) { add(file, 1, 'error', 'frontmatter-missing', 'page has no frontmatter block (--- ... ---) at the top'); continue; }
     const d = page.data;
     for (const msg of validate(d, fmSchema)) add(file, 1, 'error', 'frontmatter-schema', msg);
-    for (const r of Array.isArray(d.roles) ? d.roles : []) {
-      if (typeof r === 'string' && !allowedRoles.has(r)) add(file, 1, 'error', 'role-unknown', `role "${r}" is not listed in aik.config.yaml (known: ${[...allowedRoles].join(', ')})`);
-    }
     if (typeof d.summary === 'string' && d.summary.includes('\n')) add(file, 1, 'error', 'summary-multiline', 'summary must be one line');
     for (const f of ['verified_at']) {
       const date = d[f]?.date;
@@ -321,7 +317,7 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
   }
   for (const [id, bad] of resolver.integrity) if (bad.level === 'warning') add('sources/manifest.yaml', 1, 'warning', bad.code, bad.msg);
 
-  // roles/*.md: reading paths. Links must resolve; diagrams follow the same structural rules.
+  // roles/*.md: optional, legacy reading paths (no longer created or required). Links must resolve; diagrams follow the same structural rules.
   for (const rel of walk(path.join(ws, 'roles')).filter((r) => r.endsWith('.md'))) {
     const file = `roles/${rel}`;
     const text = fs.readFileSync(path.join(ws, file), 'utf8');

@@ -1,7 +1,7 @@
 ---
 title: <Decision as a short statement, e.g. "Kitchen tickets go through a queue">
 summary: <One line: what was decided, and where it is recorded.>
-roles: [tech-lead, developer]
+roles: [all]
 kind: decision
 sources:
   - repo: <source-id>

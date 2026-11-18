@@ -1,7 +1,7 @@
 ---
 title: <Component name, e.g. "Order service">
 summary: <One line: what this component is responsible for, and what depends on it.>
-roles: [developer, tech-lead]
+roles: [all]
 kind: component
 sources:
   - repo: <source-id>

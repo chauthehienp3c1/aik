@@ -64,7 +64,6 @@ export function resolveLifecycle(config) {
   const stages = Array.isArray(team.stages) && team.stages.length ? team.stages.map(String) : [...DEFAULT_STAGES];
   const tiers = { ...DEFAULT_TIERS, ...(team.tiers ?? {}) };
   const budgets = { ...DEFAULT_BUDGETS, ...(team.budgets ?? {}) };
-  const roles = new Set(config?.roles ?? []);
 
   const kinds = {};
   for (const [name, def] of Object.entries(DEFAULT_KINDS)) kinds[name] = { ...def, template: `templates/work/${name}.md` };
@@ -88,8 +87,7 @@ export function resolveLifecycle(config) {
     if (!['all', 'sections', 'none'].includes(k.grounding)) problems.push(`${at}.grounding: use all, sections or none`);
     if (k.grounding === 'sections' && !(k.cited_sections ?? []).length) problems.push(`${at}.cited_sections: grounding "sections" needs the list of sections that must cite`);
     for (const s of [...(k.cited_sections ?? []), ...(k.proposal_sections ?? [])]) if (!(k.sections ?? []).includes(s)) problems.push(`${at}: "${s}" is named as a cited or proposal section but is not in sections`);
-    // owner_role is guidance, so a team that renamed roles is not told off about the engine's defaults, only about its own choices
-    if (team.kinds?.[name]?.owner_role && roles.size && !roles.has(k.owner_role)) problems.push(`${at}.owner_role: "${k.owner_role}" is not a role in aik.config.yaml (known: ${[...roles].join(', ')})`);
+    // owner_role is free guidance: any slug is accepted, nothing is checked against aik.config.yaml
     if (typeof k.template === 'string' && (/(^|\/)\.\.(\/|$)/.test(k.template) || path.isAbsolute(k.template) || !k.template.startsWith('templates/'))) problems.push(`${at}.template: must be a path under templates/`);
   }
   return { stages, tiers, budgets, kinds, problems };
