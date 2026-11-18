@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { aikHome, isInstalledEngine, readRegistry, globalSkillState } from './home.mjs';
 import { ENGINE_ROOT } from './managed.mjs';
-import { removeGlobalRules, ruleFileState } from './globalrules.mjs';
+import { removeGlobalRules, removeCodexRule, ruleFileState } from './globalrules.mjs';
 
 /** An engine folder is ours only if it is an aik checkout: package.json named "aik" and a bin/aik. Anything else at that path is not deleted. */
 export function isAikEngine(dir) {
@@ -55,8 +55,17 @@ export function planUninstall({ home = aikHome(), engineRoot = ENGINE_ROOT, env 
   const ours = present && isAikEngine(engineDir);
   const engine = ours ? engineDir : null;
   const installed = ours && isInstalledEngine(engineRoot, home).ok;
+  // the rule folders come from the same `userHome` and `env` as everything else here, never from whatever the process happens to see
+  const codexEnv = env.CODEX_HOME;
+  const dirs = {
+    cursorDir: path.join(userHome, '.cursor', 'rules'),
+    claudeDir: path.join(userHome, '.claude', 'rules'),
+    codexDir: codexEnv ? (path.isAbsolute(codexEnv) ? path.resolve(codexEnv) : null) : path.join(userHome, '.codex'),
+    geminiDir: path.join(userHome, '.gemini', 'config', 'rules'),
+  };
   const plan = {
-    rules: removeGlobalRules({ dryRun: true }).filter((r) => r.action === 'removed'),
+    rules: removeGlobalRules({ dryRun: true, ...dirs }).filter((r) => r.action === 'removed'),
+    skillsDir: path.join(userHome, '.cursor', 'skills'),
     skills: [],
     links: ours ? findCommandLinks({ engine: engineDir, env, home: userHome }) : [],
     engine,
@@ -69,7 +78,7 @@ export function planUninstall({ home = aikHome(), engineRoot = ENGINE_ROOT, env 
     pathLines: startupFilesWithMarker(userHome),
   };
   // skills: read what is installed without removing it (removeGlobalSkills removes, so list by the same rule)
-  const skillsDir = path.join(userHome, '.cursor', 'skills');
+  const skillsDir = plan.skillsDir;
   try {
     for (const name of fs.readdirSync(skillsDir).sort()) {
       if (name !== 'aik' && !/^aik-[a-z0-9-]+$/.test(name)) continue;
@@ -91,17 +100,14 @@ export function planUninstall({ home = aikHome(), engineRoot = ENGINE_ROOT, env 
  */
 export function applyUninstall(plan, { home = aikHome() } = {}) {
   const removed = [];
-  const skillsDir = path.join(os.homedir(), '.cursor', 'skills');
-  const planned = new Set(plan.rules.map((r) => r.file));
-  for (const r of plan.rules.filter((x) => x.target !== 'codex')) {
-    if (ruleFileState(r.file) === 'ours') { fs.rmSync(r.file); removed.push(r.file); }
-  }
-  if (plan.rules.some((r) => r.target === 'codex')) {
-    // Codex's file is the user's own: only the marked block goes, by the module that knows how to cut it out
-    for (const r of removeGlobalRules()) if (r.action === 'removed' && planned.has(r.file) && r.target === 'codex') removed.push(r.file);
+  for (const r of plan.rules) {
+    if (r.target === 'codex') {
+      // the user's own AGENTS.md: only the marked block goes, from the one file the plan named
+      if (removeCodexRule(path.dirname(r.file)).action === 'removed') removed.push(r.file);
+    } else if (ruleFileState(r.file) === 'ours') { fs.rmSync(r.file); removed.push(r.file); }
   }
   for (const name of plan.skills) {
-    const dir = path.join(skillsDir, name);
+    const dir = path.join(plan.skillsDir, name);
     if (globalSkillState(dir) === 'ours') { fs.rmSync(dir, { recursive: true }); removed.push(dir); }
   }
   for (const l of plan.links) { try { if (fs.lstatSync(l).isSymbolicLink()) { fs.rmSync(l, { force: true }); removed.push(l); } } catch { /* already gone */ } }

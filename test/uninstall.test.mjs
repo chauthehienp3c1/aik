@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, tmp, write, minimalPath } from './helpers.mjs';
+import { planUninstall, applyUninstall } from '../src/uninstall.mjs';
 
 /** A machine with an "installed" engine (a copy of this one under <home>/.aik/engine), its command link, rules, commands and a workspace. */
 function machine() {
@@ -116,4 +117,38 @@ test('a folder at the engine path that is not an aik engine is never deleted; no
   const again = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'aik'), 'uninstall', '--yes'], { encoding: 'utf8', env: { ...process.env, HOME: m.h, AIK_HOME: m.aikHome, AIK_BIN_DIR: other, PATH: minimalPath(other) } });
   assert.equal(again.status, 0);
   assert.ok(exists(path.join(other, 'aik')), 'a link to another program stays');
+});
+
+test('apply removes exactly the planned paths: Codex block and Cursor rule go, the user\'s own text, an unrelated marked file and a rule that appeared after the plan stay', () => {
+  const m = machine();
+  const codex = path.join(m.h, 'codex-home');
+  fs.mkdirSync(codex);
+  write(path.join(codex, 'AGENTS.md'), '# My own Codex instructions\n\nKeep answers short.\n');
+  const env = { ...process.env, HOME: m.h, AIK_HOME: m.aikHome, AIK_BIN_DIR: m.bin, PATH: minimalPath(m.bin), CODEX_HOME: codex };
+  const sh = (args) => spawnSync(process.execPath, args, { encoding: 'utf8', env });
+  assert.equal(sh([path.join(m.engine, 'src', 'globalrules.mjs'), 'apply']).status, 0);
+  const agents = path.join(codex, 'AGENTS.md');
+  assert.match(fs.readFileSync(agents, 'utf8'), /aik-global-rule:begin/, 'the managed block is in place');
+  // an unrelated file in the rules folder that carries the marker, but is not the file aik installs
+  const unrelated = path.join(m.h, '.cursor', 'rules', 'someone-elses-rule.mdc');
+  write(unrelated, '<!-- aik-global-rule --> this is not aik-professional-work\n');
+
+  const plan = planUninstall({ home: m.aikHome, engineRoot: m.engine, env, userHome: m.h });
+  assert.deepEqual(plan.rules.map((r) => r.target).sort(), ['codex', 'cursor']);
+  assert.ok(plan.rules.every((r) => r.file.startsWith(m.h)), 'every planned path is inside the throwaway home');
+
+  // after the plan was printed and confirmed, a Claude Code rule of ours appears: it was not in the plan, so apply must leave it
+  const claude = path.join(m.h, '.claude', 'rules', 'aik-professional-work.md');
+  write(claude, '<!-- aik-global-rule -->\nrule text\n');
+  const r = applyUninstall(plan, { home: m.aikHome });
+
+  assert.ok(!exists(m.rule), 'the planned Cursor rule is gone');
+  const left = fs.readFileSync(agents, 'utf8');
+  assert.doesNotMatch(left, /aik-global-rule/, 'the Codex block is gone');
+  assert.match(left, /My own Codex instructions[\s\S]*Keep answers short\./, 'the user\'s own Codex text is untouched');
+  assert.ok(exists(unrelated), 'a marked file that is not the aik rule stays');
+  assert.ok(exists(claude), 'a file that was not in the plan stays');
+  assert.ok(r.removed.includes(m.rule) && r.removed.includes(agents));
+  assert.ok(!r.removed.includes(claude) && !r.removed.includes(unrelated));
+  assert.ok(exists(path.join(m.skills, 'aik-mine', 'SKILL.md')) && exists(path.join(m.ws, 'aik.config.yaml')));
 });
