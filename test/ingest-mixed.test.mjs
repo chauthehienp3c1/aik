@@ -7,11 +7,16 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { Readable } from 'node:stream';
+import { zipSync, strToU8 } from 'fflate';
 import { tmp, write, aik } from './helpers.mjs';
 import { ingestMixed, classify } from '../src/ingest-mixed.mjs';
 import { loadManifest } from '../engine/scripts/lib/workspace.mjs';
 import { ingest as urlIngest } from '../engine/scripts/adapters/url.mjs';
-import { makeDocx, makeXlsx, makePdf, HTML_PAGE } from './convert-fixtures.mjs';
+import { makeDocx, makeXlsx, makePdf, makeNestedBomb, HTML_PAGE } from './convert-fixtures.mjs';
+
+// every workspace imported in this process adds its own exit handlers (the write lock); a test file opens many workspaces
+process.setMaxListeners(100);
 
 const PERSON_PAGE = `<!doctype html><html><head><title>Team contacts</title></head><body><article><h1>Team contacts</h1>
 <p>The on-call lead for the payments team answers questions about settlement, refunds and the nightly batch, every working day.</p>
@@ -30,6 +35,7 @@ async function server() {
     if (req.url === '/secret') return send('text/html', SECRET_PAGE);
     if (req.url === '/zip') return send('application/zip', 'PK');
     if (req.url === '/hop') return send('text/plain', '', 302, { location: 'http://example.org/elsewhere' });
+    if (req.url === '/secret.pdf') return send('application/pdf', makePdf(['Deploy token ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCD for the mirror.']));
     if (req.url === '/notes.pdf') return send('application/pdf', makePdf(['Served PDF text about the settlement window.']));
     return send('text/plain', 'not here', 404);
   });
@@ -214,20 +220,28 @@ test('without the test-only hook the command line cannot fetch plain http, even 
 });
 
 test('url adapter (the workspace script): personal data is reported not refused; a secret still refuses; credentials and http are refused', async () => {
-  const prev = globalThis.fetch;
-  const page = (body) => async () => ({ ok: true, status: 200, headers: { get: (h) => (h.toLowerCase() === 'content-type' ? 'text/html' : null) }, text: async () => body });
-  try {
-    globalThis.fetch = page(PERSON_PAGE);
-    const r = await urlIngest({ input: 'https://docs.example.org/contacts' });
-    assert.match(r.markdown, /avery\.chen@acme-corp\.io/);
-    assert.ok(r.notes.some((n) => /personal data found in the fetched page: 1 line with an e-mail address, 1 line with a phone number/.test(n)), r.notes.join('|'));
-    assert.ok(!r.notes.join('|').includes('acme-corp'), 'values are not in the report');
-    globalThis.fetch = page(SECRET_PAGE);
-    await assert.rejects(() => urlIngest({ input: 'https://docs.example.org/deploy' }), /contains a secret/);
-  } finally { globalThis.fetch = prev; }
+  const stub = (body) => async () => ({ status: 200, headers: { get: (h) => (h.toLowerCase() === 'content-type' ? 'text/html' : null) }, body: Readable.from([Buffer.from(body)]) });
+  const r = await urlIngest({ input: 'https://docs.example.org/contacts', transport: stub(PERSON_PAGE) });
+  assert.match(r.markdown, /avery\.chen@acme-corp\.io/);
+  assert.ok(r.notes.some((n) => /personal data found in the fetched page: 1 line with an e-mail address, 1 line with a phone number/.test(n)), r.notes.join('|'));
+  assert.ok(!r.notes.join('|').includes('acme-corp'), 'values are not in the report');
+  await assert.rejects(() => urlIngest({ input: 'https://docs.example.org/deploy', transport: stub(SECRET_PAGE) }), /contains a secret/);
   await assert.rejects(() => urlIngest({ input: 'http://docs.example.org/x' }), /https/);
   await assert.rejects(() => urlIngest({ input: 'https://u:p@docs.example.org/x' }), /credentialed/);
   await assert.rejects(() => urlIngest({ input: 'https://10.0.0.5/x' }), /private network/);
+});
+
+test('the real transport connects through the guarded lookup: a name (not an address) that resolves to this machine is reachable only through the test hook', async (t) => {
+  const srv = await server();
+  t.after(srv.close);
+  const port = srv.base.split(':').pop();
+  const ws = newWorkspace('named-ws');
+  const refused = await run(ws, [`https://localhost:${port}/runbook`]);
+  assert.equal(refused.failed, 1);
+  assert.match(refused.text, /private network/);
+  const ok = await run(ws, [`http://localhost:${port}/runbook`], { fetchOptions: { allowLoopbackHttp: true } });
+  assert.equal(ok.failed, 0, ok.text);
+  assert.equal(srv.hits.filter((h) => h === '/runbook').length, 1);
 });
 
 test('command line: no workspace anywhere creates the default one, once, says where, and the second run uses it', () => {
@@ -289,5 +303,111 @@ test('a workspace on an older engine is told to update, and nothing is changed',
   const d = tmp();
   write(path.join(d, 'a.md'), '# A\n\nBody.\n');
   await assert.rejects(() => run(ws, [path.join(d, 'a.md')]), /older engine.*aik update/);
-  assert.equal(fs.readdirSync(path.join(ws, 'sources', 'exports')).filter((f) => !f.startsWith('.')).length, 0);
+  assert.ok(!fs.existsSync(path.join(ws, '.aik', 'added')), 'nothing was staged');
+});
+
+const filesUnder = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter((f) => fs.statSync(path.join(dir, f)).isFile()) : []);
+
+test('no password is ever printed, whatever the scheme of the address that carried it', async () => {
+  const ws = newWorkspace('creds-ws');
+  const items = ['http://user:S3cretPw@example.com/x', 'ftp://user:S3cretPw@example.com/x', 'https://user:S3cretPw@example.com/page', 'ssh://user:S3cretPw@git.example.com/org/name.git', 'https://user:S3cretPw@git.example.com/org/name.git', 'sftp://u:S3cretPw@host/f'];
+  const r = await run(ws, items);
+  assert.equal(r.failed, 6, r.text);
+  assert.ok(!r.text.includes('S3cretPw'), r.text);
+  assert.ok(!JSON.stringify(r.results).includes('S3cretPw'));
+  const cli = aik(['ingest', ...items, '--no-index'], { cwd: path.dirname(ws), env: { AIK_HOME: tmp('aikhome-') }, });
+  assert.ok(!(cli.stdout + cli.stderr).includes('S3cretPw'));
+});
+
+test('text that looks like a credential is refused before anything is written: a PDF, a note, a text file and a PDF behind a link', async (t) => {
+  const srv = await server();
+  t.after(srv.close);
+  const ws = newWorkspace('secret-ws');
+  const d = tmp('secret-');
+  const token = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCD';
+  fs.writeFileSync(path.join(d, 'deploy.pdf'), makePdf([`Deploy token ${token} for the mirror.`]));
+  write(path.join(d, 'note.md'), `# Note\n\nUse ${token} here.\n`);
+  write(path.join(d, 'plain.txt'), `Use ${token} here too, then rotate it.\n`);
+  const r = await run(ws, [path.join(d, 'deploy.pdf'), path.join(d, 'note.md'), path.join(d, 'plain.txt'), `${srv.base}/secret.pdf`], { fetchOptions: { allowLoopbackHttp: true } });
+  assert.equal(r.failed, 4, r.text);
+  assert.equal((r.text.match(/Nothing was written/g) ?? []).length, 4, 'each message says nothing was written, and that is true:');
+  assert.ok(!r.text.includes(token), 'the value is never printed');
+  assert.deepEqual(filesUnder(path.join(ws, '.aik', 'added')), [], 'no staged copy');
+  assert.ok(!fs.existsSync(path.join(ws, '.aik', 'added-origins.json')));
+  assert.equal(loadManifest(ws).sources.length, 0);
+  assert.deepEqual(filesUnder(path.join(ws, 'sources', 'normalized')).filter((f) => !f.endsWith('.gitkeep')), []);
+  assert.deepEqual(filesUnder(path.join(ws, 'sources', 'exports')).filter((f) => !f.endsWith('.gitkeep')), []);
+});
+
+test('staging is kept out of git and out of `aik ingest folder`; deleting it and running again changes nothing, even with same-named files', async () => {
+  const ws = newWorkspace('stage-ws');
+  spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: ws });
+  const d = tmp('stage-');
+  write(path.join(d, 'one', 'readme.md'), '# One\n\nFirst readme body text.\n');
+  write(path.join(d, 'two', 'readme.md'), '# Two\n\nSecond readme body text, different.\n');
+  fs.writeFileSync(path.join(d, 'two', 'plan.xlsx'), await makeXlsx());
+  const items = [path.join(d, 'one'), path.join(d, 'two')];
+  const first = await run(ws, items);
+  assert.equal(first.failed, 0, first.text);
+  const ids = loadManifest(ws).sources.map((s) => s.id).sort();
+  assert.equal(ids.length, 3);
+  assert.ok(filesUnder(path.join(ws, '.aik', 'added')).length >= 3, 'staged under .aik/added');
+  assert.deepEqual(filesUnder(path.join(ws, 'sources', 'exports')).filter((f) => !f.endsWith('.gitkeep')), [], 'nothing in the folder `ingest folder` reads');
+  const ignored = spawnSync('git', ['check-ignore', '-q', '.aik/added/x/y.md'], { cwd: ws });
+  assert.equal(ignored.status, 0, 'git ignores the staged copies');
+  assert.equal(spawnSync('git', ['check-ignore', '-q', '.aik/added-origins.json'], { cwd: ws }).status, 0);
+
+  fs.rmSync(path.join(ws, '.aik', 'added'), { recursive: true });
+  const again = await run(ws, items);
+  assert.equal(again.failed, 0, again.text);
+  assert.equal(again.counts.unchanged, 3, again.text);
+  assert.equal(again.counts.added + again.counts.updated, 0, again.text);
+  assert.deepEqual(loadManifest(ws).sources.map((s) => s.id).sort(), ids, 'no duplicate source');
+});
+
+test('a batch over the cap is refused before anything is written, and an archive limit names every file it leaves out', async () => {
+  const ws = newWorkspace('cap-ws');
+  const many = {};
+  for (let i = 0; i < 12; i++) many[`notes/n${i}.md`] = strToU8(`# Note ${i}\n\nBody ${i}.\n`);
+  const d = tmp('cap-');
+  fs.writeFileSync(path.join(d, 'many.zip'), zipSync(many));
+  const r = await run(ws, [path.join(d, 'many.zip')], { limits: { maxFiles: 5 } });
+  assert.equal(r.failed, 12, r.text);
+  assert.match(r.text, /12 files is more than the 5 one batch takes; nothing was written/);
+  assert.deepEqual(filesUnder(path.join(ws, '.aik', 'added')), []);
+  assert.ok(!fs.existsSync(path.join(ws, '.aik', 'added')) || fs.readdirSync(path.join(ws, '.aik', 'added')).length === 0, 'no item folder left behind');
+  assert.equal(loadManifest(ws).sources.length, 0);
+
+  fs.writeFileSync(path.join(d, 'bomb.zip'), makeNestedBomb({ levels: 3, per: 20, size: 100_000 }));
+  const bomb = await run(ws, [path.join(d, 'bomb.zip')], { limits: { archive: { maxEntries: 8, maxBytes: 5_000_000 } } });
+  assert.match(bomb.text, /limit of 8 files was reached/);
+  assert.ok(filesUnder(path.join(ws, '.aik', 'added')).length <= 8, 'what was read is within the budget');
+  const refusedAll = await run(ws, [path.join(d, 'bomb.zip')], { limits: { maxFiles: 2, archive: { maxEntries: 8, maxBytes: 5_000_000 } } });
+  assert.equal(refusedAll.failed >= 1, true);
+  assert.match(refusedAll.text, /nothing was written/);
+});
+
+test('a repository address on a private network is refused like a web page, and says how to ingest a private git server on purpose', async () => {
+  const ws = newWorkspace('repo-ws');
+  const resolve = async (h) => (h === 'git.example.org' ? [{ address: '10.1.2.3', family: 4 }] : [{ address: '93.184.216.34', family: 4 }]);
+  const r = await run(ws, ['https://10.0.0.5/team/tools.git', 'https://git.corp.internal/team/tools.git', 'https://git.example.org/team/tools.git', 'git@192.168.1.9:team/tools.git', 'ssh://git@127.0.0.1/team/tools.git'], { fetchOptions: { resolve } });
+  assert.equal(r.failed, 5, r.text);
+  for (const e of r.results.flatMap((x) => x.entries)) {
+    assert.match(e.why, /private network/, e.display);
+    assert.match(e.why, /aik ingest repo <url>/);
+  }
+  assert.equal(loadManifest(ws).sources.length, 0);
+  assert.ok(!fs.existsSync(path.join(ws, '..', 'repos')), 'nothing was cloned');
+});
+
+test('the converted-text cap: files after it are named as left out, with what to do, not dropped quietly', async () => {
+  const ws = newWorkspace('bytes-ws');
+  const d = tmp('bytes-');
+  for (let i = 0; i < 8; i++) write(path.join(d, `f${i}.md`), `# F${i}\n\n${'text '.repeat(400)}\n`);
+  const r = await run(ws, [d], { limits: { maxItemBytes: 5000 } });
+  assert.equal(r.failed, 0, r.text);
+  assert.match(r.text, /left out: this command holds at most \d+ MB of converted text per item/);
+  const left = r.results[0].entries.find((e) => e.status === 'not-read');
+  assert.match(left.display, /^\d+ more files/);
+  assert.equal(loadManifest(ws).sources.length + Number(left.display.match(/^(\d+)/)[1]), 8, 'every file is either in or named as left out');
 });

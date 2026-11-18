@@ -1,20 +1,29 @@
 // `aik ingest <item...>`: folders, files, web pages and repositories in any mix, one command.
 //
-// Each item is classified, converted to Markdown where it needs to be (src/convert/), staged under the workspace's
-// sources/exports/added/ (raw exports are git-ignored, as for every other export), and then brought in by the WORKSPACE'S OWN
-// pinned `ingestFolder` / `ingestRepos`, so trust tiers, secret refusal, ids, idempotence and the manifest follow that workspace's
-// engine version, and `ingest folder` / `ingest repo` stay exactly as they were. One line per item; a failure never stops the others.
+// Each item is classified, converted to Markdown where it needs to be (src/convert/), staged under the workspace's .aik/added/ (kept
+// out of git, and out of the folder `aik ingest folder` reads by default), and then brought in by the WORKSPACE'S OWN pinned
+// `ingestFolder` / `ingestRepos`, so trust tiers, secret refusal, ids, idempotence and the manifest follow that workspace's engine
+// version, and `ingest folder` / `ingest repo` stay exactly as they were. One line per item; a failure never stops the others.
+// Nothing is written for a file that is refused (a secret, too many files for one batch): the checks run before the first write.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { convertBytes, stagedName, MAX_FILE_BYTES } from './convert/index.mjs';
+import { convertBytes, stagedName, makeBudget, MAX_FILE_BYTES } from './convert/index.mjs';
 import { convertUrl, urlStem } from './convert/web.mjs';
 import { DepsMissing, plural } from './convert/util.mjs';
 import { walk } from '../engine/scripts/lib/fs-safe.mjs';
+import { SECRET_PATTERNS } from '../engine/scripts/lib/secrets.mjs';
+import { resolvePublic } from '../engine/scripts/adapters/url.mjs';
 
-const MAX_FOLDER_FILES = 5000;
-export const STAGE_DIR = path.join('sources', 'exports', 'added');
+/** Files one item may bring in at once (the cap handed to the workspace's ingestFolder). */
+export const MAX_FOLDER_FILES = 5000;
+/** Converted text and bytes one item may hold in memory before the rest is left out (and reported). */
+export const MAX_ITEM_BYTES = 200 * 1024 * 1024;
+/** Staging lives beside the workspace's other machine-local state, not in sources/exports (which `aik ingest folder` reads by default). */
+export const STAGE_DIR = path.join('.aik', 'added');
+/** Which staged name belongs to which original; durable (not inside the staging folder), so deleting staging loses nothing. */
+export const ORIGINS_FILE = path.join('.aik', 'added-origins.json');
 const GIT_HOSTS = new Set(['github.com', 'gitlab.com', 'bitbucket.org']);
 
 // ---- classification ----------------------------------------------------------------------------------------------
@@ -26,29 +35,46 @@ export function isRepoWebUrl(u) {
   return GIT_HOSTS.has(u.hostname.toLowerCase()) && segs.length === 2;
 }
 
+/** `scheme://user:password@host/...` -> `scheme://host/...`: what may be shown. Applied before anything is classified or printed. */
+export const redact = (s) => String(s).replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/?#\s]*@/i, '$1');
+
+/** The host a repository URL would connect to, or null (a local file:// repository has none). */
+export function repoHost(item) {
+  const s = String(item);
+  if (/^file:\/\//i.test(s)) return null;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) { try { return new URL(s).hostname; } catch { return null; } }
+  return /^[^@\s]+@([A-Za-z0-9.-]+):/.exec(s)?.[1] ?? null;
+}
+
 /**
- * @returns {{ kind: 'repo-url'|'repo-path'|'web'|'folder'|'file'|'refused'|'missing', item: string, why?: string }}
- * Nothing here reads a file or the network.
+ * @returns {{ kind: 'repo-url'|'repo-path'|'web'|'folder'|'file'|'refused'|'missing', item: string, shown: string, why?: string }}
+ * `item` is what to use; `shown` is what may be printed (never a password). Nothing here reads a file or the network.
  */
 export function classify(item, { cwd = process.cwd(), allowLoopbackHttp = false } = {}) {
   const s = String(item);
-  if (/^ssh:\/\/|^file:\/\/\//i.test(s) || /^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[^\s]+$/.test(s) && !fs.existsSync(path.resolve(cwd, s))) return { kind: 'repo-url', item: s };
+  const shown = redact(s);
+  if (/^ssh:\/\//i.test(s)) {
+    let u = null;
+    try { u = new URL(s); } catch { /* handled below as a repository address */ }
+    if (u?.password) return { kind: 'refused', item: shown, shown, why: 'the address carries a password; aik never stores or sends one. Use a URL without it (git uses your ssh key)' };
+  }
+  if (/^ssh:\/\/|^file:\/\/\//i.test(s) || /^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[^\s]+$/.test(s) && !fs.existsSync(path.resolve(cwd, s))) return { kind: 'repo-url', item: s, shown };
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
     let u;
-    try { u = new URL(s); } catch { return { kind: 'refused', item: s, why: 'not a valid web address' }; }
+    try { u = new URL(s); } catch { return { kind: 'refused', item: shown, shown, why: 'not a valid web address' }; }
     const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname.toLowerCase());
-    if (u.protocol === 'http:' && allowLoopbackHttp && loopback && !u.username && !u.password) return { kind: 'web', item: s }; // test hook only: the command line never sets it
-    if (u.protocol === 'http:') return { kind: 'refused', item: s, why: 'only https:// addresses are accepted (the address was not fetched)' };
-    if (u.protocol !== 'https:') return { kind: 'refused', item: s, why: `${u.protocol} addresses are not supported` };
-    if (u.username || u.password) return { kind: 'refused', item: s.replace(/^(https:\/\/)[^/@\s]+@/i, '$1'), why: 'the address carries a user name or password; aik never stores or sends one. Export the page and add the file instead' };
-    return { kind: isRepoWebUrl(u) ? 'repo-url' : 'web', item: s };
+    if (u.protocol === 'http:' && allowLoopbackHttp && loopback && !u.username && !u.password) return { kind: 'web', item: s, shown }; // test hook only: the command line never sets it
+    if (u.protocol === 'http:') return { kind: 'refused', item: shown, shown, why: 'only https:// addresses are accepted (the address was not fetched)' };
+    if (u.protocol !== 'https:') return { kind: 'refused', item: shown, shown, why: `${u.protocol} addresses are not supported` };
+    if (u.username || u.password) return { kind: 'refused', item: shown, shown, why: 'the address carries a user name or password; aik never stores or sends one. Export the page and add the file instead' };
+    return { kind: isRepoWebUrl(u) ? 'repo-url' : 'web', item: s, shown };
   }
   const abs = path.resolve(cwd, s);
   let st;
-  try { st = fs.statSync(abs); } catch { return { kind: 'missing', item: s, why: `${abs} does not exist` }; }
-  if (st.isDirectory()) return { kind: fs.existsSync(path.join(abs, '.git')) ? 'repo-path' : 'folder', item: s, abs };
-  if (st.isFile()) return { kind: 'file', item: s, abs, size: st.size };
-  return { kind: 'refused', item: s, why: 'not a file or folder' };
+  try { st = fs.statSync(abs); } catch { return { kind: 'missing', item: shown, shown, why: `${abs} does not exist` }; }
+  if (st.isDirectory()) return { kind: fs.existsSync(path.join(abs, '.git')) ? 'repo-path' : 'folder', item: s, shown, abs };
+  if (st.isFile()) return { kind: 'file', item: s, shown, abs, size: st.size };
+  return { kind: 'refused', item: shown, shown, why: 'not a file or folder' };
 }
 
 // ---- the workspace's own scripts -------------------------------------------------------------------------------------
@@ -61,10 +87,10 @@ async function workspaceApi(ws) {
     const [ingestMod, folderMod, repoMod, wsMod, lockMod, indexMod] = await Promise.all([
       imp('ingest.mjs'), imp('lib/folder-ingest.mjs'), imp('lib/repo-ingest.mjs'), imp('lib/workspace.mjs'), imp('lib/workspace-lock.mjs'), imp('lib/corpus-index.mjs'),
     ]);
-    for (const [fn, name] of [[ingestMod.ingestSource, 'ingestSource'], [folderMod.ingestFolder, 'ingestFolder'], [repoMod.ingestRepos, 'ingestRepos'], [wsMod.loadManifest, 'loadManifest'], [lockMod.lockWorkspace, 'lockWorkspace']]) {
+    for (const [fn, name] of [[ingestMod.ingestSource, 'ingestSource'], [folderMod.ingestFolder, 'ingestFolder'], [repoMod.ingestRepos, 'ingestRepos'], [wsMod.loadManifest, 'loadManifest'], [lockMod.lockWorkspace, 'lockWorkspace'], [lockMod.ensureLocallyIgnored, 'ensureLocallyIgnored']]) {
       if (typeof fn !== 'function') throw missing(name);
     }
-    return { ingestSource: ingestMod.ingestSource, ingestFolder: folderMod.ingestFolder, ingestRepos: repoMod.ingestRepos, loadManifest: wsMod.loadManifest, lockWorkspace: lockMod.lockWorkspace, maybeUpdateCorpusIndex: indexMod.maybeUpdateCorpusIndex };
+    return { ingestSource: ingestMod.ingestSource, ingestFolder: folderMod.ingestFolder, ingestRepos: repoMod.ingestRepos, loadManifest: wsMod.loadManifest, lockWorkspace: lockMod.lockWorkspace, ensureLocallyIgnored: lockMod.ensureLocallyIgnored, maybeUpdateCorpusIndex: indexMod.maybeUpdateCorpusIndex };
   } catch (e) {
     if (e.code === 'ERR_MODULE_NOT_FOUND') throw missing(path.basename(String(e.message).match(/'([^']+)'/)?.[1] ?? 'a script'));
     throw e;
@@ -82,6 +108,11 @@ function readRegistry(file) {
   try { const v = JSON.parse(fs.readFileSync(file, 'utf8')); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; }
 }
 
+function writeRegistry(file, registry) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(Object.fromEntries(Object.entries(registry).sort()), null, 2)}\n`);
+}
+
 /** Write only when the bytes differ, so a re-run leaves the files (and their modified dates) alone. */
 function writeIfChanged(file, content) {
   const data = Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8');
@@ -91,6 +122,14 @@ function writeIfChanged(file, content) {
   return true;
 }
 
+function secretIn(content) {
+  const text = Buffer.isBuffer(content) ? content.toString('utf8') : content;
+  for (const [re, label] of SECRET_PATTERNS) if (re.test(text)) return label;
+  return null;
+}
+
+const notReadLeaf = (name, why) => ({ name, format: 'file', status: 'not-read', why, meta: {}, gaps: [], notes: [] });
+
 // ---- one item -------------------------------------------------------------------------------------------------------
 
 /** A leaf's identity is the file it came from (and its path inside an archive), so one file given twice is one source. */
@@ -98,22 +137,37 @@ function withKeys(leaves, name, abs) {
   return leaves.map((l) => ({ ...l, key: `${abs}${l.name.slice(name.length)}` }));
 }
 
-/** The leaves of one file or folder, read from disk. A folder is walked; hidden entries and node_modules are not entered, and the count says so. */
-async function readLeaves(c) {
-  if (c.kind === 'file') {
-    if (c.size > MAX_FILE_BYTES) return { leaves: [{ name: path.basename(c.abs), format: 'file', status: 'not-read', why: `larger than ${MAX_FILE_BYTES / 1048576} MB; split it, or add the part that matters`, meta: {}, gaps: [], notes: [] }], hidden: 0 };
-    return { leaves: withKeys(await convertBytes({ name: path.basename(c.abs), buffer: fs.readFileSync(c.abs) }), path.basename(c.abs), c.abs), hidden: 0 };
-  }
+const leafBytes = (l) => (l.status === 'passthrough' ? l.bytes.length : l.markdown?.length ?? 0);
+
+/**
+ * The leaves of one file or folder, read from disk one file at a time. A folder is walked; hidden entries and node_modules are not
+ * entered, and the count says so. Converted content is held in memory until the item is staged, so it is capped (`maxItemBytes`): files
+ * after the cap are named as not read, with what to do, rather than dropped quietly.
+ */
+async function readLeaves(c, { limits }) {
+  const maxFiles = limits.maxFiles ?? MAX_FOLDER_FILES;
+  const maxBytes = limits.maxItemBytes ?? MAX_ITEM_BYTES;
+  const convert = async (name, abs) => {
+    const size = fs.statSync(abs).size;
+    if (size > MAX_FILE_BYTES) return [notReadLeaf(name, `larger than ${MAX_FILE_BYTES / 1048576} MB; split it, or add the part that matters`)];
+    return withKeys(await convertBytes({ name, buffer: fs.readFileSync(abs), budget: makeBudget(limits.archive) }), name, abs);
+  };
+  if (c.kind === 'file') return { leaves: await convert(path.basename(c.abs), c.abs), hidden: 0 };
   const all = walk(c.abs, { skipDirs: ['node_modules'] });
   const files = all.filter((rel) => !rel.split('/').some((seg) => seg.startsWith('.')));
   const hidden = all.length - files.length;
-  if (files.length > MAX_FOLDER_FILES) throw new Error(`${files.length} files is more than the ${MAX_FOLDER_FILES} this command takes in one go. Split the folder, or add the important parts one by one.`);
+  if (files.length > maxFiles) throw new Error(`${files.length} files is more than the ${maxFiles} this command takes in one go. Split the folder, or add the important parts one by one.`);
   const leaves = [];
-  for (const rel of files) {
-    const abs = path.join(c.abs, rel);
-    const size = fs.statSync(abs).size;
-    if (size > MAX_FILE_BYTES) { leaves.push({ name: rel, format: 'file', status: 'not-read', why: `larger than ${MAX_FILE_BYTES / 1048576} MB; split it, or add the part that matters`, meta: {}, gaps: [], notes: [] }); continue; }
-    leaves.push(...withKeys(await convertBytes({ name: rel, buffer: fs.readFileSync(abs) }), rel, abs));
+  let held = 0;
+  for (let i = 0; i < files.length; i++) {
+    if (held >= maxBytes) {
+      const rest = files.slice(i);
+      leaves.push(notReadLeaf(`${rest.length} more file${rest.length === 1 ? '' : 's'} (${rest.slice(0, 3).join(', ')}${rest.length > 3 ? ', ...' : ''})`, `left out: this command holds at most ${Math.round(maxBytes / 1048576)} MB of converted text per item and that was reached. Run the command again on the rest (what is already in stays as it is)`));
+      break;
+    }
+    const got = await convert(files[i], path.join(c.abs, files[i]));
+    for (const l of got) held += leafBytes(l);
+    leaves.push(...got);
   }
   return { leaves, hidden };
 }
@@ -122,16 +176,33 @@ const TRUST_NOTE = /^cannot tell whether a person wrote it/;
 const DATE_NOTE = /^date unknown/;
 
 /**
- * Stage `leaves` under the workspace and bring them in with the workspace's ingestFolder.
+ * Check, stage and bring in `leaves`. Nothing is written until every check has passed: the batch must fit the workspace's cap, and a
+ * file whose text looks like a credential is refused here (the workspace's own guard refuses the same, and runs again). A refused file
+ * leaves no staged copy, and an item folder left empty is removed.
  * Returns one entry per leaf: { display, status: 'added'|'updated'|'unchanged'|'not-read'|'failed', id?, gaps, notes, why? }.
  */
-async function bringIn({ ws, api, itemKey, stem, leaves, registry, manifestIds, opts }) {
+async function bringIn({ ws, api, itemKey, stem, leaves, registry, manifestIds, opts, limits }) {
   const itemDir = path.join(ws, STAGE_DIR, `${slugOf(stem)}-${h6(itemKey)}`);
+  const cap = limits.maxFiles ?? MAX_FOLDER_FILES;
   const out = new Array(leaves.length).fill(null);
-  const staged = new Map(); // staged rel path -> { leaf, index }
+  const plan = []; // { leaf, index }
   leaves.forEach((leaf, index) => {
     if (leaf.status === 'note') { out[index] = { display: leaf.name, status: 'note', gaps: [], notes: leaf.notes ?? [] }; return; }
     if (leaf.status === 'not-read') { out[index] = { display: leaf.name, status: leaf.failed ? 'failed' : 'not-read', gaps: leaf.gaps ?? [], notes: leaf.notes ?? [], why: leaf.why }; return; }
+    const hit = secretIn(leaf.status === 'passthrough' ? leaf.bytes : leaf.markdown);
+    if (hit) { out[index] = { display: leaf.name, status: 'failed', gaps: [], notes: [], why: `looks like it contains a credential (${hit}); delete it from the original (and change it, if it is real) and run this again. Nothing was written for this file` }; return; }
+    plan.push({ leaf, index });
+  });
+  if (plan.length > cap) {
+    // one batch is one call of the workspace's ingestFolder, which refuses more than its cap: say so before writing anything
+    for (const { leaf, index } of plan) out[index] = { display: leaf.name, status: 'failed', gaps: [], notes: [], why: `${plan.length} files is more than the ${cap} one batch takes; nothing was written. Split the archive or folder and add the parts` };
+    return out;
+  }
+  if (!plan.length) return out;
+
+  const created = []; // registry entries added by this batch, undone for a refused file
+  const staged = new Map(); // staged rel path -> { leaf, index, slug }
+  for (const { leaf, index } of plan) {
     let rel = safeRel(stagedName(leaf.name, leaf.status));
     const dir = path.posix.dirname(rel);
     let base = path.posix.basename(rel);
@@ -143,23 +214,33 @@ async function bringIn({ ws, api, itemKey, stem, leaves, registry, manifestIds, 
       base = `${base.slice(0, base.length - ext.length)}-${h6(key)}${ext}`;
       slug = slugOf(base);
     }
+    if (!registry[slug]) created.push(slug);
     registry[slug] = key;
     rel = dir === '.' ? base : `${dir}/${base}`;
     writeIfChanged(path.join(itemDir, rel), leaf.status === 'passthrough' ? leaf.bytes : leaf.markdown);
-    staged.set(rel, { leaf, index });
-  });
-  if (staged.size) {
-    const { rows } = await api.ingestFolder(ws, itemDir, { ingestSource: api.ingestSource, trust: opts.trust, date: opts.date, note: opts.note, maxFiles: MAX_FOLDER_FILES + 100 });
-    const byFile = new Map(rows.map((r) => [r.file, r]));
-    for (const [rel, { leaf, index }] of staged) {
-      const r = byFile.get(rel);
-      const rowNotes = r?.notes ?? [];
-      const notes = [...(leaf.notes ?? []), ...rowNotes.filter((n) => !TRUST_NOTE.test(n) && !DATE_NOTE.test(n))];
-      if (!r) out[index] = { display: leaf.name, status: 'failed', gaps: leaf.gaps ?? [], notes, why: 'it was not picked up after conversion' };
-      else if (r.result === 'skipped') out[index] = { display: leaf.name, status: 'failed', gaps: leaf.gaps ?? [], notes, why: r.why };
-      else out[index] = { display: leaf.name, status: r.result, id: r.id, gaps: leaf.gaps ?? [], notes, format: leaf.format, sawTrust: rowNotes.some((n) => TRUST_NOTE.test(n)) };
-    }
+    staged.set(rel, { leaf, index, slug });
   }
+  let rows;
+  try {
+    ({ rows } = await api.ingestFolder(ws, itemDir, { ingestSource: api.ingestSource, trust: opts.trust, date: opts.date, note: opts.note, maxFiles: cap + 100 }));
+  } catch (e) {
+    fs.rmSync(itemDir, { recursive: true, force: true });
+    for (const slug of created) delete registry[slug];
+    throw e;
+  }
+  const byFile = new Map(rows.map((r) => [r.file, r]));
+  for (const [rel, { leaf, index, slug }] of staged) {
+    const r = byFile.get(rel);
+    const rowNotes = r?.notes ?? [];
+    const notes = [...(leaf.notes ?? []), ...rowNotes.filter((n) => !TRUST_NOTE.test(n) && !DATE_NOTE.test(n))];
+    if (!r || r.result === 'skipped') {
+      // refused by the workspace: its message says nothing was written, so the staged copy goes too
+      fs.rmSync(path.join(itemDir, rel), { force: true });
+      if (created.includes(slug)) delete registry[slug];
+      out[index] = { display: leaf.name, status: 'failed', gaps: leaf.gaps ?? [], notes, why: r?.why ?? 'it was not picked up after conversion' };
+    } else out[index] = { display: leaf.name, status: r.result, id: r.id, gaps: leaf.gaps ?? [], notes, format: leaf.format, sawTrust: rowNotes.some((n) => TRUST_NOTE.test(n)) };
+  }
+  if (fs.existsSync(itemDir) && !walk(itemDir).length) fs.rmSync(itemDir, { recursive: true, force: true });
   return out;
 }
 
@@ -169,52 +250,61 @@ async function bringIn({ ws, api, itemKey, stem, leaves, registry, manifestIds, 
  * @param {object} p
  * @param {string} p.ws                 the workspace folder
  * @param {string[]} p.items
- * @param {object} [p.fetchOptions]     test hooks of the url adapter (fetchImpl, allowLoopbackHttp); the command line passes none
+ * @param {object} [p.fetchOptions]     test hooks of the url adapter (transport, resolve, allowLoopbackHttp); the command line passes none
+ * @param {object} [p.limits]           maxFiles, maxItemBytes, archive: { maxEntries, maxBytes, maxDepth } (tests lower them)
  * @returns {Promise<{ results: object[], counts: object, failed: number }>}
  */
-export async function ingestMixed({ ws, items, trust, date, note, cwd = process.cwd(), noIndex = false, fetchOptions = {}, env = process.env, say = console.log, warn = console.error }) {
+export async function ingestMixed({ ws, items, trust, date, note, cwd = process.cwd(), noIndex = false, fetchOptions = {}, limits = {}, say = console.log, warn = console.error }) {
   const api = await workspaceApi(ws);
   const release = api.lockWorkspace(ws, 'ingest');
   try {
-    const registryFile = path.join(ws, STAGE_DIR, '.origins.json');
+    api.ensureLocallyIgnored(ws, `${STAGE_DIR.split(path.sep).join('/')}/`, 'aik staged copies (added by aik)');
+    api.ensureLocallyIgnored(ws, ORIGINS_FILE.split(path.sep).join('/'), 'aik staged copies (added by aik)');
+    const registryFile = path.join(ws, ORIGINS_FILE);
     const registry = readRegistry(registryFile);
+    let before = JSON.stringify(registry);
     const manifestIds = new Set(api.loadManifest(ws).sources.map((s) => s.id));
     const opts = { trust, date, note };
     const results = [];
     let sawTrust = false;
     for (const item of items) {
       const c = classify(item, { cwd, allowLoopbackHttp: Boolean(fetchOptions.allowLoopbackHttp) });
-      const r = { item, kind: c.kind, entries: [], hidden: 0 };
+      const r = { item: c.shown, kind: c.kind, entries: [], hidden: 0 };
       results.push(r);
       try {
         if (c.kind === 'refused' || c.kind === 'missing') {
-          r.entries.push({ display: c.item, status: 'failed', gaps: [], notes: [], why: c.why });
+          r.entries.push({ display: c.shown, status: 'failed', gaps: [], notes: [], why: c.why });
         } else if (c.kind === 'repo-url' || c.kind === 'repo-path') {
-          const { rows } = await api.ingestRepos(ws, [item], { ingestSource: api.ingestSource, options: { note } }); // trust is not passed: a repository stays "code"
+          const host = c.kind === 'repo-url' ? repoHost(c.item) : null;
+          if (host) {
+            // the same address rules as a web page; git itself resolves the name again, so this is a check at the door, not a lock (aik ingest repo <url> is the way to a git server on a private network)
+            try { await resolvePublic(host, { resolve: fetchOptions.resolve, allowLoopbackHttp: fetchOptions.allowLoopbackHttp }); } catch (e) {
+              throw new Error(`${e.message}. For a git server on a private network, use: aik ingest repo <url>`);
+            }
+          }
+          const { rows } = await api.ingestRepos(ws, [c.item], { ingestSource: api.ingestSource, options: { note } }); // trust is not passed: a repository stays "code"
           for (const row of rows) {
             if (row.status === 'failed') r.entries.push({ display: row.input, status: 'failed', gaps: [], notes: [], why: row.message });
             else r.entries.push({ display: row.input, status: { ingested: 'added', refreshed: 'updated', unchanged: 'unchanged' }[row.status], id: row.id, gaps: [], notes: row.notes ?? [], format: 'repo', detail: `code repository at ${row.commit}${row.clone ? ` (${row.cloned ? 'cloned' : 'clone kept'} at ${row.clone})` : ''}` });
           }
         } else if (c.kind === 'web') {
           const leaf = await convertUrl(c.item, fetchOptions);
-          const leaves = leaf.status === 'converted' ? [{ ...leaf, name: `${urlStem(c.item)}.md` }] : [{ ...leaf, name: c.item }];
-          r.entries.push(...await bringIn({ ws, api, itemKey: c.item, stem: urlStem(c.item), leaves, registry, manifestIds, opts }));
-          for (const e of r.entries) if (e.status === 'added' || e.status === 'updated' || e.status === 'unchanged') e.display = c.item;
-          if (leaf.personal?.length) r.personal = leaf.personal;
+          const leaves = leaf.status === 'converted' ? [{ ...leaf, name: `${urlStem(c.item)}.md` }] : [{ ...leaf, name: c.shown }];
+          r.entries.push(...await bringIn({ ws, api, itemKey: c.item, stem: urlStem(c.item), leaves, registry, manifestIds, opts, limits }));
+          for (const e of r.entries) if (e.status === 'added' || e.status === 'updated' || e.status === 'unchanged') e.display = c.shown;
         } else {
-          const { leaves, hidden } = await readLeaves(c);
+          const { leaves, hidden } = await readLeaves(c, { limits });
           r.hidden = hidden;
-          r.entries.push(...await bringIn({ ws, api, itemKey: c.abs, stem: path.basename(c.abs), leaves, registry, manifestIds, opts }));
+          r.entries.push(...await bringIn({ ws, api, itemKey: c.abs, stem: path.basename(c.abs), leaves, registry, manifestIds, opts, limits }));
         }
       } catch (e) {
         if (e instanceof DepsMissing) throw e;
-        r.entries.push({ display: item, status: 'failed', gaps: [], notes: [], why: String(e.message ?? e).split('\n')[0] });
+        r.entries.push({ display: c.shown, status: 'failed', gaps: [], notes: [], why: redact(String(e.message ?? e).split('\n')[0]) });
       }
       // a file the person named on its own that gave nothing is a failure, not a quiet "not read"
       if ((c.kind === 'file' || c.kind === 'web') && r.entries.length === 1 && r.entries[0].status === 'not-read') r.entries[0].status = 'failed';
       for (const e of r.entries) if (e.sawTrust) sawTrust = true;
-      fs.mkdirSync(path.dirname(registryFile), { recursive: true });
-      fs.writeFileSync(registryFile, `${JSON.stringify(Object.fromEntries(Object.entries(registry).sort()), null, 2)}\n`);
+      if (JSON.stringify(registry) !== before) { writeRegistry(registryFile, registry); before = JSON.stringify(registry); }
       say(renderItem(r));
     }
     const counts = tally(results);

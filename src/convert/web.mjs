@@ -23,7 +23,12 @@ export async function convertUrl(url, opts = {}) {
   const kind = page.contentType;
   if (/application\/pdf/.test(kind)) {
     const r = await convertPdf({ name: url, buffer: page.buffer });
-    return { ...r, format: 'web-pdf', meta: { ...r.meta, source_url: page.finalUrl } };
+    if (r.status !== 'converted') return r;
+    // the text taken out of the PDF is scanned like a page: a secret refuses it, personal data is reported
+    const scanned = scanFetched(r.markdown);
+    if (scanned.secrets.length) return notRead(url, 'web', `the PDF contains a secret (${scanned.secrets.join(', ')}); refused. Nothing was written`, { failed: true, refused: true });
+    const found = describePersonalData(scanned.personal, 'this PDF');
+    return { ...r, format: 'web-pdf', notes: [...(r.notes ?? []), ...(found ? [found] : [])], meta: { ...r.meta, source_url: page.finalUrl } };
   }
   const isHtml = /html/.test(kind);
   if (!isHtml && !/^text\/(plain|markdown)/.test(kind)) {
