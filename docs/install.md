@@ -32,6 +32,7 @@ This will, and nothing else:
   1. put the engine in              ~/.aik/engine   (a git checkout; no sudo)
   2. link the aik command           /opt/homebrew/bin/aik -> ~/.aik/engine/bin/aik
      (/opt/homebrew/bin: already on your PATH and writable by you)
+     then installs its document libraries with npm ci --omit=dev (needs network access to the npm registry)
   3. install the Cursor skill       ~/.cursor/skills/aik/SKILL.md   (/aik)
      and one Cursor command per verb ~/.cursor/skills/aik-<verb>/SKILL.md   (/aik-ask, /aik-onboard, ...; only folders that are ours)
   4. install the always-applied rule  ~/.cursor/rules/aik-professional-work.mdc   (professional work standard)
@@ -44,40 +45,7 @@ This will, and nothing else:
 
 Then it does those four things (the third installs `/aik` and the thirteen `/aik-<verb>` commands, the fourth the professional-work rule), runs `aik --version` to check, and ends with either `aik is ready` or exactly one command to run in the current terminal.
 
-## Why `aik` works right after installing
-
-`curl ... | bash` runs in a child process and cannot change the `PATH` of the terminal you typed it in, so the installer picks the command's folder to avoid needing that:
-
-1. **A folder already on your PATH that you can write to** (no `sudo`): the first of `/opt/homebrew/bin`, `/usr/local/bin`, `~/bin`, `~/.local/bin`. Then `aik` works at once in this terminal and nothing else is edited.
-2. **Otherwise `~/.local/bin`**, plus one line added to your shell's startup file, marked `# added by aik installer`: `~/.zshrc` (zsh), `~/.bash_profile` on macOS or `~/.bashrc` on Linux (bash), `~/.config/fish/conf.d/aik.fish` (fish), `~/.profile` (sh, dash, ksh). It is added once, and a line you already have for that folder is left as it is. For any other shell it prints the line to add. The installer then starts a new shell of your kind to check, and tells you the one command that makes the current terminal pick it up, for example `source ~/.zshrc`. New terminals need nothing.
-
-To stop it editing startup files, set `AIK_NO_MODIFY_PATH=1`: it then prints the line to add instead. `aik update` repairs a missing line (and `--check` only reports it), and `aik doctor` warns, with the fix, when the installed command is not on PATH.
-
-Running it again is safe: it fetches releases, puts the engine at the release in the URL (or leaves a newer installed one alone and says so), and refreshes the link, the skills and the rule. Nothing else changes.
-
-## What it refuses to do
-
-It stops before changing anything, saying why, if:
-
-- Node.js (18.17+) or git is missing, or the system is native Windows;
-- an `aik` command that is not this tool is already on the PATH (another tool that uses the name), or the chosen folder already holds an `aik` that is not a link to this engine. Set `AIK_BIN_DIR` to another folder that comes earlier on your PATH, or remove the other one;
-- `~/.cursor/skills/aik` exists and is not the aik skill (it is ours only if it holds just a `SKILL.md` carrying the `aik-global-skill` marker). A `~/.cursor/skills/aik-<verb>` that is not ours does not stop the install: it is left alone, the installer says so, and that one command is unavailable;
-- `~/.aik/engine` exists and is not an aik checkout, or has local changes;
-- the version, repository or a path it was given looks wrong.
-
-## Choices
-
-| To | Set |
-|---|---|
-| install another release | `AIK_VERSION=v0.4.1` before `bash`, or `bash -s -- --version v0.4.1` |
-| put things elsewhere | `AIK_HOME` (default `~/.aik`); `AIK_BIN_DIR` (use exactly this folder for the command; default: chosen as above); both absolute |
-| change the folders tried | `AIK_BIN_CANDIDATES=/some/dir:/other/dir` (colon-separated, absolute; replaces the default list) |
-| never edit shell startup files | `AIK_NO_MODIFY_PATH=1` |
-| use a fork or mirror | `AIK_REPO=owner/name`, or `AIK_REPO_URL=<any git URL>` |
-| install from a local checkout (no network for the engine) | `AIK_INSTALL_SOURCE=<absolute path>` (`bin/install` sets this from `AIK_SRC_DIR`) |
-| `aik update` fetches tags from a local clone | `AIK_ENGINE_SOURCE=<same path as AIK_SRC_DIR>` |
-
-The engine is fetched with plain `git clone` and no credentials when `AIK_INSTALL_SOURCE` is unset. If that fails and the GitHub CLI (`gh`) is installed and logged in, it is tried once more with `gh`'s credentials, which is what a private fork needs. The script never reads or prints a token.
+Between steps 1 and 2 it installs the engine's document libraries, the readers behind `aik ingest <item>...` (Word, Excel, PDF, HTML, zip), from the release's `package-lock.json` with `npm ci --omit=dev`. That needs network access to the npm registry. It runs before the command is linked, so an offline install stops with one clear message and changes nothing else; run it again when connected. There is no offline bundle yet (a vendored one is a later addition), so a machine without internet access cannot install them; the step cannot be skipped on a real machine (`AIK_SKIP_DEPS` is honoured only together with `AIK_TEST=1`, which the tests set). Workspaces need none of these libraries.
 
 ## Updating
 
@@ -88,7 +56,7 @@ aik update --to v0.4.1      # a named release (an older one only when you ask fo
 aik update --no-workspaces  # the engine and the Cursor commands only; the workspaces wait for the next run
 ```
 
-One run does three things, in this order. It moves `~/.aik/engine` to the latest release; it installs or refreshes `/aik` and the fourteen `/aik-<verb>` commands **from the new engine** (the command starts the new `bin/aik` for this part, so one run is enough); and it brings every workspace in `aik list` up to that engine, with the logic and safety of `aik upgrade` ([upgrading.md](upgrading.md)). Each workspace gets one line: `upgraded from X to Y`, `already current`, or `skipped` with the reason. A recorded folder that is gone, is not a workspace, or fails is reported and does not stop the others; the exit status is 1 if any workspace was not brought level, otherwise 0. It never runs git in a workspace: the refreshed files are ordinary uncommitted changes there, to commit when convenient (a team may still review them as a pull request). It is safe to repeat: with the engine already current it still levels a lagging workspace and restores a missing command, and a second run changes nothing. It refuses if the installed engine has local changes, and it only manages the engine in `~/.aik/engine`; a clone you keep elsewhere you update with git, then `aik upgrade <folder>` in each workspace. A workspace you have just cloned is recorded first (`aik add <folder>`), then `aik update` reaches it (or `aik upgrade <folder>` for that one alone). The old command `self-update` no longer exists; the one-time step for a machine that still has 0.9.x is in [upgrading.md](upgrading.md).
+One run does these things, in this order. It moves `~/.aik/engine` to the latest release; it installs or refreshes `/aik` and the fourteen `/aik-<verb>` commands **from the new engine** (the command starts the new `bin/aik` for this part, so one run is enough); and it brings every workspace in `aik list` up to that engine, with the logic and safety of `aik upgrade` ([upgrading.md](upgrading.md)). Each workspace gets one line: `upgraded from X to Y`, `already current`, or `skipped` with the reason. A recorded folder that is gone, is not a workspace, or fails is reported and does not stop the others; the exit status is 1 if any workspace was not brought level, otherwise 0. It never runs git in a workspace: the refreshed files are ordinary uncommitted changes there, to commit when convenient (a team may still review them as a pull request). It is safe to repeat: with the engine already current it still levels a lagging workspace and restores a missing command, and a second run changes nothing. It refuses if the installed engine has local changes, and it only manages the engine in `~/.aik/engine`; a clone you keep elsewhere you update with git, then `aik upgrade <folder>` in each workspace. A workspace you have just cloned is recorded first (`aik add <folder>`), then `aik update` reaches it (or `aik upgrade <folder>` for that one alone). The old command `self-update` no longer exists; the one-time step for a machine that still has 0.9.x is in [upgrading.md](upgrading.md).
 
 ## What lives where
 
@@ -141,6 +109,15 @@ When the Codex home is inside a git repository (a dotfiles repository, for examp
 The rule is short; the standard, three playbooks (engineering documents, code review, design and build), the shared engineering checks and the sample document packs it points to stay in the engine at `~/.aik/engine/global/standards/professional-work/`, and the installed rule carries that absolute path. A rule file is ours only if it is a regular file carrying the `aik-global-rule` marker; install and `update` write only such files (or an absent one), a file that is not ours (including a symlink) is left alone and reported, and writes are atomic, so a second run changes nothing. `aik update --check` reports what it would write and writes nothing, and `aik doctor` warns when the rule is missing or out of date. Explicit instructions from you and a project's own rules (inside an aik workspace, its `AGENTS.md` and `WORKING-AGREEMENT.md`) win over the rule.
 
 ## Removing it
+
+```bash
+aik uninstall --dry-run     # list what would be removed and what stays; changes nothing
+aik uninstall               # asks at a terminal; `--yes` removes without asking
+```
+
+It removes the always-applied rule (only files and blocks that carry the aik marker), the `/aik` and `/aik-<verb>` Cursor commands that carry the aik marker (one of someone else's named `aik-something` stays), the `aik` command link that points at the installed engine, and the engine in `~/.aik/engine` with the update scratch files next to it. It **keeps** every workspace folder with its exports and outputs (aik never deletes a workspace folder), the record of workspaces (`~/.aik/workspaces.json`, `defaults.json`) and the code clones aik made (`~/.aik/repos`), so installing aik again finds everything; `aik uninstall --forget-records` also removes those records and clones. Without `--yes` and without a terminal it removes nothing and exits 1. It does not edit your shell startup file: it names the file that holds the installer's `# added by aik installer` line.
+
+The same by hand:
 
 ```bash
 node ~/.aik/engine/src/globalrules.mjs remove

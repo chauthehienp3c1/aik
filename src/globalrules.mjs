@@ -275,6 +275,11 @@ export function removeGlobalRules({ dryRun = false, ...dirs } = {}) {
   });
 }
 
+/** Remove aik's marked block from the Codex AGENTS.md in `codexDir` and nothing else (what `aik uninstall` applies for a planned Codex row). */
+export function removeCodexRule(codexDir) {
+  return removeCodex({ target: 'codex', file: path.join(codexDir, 'AGENTS.md'), dir: codexDir }, false);
+}
+
 function removeCodex(t, dryRun) {
   const file = t.file;
   if (typeof t.dir !== 'string') return { target: 'codex', file, action: 'absent' };

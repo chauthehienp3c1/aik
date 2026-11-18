@@ -32,6 +32,33 @@ The command picks the adapter by file type: `.md` and text documents, `.pdf`, `.
 
 Running it again is safe: unchanged files are reported as unchanged and nothing is rewritten.
 
+## Anything, in one command
+
+```bash
+aik ingest ./handover-pack ./budget.xlsx report.docx notes.pdf https://example.com/runbook ~/code/billing-api
+```
+
+`aik ingest <item>...` takes folders, single files, `https://` web pages and code repositories in any mix. A folder is read file by file; a folder that holds `.git` (or a link such as `https://github.com/org/name`, or a git URL) is a code repository, ingested as code. It prints one line per item; an item that fails never stops the others, and the exit status is 1 if any item failed. Run it again any time: what did not change is left alone (`unchanged`).
+
+| What | How it is read |
+|---|---|
+| `.docx` | headings, lists, links and **tables as Markdown tables** (via mammoth) |
+| `.xlsx` / `.xlsm` | **every sheet is its own section**, cells as a Markdown table; formulas give their last value; dates are dates |
+| `.pdf` | the text layer, page by page (via pdfjs; no `pdftotext` needed). A page without text is named; a scanned PDF is reported with what to do (there is no OCR) |
+| `.html` / a web page | Markdown; a web page is cut to its article when that keeps most of its text, otherwise the whole page is kept; tables stay tables |
+| `.zip` | every file inside, by these same rules, nested archives included; hidden and system files are counted, not read |
+| `.md` `.txt` `.vtt` | as they are (a `.txt` with timestamps or speaker turns is a transcript) |
+
+Limits: one archive tree shares one budget (1000 files, 300 MB unpacked, 3 levels deep; sizes are counted from what really comes out, not from the archive's header), one item holds at most 200 MB of converted text, and one batch takes at most 5000 files; anything left out is named with the reason, and a batch over its limit is refused before anything is written. A link with a scheme other than https, http or mailto (`javascript:`, `data:`, ...) is removed from converted pages and Word files.
+
+Whatever cannot be carried over is **listed, never skipped quietly**: pictures (the alt text stays), charts, cell comments, merged ranges, header and footer text, pages without a text layer, embedded media. The same list is written at the end of the converted Markdown under "Not converted". Audio, video, pictures, slide decks (`.pptx`), `.odt`, `.rtf` and `.csv` are not read in this version; the line for each says what to do (for a deck: save it as PDF). A file you name that gives nothing counts as failed; the same file found inside a folder or archive is listed as "not read".
+
+Converted files are placed in the workspace under `.aik/added/` (kept out of git, and out of the folder `aik ingest folder` reads by default) and brought in with the same rules as `aik ingest folder`: a new source is trust `ai-or-undated` unless you pass `--trust human-docs`, text that looks like a credential is refused before anything is written (a PDF, a note, a page: the check runs on the converted text), and `--date`, `--note` and `--no-index` work as before. The older `aik ingest folder`, `aik ingest repo`, `markdown`, `pdf`, `transcript`, `github-pr`, `url`, `scan`, `locate` and `mark` are unchanged (a folder named like one of them is written `./folder`).
+
+**No workspace yet?** The first `aik ingest` on a machine with none creates one at `~/aik-knowledge` (set `AIK_KNOWLEDGE_DIR` to an absolute path to put it elsewhere), records it, and prints one line saying where. Nothing leaves the computer. Later runs find it as the only workspace; `--ws <name>` picks another.
+
+Needs the engine's libraries, installed by `install.sh` and `aik update` with `npm ci --omit=dev` (network access to the npm registry; there is no offline bundle yet). Reading PDFs needs Node.js 20 or newer.
+
 ## After any import
 
 - **Scan for secrets and personal data.** `aik ingest scan` (or `aik ingest scan <id> ...`) reads the imported text and lists file:line and the kind of every secret-shaped string, **e-mail address** and **phone number**, never the value; it exits 1 on a hit. A hit is for a person to judge (a real secret, a colleague's address, a support line): remove what must not be committed from the raw export and import it again; never edit a normalized file. Phone numbers must have a plausible shape (a `+` country code, or grouped or parenthesised digits, 9 to 15 digits) and commit hashes, dates, versions, IP addresses with ports, UUIDs and long ids are skipped; mailboxes such as `noreply@`, `git@` in a git URL and `example.com` addresses are skipped; any other address is reported. `lint-kb` does not flag personal data: it runs on every pull request, and a team's pages may name an owner's address on purpose. The scan also knows only common shapes: read what came in.
@@ -106,7 +133,7 @@ By default the engine does **not** fetch the network: you export offline and use
 1. In `aik.config.yaml`, set `ingest.fetch_urls: true` (commented in new workspaces; migration 3→4 adds the block).
 2. Run `aik ingest url https://… --id <id>` (or `node scripts/ingest.mjs url …`).
 
-Rules: **https only**; URLs with embedded credentials are refused; fetched text is scanned like any import (secrets and personal-data patterns refuse the write). Each successful fetch records `source_url`, optional `etag`, and `last_checked`. Prior normalized text for a changed document is archived under `sources/history/<id>/` with `revisions` and `canonical_key` on the manifest entry. `aik sync` can re-fetch URL sources when the flag is on.
+Rules: **https only**; URLs with embedded credentials, and addresses on this machine or a private network, are refused: by name, by address, **and by what the name resolves to** (every address must be public: not loopback, private, link-local such as 169.254.169.254, CGNAT, multicast or reserved, nor an IPv6 equivalent), the connection is made only to an address that passed (so a name that answers differently later cannot reach a private one), every redirect is checked again, and one 30-second deadline covers the whole fetch; a page that contains a **secret** is refused whole. A page that contains **personal data** (an e-mail address or a phone number) is **not** refused: it is brought in and the personal data is reported (the kind and the line, never the value) for a person to decide; remove it by fixing the source and ingesting again (`aik ingest scan` lists it any time). When started through `aik`, an HTML page is stored as Markdown, not as raw HTML. `aik ingest https://…` (the mixed form above) names the page explicitly (a repository link, such as `https://github.com/org/name` or a `.git` address, gets the same address check; for a git server on a private network use `aik ingest repo <url>`). That repository host check is advisory: git resolves the name again when it clones, so the check stops a mistake or a pasted private address, not a hostile DNS server; the web-page fetch, which connects to the address it checked, is the one that is enforced and does not need `ingest.fetch_urls`; it stores the page as a Markdown source, and `aik sync` does not re-fetch it. Each successful fetch records `source_url`, optional `etag`, and `last_checked`. Prior normalized text for a changed document is archived under `sources/history/<id>/` with `revisions` and `canonical_key` on the manifest entry. `aik sync` can re-fetch URL sources when the flag is on.
 
 ## Afterwards
 

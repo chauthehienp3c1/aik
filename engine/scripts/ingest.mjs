@@ -32,9 +32,10 @@ const USAGE = cliUsage(`Usage:
   node scripts/ingest.mjs folder [dir] [--trust TIER] [--date YYYY-MM-DD]       every .md/.pdf/.vtt/.txt in a folder (default sources/exports)
   node scripts/ingest.mjs locate <id> <path-to-clone>                           tell this machine where a repo source's clone is (changes nothing else)
   node scripts/ingest.mjs scan [<id> ...]                                       read-only: secret-shaped strings, e-mail addresses and phone numbers in the normalized sources (file:line and kind, never the value); exit 1 on a hit
-  node scripts/ingest.mjs url <https://...> [--id ID]                           needs ingest.fetch_urls: true in aik.config.yaml
+  node scripts/ingest.mjs url <https://...> [--id ID]                           needs ingest.fetch_urls: true in aik.config.yaml; the page is read as Markdown when started through aik; personal data in it is reported, not refused
   node scripts/ingest.mjs mark <id> --reliability reliable|mixed|stale|unverified [--note TEXT]
 
+Folders, files, web pages and repositories in one command, with Word, Excel, PDF, HTML and zip read as well: aik ingest <item> ... (run through the aik command; aik ingest --help).
 Common options: --workspace DIR, --trust ${TRUST_TIERS.join('|')}, --ai-generated, --note TEXT
 A URL is cloned once into <aik home>/repos/<workspace>/<id> (never into the workspace; no prompts, no credentials stored); --id is for exactly one repo.
 Re-running with an existing id refreshes that source. Each new or refreshed source also gets its line under "## Unreleased" in CHANGELOG.md. Not implemented: confluence, onedrive, rally

@@ -5,6 +5,8 @@
 #
 # What it does (it prints this before doing it, and --dry-run prints it and stops):
 #   1. puts the engine (a git checkout of a release) in   $AIK_HOME/engine      default ~/.aik/engine
+#      then installs the engine's document libraries (Word, Excel, PDF, HTML readers) there with `npm ci --omit=dev`,
+#      from the lock file shipped with the release; this needs network access to the npm registry (there is no offline bundle yet)
 #   2. links the `aik` command in a folder that is already on your PATH and that you can write to, so it works in the
 #      terminal you are typing in:  the first of /opt/homebrew/bin /usr/local/bin ~/bin ~/.local/bin that qualifies.
 #      If none does it uses ~/.local/bin and adds one marked line (`# added by aik installer`) to your shell's startup
@@ -180,6 +182,8 @@ main() {
   if [ "$ENGINE_STATE" = "ours" ]; then say "  1. update the engine already at   $ENGINE   (a git checkout; no sudo)"; else say "  1. put the engine in              $ENGINE   (a git checkout; no sudo)"; fi
   if [ "$SHIM_STATE" = "ours" ]; then say "  2. keep the command link          $SHIM -> $ENGINE/bin/aik"; else say "  2. link the aik command           $SHIM -> $ENGINE/bin/aik"; fi
   say "     ($BIN_DIR: $BIN_WHY)"
+  if [ "${AIK_SKIP_DEPS:-}" = "1" ] && [ "${AIK_TEST:-}" = "1" ]; then say "     (test run: AIK_SKIP_DEPS=1, the document libraries are not installed)"
+  else say "     then installs its document libraries with npm ci --omit=dev (needs network access to the npm registry; no offline bundle yet)"; fi
   if [ -n "$OLD_LINK" ]; then say "     and remove the older link $OLD_LINK (that folder is not on your PATH)"; fi
   if [ "$ENGINE_ONLY" = "0" ]; then
     if [ "$SKILL_STATE" = "ours" ]; then say "  3. refresh the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; else say "  3. install the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; fi
@@ -254,6 +258,12 @@ main() {
   fi
   [ -f "$ENGINE/global/skills/aik/SKILL.md" ] || die "this release has no global skill file; nothing more was done."
   record_install_channel
+
+  # ---- 1b. the engine's libraries (Word, Excel, PDF and HTML readers); a failure stops here, before the command is linked ----------
+  if [ -f "$ENGINE/package-lock.json" ] && [ -f "$ENGINE/src/engine-deps.mjs" ]; then
+    DEPS_OUT="$(node "$ENGINE/src/engine-deps.mjs" install)" || die "the engine is in $ENGINE, but its document libraries (the Word, Excel, PDF and HTML readers) could not be installed. They need network access to the npm registry (there is no offline bundle yet, so a machine without internet access cannot install them): connect, then run this again. Nothing else was changed."
+    say "  ok  $DEPS_OUT"
+  fi
 
   # ---- 2. the command ---------------------------------------------------------------------------------------------
   mkdir -p "$BIN_DIR"

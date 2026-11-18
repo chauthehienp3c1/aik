@@ -10,12 +10,20 @@ import { entryRequired, isCiEnv, resolveAdapter, adapterFindings } from '../engi
 import { setAdapter } from '../engine/scripts/adapters.mjs';
 import { migrate } from '../engine/schema/migrations/0003-from-3-to-4.mjs';
 import { parseKbTemplateArg, applyKbTemplate } from '../engine/scripts/lib/kb-template.mjs';
-import { ingest as urlIngest } from '../engine/scripts/adapters/url.mjs';
+import { Readable } from 'node:stream';
+import { ingest as urlIngest, testHooks as urlHooks } from '../engine/scripts/adapters/url.mjs';
 import { loadConfig, loadManifest, saveManifest } from '../engine/scripts/lib/workspace.mjs';
 import { ingestSource } from '../engine/scripts/ingest.mjs';
 import { syncSources } from '../engine/scripts/sync-sources.mjs';
 
 const ENV = { PATH: process.env.PATH };
+
+/** A stand-in for the url adapter's network transport: the body is whatever `body()` returns; nothing touches the network or DNS. */
+const stubPage = (body, headers = {}) => async () => ({
+  status: 200,
+  headers: { get: (h) => ({ 'content-type': 'text/html', ...headers })[h.toLowerCase()] ?? null },
+  body: Readable.from([Buffer.from(typeof body === 'function' ? body() : body)]),
+});
 const cfgPath = (ws) => path.join(ws, 'aik.config.yaml');
 const ingestScript = (ws) => path.join(ws, 'scripts', 'ingest.mjs');
 const adaptersScript = (ws) => path.join(ws, 'scripts', 'adapters.mjs');
@@ -187,40 +195,17 @@ test('markdown ingest revisions, alias merge, canonical_key latest-wins, superse
 test('url adapter refuses http, credentials, and secret-shaped content', async () => {
   await assert.rejects(() => urlIngest({ input: 'http://example.com/x' }), /https/);
   await assert.rejects(() => urlIngest({ input: 'https://user:pw@example.com/x' }), /credentialed/);
-  const prev = globalThis.fetch;
-  globalThis.fetch = async () => ({
-    ok: true,
-    headers: { get: () => null },
-    text: async () => 'token ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCD\n',
-  });
-  try {
-    await assert.rejects(() => urlIngest({ input: 'https://example.com/safe-path' }), /secret|personal-data/);
-  } finally {
-    globalThis.fetch = prev;
-  }
+  await assert.rejects(() => urlIngest({ input: 'https://example.com/safe-path', transport: stubPage('token ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCD\n') }), /secret|personal-data/);
 });
 
 test('ingest url behind fetch_urls with mocked https fetch', async () => {
   const ws = initWs('url-ing');
   enableFetchUrls(ws);
-  const prev = globalThis.fetch;
-  globalThis.fetch = async (url) => {
-    assert.match(url, /^https:\/\//);
-    return {
-      ok: true,
-      headers: { get: (h) => (h.toLowerCase() === 'etag' ? 'W/"abc"' : null) },
-      text: async () => '# Page\n\nPublished facts only.\n',
-    };
-  };
-  try {
-    const r = await ingestSource(ws, 'url', 'https://example.com/policy', { id: 'policy' });
-    assert.equal(r.created, true);
-    const manifest = readFile(path.join(ws, 'sources', 'manifest.yaml'));
-    assert.match(manifest, /id: policy[\s\S]*type: url/);
-    assert.match(manifest, /source_url: "?https:\/\/example\.com\/policy"?/);
-  } finally {
-    globalThis.fetch = prev;
-  }
+  const r = await ingestSource(ws, 'url', 'https://example.com/policy', { id: 'policy', transport: stubPage('# Page\n\nPublished facts only.\n', { etag: 'W/"abc"', 'content-type': 'text/plain' }) });
+  assert.equal(r.created, true);
+  const manifest = readFile(path.join(ws, 'sources', 'manifest.yaml'));
+  assert.match(manifest, /id: policy[\s\S]*type: url/);
+  assert.match(manifest, /source_url: "?https:\/\/example\.com\/policy"?/);
 });
 
 test('ingest url refused when fetch_urls is false', () => {
@@ -234,20 +219,15 @@ test('sync-sources re-fetches url sources when content changes', async () => {
   const ws = initWs('sync-url');
   enableFetchUrls(ws);
   let body = 'version-one\n';
-  const prev = globalThis.fetch;
-  globalThis.fetch = async () => ({
-    ok: true,
-    headers: { get: () => null },
-    text: async () => body,
-  });
   try {
+    urlHooks.transport = stubPage(() => body, { 'content-type': 'text/plain' });
     await ingestSource(ws, 'url', 'https://example.com/sync', { id: 'synced' });
     body = 'version-two\n';
     const { rows } = await syncSources(ws);
     const row = rows.find((r) => r.id === 'synced');
     assert.equal(row?.result, 'updated');
   } finally {
-    globalThis.fetch = prev;
+    urlHooks.transport = null;
   }
 });
 

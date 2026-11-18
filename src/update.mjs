@@ -17,6 +17,7 @@ import { diagnosePath, describeProblem, repairPath } from './pathsetup.mjs';
 import { upgradeWorkspace } from './upgrade.mjs';
 import { applyReleaseUpdate, applyMainChannelUpdate, gitHead } from './engine-release.mjs';
 import { readUpdateState, writeInstallChannel } from './update-state.mjs';
+import { installEngineDeps, engineDepsState } from './engine-deps.mjs';
 
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 const ANY_TAG = /^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/;
@@ -65,6 +66,26 @@ function refreshGlobalSkills(root, log) {
   const { line, notes } = summarizeRows(installGlobalSkills({ engineRoot: root }));
   for (const n of notes) log(`note: ~/.cursor/skills/${n}.`);
   log(`Cursor commands (/aik and /aik-<verb>, from any folder): ${line}.`);
+}
+
+/**
+ * The engine's document libraries (the readers `aik ingest <item...>` uses), for the installed engine only. The release install already
+ * puts them there; this covers an engine that was already at the newest release but never had them. A failure is reported and `aik update`
+ * exits non-zero, the rest of the update still runs.
+ * @returns {boolean} true when the libraries are in place (or not applicable)
+ */
+export function refreshEngineDeps(root, log, { check = false, requireInstalled = true, home = aikHome(), env = process.env } = {}) {
+  if (requireInstalled && !isInstalledEngine(root, home).ok) return true;
+  if (check) {
+    const state = engineDepsState(root);
+    if (state === 'missing') log('Engine libraries (Word, Excel, PDF and HTML readers): not installed; `aik update` installs them (needs network access to the npm registry).');
+    return state !== 'missing';
+  }
+  const r = installEngineDeps({ engineRoot: root, env });
+  if (r.status === 'failed') { log(`warning: ${r.message}`); return false; }
+  if (r.status === 'installed') log('Engine libraries (Word, Excel, PDF and HTML readers): installed.');
+  else if (r.status === 'skipped') log(`Engine libraries: skipped (${r.message}).`);
+  return true;
 }
 
 /**
@@ -148,6 +169,7 @@ export async function update(opts = {}) {
     if (result.changed) return handOver(opts, result);
   }
   const diag = diagnosePath({ engineRoot, aikHomeDir: home, env });
+  const depsOk = refreshEngineDeps(engineRoot, log, { check, home, env });
   if (!check) refreshGlobalSkills(engineRoot, log);
   refreshGlobalRules(engineRoot, log, { check });
   if (diag?.state === 'not-on-path') {
@@ -161,6 +183,7 @@ export async function update(opts = {}) {
   } else {
     log('Workspaces: skipped (--no-workspaces); `aik update` brings them level later.');
   }
+  if (!depsOk && !check) exit = 1;
   return { ...result, exit };
 }
 

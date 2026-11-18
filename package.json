@@ -6,14 +6,29 @@
   "license": "Apache-2.0",
   "type": "module",
   "homepage": "https://github.com/chauthehienp3c1/aik",
-  "bin": { "aik": "bin/aik" },
-  "engines": { "node": ">=18.17" },
+  "bin": {
+    "aik": "bin/aik"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
   "scripts": {
     "test": "node test/run-suite.mjs gate",
     "test:full": "node test/run-suite.mjs full",
     "demo:sync": "node bin/aik upgrade examples/demo-workspace",
     "demo:check": "node bin/aik upgrade examples/demo-workspace --check"
   },
-  "dependencies": {},
-  "devDependencies": {}
+  "dependencies": {
+    "@mozilla/readability": "0.6.0",
+    "exceljs": "4.4.0",
+    "fflate": "0.8.3",
+    "linkedom": "0.18.15",
+    "mammoth": "1.13.0",
+    "pdfjs-dist": "4.10.38",
+    "turndown": "7.2.5"
+  },
+  "overrides": {
+    "uuid": "11.1.1",
+    "unzipper": "0.12.3"
+  }
 }
