@@ -56,3 +56,14 @@ Exit codes: `0` ok, `1` error, `2` check found problems.
 Scripts list facts and edges from static analysis. The agent writes short cited prose and diagrams on top — it does not invent payloads, draw ambiguous edges, or state unresolved channel names as facts. REST extraction treats method-less `@RequestMapping` on controllers as **ANY**; the same on Feign clients stays unresolved. Samples are labelled **real** or **derived from the class, not observed**; gaps go to `kb/open-questions.md`.
 
 Publishing is unchanged: **`/aik-publish`** when you want a site or bundle.
+
+## Workspace config: `knowledge.profile`
+
+Optional top-level block in `aik.config.yaml`. Set it by hand when the workspace is not a software system the team learns from code.
+
+| Value | Meaning |
+|---|---|
+| *(omitted)* or `software` | Default. `learn check` requires catch-up service sections (`templates/service.md`) and an **erDiagram** under **Database** on `kind: component` pages under `kb/system/`. |
+| `general` | Skips those two checks only; map pages, legends, tables, diagrams, and every other learn check behave the same. |
+
+The engine does not infer this value from folder names or content.

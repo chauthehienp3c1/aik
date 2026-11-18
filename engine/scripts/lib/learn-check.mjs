@@ -7,6 +7,8 @@ import { extractMermaid, checkBlock } from './mermaid.mjs';
 import { SECRET_PATTERNS } from './secrets.mjs';
 import { personalDataKinds } from './personal-data.mjs';
 import { safeJoin } from './fs-safe.mjs';
+import { loadConfig } from './workspace.mjs';
+import { resolveProfile } from './profile.mjs';
 
 const MAX_NODES = 12;
 const SAMPLE_LABEL_RE = /\*\*(real|derived from the class, not observed)\*\*/i;
@@ -172,7 +174,7 @@ function rowMatchesEdge(row, model, edge, table) {
 }
 
 /** @returns {{ problems: { line: number, message: string }[] }} */
-export function checkLearnPage(text, { rel = '' } = {}) {
+export function checkLearnPage(text, { rel = '', config = {} } = {}) {
   const problems = [];
   let bodyStart = 1;
   let content = text;
@@ -187,7 +189,7 @@ export function checkLearnPage(text, { rel = '' } = {}) {
   const defIds = new Set(foot.defs.map((d) => d.id));
   const table = parseWhoTable(content);
 
-  if (isCatchUpServicePage(text, rel)) {
+  if (isCatchUpServicePage(text, rel) && resolveProfile(config) === 'software') {
     for (const sec of SERVICE_SECTIONS) {
       if (sec.re.test(content) || (sec.legacy && sec.legacy.test(content))) continue;
       add(1, `service page is missing required section "## ${sec.label}"`);
@@ -269,5 +271,6 @@ export function checkLearnPage(text, { rel = '' } = {}) {
 export function checkLearnPageFile(ws, rel) {
   const file = safeJoin(ws, rel);
   if (!fs.existsSync(file)) throw new Error(`${rel} does not exist`);
-  return checkLearnPage(fs.readFileSync(file, 'utf8'), { rel });
+  const config = loadConfig(ws, { check: false });
+  return checkLearnPage(fs.readFileSync(file, 'utf8'), { rel, config });
 }

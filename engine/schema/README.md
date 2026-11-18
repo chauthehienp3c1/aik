@@ -66,4 +66,4 @@ A finding is a few lines: `id`, `title`, `date`, `raised_by`, `affects`, `status
 When a release changes a format, bump `schema_version` and add
 `migrations/NNNN-from-A-to-B.mjs` exporting `async function migrate({ workspace })`
 (returns an array of human-readable strings describing what it did). `aik upgrade` runs
-the chain from the workspace's `schema_version` to the engine's. Migrations so far: `0001-from-1-to-2.mjs` and `0002-from-2-to-3.mjs` (see `migrations/README.md`).
+the chain from the workspace's `schema_version` to the engine's. Migrations so far: `0001`–`0004` (see `migrations/README.md`).

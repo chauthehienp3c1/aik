@@ -168,6 +168,18 @@
         "fetch_urls": { "type": "boolean", "description": "When true, aik ingest url fetches https pages (default false: export offline)." }
       }
     },
+    "knowledge": {
+      "type": "object",
+      "description": "Optional. Whether this workspace is shaped like a software system (catch-up service pages from code) or a general knowledge base. Written by a person; the engine does not infer it.",
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "type": "string",
+          "enum": ["software", "general"],
+          "description": "software: learn check requires catch-up service sections and an erDiagram under Database (default when knowledge is omitted). general: those two checks are skipped; every other learn check is unchanged."
+        }
+      }
+    },
     "inventory": {
       "type": "object",
       "description": "Optional. Caps for sources/inventory/<repo>.json structural extraction during repo ingest and sync.",

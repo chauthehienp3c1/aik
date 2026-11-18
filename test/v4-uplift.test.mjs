@@ -43,7 +43,7 @@ function enableFetchUrls(ws) {
   fs.writeFileSync(file, text);
 }
 
-test('engine schema version is 4', () => assert.equal(engineSchemaVersion(), 4));
+test('engine schema version is 5', () => assert.equal(engineSchemaVersion(), 5));
 
 test('migration 0003 adds commented blocks and sources/history without touching adapters', async () => {
   const dir = path.join(tmp(), 'mig-ws');

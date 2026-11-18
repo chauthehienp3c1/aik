@@ -105,7 +105,7 @@ test('migration 1 -> 2 on a v0.1-shaped workspace: adds the new config, hashes a
   assert.equal(r.applied, true);
   const out = logs.join('\n');
   assert.match(readFile(path.join(ws, 'aik.config.yaml')), /grounding:\n {2}inference: forbid/);
-  assert.match(readFile(path.join(ws, 'aik.config.yaml')), /schema_version: 4/);
+  assert.match(readFile(path.join(ws, 'aik.config.yaml')), /schema_version: 5/);
   const manifestText = readFile(path.join(ws, 'sources/manifest.yaml'));
   assert.equal([...manifestText.matchAll(/normalized_hash: [0-9a-f]{64}/g)].length, [...manifestText.matchAll(/^ {2}- id: /gm)].length);
   assert.match(readFile(path.join(ws, '.gitignore')), /\.aik\/verify\//);
