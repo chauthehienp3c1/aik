@@ -69,13 +69,14 @@ test('oversized and wrongly typed diagrams are rejected', () => {
   assert.ok(!ok.codes.includes('mermaid-type'));
 });
 
-test('evidence rules: verified needs a repo; a repo source needs a commit; unknown sources and roles', () => {
+test('evidence rules: verified needs a repo; a repo source needs a commit; unknown sources; an unlisted audience tag is not an error', () => {
   const r = lintWith({
     'kb/a.md': page('title: A\nsummary: s\nroles: [developer]\nsources:\n  - markdown: ordering-design\nverified_at: { date: 2026-11-15 }\nevidence: verified'),
     'kb/b.md': page('title: B\nsummary: s\nroles: [wizard]\nsources:\n  - repo: pebble-api\n    paths: [src/]\nverified_at: { date: 2026-11-15 }\nevidence: inferred'),
     'kb/c.md': page('title: C\nsummary: s\nroles: [all]\nsources:\n  - repo: nope\nverified_at: { date: 2026-11-15, commit: abc1234 }\nevidence: inferred'),
   });
-  for (const code of ['evidence-verified', 'commit-missing', 'role-unknown', 'source-unknown']) assert.ok(r.codes.includes(code), `${code} missing in:\n${r.stdout}`);
+  for (const code of ['evidence-verified', 'commit-missing', 'source-unknown']) assert.ok(r.codes.includes(code), `${code} missing in:\n${r.stdout}`);
+  assert.ok(!r.codes.includes('role-unknown'), 'roles are free audience hints, never checked against a list');
 });
 
 test('secrets are rejected', () => {
@@ -83,9 +84,18 @@ test('secrets are rejected', () => {
   assert.ok(r.codes.includes('secret'));
 });
 
-test('placeholders only need title, summary, roles and status', () => {
+test('placeholders only need title, summary and status (roles are optional)', () => {
   const r = lintWith({ 'kb/x.md': page('title: P\nsummary: Not filled in yet.\nroles: [all]\nstatus: placeholder', '\n# P\n') });
   assert.deepEqual(r.codes.filter((c) => !DEMO_NOISE.includes(c)), []);
+});
+
+test('a page with no roles key and a page with arbitrary audience tags both pass the frontmatter schema', () => {
+  const r = lintWith({
+    'kb/x.md': page('title: P\nsummary: Not filled in yet.\nstatus: placeholder', '\n# P\n'),
+    'kb/y.md': page('title: Q\nsummary: Not filled in yet.\nroles: [auditor, new-hire, Compliance Lead]\nstatus: placeholder', '\n# Q\n'),
+  });
+  assert.ok(!r.codes.includes('frontmatter-schema'), r.stdout);
+  assert.ok(!r.codes.includes('role-unknown'), r.stdout);
 });
 
 test('--strict turns warnings into failure', () => {

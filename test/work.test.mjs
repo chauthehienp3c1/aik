@@ -374,7 +374,7 @@ test('work item ids and kinds are validated: nothing can be created outside work
     const r = W(ws, 'new', kind, 'OK-1', '--owner', 'a');
     assert.notEqual(r.status, 0, `kind "${kind}" was accepted`);
   }
-  for (const role of ['../qa', 'qa/x', 'nobody']) {
+  for (const role of ['../qa', 'qa/x']) {
     const r = W(ws, 'new', 'brief', 'OK-1', '--role', role, '--owner', 'a', '--parent', 'work/PEB-42/story.md');
     assert.notEqual(r.status, 0, `role "${role}" was accepted`);
   }
@@ -478,4 +478,34 @@ test('the engine ships the working agreement, templates and schemas a workspace 
   const agreement = readFile(path.join(ROOT, 'engine/WORKING-AGREEMENT.md'));
   assert.ok(agreement.split(/\s+/).length < 700, 'the working agreement is one page');
   void copyDemo;
+});
+
+// --- roles are free text: nothing is checked against aik.config.yaml -------------------------------------
+
+const withoutRoles = (ws) => {
+  const f = path.join(ws, 'aik.config.yaml');
+  fs.writeFileSync(f, readFile(f).replace(/^roles: .*\n/m, ''));
+  assert.doesNotMatch(readFile(f), /^roles:/m);
+};
+
+test('a workspace with no roles list lints and builds work artifacts as before', () => {
+  const ws = copyDemoWithClone();
+  withoutRoles(ws);
+  const r = lintWork(ws, ['--require-checked']);
+  assert.equal(r.status, 0, r.stdout);
+  assert.deepEqual([...new Set(codesOf(r))], ['criterion-no-evidence']);
+  assert.equal(W(ws, 'new', 'brief', 'OK-1', '--role', 'auditor', '--owner', 'a', '--parent', 'work/PEB-42/story.md').status, 0);
+});
+
+test('a brief for any role slug and an owner_role of any slug are accepted, with or without roles in config', () => {
+  for (const strip of [false, true]) {
+    const ws = copyDemoWithClone();
+    if (strip) withoutRoles(ws);
+    write(path.join(ws, 'work/PEB-42/brief-auditor.md'), readFile(path.join(ws, 'work/PEB-42/brief-qa.md')).replace('role: qa', 'role: auditor'));
+    fs.appendFileSync(path.join(ws, 'aik.config.yaml'), '\nlifecycle:\n  kinds:\n    brief:\n      owner_role: compliance-lead\n');
+    const r = lintWork(ws);
+    assert.ok(!codesOf(r).includes('role-unknown'), r.stdout);
+    assert.ok(!codesOf(r).includes('lifecycle-config'), r.stdout);
+    assert.equal(r.status, 0, r.stdout);
+  }
 });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regenerate kb/index.md from page frontmatter, grouped by topic and by role.
+// Regenerate kb/index.md from page frontmatter, grouped by topic.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -43,7 +43,7 @@ export function buildIndex(ws) {
   out.push('');
   out.push(`# ${config.team} knowledge base - index`);
   out.push('');
-  out.push('> Start here, then open only the pages you need. Pick your reading path in [`roles/`](../roles/).');
+  out.push('> Start here, then open only the pages you need.');
   out.push('');
   out.push(
     `${ok.length} page(s)${ok.some(isGenerated) ? ` (${ok.filter(isGenerated).length} generated)` : ''}: ` +
@@ -64,18 +64,6 @@ export function buildIndex(ws) {
     const group = ok.filter((p) => topicOf(p) === key);
     if (!group.length) continue;
     out.push(`### ${title}`, '', ...group.map(line), '');
-  }
-  out.push('## By role', '');
-  const roleOrder = [...config.roles];
-  const extra = new Set();
-  for (const p of ok) for (const r of p.data.roles ?? []) if (r !== 'all' && !roleOrder.includes(r)) extra.add(r);
-  roleOrder.push(...[...extra].sort());
-  const everyone = ok.filter((p) => (p.data.roles ?? []).includes('all'));
-  if (everyone.length) out.push('### Everyone', '', ...everyone.map(line), '');
-  for (const role of roleOrder) {
-    const group = ok.filter((p) => (p.data.roles ?? []).includes(role));
-    if (!group.length) continue;
-    out.push(`### ${role}`, '', ...group.map(line), '');
   }
   if (broken.length) {
     out.push('## Needs attention', '', 'These pages have missing or unreadable frontmatter. Run `node scripts/lint-kb.mjs` for details.', '');

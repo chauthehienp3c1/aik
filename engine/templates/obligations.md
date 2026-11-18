@@ -1,7 +1,7 @@
 ---
 title: <Obligations — topic>
 summary: <One line: what must be done or kept true.>
-roles: [approver, reviewer]
+roles: [all]
 kind: reference
 layer: skim
 sources:

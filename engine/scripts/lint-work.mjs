@@ -63,7 +63,6 @@ export function lintWork(ws, { requireChecked = false } = {}) {
   const local = loadLocal(ws);
   const resolver = createResolver(ws, manifest, local);
   const policy = ownershipPolicy(config);
-  const roles = new Set(config.roles);
   const workSchema = loadSchema('work');
   const findingSchema = loadSchema('finding');
 
@@ -142,7 +141,6 @@ export function lintWork(ws, { requireChecked = false } = {}) {
     if (kd.enabled === false) add(file, 1, 'error', 'kind-disabled', `kind "${a.kind}" is disabled in the lifecycle block of aik.config.yaml`);
     if (kd.per_role) {
       if (d.role !== a.role) add(file, 1, 'error', 'role-mismatch', `file name says role "${a.role}" but frontmatter says ${d.role ? `"${d.role}"` : 'nothing'}`);
-      if (!roles.has(a.role)) add(file, 1, 'error', 'role-unknown', `role "${a.role}" is not listed in aik.config.yaml (known: ${[...roles].join(', ')})`);
     }
     for (const p of Array.isArray(d.paths) ? d.paths : []) {
       if (typeof p === 'string' && (p.startsWith('/') || p.split('/').includes('..'))) add(file, 1, 'error', 'paths-invalid', `paths entry "${p}" must be relative and must not contain ".."`);

@@ -1,8 +1,6 @@
-// Apply knowledge.profile, field, audience and general default roles after init scaffold.
+// Apply knowledge.profile, field and audience after init scaffold. No roles are written: roles are inferred, not configured.
 import fs from 'node:fs';
 import path from 'node:path';
-import { defaultRolesForProfile, GENERAL_ROLES } from '../engine/scripts/lib/default-roles-data.mjs';
-import { writeFileEnsured } from '../engine/scripts/lib/fs-safe.mjs';
 import { replaceTopLevelBlock } from '../engine/scripts/lib/workspace.mjs';
 import { stringify } from '../engine/scripts/lib/yaml-lite.mjs';
 import { ENGINE_ROOT } from './managed.mjs';
@@ -22,26 +20,5 @@ export function applyKnowledgeSettings(ws, { profile = 'software', audience = 't
   if (knowledge) {
     text = replaceTopLevelBlock(text, 'knowledge', stringify({ knowledge }));
     fs.writeFileSync(cfgFile, text);
-  }
-  if (profile === 'general') {
-    const roles = defaultRolesForProfile('general');
-    text = fs.readFileSync(cfgFile, 'utf8');
-    text = text.replace(/^roles: \[.*\]$/m, `roles: [${roles.join(', ')}]`);
-    fs.writeFileSync(cfgFile, text);
-    applyGeneralRoles(ws, engineRoot);
-  }
-}
-
-export function applyGeneralRoles(ws, engineRoot = ENGINE_ROOT) {
-  const src = path.join(engineRoot, 'engine', 'starter-roles', 'general');
-  const dest = path.join(ws, 'roles');
-  fs.mkdirSync(dest, { recursive: true });
-  for (const f of fs.readdirSync(src).filter((n) => n.endsWith('.md'))) {
-    writeFileEnsured(path.join(dest, f), fs.readFileSync(path.join(src, f), 'utf8'));
-  }
-  for (const f of fs.readdirSync(dest)) {
-    if (f.endsWith('.md') && !GENERAL_ROLES.includes(path.basename(f, '.md'))) {
-      fs.unlinkSync(path.join(dest, f));
-    }
   }
 }

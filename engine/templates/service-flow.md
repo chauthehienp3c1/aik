@@ -1,7 +1,7 @@
 ---
 title: <Flow name, e.g. "order-service — place order">
 summary: <One line: what request enters, what leaves, and which neighbour is called.>
-roles: [developer, tech-lead]
+roles: [all]
 kind: flow
 sources:
   - repo: <source-id>

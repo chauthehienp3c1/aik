@@ -1,7 +1,7 @@
 ---
 title: <Process name>
 summary: <One line: what this process achieves and when someone uses it.>
-roles: [operator, owner]
+roles: [all]
 kind: flow
 layer: skim
 sources:

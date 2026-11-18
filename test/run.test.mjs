@@ -324,7 +324,7 @@ test('status when nothing is out of date points at /aik-explore (the reading pat
   fs.writeFileSync(flow, fm.replace(/commit: [0-9a-f]{7,}/, `commit: ${sha}`));
   const r = status(ws).stdout;
   assert.match(r, /Pages exist and nothing is out of date\./);
-  assert.match(r, /Next, in Cursor chat \(not the terminal\): \/aik-explore\n {2}Not sure what to ask\?.*read roles\/<your role>\.md, or ask one thing: \/aik-ask/);
+  assert.match(r, /Next, in Cursor chat \(not the terminal\): \/aik-explore\n {2}Not sure what to ask\?.*Or ask one thing: \/aik-ask/);
   assert.match(r, /0 of 9 confirmed by a person/);
 });
 
@@ -338,47 +338,43 @@ test('status on a workspace it cannot read says so plainly (exit 1, one line)', 
 
 // ---- the solution designer role --------------------------------------------------------------------------------
 
-test('a new workspace has the default roles, their reading paths, and role guides that onboarding reads', () => {
+test('a new workspace has no role list and no roles/ folder, and still lints and passes doctor', () => {
   const ws = initWs();
-  assert.match(readFile(path.join(ws, 'aik.config.yaml')), /^roles: \[developer, tech-lead, ba-product, product-owner, designer, qa, solution-designer, engineering-manager, stakeholder\]$/m);
-  const path1 = readFile(path.join(ws, 'roles', 'solution-designer.md'));
-  assert.match(path1, /^# Solution designer: reading path/);
-  assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /^## Solution designer \(or architect\)/m);
-  assert.match(readFile(path.join(ws, 'roles', 'engineering-manager.md')), /^# Engineering manager: reading path/);
-  assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /^## Engineering manager$/m);
-  assert.match(readFile(path.join(ws, 'roles', 'product-owner.md')), /^# Product owner: reading path/);
-  assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /^## Product owner$/m);
-  assert.match(readFile(path.join(ws, 'roles', 'stakeholder.md')), /^# Stakeholder: reading path/);
-  assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /^## Stakeholder$/m);
-  assert.equal(aik(['lint'], { cwd: ws }).status, 0, 'its links resolve');
+  assert.doesNotMatch(readFile(path.join(ws, 'aik.config.yaml')), /^roles:/m);
+  assert.ok(!fs.existsSync(path.join(ws, 'roles')));
+  assert.equal(aik(['lint'], { cwd: ws }).status, 0);
+  assert.equal(aik(['doctor'], { cwd: ws }).status, 0);
 });
 
-test('upgrading a workspace that predates the role leaves its roles and role files alone, and still delivers the guide', async () => {
+test('upgrading a workspace that still has roles: and roles/ leaves both alone and lints clean', () => {
   const ws = initWs();
   const cfgFile = path.join(ws, 'aik.config.yaml');
-  const strip = (s) => s.replace(', product-owner', '').replace(', solution-designer', '').replace(', engineering-manager', '').replace(', stakeholder', '');
-  fs.writeFileSync(cfgFile, strip(readFile(cfgFile)));
-  fs.rmSync(path.join(ws, 'roles', 'solution-designer.md'));
-  fs.rmSync(path.join(ws, 'roles', 'engineering-manager.md'));
-  fs.rmSync(path.join(ws, 'roles', 'product-owner.md'));
-  fs.rmSync(path.join(ws, 'roles', 'stakeholder.md'));
-  fs.appendFileSync(path.join(ws, 'roles', 'developer.md'), '\nTEAM EDIT\n');
-  fs.rmSync(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md'));
+  fs.writeFileSync(cfgFile, readFile(cfgFile).replace(/^(sources:)/m, 'roles: [developer, tech-lead, qa]\n\n$1'));
+  fs.mkdirSync(path.join(ws, 'roles'), { recursive: true });
+  fs.writeFileSync(path.join(ws, 'roles', 'developer.md'), '# Developer: reading path\n\n- [Orientation](../kb/orientation.md)\n\nTEAM EDIT\n');
   const r = aik(['upgrade'], { cwd: ws });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(readFile(cfgFile), /^roles: \[developer, tech-lead, ba-product, designer, qa\]$/m, 'the team\'s role list is theirs');
-  assert.ok(!fs.existsSync(path.join(ws, 'roles', 'solution-designer.md')), 'no team-owned file is created');
-  assert.ok(!fs.existsSync(path.join(ws, 'roles', 'engineering-manager.md')), 'the engineering manager is not added to a workspace that does not list it');
-  assert.ok(!fs.existsSync(path.join(ws, 'roles', 'product-owner.md')), 'product owner is not added to a workspace that does not list it');
-  assert.ok(!fs.existsSync(path.join(ws, 'roles', 'stakeholder.md')), 'stakeholder is not added to a workspace that does not list it');
+  assert.match(readFile(cfgFile), /^roles: \[developer, tech-lead, qa\]$/m, 'the team\'s role list is theirs');
   assert.match(readFile(path.join(ws, 'roles', 'developer.md')), /TEAM EDIT/);
-  assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /Product owner/);
-  assert.match(readFile(path.join(ws, '.aik', 'skills', 'onboard', 'role-guides.md')), /Stakeholder/);
+  assert.equal(aik(['lint'], { cwd: ws }).status, 0);
+  assert.equal(aik(['doctor'], { cwd: ws }).status, 0);
+});
+
+test('a page tagged with any audience word lints clean, and so does a page with no roles', () => {
+  const ws = initWs();
+  fs.writeFileSync(path.join(ws, 'kb', 'audit.md'), '---\ntitle: Audit trail\nsummary: Where the audit trail lives.\nroles: [auditor, new-hire, Compliance Lead, all]\nstatus: placeholder\n---\n\n# Audit trail\n');
+  fs.writeFileSync(path.join(ws, 'kb', 'untagged.md'), '---\ntitle: Untagged\nsummary: A page with no audience tag.\nstatus: placeholder\n---\n\n# Untagged\n');
+  assert.equal(node([path.join(ws, 'scripts', 'build-index.mjs'), '--workspace', ws]).status, 0);
+  const r = aik(['lint'], { cwd: ws });
+  assert.equal(r.status, 0, r.stdout);
+  assert.doesNotMatch(r.stdout, /role-unknown|frontmatter-schema/);
+  assert.doesNotMatch(readFile(path.join(ws, 'kb', 'index.md')), /## By role/);
 });
 
 test('a team\'s own roles/solution-designer.md survives an upgrade untouched', () => {
   const ws = initWs();
   const f = path.join(ws, 'roles', 'solution-designer.md');
+  fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(f, '# Our architects\n\nTeam wording.\n');
   assert.equal(aik(['upgrade'], { cwd: ws }).status, 0);
   assert.equal(readFile(f), '# Our architects\n\nTeam wording.\n');

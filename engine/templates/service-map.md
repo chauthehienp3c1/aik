@@ -1,7 +1,7 @@
 ---
 title: Service map
 summary: <One line: which services talk, and how.>
-roles: [developer, tech-lead, solution-designer]
+roles: [all]
 kind: system-map
 sources:
   - repo: <source-id-a>

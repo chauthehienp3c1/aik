@@ -1,7 +1,7 @@
 ---
 title: <Flow name, e.g. "Placing an order">
 summary: <One line: how X goes from A to B, and where it can fail.>
-roles: [developer, ba-product, qa]
+roles: [all]
 kind: flow
 sources:
   - repo: <source-id>
