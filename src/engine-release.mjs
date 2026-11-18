@@ -19,6 +19,48 @@ export function repoFromEnv(env = process.env) {
   return String(env.AIK_REPO ?? DEFAULT_REPO).trim() || DEFAULT_REPO;
 }
 
+export function repoUrlFromEnv(env = process.env) {
+  return String(env.AIK_REPO_URL ?? `https://github.com/${repoFromEnv(env)}.git`).trim();
+}
+
+function remoteOriginUrl(cwd, env) {
+  const r = git(['remote', 'get-url', 'origin'], cwd, env);
+  return r.status === 0 ? r.stdout.trim() : '';
+}
+
+function localPathFromRemote(url) {
+  const s = String(url ?? '').trim();
+  if (!s) return '';
+  const stripped = s.replace(/^file:\/\//, '');
+  return path.isAbsolute(stripped) ? path.resolve(stripped) : '';
+}
+
+function originLooksLikeLiveEngine(origin, liveEngine) {
+  if (!origin || !liveEngine) return false;
+  const live = path.resolve(liveEngine);
+  if (path.resolve(origin) === live) return true;
+  const asPath = localPathFromRemote(origin);
+  return asPath !== '' && asPath === live;
+}
+
+export function isHomeSourceClone(workDir, home) {
+  return path.resolve(workDir) === path.resolve(path.join(home, 'source-clone'));
+}
+
+/** Point `~/.aik/source-clone` origin at GitHub (or AIK_REPO_URL), not the live engine working copy. */
+export function ensureManagedSourceCloneOrigin({ workDir, repoUrl, liveEngine, env = process.env }) {
+  const url = String(repoUrl ?? '').trim();
+  if (!url || !fs.existsSync(path.join(workDir, '.git'))) return;
+  const current = remoteOriginUrl(workDir, env);
+  const needsRepair = !current || originLooksLikeLiveEngine(current, liveEngine) || current !== url;
+  if (!needsRepair) return;
+  const args = current ? ['remote', 'set-url', 'origin', url] : ['remote', 'add', 'origin', url];
+  const r = git(args, workDir, env);
+  if (r.status !== 0) {
+    throw new Error(`could not set source-clone origin: ${(r.stderr || r.stdout || '').trim().split('\n')[0]}`);
+  }
+}
+
 export function srcDirFromEnv(env = process.env, engineRoot) {
   const candidates = [env.AIK_ENGINE_SOURCE, env.AIK_SRC_DIR].map((s) => String(s ?? '').trim()).filter(Boolean);
   for (const c of candidates) {
@@ -104,8 +146,17 @@ export function tryResolveTagFromRaw({ repo, env = process.env }) {
   }
 }
 
-export function syncGitSource({ srcDir, tag, repoUrl, env = process.env, log = console.log, pullMain = false }) {
-  const url = String(repoUrl ?? env.AIK_REPO_URL ?? `https://github.com/${repoFromEnv(env)}.git`).trim();
+export function syncGitSource({
+  srcDir,
+  tag,
+  repoUrl,
+  env = process.env,
+  log = console.log,
+  pullMain = false,
+  managedSourceClone = false,
+  liveEngine,
+} = {}) {
+  const url = String(repoUrl ?? repoUrlFromEnv(env)).trim();
   if (!fs.existsSync(path.join(srcDir, '.git'))) {
     fs.mkdirSync(path.dirname(srcDir), { recursive: true });
     let r = git(['-c', 'advice.detachedHead=false', 'clone', '--depth', '1', '--quiet', '--', url, srcDir], process.cwd(), env, { timeoutMs: 25_000 });
@@ -118,6 +169,9 @@ export function syncGitSource({ srcDir, tag, repoUrl, env = process.env, log = c
       );
     }
   } else {
+    if (managedSourceClone) {
+      ensureManagedSourceCloneOrigin({ workDir: srcDir, repoUrl: url, liveEngine, env });
+    }
     const dirty = git(['status', '--porcelain'], srcDir, env).stdout.trim();
     if (dirty) {
       log('note: your aik source clone has local changes; git pull was skipped and the current checkout is used.');
@@ -138,10 +192,20 @@ export function syncGitSource({ srcDir, tag, repoUrl, env = process.env, log = c
         const pull = git(['pull', '--ff-only', '--quiet', 'origin', branch], srcDir, env);
         if (pull.status !== 0) {
           const err = (pull.stderr || pull.stdout || '').trim();
-          if (!/origin.*does not appear|No such remote/i.test(err)) {
+          if (managedSourceClone) {
+            const fetchMain = git(['fetch', '--quiet', 'origin', branch], srcDir, env);
+            if (fetchMain.status !== 0) {
+              throw new Error(`git fetch origin ${branch} failed: ${(fetchMain.stderr || '').trim().split('\n')[0]}`);
+            }
+            const reset = git(['reset', '--hard', `origin/${branch}`], srcDir, env);
+            if (reset.status !== 0) {
+              throw new Error(`git reset --hard origin/${branch} failed: ${(reset.stderr || '').trim().split('\n')[0]}`);
+            }
+          } else if (!/origin.*does not appear|No such remote/i.test(err)) {
             throw new Error(`git pull --ff-only failed on ${branch}: ${err.split('\n')[0]}`);
+          } else {
+            log('note: source has no git remote; using its current checkout (local clone).');
           }
-          log('note: source has no git remote; using its current checkout (local clone).');
         }
       } else if (tag) {
         let exists = git(['rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`], srcDir, env);
@@ -176,8 +240,9 @@ export function applyMainChannelUpdate({ home, env, log, engineRoot }) {
   if (path.resolve(workDir) === path.resolve(liveEngine)) {
     throw new Error('internal error: source work dir must not be the live engine');
   }
+  const managedClone = isHomeSourceClone(workDir, home);
   if (path.resolve(srcDir) === path.resolve(liveEngine)) {
-    seedSourceClone({ workDir, liveEngine, env });
+    seedSourceClone({ workDir, liveEngine, env, repoUrl: repoUrlFromEnv(env) });
   }
   const before = gitHead(liveEngine);
   const src = syncGitSource({
@@ -187,6 +252,8 @@ export function applyMainChannelUpdate({ home, env, log, engineRoot }) {
     env,
     log,
     pullMain: true,
+    managedSourceClone: managedClone,
+    liveEngine,
   });
   const target = gitHead(src);
   if (!target) throw new Error('Could not read commit from the aik source clone.');
@@ -281,11 +348,14 @@ function gitSourceWorkDir({ srcDir, liveEngine, home }) {
   return srcDir;
 }
 
-function seedSourceClone({ workDir, liveEngine, env }) {
-  if (fs.existsSync(path.join(workDir, '.git'))) return;
-  fs.mkdirSync(path.dirname(workDir), { recursive: true });
-  const r = git(['clone', '--local', '--quiet', '--', liveEngine, workDir], process.cwd(), env, { timeoutMs: 25_000 });
-  if (r.status !== 0) throw new Error(`git clone --local failed: ${(r.stderr || '').trim().split('\n')[0]}`);
+function seedSourceClone({ workDir, liveEngine, env, repoUrl }) {
+  const seeded = !fs.existsSync(path.join(workDir, '.git'));
+  if (seeded) {
+    fs.mkdirSync(path.dirname(workDir), { recursive: true });
+    const r = git(['clone', '--local', '--quiet', '--', liveEngine, workDir], process.cwd(), env, { timeoutMs: 25_000 });
+    if (r.status !== 0) throw new Error(`git clone --local failed: ${(r.stderr || '').trim().split('\n')[0]}`);
+    ensureManagedSourceCloneOrigin({ workDir, repoUrl, liveEngine, env });
+  }
 }
 
 export function applyReleaseUpdate({
@@ -308,9 +378,9 @@ export function applyReleaseUpdate({
   if (path.resolve(workDir) === path.resolve(liveEngine)) {
     throw new Error('internal error: source work dir must not be the live engine');
   }
+  const managedClone = isHomeSourceClone(workDir, home);
   if (path.resolve(srcDir) === path.resolve(liveEngine)) {
-    seedSourceClone({ workDir, liveEngine, env });
-    git(['fetch', '--tags', '--force', '--quiet', 'origin'], liveEngine, env);
+    seedSourceClone({ workDir, liveEngine, env, repoUrl: repoUrlFromEnv(env) });
   }
 
   if (tryDl) {
@@ -343,6 +413,8 @@ export function applyReleaseUpdate({
     env,
     log,
     pullMain: !resolvedTag,
+    managedSourceClone: managedClone,
+    liveEngine,
   });
   const version = resolvedTag ?? `v${engineInfo(src).version}`;
   return installEngineStaged({

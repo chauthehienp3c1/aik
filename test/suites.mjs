@@ -70,6 +70,7 @@ export const FULL_ONLY_FILES = [
   'test/stamp-signing.test.mjs',
   'test/update.test.mjs',
   'test/update-fetch.test.mjs',
+  'test/update-source-clone.test.mjs',
   'test/upgrade-placeholders.test.mjs',
   'test/v4-uplift.test.mjs',
   'test/verify-flow.test.mjs',
