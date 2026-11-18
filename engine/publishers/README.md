@@ -4,7 +4,7 @@ Run with `node scripts/publish.mjs <markdown|site|confluence>`. The steps for a 
 
 ## Contract
 
-- **Markdown and Mermaid in git are the single source of truth.** `kb/` and `roles/` (plus `work/` and `findings/` only if a team lists them) are the only inputs. `sources/` and `.aik/` are never published.
+- **Markdown and Mermaid in git are the single source of truth.** `kb/` (plus `work/`, `findings/` and `roles/` only if a team lists them) are the only inputs. `sources/` and `.aik/` are never published.
 - A publisher makes a **one-way copy**. It never reads anything back and never edits `kb/`. If someone edits the copy, the next publish overwrites it, and the copy says so.
 - Publishing is **explicit and per target**, run by a person. Nothing triggers it: not `check-stale`, not the weekly workflow.
 - It **refuses to run unless `lint-kb` is clean** (secrets check included) and scans what it is about to send again.

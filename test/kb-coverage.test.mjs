@@ -110,3 +110,19 @@ See [^1].
 `);
   assert.equal(node([COV, '--workspace', ws, '--min', '50']).status, 0);
 });
+
+test('coverage ignores roles/: a citation there is not counted', () => {
+  const ws = wsMini();
+  const before = computeCoverage(ws).sources.find((s) => s.id === 'doc-a').lines_cited;
+  write(path.join(ws, 'roles/developer.md'), `---
+title: Developer
+---
+
+Read [^1].
+
+[^1]: [doc-a] L2-3 "Line two"
+`);
+  const after = computeCoverage(ws).sources.find((s) => s.id === 'doc-a').lines_cited;
+  assert.equal(after, before);
+  assert.doesNotMatch(renderCoverage(computeCoverage(ws)), /roles/);
+});

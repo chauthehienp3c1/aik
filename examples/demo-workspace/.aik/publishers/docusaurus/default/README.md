@@ -9,7 +9,7 @@ Before each build aik replaces exactly these, and nothing else:
 | Path | What |
 |---|---|
 | `docs/` | the knowledge-base pages as plain `.md` (not MDX), with Docusaurus front matter |
-| `sidebars.generated.json` | the sidebar: `kb/index.md` order, folders, and the reading paths in `roles/` |
+| `sidebars.generated.json` | the sidebar: `kb/index.md` order, folders, and other published folders as categories |
 | `aik-site.json` | `title`, `tagline`, `url`, `baseUrl`, `organizationName`, `projectName`, `footer`, `generated`, `commit`, `workspace`, `team` |
 
 ## What a template must keep

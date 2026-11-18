@@ -9,6 +9,7 @@ import readline from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { loadConfig, resolveWorkspace } from './lib/workspace.mjs';
 import { isMain } from './lib/fs-safe.mjs';
+import { resolveProfile } from './lib/profile.mjs';
 import {
   DEFAULT_INCLUDE, DEFAULT_EXCLUDE, gatherPages, lintGate, scanForSecrets, currentCommit, buildMarkdownBundle,
 } from './lib/publish.mjs';
@@ -60,7 +61,7 @@ Options
   --workspace <dir>  workspace root (default: the current folder)
 
 Settings live in the "publish:" list of aik.config.yaml (include, exclude, template, out, and for
-Confluence base_url, space, parent, title_prefix). With none, kb/** and roles/** are published (not placeholders). Use exclude: to omit specific pages (for example kb/open-questions.md).
+Confluence base_url, space, parent, title_prefix). With none, kb/** is published (not placeholders). Use exclude: to omit specific pages (for example kb/open-questions.md).
 The site needs Node.js 20+ and npm on this machine; npm runs the template's code during the build.`);
 
 function printLeft(left) {
@@ -140,7 +141,6 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
       stamp: stampOpts,
       config,
       adapter: siteAdapter,
-      roleOrder: config.roles ?? [],
       entry,
       siteStamp,
       engineVersion: aikVersion,
@@ -156,7 +156,7 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   const customCommand = typeof entry.command === 'string' ? entry.command.trim() : '';
   if (customCommand) {
     const { docs, pages: all, unresolved, navbar } = convertPages(pages, siteConvertOptsVal);
-    const sidebar = buildSidebar(all, { roleOrder: config.roles ?? [], siteUx: true });
+    const sidebar = buildSidebar(all, { siteUx: true, profile: resolveProfile(config) });
     const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
     const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
     const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl };
@@ -200,7 +200,7 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   }
 
   const { docs, pages: all, unresolved, navbar } = convertPages(pages, siteConvertOptsVal);
-  const sidebar = buildSidebar(all, { roleOrder: config.roles ?? [], siteUx: true });
+  const sidebar = buildSidebar(all, { siteUx: true, profile: resolveProfile(config) });
   const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
   const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
   const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl, navbar };

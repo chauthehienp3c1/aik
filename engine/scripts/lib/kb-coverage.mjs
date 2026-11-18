@@ -14,7 +14,7 @@ export function lineRangeOverlap(a0, a1, b0, b1) {
 }
 
 /**
- * Inventory item is cited when kb/roles has a code citation for the same repo id and path
+ * Inventory item is cited when a kb page has a code citation for the same repo id and path
  * whose line range overlaps [start,end]. Commit sha on the citation is ignored for coverage
  * (stale sha is counted optionally as stale_cited).
  */
@@ -38,15 +38,6 @@ function collectCitations(ws) {
   const pages = [
     ...listPages(ws).filter((p) => !p.error).map((p) => ({ rel: p.rel, body: p.body, bodyStart: p.bodyStartLine })),
   ];
-  const rolesDir = path.join(ws, 'roles');
-  if (fs.existsSync(rolesDir)) {
-    for (const f of fs.readdirSync(rolesDir).filter((n) => n.endsWith('.md'))) {
-      const abs = path.join(rolesDir, f);
-      const text = fs.readFileSync(abs, 'utf8');
-      const { body, bodyStartLine } = splitFrontmatter(text);
-      pages.push({ rel: `roles/${f}`, body, bodyStart: bodyStartLine });
-    }
-  }
   const codeCites = [];
   const lineCites = new Map();
   for (const page of pages) {
@@ -194,7 +185,7 @@ function kindCoverageLines(byKind, citedByKind) {
 
 export function renderCoverage(report, ws) {
   const lines = [];
-  lines.push('Knowledge-base coverage (citations in kb/ and roles/)');
+  lines.push('Knowledge-base coverage (citations in kb/)');
   const trunc = ws ? inventoryTruncationWarnings(ws) : [];
   if (trunc.length) lines.push(...formatInventoryTruncationWarnings(trunc), '');
   lines.push(`  Rule: repo inventory items count as cited when a code citation overlaps the item path and line range (commit may differ).`);

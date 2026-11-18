@@ -6,7 +6,7 @@ import { loadManifest } from './workspace.mjs';
 
 const docPath = (rel) => (rel.startsWith('kb/') ? rel.slice(3) : rel);
 
-/** Published-site newcomer sections (order and labels). */
+/** Published-site newcomer sections for the software profile (order and labels). */
 export const NEWCOMER_SECTIONS = [
   { key: 'start', label: 'Start here' },
   { key: 'system', label: 'System and services' },
@@ -15,7 +15,21 @@ export const NEWCOMER_SECTIONS = [
   { key: 'reference', label: 'Glossary and reference' },
 ];
 
-/** Map a published kb page to a newcomer sidebar section (null = not in KB tree, e.g. roles). */
+/** Same sections with field-neutral labels, for knowledge.profile: general. */
+export const NEUTRAL_NEWCOMER_SECTIONS = [
+  { key: 'start', label: 'Start here' },
+  { key: 'system', label: 'How it is organised' },
+  { key: 'flows', label: 'How work flows' },
+  { key: 'work', label: 'Current work' },
+  { key: 'reference', label: 'Reference' },
+];
+
+/** Section keys and order never change; only the labels follow the profile. */
+export function newcomerSections(profile = 'software') {
+  return profile === 'general' ? NEUTRAL_NEWCOMER_SECTIONS : NEWCOMER_SECTIONS;
+}
+
+/** Map a published kb page to a newcomer sidebar section (null = not in the kb tree). */
 export function newcomerSectionOf(rel) {
   const short = docPath(rel);
   if (rel === 'kb/aik-all-pages.md') return null;

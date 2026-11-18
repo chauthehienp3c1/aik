@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// KB coverage: how much of ingested sources and repo inventories is cited in kb/ and roles/.
+// KB coverage: how much of ingested sources and repo inventories is cited in kb/.
 import { parseArgs } from 'node:util';
 import { resolveWorkspace } from './lib/workspace.mjs';
 import { computeCoverage, renderCoverage, highValueThresholdStatus } from './lib/kb-coverage.mjs';

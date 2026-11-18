@@ -66,6 +66,14 @@ test('include / exclude: defaults publish open-questions and doc-vs-code; exclud
   assert.equal(r.status, 0, r.stderr);
   assert.ok(!fs.existsSync(path.join(ws, '_markdown', 'kb', 'open-questions.md')), 'excluded when listed');
   assert.ok(!fs.existsSync(path.join(ws, '_markdown', 'roles')), 'roles were not included this time');
+  const ws4 = copyDemo();
+  r = publish(ws4, ['markdown']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!fs.existsSync(path.join(ws4, '_markdown', 'roles')), 'roles/ is not published by default');
+  setPublish(ws4, '  - target: markdown\n    include: [kb/**, roles/**]\n');
+  r = publish(ws4, ['markdown']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(fs.existsSync(path.join(ws4, '_markdown', 'roles', 'developer.md')), 'roles/ publishes when a team lists it');
   const ws2 = copyDemo();
   setPublish(ws2, '  - target: markdown\n    include: [sources/**]\n');
   r = publish(ws2, ['markdown']);
