@@ -29,7 +29,7 @@ test('newcomer sidebar order hides overview duplicates and flattens current/', (
     page('roles/developer.md', '# Dev\n'),
     page('kb/aik-all-pages.md', '# All\n'),
   ];
-  const sidebar = buildNewcomerSidebar(pages, { roleOrder: ['developer'] });
+  const sidebar = buildNewcomerSidebar(pages);
   assert.deepEqual(sidebar.slice(0, 2), ['index', 'aik-all-pages']);
   const labels = sidebar.filter((x) => typeof x === 'object').map((x) => x.label);
   assert.deepEqual(labels.slice(0, 5), [
@@ -48,6 +48,41 @@ test('newcomer sidebar order hides overview duplicates and flattens current/', (
   assert.ok(work.items.includes('decisions/0001-x'));
   const tree = sidebarTreeLines(sidebar);
   assert.ok(tree.some((l) => l.includes('[Start here]')));
+  assert.ok(!sidebar.some((x) => typeof x === 'object' && /reading/i.test(x.label)), 'no Reading paths category');
+  assert.ok(!tree.some((l) => /reading paths/i.test(l)));
+});
+
+test('roles/ listed in include renders as a normal Roles folder, after the kb sections', () => {
+  const pages = [
+    page('kb/index.md', '# Home\n'),
+    page('kb/orientation.md', '# Ori\n'),
+    page('roles/developer.md', '# Dev\n'),
+    page('roles/qa.md', '# QA\n'),
+    page('work/PEB-1/story.md', '# S\n'),
+  ];
+  const sidebar = buildNewcomerSidebar(pages);
+  const labels = sidebar.filter((x) => typeof x === 'object').map((x) => x.label);
+  assert.deepEqual(labels, ['Start here', 'Work', 'Roles']);
+  const roles = sidebar.find((x) => x.label === 'Roles');
+  assert.deepEqual(roles, { type: 'category', label: 'Roles', collapsed: true, items: ['roles/developer', 'roles/qa'] });
+});
+
+test('general profile uses neutral section labels; section keys and order are unchanged', () => {
+  const pages = [
+    page('kb/index.md', '# Home\n'),
+    page('kb/orientation.md', '# Ori\n'),
+    page('kb/system/map.md', '# Map\n'),
+    page('kb/flows/intake.md', '# F\n'),
+    page('kb/current/overview.md', '# C\n'),
+    page('kb/glossary.md', '# G\n'),
+  ];
+  const labels = (profile) => buildNewcomerSidebar(pages, { profile }).filter((x) => typeof x === 'object').map((x) => x.label);
+  assert.deepEqual(labels('general'), ['Start here', 'How it is organised', 'How work flows', 'Current work', 'Reference']);
+  assert.deepEqual(labels('software'), ['Start here', 'System and services', 'Business logic and flows', 'What the team is working on', 'Glossary and reference']);
+  assert.deepEqual(labels(undefined), labels('software'), 'software is the default');
+  assert.equal(buildSidebar(pages, { siteUx: true, profile: 'general' })[1].label, 'Start here');
+  const combined = JSON.stringify(buildNewcomerSidebar(pages, { profile: 'general' }));
+  assert.doesNotMatch(combined, /System and services|Business logic/);
 });
 
 test('buildSidebar uses legacy tree without siteUx', () => {
@@ -56,7 +91,7 @@ test('buildSidebar uses legacy tree without siteUx', () => {
     page('kb/glossary.md', '# G\n'),
     page('roles/developer.md', '# D\n'),
   ];
-  const legacy = buildSidebar(pages, { roleOrder: ['developer'] });
+  const legacy = buildSidebar(pages);
   assert.equal(legacy[1].label, 'Knowledge base');
 });
 

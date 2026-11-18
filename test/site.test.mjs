@@ -149,7 +149,7 @@ test('a front page is made when kb/index.md is not published, the home page has 
   assert.throws(() => convertPages([page('kb/roles/x.md', '# X\n'), page('roles/x.md', '# Y\n')].map((p) => ({ ...p, rel: p.rel === 'kb/roles/x.md' ? 'kb/x.md' : p.rel })).concat(page('kb/x.md', '# Z\n')), { workspace: 'w', team: 'T', commit: 'c' }), /two pages would both be published/);
 });
 
-test('the sidebar: home first, the knowledge base in the order kb/index.md lists it with folders as categories, then reading paths in the order of roles:', () => {
+test('the sidebar: home first, the knowledge base in the order kb/index.md lists it with folders as categories, then any other published folder as its own category', () => {
   const index = page('kb/index.md', '# Home\n\n- [Glossary](glossary.md)\n- [Orientation](orientation.md)\n- [Map](system/map.md)\n');
   const pages = [
     index, page('kb/zebra.md', '# Z\n'), page('kb/orientation.md', '# O\n'), page('kb/glossary.md', '# G\n'),
@@ -157,15 +157,15 @@ test('the sidebar: home first, the knowledge base in the order kb/index.md lists
     page('roles/qa.md', '# QA\n'), page('roles/developer.md', '# Dev\n'), page('roles/zz-extra.md', '# E\n'),
     page('work/PEB-1/story.md', '# S\n'), page('findings/F-0001.md', '# F\n'),
   ];
-  const s = buildSidebar(pages, { roleOrder: ['developer', 'qa'] });
+  const s = buildSidebar(pages);
   assert.equal(s[0], 'index');
   const kb = s[1];
   assert.deepEqual([kb.type, kb.label], ['category', 'Knowledge base']);
   assert.deepEqual(kb.items.slice(0, 3), ['glossary', 'orientation', 'zebra'], 'index order first, the rest by name');
   assert.deepEqual(kb.items[3], { type: 'category', label: 'Decisions', collapsed: true, items: ['decisions/0001-queue'] });
   assert.deepEqual(kb.items[4], { type: 'category', label: 'System', collapsed: true, items: ['system/map', { type: 'category', label: 'Deep', collapsed: true, items: ['system/deep/x'] }] });
-  assert.deepEqual(s[2], { type: 'category', label: 'Reading paths', collapsed: false, items: ['roles/developer', 'roles/qa', 'roles/zz-extra'] });
-  assert.deepEqual(s.slice(3).map((c) => c.label), ['Work', 'Findings']);
+  assert.deepEqual(s.slice(2).map((c) => c.label), ['Work', 'Findings', 'Roles'], 'no Reading paths category; roles/ is a plain folder');
+  assert.deepEqual(s[4], { type: 'category', label: 'Roles', collapsed: true, items: ['roles/qa', 'roles/developer', 'roles/zz-extra'].sort() });
   assert.deepEqual(buildSidebar([page('kb/index.md', '# H\n')]), ['index']);
 });
 
@@ -417,6 +417,22 @@ test('a failing npm is reported with the tail of its output, a missing npm says 
   assert.throws(() => buildSite(dir, { run: noIndex }), /finished without build\/index\.html/);
 });
 
+test('aik publish site: a team that lists roles/ in include gets a plain Roles folder, with no reading-paths UI', () => {
+  const ws = copyDemo();
+  g(ws, 'init', '-q');
+  edit(ws, 'aik.config.yaml', 'publish: []', 'publish:\n  - target: site\n    include: [kb/**, roles/**]');
+  const npm = npmStub();
+  const r = publish(ws, ['site'], { env: { ...process.env, ...npm.env } });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const dir = path.join(ws, '.aik', 'site');
+  assert.ok(fs.existsSync(path.join(dir, 'docs', 'roles', 'developer.md')));
+  const sidebar = JSON.parse(readFile(path.join(dir, 'sidebars.generated.json')));
+  const roles = sidebar.find((x) => typeof x === 'object' && x.label === 'Roles');
+  assert.ok(roles && roles.collapsed === true && roles.items.includes('roles/developer'));
+  assert.doesNotMatch(readFile(path.join(dir, 'docs', 'index.md')), /reading path|by role/i);
+  assert.ok(!JSON.stringify(JSON.parse(readFile(path.join(dir, 'aik-site.json')))).match(/reading/i));
+});
+
 // ---- the command ------------------------------------------------------------------------------------------------------------------
 
 test('aik publish site: builds the demo into .aik/site with the bundled template, keeps it out of git, prints how to look at it, and pushes nothing', () => {
@@ -431,7 +447,12 @@ test('aik publish site: builds the demo into .aik/site with the bundled template
   const settings = JSON.parse(readFile(path.join(dir, 'aik-site.json')));
   assert.deepEqual([settings.title, settings.url, settings.baseUrl], ['Pebble Pizza knowledge base', 'http://localhost:3000', '/']);
   const docs = fs.readdirSync(path.join(dir, 'docs'), { recursive: true }).filter((f) => f.endsWith('.md')).sort();
-  assert.ok(docs.includes('index.md') && docs.includes(path.join('flows', 'place-order.md')) && docs.includes(path.join('roles', 'developer.md')));
+  assert.ok(docs.includes('index.md') && docs.includes(path.join('flows', 'place-order.md')));
+  assert.ok(!docs.some((f) => f.startsWith('roles')), 'roles/ is not published by default');
+  assert.doesNotMatch(readFile(path.join(dir, 'docs', 'index.md')), /reading path/i);
+  assert.match(readFile(path.join(dir, 'docs', 'index.md')), /## Ask in Cursor\n\nRun `\/aik ask <your question>`/);
+  assert.ok(!JSON.stringify(JSON.parse(readFile(path.join(dir, 'aik-site.json')))).match(/reading/i), 'no reading-paths navbar item');
+  assert.ok(!JSON.stringify(JSON.parse(readFile(path.join(dir, 'sidebars.generated.json')))).match(/reading|roles\//i), 'no role entries in the sidebar');
   assert.ok(docs.includes('open-questions.md') && docs.includes('doc-vs-code.md'), 'open-questions and doc-vs-code publish by default');
   const order = readFile(path.join(dir, 'docs', 'flows', 'place-order.md'));
   assert.match(order, /Review status\./);

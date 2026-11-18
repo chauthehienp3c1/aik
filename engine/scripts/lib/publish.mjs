@@ -23,11 +23,11 @@ export function renderStamp(target, { version, team }) {
   return { line, hidden: '' };
 }
 
-/** Only these top-level folders can be published. sources/ and .aik/ never are. */
+/** Only these top-level folders can be published. sources/ and .aik/ never are. roles/ is optional and publishes only when a team lists it in include. */
 export const PUBLISHABLE_ROOTS = ['kb', 'roles', 'work', 'findings'];
 
-/** Site and markdown publish these trees by default; opt out with exclude: on a target. */
-export const DEFAULT_INCLUDE = ['kb/**', 'roles/**'];
+/** Site and markdown publish this tree by default; opt out with exclude: on a target. Other roots (roles/, work/, findings/) publish only when listed in include. */
+export const DEFAULT_INCLUDE = ['kb/**'];
 /** Nothing is excluded by default; kb/open-questions.md and kb/doc-vs-code.md publish with the site unless exclude lists them. */
 export const DEFAULT_EXCLUDE = [];
 

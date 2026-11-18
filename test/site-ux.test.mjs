@@ -27,14 +27,14 @@ test('converted landing and all-pages keep resolvable markdown links and evidenc
   });
   const home = docs.find((d) => d.path === 'index.md').text;
   assert.match(home, /\]\(orientation\.md\)/);
-  assert.match(home, /\]\(roles\/developer\.md\)/);
   assert.match(home, /\]\(aik-all-pages\.md\)/);
   const all = docs.find((d) => d.path === 'aik-all-pages.md').text;
   assert.match(all, /\]\(verified\.md\)/);
   assert.match(all, /\| Verified \|/);
   assert.match(all, /\| Documented only \|/);
   assert.equal(findBrokenInternalLinks(docs).length, 0);
-  assert.equal(navbar.find((i) => i.label === 'Reading paths').to, '/#reading-paths-by-role');
+  assert.ok(!navbar.some((i) => /reading/i.test(i.label)), 'no reading-paths navbar item, even when roles/ pages are published');
+  assert.doesNotMatch(home, /reading path/i);
 });
 
 test('open-questions count includes numbered table rows', () => {
@@ -76,23 +76,41 @@ test('landing status lists citation coverage and marks truncated inventories', (
   const pages = [page('kb/index.md', '# Home\n'), page('kb/orientation.md', '# Ori\n', { evidence: 'documented-only' })];
   const byRel = new Map(pages.map((p) => [p.rel, p]));
   const stats = publishStats(ws, pages, []);
-  const home = buildLandingMarkdown({ team: 'T', pages, byRel, stats, roleOrder: [] });
+  const home = buildLandingMarkdown({ team: 'T', pages, byRel, stats });
   assert.match(home, /Citation coverage:/);
   assert.match(home, /truncated/);
   assert.ok(stats.inventory.find((r) => r.id === 'api-gateway')?.truncated);
 });
 
-test('navbar reading paths links to the landing section anchor', () => {
+test('navbar has no role-based item when roles/ pages are published', () => {
   const pages = [
-    page('kb/index.md', '# Home\n\n## Reading paths by role\n', {}),
+    page('kb/index.md', '# Home\n', {}),
+    page('kb/orientation.md', '# Ori\n', {}),
     page('roles/ba-product.md', '# BA\n', {}),
     page('roles/developer.md', '# Dev\n', {}),
   ];
   const nav = buildSiteNavbar(pages);
-  const rp = nav.find((i) => i.label === 'Reading paths');
-  assert.ok(rp);
-  assert.equal(rp.to, '/#reading-paths-by-role');
-  assert.equal(rp.activeBaseRegex, '^$');
+  assert.deepEqual(nav.map((i) => i.label), ['Start here']);
+});
+
+test('landing is role-neutral: Ask in Cursor block, no reading paths, field-aware intro', () => {
+  const ws = copyDemo();
+  const pages = [page('kb/index.md', '# Home\n'), page('kb/orientation.md', '# Ori\n', { evidence: 'documented-only' })];
+  const byRel = new Map(pages.map((p) => [p.rel, p]));
+  const stats = publishStats(ws, pages, []);
+  const base = { team: 'T', pages, byRel, stats };
+
+  const sw = buildLandingMarkdown(base);
+  assert.match(sw, /## Ask in Cursor\n\nRun `\/aik ask <your question>` in Cursor for an answer written for your field and role, with citations to the sources; run `\/aik learn` to get oriented\./);
+  assert.ok(sw.indexOf('## Start here') < sw.indexOf('## Ask in Cursor') && sw.indexOf('## Ask in Cursor') < sw.indexOf('## Status'));
+  assert.match(sw, /architecture, flows, and decisions\./);
+  assert.doesNotMatch(sw, /reading path|by role/i);
+
+  const general = buildLandingMarkdown({ ...base, profile: 'general' });
+  assert.match(general, /how things are organised, how work flows, and what was decided\./);
+
+  const field = buildLandingMarkdown({ ...base, profile: 'general', field: 'retail banking operations' });
+  assert.match(field, /generated copy of the team knowledge base for retail banking operations\./);
 });
 
 test('landing catalogue count matches All pages table rows', () => {
