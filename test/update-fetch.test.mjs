@@ -85,7 +85,8 @@ test('git failure leaves a clear error and non-zero exit', () => {
     PATH: testPath(h),
   });
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr + r.stdout, /offline|git archive|AIK_REPO_URL/i);
+  assert.match(r.stderr + r.stdout, /\[2\/7\] failed  sync source clone|Could not update the engine from main/);
+  assert.match(r.stderr + r.stdout, /offline|git archive|AIK_REPO_URL|git pull|source clone/i);
   assert.equal(run(h, ['--version']).stdout.trim(), PKG.version);
 });
 
@@ -94,16 +95,16 @@ test('failed staged install keeps previous engine version', () => {
   const remote = makeRemote();
   assert.equal(installFromRemote({ ...env, AIK_NO_MODIFY_PATH: '1', PATH: testPath(h) }, remote).status, 0);
   tagOnRemote(remote, LATER);
-  const src = path.join(h, 'aik-bad');
-  assert.equal(gitc(remote.dir, 'clone', remote.url, src).status, 0);
-  gitc(src, 'checkout', '--quiet', `v${LATER}`);
-  fs.appendFileSync(path.join(src, 'install.sh'), '\nexit 1\n');
+  fs.writeFileSync(path.join(remote.dir, 'install.sh'), '#!/bin/bash\nexit 1\n');
+  assert.equal(gitc(remote.dir, 'commit', '-q', '-am', 'break install.sh').status, 0);
   const r = run(h, ['update'], {
     AIK_UPDATE_SKIP_DOWNLOAD: '1',
-    AIK_SRC_DIR: src,
+    AIK_SRC_DIR: remote.dir,
+    AIK_ENGINE_SOURCE: remote.dir,
     PATH: testPath(h),
   });
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr + r.stdout, /previous version|Could not update/i);
+  assert.match(r.stderr + r.stdout, /\[3\/7\] failed  stage engine|previous version|Could not update/i);
+  assert.match(r.stderr + r.stdout, /install from local files failed|Could not update the engine from main/i);
   assert.equal(run(h, ['--version']).stdout.trim(), PKG.version);
 });

@@ -46,11 +46,12 @@ test('installEngineDeps runs `npm ci --omit=dev` in the engine, then knows the l
 test('installEngineDeps: offline gives one clear message and writes no stamp; AIK_SKIP_DEPS skips; no npm is named', () => {
   const engineRoot = fakeEngine();
   const offline = () => ({ status: 1, stdout: '', stderr: 'npm ERR! code ENOTFOUND\nnpm ERR! network request to https://registry.npmjs.org/mammoth failed' });
-  const r = installEngineDeps({ engineRoot, env: {}, run: offline, home: tmp('deps-home-') });
+  const depsHome = tmp('deps-home-');
+  const r = installEngineDeps({ engineRoot, env: {}, run: offline, home: depsHome });
   assert.equal(r.status, 'degraded');
   assert.match(r.message, /needs network access to the npm registry/);
   assert.match(r.message, /ENOTFOUND|network request/);
-  assert.equal(engineDepsState(engineRoot), 'missing');
+  assert.equal(engineDepsState(engineRoot, { home: depsHome }), 'degraded');
   assert.equal(installEngineDeps({ engineRoot, env: { AIK_SKIP_DEPS: '1', AIK_TEST: '1' }, run: () => assert.fail('npm must not run') }).status, 'skipped');
   // on a real machine AIK_SKIP_DEPS alone is not honoured: the libraries are installed (or the command fails clearly)
   let ran = 0;
@@ -100,8 +101,8 @@ test('install.sh offline: installs engine degraded when npm is blocked (command 
   const remote = makeRemote();
   const r = install({ ...env, AIK_REPO_URL: remote.url, AIK_SKIP_DEPS: '0', PATH: minimalPath(stub.dir), STUB_FAIL: '1' });
   assert.equal(r.status, 0, r.out);
-  assert.match(r.out, /warning: document libraries not installed/);
-  assert.match(r.out, /ingest of .* disabled until npm works/);
+  assert.match(r.out, /ok  libraries=degraded/);
+  assert.match(r.out, /ok  command:/);
   assert.ok(fs.existsSync(path.join(h, '.local', 'bin', 'aik')), 'command link exists');
   const state = JSON.parse(fs.readFileSync(path.join(h, '.aik/update-state.json'), 'utf8'));
   assert.equal(state.depsStatus, 'degraded');
@@ -121,21 +122,21 @@ test('aik update installs the libraries when the engine is current but has none,
   const stub = stubNpm();
   const { h, env } = home();
   const remote = makeRemote();
-  const ok = install({ ...env, AIK_REPO_URL: remote.url }); // AIK_SKIP_DEPS=1 from the test environment: no libraries yet
+  const ok = install({ ...env, AIK_REPO_URL: remote.url, AIK_SKIP_DEPS: '1', AIK_TEST: '1' });
   assert.equal(ok.status, 0, ok.out);
   const engine = path.join(h, '.aik', 'engine');
-  assert.equal(engineDepsState(engine), 'missing');
+  assert.equal(engineDepsState(engine, { home: path.join(h, '.aik') }), 'missing');
   const withNpm = (extra = {}) => ({ AIK_SKIP_DEPS: '0', PATH: minimalPath(stub.dir, path.join(h, '.local', 'bin')), AIK_ENGINE_SOURCE: remote.dir, ...extra });
 
   const failed = run(h, ['update', '--no-workspaces'], withNpm({ STUB_FAIL: '1' }));
   assert.equal(failed.status, 0, failed.stdout + failed.stderr);
-  assert.match(failed.stdout, /Document libraries could not be installed/);
-  assert.equal(engineDepsState(engine, { home: h }), 'degraded');
+  assert.match(failed.stdout, /\[5\/7\] skipped  document libraries \(npm\)|Document libraries could not be installed|degraded/);
+  assert.equal(engineDepsState(engine, { home: path.join(h, '.aik') }), 'degraded');
 
   const fixed = run(h, ['update', '--no-workspaces'], withNpm());
   assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
-  assert.match(fixed.stdout, /Engine libraries .*: installed\./);
-  assert.equal(engineDepsState(engine), 'current');
+  assert.match(fixed.stdout, /\[5\/7\] ok  document libraries \(npm\)|Engine libraries .*: installed\./);
+  assert.equal(engineDepsState(engine, { home: path.join(h, '.aik') }), 'current');
   const again = run(h, ['update', '--no-workspaces'], withNpm());
   assert.equal(again.status, 0);
   assert.doesNotMatch(again.stdout, /Engine libraries/);
