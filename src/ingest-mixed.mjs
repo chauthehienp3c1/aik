@@ -55,8 +55,8 @@ export function classify(item, { cwd = process.cwd(), allowLoopbackHttp = false 
   const shown = redact(s);
   if (/^ssh:\/\//i.test(s)) {
     let u = null;
-    try { u = new URL(s); } catch { /* handled below as a repository address */ }
-    if (u?.password) return { kind: 'refused', item: shown, shown, why: 'the address carries a password; aik never stores or sends one. Use a URL without it (git uses your ssh key)' };
+    try { u = new URL(s); } catch { return { kind: 'refused', item: shown, shown, why: 'not a valid ssh address' }; }
+    if (u.password) return { kind: 'refused', item: shown, shown, why: 'the address carries a password; aik never stores or sends one. Use a URL without it (git uses your ssh key)' };
   }
   if (/^ssh:\/\/|^file:\/\/\//i.test(s) || /^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[^\s]+$/.test(s) && !fs.existsSync(path.resolve(cwd, s))) return { kind: 'repo-url', item: s, shown };
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
@@ -100,7 +100,14 @@ async function workspaceApi(ws) {
 // ---- staging ---------------------------------------------------------------------------------------------------------
 
 const h6 = (s) => createHash('sha256').update(s).digest('hex').slice(0, 6);
-const slugOf = (base) => base.toLowerCase().replace(/\.[a-z0-9]{1,5}$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 56) || 'doc';
+const SLUG_MAX = 56;
+const slugOf = (base) => base.toLowerCase().replace(/\.[a-z0-9]{1,5}$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, SLUG_MAX) || 'doc';
+/** `readme.md` -> `readme-ab12cd.md`; the readable part is cut first so the hash is never what gets truncated and the slug stays distinct. */
+function withHash(base, key) {
+  const ext = path.posix.extname(base);
+  const head = slugOf(base).slice(0, SLUG_MAX - 7).replace(/-+$/, '') || 'doc';
+  return `${head}-${h6(key)}${ext}`;
+}
 const safeSegment = (s) => (s.normalize('NFC').replace(/[^\p{L}\p{N}._ -]/gu, '_').replace(/^\.+/, '').slice(0, 120).trim() || 'file');
 const safeRel = (rel) => rel.split('/').filter(Boolean).map(safeSegment).join('/');
 
@@ -140,33 +147,44 @@ function withKeys(leaves, name, abs) {
 const leafBytes = (l) => (l.status === 'passthrough' ? l.bytes.length : l.markdown?.length ?? 0);
 
 /**
- * The leaves of one file or folder, read from disk one file at a time. A folder is walked; hidden entries and node_modules are not
- * entered, and the count says so. Converted content is held in memory until the item is staged, so it is capped (`maxItemBytes`): files
- * after the cap are named as not read, with what to do, rather than dropped quietly.
+ * The leaves of one file or folder, read from disk one file at a time with ONE archive budget for the whole item. A folder is walked;
+ * hidden entries and node_modules are not entered, and the count says so. Converted content is held in memory until the item is staged,
+ * so it is capped (`maxItemBytes`) for a single file and for a folder alike: the size of the next file is checked BEFORE it is read, and
+ * what does not fit is named as not read, with what to do, rather than dropped quietly. A single named file over the cap is refused.
  */
 async function readLeaves(c, { limits }) {
   const maxFiles = limits.maxFiles ?? MAX_FOLDER_FILES;
   const maxBytes = limits.maxItemBytes ?? MAX_ITEM_BYTES;
+  const budget = makeBudget(limits.archive);
+  const mb = Math.round(maxBytes / 1048576) || 1;
+  const tooBig = (why) => `${why}: this command holds at most ${mb} MB of converted text per item. Split it, or add the part that matters`;
+  let held = 0;
   const convert = async (name, abs) => {
     const size = fs.statSync(abs).size;
     if (size > MAX_FILE_BYTES) return [notReadLeaf(name, `larger than ${MAX_FILE_BYTES / 1048576} MB; split it, or add the part that matters`)];
-    return withKeys(await convertBytes({ name, buffer: fs.readFileSync(abs), budget: makeBudget(limits.archive) }), name, abs);
+    if (held + size > maxBytes) return null; // would not fit: not read at all
+    const got = withKeys(await convertBytes({ name, buffer: fs.readFileSync(abs), budget }), name, abs);
+    const grew = got.reduce((n, l) => n + leafBytes(l), 0);
+    if (held + grew > maxBytes) return [{ ...notReadLeaf(name, tooBig(`converted it is ${Math.ceil(grew / 1048576)} MB, over the item's remaining room`)), failed: true }];
+    held += grew;
+    return got;
   };
-  if (c.kind === 'file') return { leaves: await convert(path.basename(c.abs), c.abs), hidden: 0 };
+  if (c.kind === 'file') {
+    const got = await convert(path.basename(c.abs), c.abs);
+    return { leaves: got ?? [{ ...notReadLeaf(path.basename(c.abs), tooBig(`the file is ${Math.ceil(c.size / 1048576)} MB`)), failed: true }], hidden: 0 };
+  }
   const all = walk(c.abs, { skipDirs: ['node_modules'] });
   const files = all.filter((rel) => !rel.split('/').some((seg) => seg.startsWith('.')));
   const hidden = all.length - files.length;
   if (files.length > maxFiles) throw new Error(`${files.length} files is more than the ${maxFiles} this command takes in one go. Split the folder, or add the important parts one by one.`);
   const leaves = [];
-  let held = 0;
   for (let i = 0; i < files.length; i++) {
-    if (held >= maxBytes) {
+    const got = await convert(files[i], path.join(c.abs, files[i]));
+    if (got === null) {
       const rest = files.slice(i);
-      leaves.push(notReadLeaf(`${rest.length} more file${rest.length === 1 ? '' : 's'} (${rest.slice(0, 3).join(', ')}${rest.length > 3 ? ', ...' : ''})`, `left out: this command holds at most ${Math.round(maxBytes / 1048576)} MB of converted text per item and that was reached. Run the command again on the rest (what is already in stays as it is)`));
+      leaves.push(notReadLeaf(`${rest.length} more file${rest.length === 1 ? '' : 's'} (${rest.slice(0, 3).join(', ')}${rest.length > 3 ? ', ...' : ''})`, `left out: this command holds at most ${mb} MB of converted text per item and the next file does not fit. Run the command again on the rest (what is already in stays as it is)`));
       break;
     }
-    const got = await convert(files[i], path.join(c.abs, files[i]));
-    for (const l of got) held += leafBytes(l);
     leaves.push(...got);
   }
   return { leaves, hidden };
@@ -181,7 +199,7 @@ const DATE_NOTE = /^date unknown/;
  * leaves no staged copy, and an item folder left empty is removed.
  * Returns one entry per leaf: { display, status: 'added'|'updated'|'unchanged'|'not-read'|'failed', id?, gaps, notes, why? }.
  */
-async function bringIn({ ws, api, itemKey, stem, leaves, registry, manifestIds, opts, limits }) {
+async function bringIn({ ws, api, itemKey, stem, leaves, registry, manifestById, opts, limits }) {
   const itemDir = path.join(ws, STAGE_DIR, `${slugOf(stem)}-${h6(itemKey)}`);
   const cap = limits.maxFiles ?? MAX_FOLDER_FILES;
   const out = new Array(leaves.length).fill(null);
@@ -200,32 +218,37 @@ async function bringIn({ ws, api, itemKey, stem, leaves, registry, manifestIds, 
   }
   if (!plan.length) return out;
 
-  const created = []; // registry entries added by this batch, undone for a refused file
+  const changed = new Map(); // slug -> the registry value before this batch (undefined: none), restored for a refused file
+  const remember = (slug) => { if (!changed.has(slug)) changed.set(slug, registry[slug]); };
   const staged = new Map(); // staged rel path -> { leaf, index, slug }
   for (const { leaf, index } of plan) {
     let rel = safeRel(stagedName(leaf.name, leaf.status));
     const dir = path.posix.dirname(rel);
     let base = path.posix.basename(rel);
     const key = leaf.key ?? `${itemKey}::${leaf.name}`;
+    const bytes = leaf.status === 'passthrough' ? leaf.bytes : Buffer.from(leaf.markdown, 'utf8');
+    const digest = createHash('sha256').update(bytes).digest('hex');
     let slug = slugOf(base);
-    const taken = (x) => (registry[x] && registry[x] !== key) || (!registry[x] && manifestIds.has(x));
-    if (taken(slug)) {
-      const ext = path.posix.extname(base);
-      base = `${base.slice(0, base.length - ext.length)}-${h6(key)}${ext}`;
+    // a name belongs to another origin if the registry says so; with no registry entry (a fresh clone, a deleted file) the committed
+    // manifest decides: the same name holding the same bytes is this source again, anything else is somebody else's
+    const taken = (x, b) => (registry[x] ? registry[x] !== key : Boolean(manifestById.get(x)) && !(manifestById.get(x).location === b && manifestById.get(x).content_hash === digest));
+    if (taken(slug, base)) {
+      base = withHash(base, key);
       slug = slugOf(base);
     }
-    if (!registry[slug]) created.push(slug);
+    remember(slug);
     registry[slug] = key;
     rel = dir === '.' ? base : `${dir}/${base}`;
-    writeIfChanged(path.join(itemDir, rel), leaf.status === 'passthrough' ? leaf.bytes : leaf.markdown);
+    writeIfChanged(path.join(itemDir, rel), bytes);
     staged.set(rel, { leaf, index, slug });
   }
+  const restore = (slug) => { if (changed.get(slug) === undefined) delete registry[slug]; else registry[slug] = changed.get(slug); };
   let rows;
   try {
     ({ rows } = await api.ingestFolder(ws, itemDir, { ingestSource: api.ingestSource, trust: opts.trust, date: opts.date, note: opts.note, maxFiles: cap + 100 }));
   } catch (e) {
     fs.rmSync(itemDir, { recursive: true, force: true });
-    for (const slug of created) delete registry[slug];
+    for (const slug of changed.keys()) restore(slug);
     throw e;
   }
   const byFile = new Map(rows.map((r) => [r.file, r]));
@@ -236,7 +259,7 @@ async function bringIn({ ws, api, itemKey, stem, leaves, registry, manifestIds, 
     if (!r || r.result === 'skipped') {
       // refused by the workspace: its message says nothing was written, so the staged copy goes too
       fs.rmSync(path.join(itemDir, rel), { force: true });
-      if (created.includes(slug)) delete registry[slug];
+      restore(slug);
       out[index] = { display: leaf.name, status: 'failed', gaps: leaf.gaps ?? [], notes, why: r?.why ?? 'it was not picked up after conversion' };
     } else out[index] = { display: leaf.name, status: r.result, id: r.id, gaps: leaf.gaps ?? [], notes, format: leaf.format, sawTrust: rowNotes.some((n) => TRUST_NOTE.test(n)) };
   }
@@ -263,7 +286,7 @@ export async function ingestMixed({ ws, items, trust, date, note, cwd = process.
     const registryFile = path.join(ws, ORIGINS_FILE);
     const registry = readRegistry(registryFile);
     let before = JSON.stringify(registry);
-    const manifestIds = new Set(api.loadManifest(ws).sources.map((s) => s.id));
+    const manifestById = new Map(api.loadManifest(ws).sources.map((s) => [s.id, s]));
     const opts = { trust, date, note };
     const results = [];
     let sawTrust = false;
@@ -284,18 +307,18 @@ export async function ingestMixed({ ws, items, trust, date, note, cwd = process.
           }
           const { rows } = await api.ingestRepos(ws, [c.item], { ingestSource: api.ingestSource, options: { note } }); // trust is not passed: a repository stays "code"
           for (const row of rows) {
-            if (row.status === 'failed') r.entries.push({ display: row.input, status: 'failed', gaps: [], notes: [], why: row.message });
-            else r.entries.push({ display: row.input, status: { ingested: 'added', refreshed: 'updated', unchanged: 'unchanged' }[row.status], id: row.id, gaps: [], notes: row.notes ?? [], format: 'repo', detail: `code repository at ${row.commit}${row.clone ? ` (${row.cloned ? 'cloned' : 'clone kept'} at ${row.clone})` : ''}` });
+            if (row.status === 'failed') r.entries.push({ display: redact(row.input), status: 'failed', gaps: [], notes: [], why: redact(row.message) });
+            else r.entries.push({ display: redact(row.input), status: { ingested: 'added', refreshed: 'updated', unchanged: 'unchanged' }[row.status], id: row.id, gaps: [], notes: row.notes ?? [], format: 'repo', detail: `code repository at ${row.commit}${row.clone ? ` (${row.cloned ? 'cloned' : 'clone kept'} at ${row.clone})` : ''}` });
           }
         } else if (c.kind === 'web') {
           const leaf = await convertUrl(c.item, fetchOptions);
           const leaves = leaf.status === 'converted' ? [{ ...leaf, name: `${urlStem(c.item)}.md` }] : [{ ...leaf, name: c.shown }];
-          r.entries.push(...await bringIn({ ws, api, itemKey: c.item, stem: urlStem(c.item), leaves, registry, manifestIds, opts, limits }));
+          r.entries.push(...await bringIn({ ws, api, itemKey: c.item, stem: urlStem(c.item), leaves, registry, manifestById, opts, limits }));
           for (const e of r.entries) if (e.status === 'added' || e.status === 'updated' || e.status === 'unchanged') e.display = c.shown;
         } else {
           const { leaves, hidden } = await readLeaves(c, { limits });
           r.hidden = hidden;
-          r.entries.push(...await bringIn({ ws, api, itemKey: c.abs, stem: path.basename(c.abs), leaves, registry, manifestIds, opts, limits }));
+          r.entries.push(...await bringIn({ ws, api, itemKey: c.abs, stem: path.basename(c.abs), leaves, registry, manifestById, opts, limits }));
         }
       } catch (e) {
         if (e instanceof DepsMissing) throw e;

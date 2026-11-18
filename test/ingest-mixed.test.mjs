@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -397,7 +398,7 @@ test('a repository address on a private network is refused like a web page, and 
     assert.match(e.why, /aik ingest repo <url>/);
   }
   assert.equal(loadManifest(ws).sources.length, 0);
-  assert.ok(!fs.existsSync(path.join(ws, '..', 'repos')), 'nothing was cloned');
+  assert.ok(!fs.existsSync(path.join(os.homedir(), '.aik', 'repos', 'repo-ws')), 'nothing was cloned under <aik home>/repos/<workspace>');
 });
 
 test('the converted-text cap: files after it are named as left out, with what to do, not dropped quietly', async () => {
@@ -410,4 +411,79 @@ test('the converted-text cap: files after it are named as left out, with what to
   const left = r.results[0].entries.find((e) => e.status === 'not-read');
   assert.match(left.display, /^\d+ more files/);
   assert.equal(loadManifest(ws).sources.length + Number(left.display.match(/^(\d+)/)[1]), 8, 'every file is either in or named as left out');
+});
+
+test('names that share a long prefix still get distinct ids: the hash is never what the 56-character cut removes', async () => {
+  const ws = newWorkspace('long-ws');
+  const d = tmp('long-');
+  const prefix = 'quarterly-business-review-board-pack-for-the-payments-platform-';
+  assert.ok(prefix.length > 60);
+  write(path.join(d, `${prefix}alpha.md`), '# Alpha\n\nFirst long-named note, its own body text.\n');
+  write(path.join(d, `${prefix}beta.md`), '# Beta\n\nSecond long-named note, a different body.\n');
+  write(path.join(d, `${prefix}gamma.md`), '# Gamma\n\nThird long-named note, yet another body.\n');
+  const first = await run(ws, [d]);
+  assert.equal(first.failed, 0, first.text);
+  const ids = loadManifest(ws).sources.map((s) => s.id);
+  assert.equal(ids.length, 3, ids.join(','));
+  assert.equal(new Set(ids).size, 3);
+  assert.ok(ids.every((id) => id.length <= 56));
+  const bodies = loadManifest(ws).sources.map((s) => fs.readFileSync(path.join(ws, s.normalized), 'utf8')).join('\n');
+  for (const w of ['First long-named', 'Second long-named', 'Third long-named']) assert.match(bodies, new RegExp(w));
+  const second = await run(ws, [d]);
+  assert.equal(second.counts.updated + second.counts.added, 0, second.text);
+  assert.equal(second.counts.unchanged, 3);
+});
+
+test('a lost or missing identity file is not a change: the same ingest again leaves the manifest byte for byte as it was, collisions included', async () => {
+  const ws = newWorkspace('lost-ws');
+  const d = tmp('lost-');
+  write(path.join(d, 'one', 'readme.md'), '# One\n\nFirst readme body text.\n');
+  write(path.join(d, 'two', 'readme.md'), '# Two\n\nSecond readme body text, different.\n');
+  fs.writeFileSync(path.join(d, 'two', 'plan.xlsx'), await makeXlsx());
+  const items = [path.join(d, 'one'), path.join(d, 'two')];
+  assert.equal((await run(ws, items)).failed, 0);
+  const manifest = () => fs.readFileSync(path.join(ws, 'sources', 'manifest.yaml'));
+  const before = manifest();
+  assert.equal(loadManifest(ws).sources.length, 3);
+  // what a fresh clone has: the committed manifest and normalized files, and neither the staging folder nor the identity file
+  fs.rmSync(path.join(ws, '.aik', 'added'), { recursive: true });
+  fs.rmSync(path.join(ws, '.aik', 'added-origins.json'));
+  const again = await run(ws, items);
+  assert.equal(again.failed, 0, again.text);
+  assert.equal(again.counts.unchanged, 3, again.text);
+  assert.equal(again.counts.updated + again.counts.added, 0, again.text);
+  assert.ok(manifest().equals(before), 'the manifest is identical: no new location, revision, alias or supersedes');
+  assert.ok(fs.existsSync(path.join(ws, '.aik', 'added-origins.json')), 'the identity file is written again');
+});
+
+test('the converted-text cap holds for a single file too, and a folder checks the next file before reading it', async () => {
+  const ws = newWorkspace('onecap-ws');
+  const d = tmp('onecap-');
+  write(path.join(d, 'big.md'), `# Big\n\n${'word '.repeat(2000)}\n`);
+  const single = await run(ws, [path.join(d, 'big.md')], { limits: { maxItemBytes: 5000 } });
+  assert.equal(single.failed, 1, single.text);
+  assert.match(single.text, /holds at most \d+ MB of converted text per item/);
+  assert.equal(loadManifest(ws).sources.length, 0);
+  assert.ok(!fs.existsSync(path.join(ws, '.aik', 'added')), 'nothing was staged');
+  // a zip whose contents together are over the cap is refused as a whole
+  const zipped = path.join(d, 'pack.zip');
+  fs.writeFileSync(zipped, zipSync({ 'a.md': strToU8(`# A\n\n${'word '.repeat(600)}\n`), 'b.md': strToU8(`# B\n\n${'word '.repeat(600)}\n`) }));
+  const z = await run(ws, [zipped], { limits: { maxItemBytes: 4000 } });
+  assert.match(z.text, /over the item's remaining room|does not fit|per item/);
+  assert.ok(!fs.existsSync(path.join(ws, '.aik', 'added')) || filesUnder(path.join(ws, '.aik', 'added')).length <= 1);
+  // folder: the second file would not fit, so it is never read
+  const folder = path.join(d, 'folder');
+  write(path.join(folder, 'a.md'), `# A\n\n${'word '.repeat(500)}\n`);
+  write(path.join(folder, 'b.md'), `# B\n\n${'word '.repeat(500)}\n`);
+  const f = await run(ws, [folder], { limits: { maxItemBytes: 3000 } });
+  assert.match(f.text, /1 more file \(b\.md\).*does not fit/s);
+  assert.equal(loadManifest(ws).sources.length, 1);
+});
+
+test('a malformed ssh address is refused, and repository failures never show a password', async () => {
+  const ws = newWorkspace('ssh-ws');
+  const r = await run(ws, ['ssh://[bad', 'https://user:S3cretPw@git.example.com/org/name.git']);
+  assert.equal(r.failed, 2, r.text);
+  assert.match(r.results[0].entries[0].why, /not a valid ssh address/);
+  assert.ok(!r.text.includes('S3cretPw'));
 });
