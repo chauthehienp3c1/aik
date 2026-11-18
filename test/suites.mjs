@@ -9,6 +9,7 @@ export const GATE_FILES = [
   'test/convert.test.mjs',
   'test/global-rules.test.mjs',
   'test/global-skills.test.mjs',
+  'test/intent.test.mjs',
   'test/grounding-unit.test.mjs',
   'test/ingest-mixed.test.mjs',
   'test/url-guard.test.mjs',

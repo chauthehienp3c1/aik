@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './helpers.mjs';
+import { skillVerbs } from '../src/globalskills.mjs';
 import { walk } from '../engine/scripts/lib/fs-safe.mjs';
 import { parse } from '../engine/scripts/lib/yaml-lite.mjs';
 
 const skillsDir = path.join(ROOT, 'engine', 'skills');
 const skills = fs.readdirSync(skillsDir);
 
-test('there are exactly the thirteen skills, each a valid Cursor skill', () => {
-  assert.deepEqual(skills.sort(), ['aik-ask', 'aik-brief', 'aik-check', 'aik-explore', 'aik-ingest', 'aik-learn', 'aik-onboard', 'aik-own', 'aik-publish', 'aik-reconcile', 'aik-refresh', 'aik-shape', 'aik-verify']);
+test('there is one skill folder per router verb, each a valid Cursor skill', () => {
+  assert.deepEqual(skills.sort(), skillVerbs().map((v) => `aik-${v}`).sort());
   for (const s of skills) {
     const text = fs.readFileSync(path.join(skillsDir, s, 'SKILL.md'), 'utf8');
     const m = /^---\n([\s\S]*?)\n---\n/.exec(text);
@@ -50,6 +51,24 @@ test('skills, rules and READMEs only mention scripts and flags that exist', () =
     }
   }
   assert.ok(checked > 10);
+});
+
+test('each skill names a real playbook; check, refresh and reconcile use the six delta labels; menus list agreed options', () => {
+  const std = path.join(ROOT, 'global', 'standards', 'professional-work', 'playbooks');
+  for (const s of skills) {
+    const text = fs.readFileSync(path.join(skillsDir, s, 'SKILL.md'), 'utf8');
+    const m = /playbooks\/([a-z-]+)\/playbook\.md/.exec(text) ?? /\*\*Standards:\*\*[\s\S]*playbooks\/([a-z-]+)\//.exec(text);
+    assert.ok(m, `${s}: Standards playbook`);
+    assert.ok(fs.existsSync(path.join(std, m[1], 'playbook.md')), m[1]);
+  }
+  for (const verb of ['check-change', 'refresh', 'reconcile']) {
+    const t = fs.readFileSync(path.join(skillsDir, `aik-${verb}`, 'SKILL.md'), 'utf8');
+    for (const label of ['NEW', 'CHANGED', 'REMOVED', 'UNCHANGED', 'IMPACTED', 'OPEN']) assert.ok(t.includes(label), `${verb} ${label}`);
+  }
+  const learnMenu = fs.readFileSync(path.join(skillsDir, 'aik-learn/SKILL.md'), 'utf8');
+  for (const opt of ['Get oriented', 'Explore questions', 'Document the code']) assert.ok(learnMenu.includes(opt), opt);
+  const checkMenu = fs.readFileSync(path.join(skillsDir, 'aik-check/SKILL.md'), 'utf8');
+  for (const opt of ['Compare a change with its item', 'Second opinion on one page', 'Update out-of-date pages', 'List where documents disagree']) assert.ok(checkMenu.includes(opt), opt);
 });
 
 test('every page template carries frontmatter and an Evidence section', () => {

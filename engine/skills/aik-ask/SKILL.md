@@ -5,6 +5,8 @@ description: Answers a question about the team's system with evidence and labels
 
 # Aik ask
 
+**Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/knowledge-work/playbook.md` first; otherwise follow `AGENTS.md`.
+
 Someone on the team has a question about the system. Answer it in a way they can trust and repeat, and make sure the next person
 who asks the same thing gets the answer from the knowledge base instead of from another investigation. This is the main way the knowledge
 base grows after onboarding: every good answer is a page waiting to be written.

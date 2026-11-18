@@ -6,6 +6,12 @@ disable-model-invocation: true
 
 # Aik refresh
 
+**Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/change-and-versioning/playbook.md` first; otherwise follow `AGENTS.md`.
+
+## Baseline and delta labels
+
+Name the baseline each page was verified against (`verified_at`, cited commit). For every material update, label items **NEW**, **CHANGED**, **REMOVED**, **UNCHANGED**, **IMPACTED** or **OPEN** per the change-and-versioning playbook. Append changelog lines; do not rewrite history.
+
 The knowledge base is only useful while it is true. Sources move (code changes, docs get edited, new transcripts appear) and each page records what it was
 checked against (`verified_at` and `sources[].paths`), so we can tell which pages might be wrong without re-reading everything. This skill does the re-checking,
 only where it is needed, and packages the result as a change a teammate can review, because a refresh is itself a claim that things are still true.

@@ -43,6 +43,14 @@ Skills. Each verb's instructions are a file in this workspace, `.aik/skills/<ver
 
 | Verb | Instructions | What it is for |
 |---|---|---|
+| `add` | `.aik/skills/add/SKILL.md` | bring material in (hands off to ingest) |
+| `learn` | `.aik/skills/learn/SKILL.md` | menu — orient, explore, or document code |
+| `prepare` | `.aik/skills/prepare/SKILL.md` | menu — shorten material or role brief |
+| `check` | `.aik/skills/check/SKILL.md` | menu — compare a change, verify, refresh, or reconcile |
+| `handover` | `.aik/skills/handover/SKILL.md` | explain and sign a handover (hands off to own) |
+| `share` | `.aik/skills/share/SKILL.md` | preview or publish a copy (hands off to publish) |
+| `learn-code` | `.aik/skills/learn-code/SKILL.md` | cited pages and maps from registered code |
+| `check-change` | `.aik/skills/check-change/SKILL.md` | compare a change with story criteria and scope |
 | `onboard` | `.aik/skills/onboard/SKILL.md` | a new member catches up for their role |
 | `ask` | `.aik/skills/ask/SKILL.md` | answer a question and write what was learned back |
 | `ingest` | `.aik/skills/ingest/SKILL.md` | register a source and judge how reliable it is |
@@ -50,10 +58,8 @@ Skills. Each verb's instructions are a file in this workspace, `.aik/skills/<ver
 | `verify` | `.aik/skills/verify/SKILL.md` | an independent agent checks a page or artifact before it is proposed |
 | `shape` | `.aik/skills/shape/SKILL.md` | slim a long original to a one-screen artifact, or gate a new one |
 | `brief` | `.aik/skills/brief/SKILL.md` | generate the detail a role needs when it picks work up |
-| `check` | `.aik/skills/check/SKILL.md` | compare a story with its parent, a change with its story and brief, a release note with what merged |
 | `reconcile` | `.aik/skills/reconcile/SKILL.md` | compare any two layers and file findings |
 | `explore` | `.aik/skills/explore/SKILL.md` | a newcomer who does not know what to ask: you play a curious newcomer in their role, they get questions and cited answers |
-| `learn` | `.aik/skills/learn/SKILL.md` | cited per-service pages and a service map from registered code clones (Spring profile first) |
 | `publish` | `.aik/skills/publish/SKILL.md` | build the website to preview it on the person's machine (or a Markdown or Confluence copy); you never deploy, the person does, at a terminal |
 | `own` | `.aik/skills/own/SKILL.md` | the owner of an artifact, a document or a pull request answers a few evidence-backed questions about it; you record the note, they sign it |
 

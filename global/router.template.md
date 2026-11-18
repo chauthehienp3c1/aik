@@ -26,7 +26,9 @@ AIK_AGENT=1 aik resolve --json --verb {{verb}}
 - Add `--from <file>` with the path of a file the person has open or mentioned, if there is one: a workspace around that file wins over the folder.
 - If the `aik` command is not found, say that this terminal has not picked up the aik install (open a new terminal, or run the installer again), and stop.
 
-Read the JSON. `status` says what happened:
+Read the JSON. `standards_dir` is the engine's professional-work folder when present; pass it through when you read the workspace skill (each skill names its playbook). If it is missing, the skill falls back to `AGENTS.md`.
+
+`status` says what happened:
 
 | status | Do |
 |---|---|

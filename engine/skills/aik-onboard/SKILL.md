@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Aik onboard
 
+**Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/knowledge-work/playbook.md` first; otherwise follow `AGENTS.md`.
+
 A person has joined a team that already has a lot of material: code, pull requests, tickets, meeting transcripts and a
 large amount of documentation, much of it AI-generated, so fluent but of unknown accuracy. Your job is to get them
 productive quickly *and* leave the workspace knowledge base better than you found it, so the next person starts further ahead.

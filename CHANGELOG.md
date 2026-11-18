@@ -5,6 +5,7 @@ While the engine is 0.x, minor releases may change behaviour; each entry says wh
 
 ## Unreleased
 
+- **Seven plain commands (release 1).** Everyday words `add`, `learn`, `ask`, `prepare`, `check`, `handover`, `share` with a smart `/aik` front door, `global/intents.json`, `aik resolve --intent`, and `standards_dir` on resolve; thin wrapper skills; `learn` and `check` menus with `learn-code` and `check-change`; change-and-versioning delta labels on check, refresh and reconcile. Tests: `test/intent.test.mjs`, updates to global-skills, skill-layout, skills.
 - **Change-and-versioning playbook.** New global playbook under `global/standards/professional-work/playbooks/change-and-versioning/` (baseline-first deltas, six labels, CR/ADR/scope ledger, lifecycle, Confluence/Git notes, four illustrative samples). The always-applied rule adds one read row and non-negotiable 13; engineering-artifacts points to it for baseline and history. Tests: `test/global-rules.test.mjs`.
 
 ## 0.19.0 - 2026-11-19

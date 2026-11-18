@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Aik shape
 
+**Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/engineering-artifacts/playbook.md` first; otherwise follow `AGENTS.md`.
+
 People own intent and decisions; you produce a shorter version and check it. The test of your work: **the owner reads less and decides more clearly, and nothing they needed was lost or made up.**
 Read `WORKING-AGREEMENT.md` (one page) and the "Work artifacts" section of `AGENTS.md` first.
 

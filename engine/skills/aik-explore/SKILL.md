@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Aik explore
 
+**Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/knowledge-work/playbook.md` first; otherwise follow `AGENTS.md`.
+
 A person has joined a team and read the orientation. They are now stuck in a different way: they do not know what they do not know, so `/aik-ask`, which helps only once you have a question, does not help them. You close that gap by acting as a **curious, competent new joiner in their role**: you work out what someone in that role ought to be asking about *this* system, and walk them through the answers.
 
 `AGENTS.md` governs everything below. Read this part twice, because the skill asks you to be generative in a repository whose central promise is that you are not:

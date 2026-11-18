@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Aik brief
 
+**Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/engineering-artifacts/playbook.md` first; otherwise follow `AGENTS.md`.
+
 The story stays short on purpose; the detail is generated now, for the person who is starting, and is thrown away or regenerated when the work changes. This is the **one place** where you may write something no source says, and only under the label "Proposed".
 Read `WORKING-AGREEMENT.md` and the "Work artifacts" section of `AGENTS.md` first.
 

@@ -59,7 +59,7 @@ Whenever the workspace was not simply the one the current folder is in, aik prin
 | `aik use` | Shows the default that applies to the current folder, and the folder it was saved for. |
 | `aik use --clear [--folder <dir>]` | Removes the default saved for exactly that folder; if the one that applies comes from an ancestor, says where to clear it. |
 | `aik list` | Marks the workspace that is the default for the current folder. |
-| `aik resolve [--ws <name>] [--from <file or folder>] [--verb <verb>] [--json]` | Read-only. Reports the workspace that would be used and how it was chosen. With `--verb` it also reports which skill file to follow (`.aik/skills/<verb>/SKILL.md`, or the pre-0.10.0 `.cursor/skills/aik-<verb>/SKILL.md` with an upgrade notice, or none). Exit status: 0 chosen, 3 a choice is needed (`candidates`), 4 the name is unknown or ambiguous, 5 no workspace is known, 1 error. The skills read the JSON. |
+| `aik resolve [--ws <name>] [--from <file or folder>] [--verb <verb>] [--intent "<text>"] [--json]` | Read-only. Reports the workspace that would be used and how it was chosen. JSON includes `standards_dir` (engine professional-work folder). With `--intent`, prints mapped action, confidence and whether it is a write action. With `--verb` it also reports which skill file to follow (`.aik/skills/<verb>/SKILL.md`, or the pre-0.10.0 `.cursor/skills/aik-<verb>/SKILL.md` with an upgrade notice, or none). Exit status: 0 chosen (or intent-only), 3 a choice is needed (`candidates`), 4 the name is unknown or ambiguous, 5 no workspace is known, 1 error. The skills read the JSON. |
 
 The three commands that need a person at a terminal (`aik review`, `aik findings decide`, `aik work approve`) are reached the same way and still refuse without one.
 

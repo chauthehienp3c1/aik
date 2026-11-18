@@ -131,19 +131,23 @@ Status: working draft, v0.19.0. [What is and is not built](docs/status.md)
 
 ## Everyday work
 
-Type these in Cursor chat, from any folder; each follows the workspace's own copy of its skill.
+Type these plain words in Cursor (`/aik <sentence>` or `/aik-<word>`), from any folder; each follows the workspace's own copy of its skill.
+
+| Word | Use it to |
+|---|---|
+| **add** | bring material into the knowledge base (`/aik-add` → ingest) |
+| **learn** | get oriented, explore what to ask, or document registered parts (`/aik-learn` menu) |
+| **ask** | ask a question; answers cite sources |
+| **prepare** | shorten material or get a role brief before starting (`/aik-prepare` menu) |
+| **check** | compare a change, verify a page, refresh stale pages, or list disagreements (`/aik-check` menu) |
+| **handover** | explain what you hand over; you sign at a terminal |
+| **share** | preview or publish a one-way copy |
+
+### Advanced (same jobs, older names)
 
 | Command | Use it to |
 |---|---|
-| `/aik-learn` | write cited per-service pages (inbound/outbound, schedulers, erDiagram, flow links) and a service map from registered code (Spring first); `learn.mjs outline` groups facts for the agent |
-| `/aik-shape` | cut a long requirement or story to one cited screen, with what was left out |
-| `/aik-brief` | get what your role needs to start an approved story, cited |
-| `/aik-check` | compare a change with the story's criteria and scope |
-| `/aik-reconcile` | list where documents and code disagree; the team decides, only then is anything edited |
-| `/aik-own` | explain what you hand over; your answers are recorded and signed |
-| `/aik-refresh` | re-check the pages that went stale |
-| `/aik-verify` | have a second agent check a page, statement by statement |
-| `/aik-publish` | build a website preview of the knowledge base to look at; deploying stays your step |
+| `/aik-ingest`, `/aik-shape`, `/aik-brief`, `/aik-check-change`, `/aik-reconcile`, `/aik-own`, `/aik-refresh`, `/aik-verify`, `/aik-publish`, … | same as before; `aik help` lists every verb |
 
 Share a copy, from the terminal (`site` builds a Docusaurus site here to look at; `--deploy` publishes it only after you type the repository name):
 
