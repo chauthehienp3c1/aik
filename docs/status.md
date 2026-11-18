@@ -1,6 +1,6 @@
 # What is and is not built
 
-Working draft, engine v0.19.0 (schema 4). Nobody can promise a language model never invents anything; what is and is not checked is in [grounding.md](https://github.com/chauthehienp3c1/aik/blob/main/docs/grounding.md).
+Working draft, engine v0.19.0 (schema 5). Nobody can promise a language model never invents anything; what is and is not checked is in [grounding.md](https://github.com/chauthehienp3c1/aik/blob/main/docs/grounding.md).
 
 ## Built and tested
 
