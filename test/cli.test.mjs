@@ -107,7 +107,7 @@ test('upgrade removes engine files the new engine no longer ships, and runs sche
 
   const { dir } = initWs();
   const cfgFile = path.join(dir, 'aik.config.yaml');
-  fs.writeFileSync(cfgFile, fs.readFileSync(cfgFile, 'utf8').replace(/schema_version: 4/, 'schema_version: 3'));
+  fs.writeFileSync(cfgFile, fs.readFileSync(cfgFile, 'utf8').replace(/^schema_version: \d+/m, 'schema_version: 3'));
   assert.ok(fs.existsSync(path.join(dir, 'templates', 'decision.md')));
   const logs = [];
   const r = await upgradeWorkspace(dir, { engineRoot, log: (m) => logs.push(m) });

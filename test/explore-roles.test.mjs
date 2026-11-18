@@ -100,7 +100,7 @@ test('upgrading a 0.6.1 workspace delivers explore, leaves team content alone, m
   const logs = [];
   const r = await upgradeWorkspace(ws, { log: (m) => logs.push(m) });
   assert.equal(r.applied, true);
-  assert.match(logs.join('\n'), /schema 3 -> 4/);
+  assert.match(logs.join('\n'), /schema 3 -> 5/);
   assert.deepEqual(r.plan.add.sort(), [...gone].sort());
   for (const f of gone) assert.ok(fs.existsSync(path.join(ws, f)), f);
   assert.ok(Object.keys(lockOf(ws).files).includes('.aik/skills/explore/SKILL.md'));
@@ -112,7 +112,7 @@ test('upgrading a 0.6.1 workspace delivers explore, leaves team content alone, m
     assert.equal(unbannered(got), unbannered(text), `${f} is the team's and was not touched`);
   }
   const cfgAfter = readFile(path.join(ws, 'aik.config.yaml'));
-  assert.match(cfgAfter, /schema_version: 4/);
+  assert.match(cfgAfter, /schema_version: 5/);
   assert.ok(cfgAfter.includes('workspace: team-x'), 'workspace id unchanged');
   assert.match(cfgAfter, /# adapters_policy:/, 'migration adds schema-4 defaults as comments only');
   assert.equal(readFile(stateFile(ws)), '# mine\nrole: developer\n');

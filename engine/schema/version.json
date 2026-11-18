@@ -1,4 +1,4 @@
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "note": "Bumped when config, manifest, frontmatter, work or finding formats change in a way that needs a migration. Migrations live in migrations/ and are named NNNN-from-A-to-B.mjs."
 }

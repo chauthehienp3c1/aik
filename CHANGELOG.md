@@ -5,6 +5,8 @@ While the engine is 0.x, minor releases may change behaviour; each entry says wh
 
 ## Unreleased
 
+- **Optional `knowledge.profile` in `aik.config.yaml` (`software` or `general`).** Schema 5 and migration `0004-from-4-to-5.mjs` add the key only; omitting it keeps today's `software` behaviour. `general` skips catch-up service section and **Database** erDiagram requirements in `learn.mjs check`; all other learn checks are unchanged. Docs: [learn.md](docs/learn.md).
+
 ## 0.18.0 - 2026-11-18
 
 - **`aik ingest <item>...`: folders, files, web pages and repositories in one command.** Word (`.docx`), Excel (`.xlsx`, every sheet its own section, tables kept as Markdown tables), PDF text (no `pdftotext` needed; scanned PDFs and pages without text are reported), HTML, zip (nested, same rules), `.md`, `.txt` and `.vtt` are converted to Markdown by the engine (`src/convert/`) and brought in with the workspace's own `ingest folder` rules (trust tiers, secret refusal, ids, idempotence). A folder with `.git`, a clone path, a GitHub/GitLab/Bitbucket repository link or a git URL is ingested as code. One line per item; a failure never stops the others; exit 1 if any failed; re-running leaves unchanged items alone. Whatever cannot be carried over (pictures, charts, comments, merged ranges, header text, scanned pages, audio, video, slide decks) is listed per item with what to do, and written at the end of the converted Markdown. `aik ingest folder|repo|markdown|pdf|transcript|github-pr|url|scan|locate|mark` are unchanged. Docs: [sources.md](docs/sources.md). Tests: `test/convert.test.mjs`, `test/ingest-mixed.test.mjs`.

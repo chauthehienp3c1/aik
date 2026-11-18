@@ -27,7 +27,7 @@ test('0002: adds a commented lifecycle block, work/ and findings/, and says what
   const r = await run(ws);
   assert.equal(r.applied, true);
   const cfg = readFile(path.join(ws, 'aik.config.yaml'));
-  assert.match(cfg, /schema_version: 4/);
+  assert.match(cfg, /schema_version: 5/);
   assert.match(cfg, /# lifecycle:/);
   assert.doesNotMatch(cfg, /^lifecycle:/m); // comments only: nothing changes until the team opts in
   assert.ok(fs.existsSync(path.join(ws, 'work/README.md')));
@@ -36,6 +36,7 @@ test('0002: adds a commented lifecycle block, work/ and findings/, and says what
   for (const k of ['story', 'brief', 'check']) assert.ok(fs.existsSync(path.join(ws, 'templates/work', `${k}.md`)), k);
   assert.match(r.out, /0002-from-2-to-3/);
   assert.match(r.out, /0003-from-3-to-4/);
+  assert.match(r.out, /0004-from-4-to-5/);
   // the migrated workspace is healthy
   assert.equal(aik(['doctor', ws]).status, 0);
   assert.equal(node([path.join(ws, 'scripts/lint-kb.mjs'), '--workspace', ws]).status, 0);

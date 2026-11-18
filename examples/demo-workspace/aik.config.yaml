@@ -2,7 +2,7 @@
 # The engine rewrites only engine_version and schema_version (during `aik upgrade`) and the
 # `sources` block (when a source is ingested). Everything else is yours; comments are preserved.
 
-schema_version: 4
+schema_version: 5
 workspace: demo-workspace
 team: "Pebble Pizza"
 
