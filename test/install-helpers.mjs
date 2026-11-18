@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, tmp, minimalPath } from './helpers.mjs';
+import { writeInstallChannel } from '../src/update-state.mjs';
 
 export const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 export const TAG = `v${PKG.version}`;
@@ -68,6 +69,27 @@ export function home() {
 // unless the test names its own, and the opt-out and shell of the developer's environment never leak in.
 export const NO_CANDIDATES = '/nonexistent/aik-test-candidates';
 
+/** Install the engine from a local bare remote used in tests; sets source paths so `aik update` (main) can pull new commits. */
+export function installFromRemote(env, remote, args = [], shell = '/bin/bash') {
+  const r = install({
+    ...env,
+    AIK_REPO_URL: remote.url,
+    AIK_INSTALL_SOURCE: remote.dir,
+    AIK_ENGINE_SOURCE: remote.dir,
+    AIK_INSTALL_CHANNEL: 'main',
+  }, args, shell);
+  if (r.status === 0 && env.HOME) {
+    try {
+      writeInstallChannel(path.join(env.HOME, '.aik'), { channel: 'main', sourceDir: remote.dir });
+    } catch { /* record_install_channel should have written this */ }
+  }
+  return r;
+}
+
+export function aikStateHome(tmpHome) {
+  return path.join(tmpHome, '.aik');
+}
+
 export function install(env, args = [], shell = '/bin/bash') {
   const e = { ...process.env, AIK_BIN_CANDIDATES: NO_CANDIDATES, ...env };
   if (!Object.hasOwn(env, 'PATH')) e.PATH = minimalPath();
@@ -85,6 +107,11 @@ export function install(env, args = [], shell = '/bin/bash') {
 
 /** The aik command inside a throwaway install. */
 export function run(h, args, extraEnv = {}) {
+  let sourceFromState;
+  try {
+    const st = JSON.parse(fs.readFileSync(path.join(h, '.aik/update-state.json'), 'utf8'));
+    sourceFromState = st.sourceDir;
+  } catch { /* fresh install */ }
   const env = {
     HOME: h,
     SHELL: '/bin/bash',
@@ -102,6 +129,8 @@ export function run(h, args, extraEnv = {}) {
   if (extraEnv.AIK_NO_MODIFY_PATH !== undefined) env.AIK_NO_MODIFY_PATH = extraEnv.AIK_NO_MODIFY_PATH;
   if (extraEnv.AIK_UPDATE_SKIP_DOWNLOAD !== undefined) env.AIK_UPDATE_SKIP_DOWNLOAD = extraEnv.AIK_UPDATE_SKIP_DOWNLOAD;
   if (extraEnv.AIK_ENGINE_SOURCE !== undefined) env.AIK_ENGINE_SOURCE = extraEnv.AIK_ENGINE_SOURCE;
+  else if (sourceFromState) env.AIK_ENGINE_SOURCE = sourceFromState;
+  if (extraEnv.AIK_INSTALL_SOURCE !== undefined) env.AIK_INSTALL_SOURCE = extraEnv.AIK_INSTALL_SOURCE;
   return spawnSync(path.join(h, '.local', 'bin', 'aik'), args, { encoding: 'utf8', cwd: h, env });
 }
 

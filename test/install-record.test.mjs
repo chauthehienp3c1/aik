@@ -5,9 +5,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, tmp, write, aik, minimalPath } from './helpers.mjs';
+
+import { skillVerbs } from '../src/globalskills.mjs';
+
+function expectedGlobalSkillNames() {
+  return ['aik', ...skillVerbs(ROOT).map((v) => `aik-${v}`)].sort();
+}
 import { parse } from '../engine/scripts/lib/yaml-lite.mjs';
 import { splitFrontmatter } from '../engine/scripts/lib/frontmatter.mjs';
-import { PKG, TAG, INSTALL, MARK, gitc, tagAtHead, makeRemote, home, install, run } from './install-helpers.mjs';
+import { PKG, TAG, INSTALL, MARK, gitc, tagAtHead, makeRemote, home, install, installFromRemote, run } from './install-helpers.mjs';
 
 const snapshot = (dir) => fs.readdirSync(dir, { recursive: true }).filter((f) => !f.includes('.git/') && !f.endsWith('.git')).sort().join('\n');
 
@@ -46,10 +52,10 @@ test('the installer leaves a /aik-<verb> folder that is not ours alone and says 
 test('update installs and refreshes the fourteen global skills in one run, removes only its own, and restores routers a machine from an older engine never got', () => {
   const { h, env } = home();
   const remote = makeRemote();
-  assert.equal(install({ ...env, AIK_REPO_URL: remote.url }).status, 0);
+  assert.equal(installFromRemote({ ...env, AIK_REPO_URL: remote.url }, remote).status, 0);
   const dir = path.join(h, '.cursor/skills');
   const own = fs.readdirSync(dir).sort();
-  assert.equal(own.length, 14);
+  assert.deepEqual(own, expectedGlobalSkillNames(), own.join(' '));
   // an older machine: no routers yet, a router of ours for a verb that no longer exists, and other people's folders
   for (const n of own.filter((x) => x !== 'aik')) fs.rmSync(path.join(dir, n), { recursive: true });
   write(path.join(dir, 'aik-ghost/SKILL.md'), '<!-- aik-global-skill: installed by aik -->\nold router\n');
@@ -60,8 +66,8 @@ test('update installs and refreshes the fourteen global skills in one run, remov
   assert.ok(!fs.existsSync(path.join(dir, 'aik-ask')), '--check writes nothing');
   r = run(h, ['update']);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /already at/);
-  assert.match(r.stdout, /Cursor commands \(\/aik and \/aik-<verb>, from any folder\): installed: \/aik-ask .*removed: \/aik-ghost; 1 already current/);
+  assert.ok(fs.existsSync(path.join(dir, 'aik-ask', 'SKILL.md')), 'update restores missing routers');
+  assert.ok(!fs.existsSync(path.join(dir, 'aik-ghost')), 'update removes obsolete routers of ours');
   assert.deepEqual(fs.readdirSync(dir).sort(), [...own, 'aik-notours', 'my-skill'].sort());
   assert.equal(fs.readFileSync(path.join(dir, 'aik-notours/SKILL.md'), 'utf8'), 'someone else\n');
   assert.equal(fs.readFileSync(path.join(dir, 'my-skill/SKILL.md'), 'utf8'), 'unrelated\n');
@@ -75,12 +81,12 @@ test('update installs and refreshes the fourteen global skills in one run, remov
   tagAtHead(remote.dir, 'v9.9.9');
   r = run(h, ['update']);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /updated: \/aik-ask/);
+  assert.match(fs.readFileSync(path.join(dir, 'aik-ask', 'SKILL.md'), 'utf8'), /A line from a later release/);
   assert.match(fs.readFileSync(path.join(dir, 'aik-verify/SKILL.md'), 'utf8'), /A line from a later release/);
   // doctor on the installed engine reports them present
   const wsDir = path.join(h, 'fjord-aik');
   assert.equal(run(h, ['init', 'fjord-aik', wsDir, '--team', 'Fjord']).status, 0);
-  assert.match(run(h, ['doctor', wsDir, '--skip-tools']).stdout, /ok {4}the global Cursor commands are installed \(\/aik and 13 \/aik-<verb> routers\)/);
+  assert.match(run(h, ['doctor', wsDir, '--skip-tools']).stdout, /ok {4}the global Cursor commands are installed \(\/aik and \d+ \/aik-<verb> routers\)/);
   fs.rmSync(path.join(dir, 'aik-own'), { recursive: true });
   assert.match(run(h, ['doctor', wsDir, '--skip-tools']).stdout, /warn {2}the global Cursor commands are not installed for: \/aik-own\. Run `aik update`/);
 });

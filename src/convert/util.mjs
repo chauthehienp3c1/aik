@@ -8,17 +8,25 @@
 //   gaps    what in this item was NOT carried over (images, comments, pages without text...), one sentence each
 //   notes   what happened that a person may want to know, but that lost nothing
 
+import { LIB_IMPORT_TYPE, ingestDisabledMessage } from '../deps-status.mjs';
+import { aikHome } from '../home.mjs';
+
 /** The libraries are installed with `npm ci --omit=dev` in the engine folder. Without them a converter says so, once, plainly. */
 export class DepsMissing extends Error {
-  constructor(lib) {
-    super(`aik's document libraries are not installed (${lib} is missing). Run \`aik update\` (it needs network access to the npm registry), or run \`npm ci --omit=dev\` in the engine folder.`);
+  constructor(lib, message) {
+    super(message ?? `aik's document libraries are not installed (${lib} is missing). Run \`aik update\` (it needs network access to the npm registry), or run \`npm ci --omit=dev\` in the engine folder.`);
     this.name = 'DepsMissing';
     this.lib = lib;
   }
 }
 
 /** import() of an engine dependency; a missing one becomes DepsMissing, any other failure stays what it is. */
-export async function need(lib) {
+export async function need(lib, { home = aikHome() } = {}) {
+  const importType = LIB_IMPORT_TYPE[lib];
+  if (importType) {
+    const blocked = ingestDisabledMessage(importType, home);
+    if (blocked) throw new DepsMissing(lib, blocked);
+  }
   try {
     return await import(lib);
   } catch (e) {

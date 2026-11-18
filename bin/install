@@ -91,6 +91,10 @@ fi
 
 export AIK_ENGINE_SOURCE="$AIK_SRC_DIR"
 say "running: aik update"
-"$AIK_CMD" update
+if [ "${INSTALL_CHANNEL:-}" = "release" ]; then
+  "$AIK_CMD" update --to "$VERSION"
+else
+  "$AIK_CMD" update
+fi
 say "running: aik --version"
 "$AIK_CMD" --version

@@ -29,11 +29,11 @@ The terminal installs, registers workspaces, and imports. **Cursor is required f
 1. **Install once** — [more options](docs/install.md). Installs `/aik` and `/aik-<verb>` for Cursor.
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.19.0/install.sh | bash
+   git clone https://github.com/chauthehienp3c1/aik.git ~/aik && bash ~/aik/bin/install
    aik --version
    ```
 
-   The seven words and the general profile are on `main` and not yet in a release: run `aik update --main` after installing, until the next release.
+   Curl alternative: `main/install.sh` on GitHub (see [install.md](docs/install.md)).
 
 2. **Create or register a workspace**
 
@@ -71,7 +71,7 @@ The terminal installs, registers workspaces, and imports. **Cursor is required f
 
    ```bash
    aik update
-   aik update --main
+   aik update --release
    aik update --to vX.Y.Z
    ```
 
@@ -122,7 +122,7 @@ Grouped like `aik help` (workspace verbs run on the workspace you are in, or nam
 | Which workspace | `aik use [<name>\|--clear]` | Default workspace for this folder |
 | | `aik resolve [--json]` | Which workspace would run |
 | | `aik list` / `aik add` / `aik remove` | Registered workspaces |
-| More | `aik update [--main] [--to vX.Y.Z]` | Engine, Cursor skills, workspaces |
+| More | `aik update` / `--release` / `--to vX.Y.Z` | Engine, Cursor skills, workspaces |
 | | `aik upgrade <dir>` | One workspace engine bump |
 | | `aik uninstall` | Remove install; keep workspaces |
 | | `aik --version` | Installed engine version |

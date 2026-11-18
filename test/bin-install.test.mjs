@@ -76,6 +76,7 @@ test('bin/install on an existing clone checks out a tag without network', () => 
   const vt = `v${later}`;
   tagAtHead(remote.dir, vt);
   assert.equal(gitc(bare, 'fetch', remote.url, '+refs/tags/*:refs/tags/*').status, 0);
+  assert.equal(gitc(src, 'fetch', bare, '+refs/tags/*:refs/tags/*').status, 0);
 
   const r = runBinInstall({
     HOME: h,

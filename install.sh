@@ -39,7 +39,7 @@
 main() {
   set -eu
 
-  DEFAULT_VERSION="v0.19.0"
+  DEFAULT_VERSION="main"
   DRY_RUN=0
   VERSION="${AIK_VERSION:-}"
   EXPLICIT=0
@@ -53,7 +53,7 @@ main() {
         VERSION="$2"; EXPLICIT=1; shift ;;
       -h|--help)
         say "aik installer. Puts the engine in ~/.aik/engine, links the aik command in a folder already on your PATH (else ~/.local/bin and a marked line in your shell startup file), installs the /aik Cursor skill and one /aik-<verb> Cursor command per verb (they work from any folder), and the always-applied professional-work rule for Cursor (and for Claude Code if ~/.claude exists)."
-        say "Options: --dry-run (say what would happen, change nothing)   --version <tag> (default $DEFAULT_VERSION)"
+        say "Options: --dry-run (say what would happen, change nothing)   --version <main|tag> (default $DEFAULT_VERSION; use vX.Y.Z for a release tag)"
         say "Environment: AIK_VERSION  AIK_HOME  AIK_BIN_DIR  AIK_BIN_CANDIDATES  AIK_NO_MODIFY_PATH=1  AIK_REPO  AIK_REPO_URL  AIK_INSTALL_SOURCE"
         return 0 ;;
       *) die "unknown option: $1 (try --help)" ;;
@@ -235,8 +235,17 @@ main() {
     else
       git_net "$ENGINE" fetch --tags --force --quiet origin || die "could not fetch releases from $REPO_URL"
     fi
-    if [ "$EXPLICIT" = "0" ] && version_gt "$CURRENT" "${VERSION#v}"; then
-      say "  ok  the installed engine ($CURRENT) is newer than $VERSION, so it was left as it is. Use \`aik update\` to follow releases."
+    if [ "$EXPLICIT" = "0" ] && { [ "$VERSION" = "main" ] || [ "$VERSION" = "master" ]; }; then
+      _src="${INSTALL_SOURCE:-$ENGINE}"
+      _main_ver="$(node -p 'require(process.argv[1]).version' "$_src/package.json" 2>/dev/null || echo 0.0.0)"
+      if version_gt "$CURRENT" "$_main_ver"; then
+        say "  ok  the installed engine ($CURRENT) is newer than main (v${_main_ver}), so it was left as it is. Use \`aik update\` to track main, or \`install.sh --version vX.Y.Z\` for a release tag."
+      else
+        engine_checkout_version "$ENGINE" || die "could not check out $VERSION from ${INSTALL_SOURCE:-$REPO_URL}"
+        say "  ok  engine at main (v${_main_ver}) ($ENGINE)"
+      fi
+    elif [ "$EXPLICIT" = "0" ] && version_gt "$CURRENT" "${VERSION#v}"; then
+      say "  ok  the installed engine ($CURRENT) is newer than $VERSION, so it was left as it is. Use \`aik update\` to follow main, or \`install.sh --version vX.Y.Z\` for a release tag."
     else
       engine_checkout_version "$ENGINE" || die "no release $VERSION in ${INSTALL_SOURCE:-$REPO_URL}"
       say "  ok  engine at $VERSION ($ENGINE)"
@@ -261,8 +270,19 @@ main() {
 
   # ---- 1b. the engine's libraries (Word, Excel, PDF and HTML readers); a failure stops here, before the command is linked ----------
   if [ -f "$ENGINE/package-lock.json" ] && [ -f "$ENGINE/src/engine-deps.mjs" ]; then
-    DEPS_OUT="$(node "$ENGINE/src/engine-deps.mjs" install)" || die "the engine is in $ENGINE, but its document libraries (the Word, Excel, PDF and HTML readers) could not be installed. They need network access to the npm registry (there is no offline bundle yet, so a machine without internet access cannot install them): connect, then run this again. Nothing else was changed."
-    say "  ok  $DEPS_OUT"
+    if [ "${AIK_SKIP_DEPS:-}" = "1" ] && [ "${AIK_TEST:-}" = "1" ]; then
+      say "  ok  libraries=skipped (AIK_SKIP_DEPS with AIK_TEST)"
+    else
+      DEPS_OUT="$(node "$ENGINE/src/engine-deps.mjs" install 2>&1)" || DEPS_STATUS=$?
+      if [ "${DEPS_STATUS:-0}" -eq 0 ]; then
+        say "  ok  $DEPS_OUT"
+      elif [ "${AIK_REQUIRE_DEPS:-}" = "1" ]; then
+        die "the engine is in $ENGINE, but its document libraries could not be installed. $DEPS_OUT Nothing else was changed."
+      else
+        say "  warning: document libraries not installed ($DEPS_OUT)"
+        say "  ok  engine installed without document libraries (ingest of .docx, .xlsx, .pdf, .html and .zip disabled until npm works)"
+      fi
+    fi
   fi
 
   # ---- 2. the command ---------------------------------------------------------------------------------------------
@@ -497,10 +517,12 @@ git_net() {
 git_clone() {
   _dest="$1"
   _err="$(mktemp "${TMPDIR:-/tmp}/aik-install.XXXXXX")"
-  if GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false clone --quiet --branch "$VERSION" -- "$REPO_URL" "$_dest" 2>"$_err"; then rm -f "$_err"; return 0; fi
+  _branch="$VERSION"
+  case "$VERSION" in main|master) _branch="$VERSION" ;; v*) _branch="$VERSION" ;; esac
+  if GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false clone --quiet --branch "$_branch" -- "$REPO_URL" "$_dest" 2>"$_err"; then rm -f "$_err"; return 0; fi
   rm -rf "$_dest"
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false -c credential.helper= -c 'credential.helper=!gh auth git-credential' clone --quiet --branch "$VERSION" -- "$REPO_URL" "$_dest" 2>"$_err"; then rm -f "$_err"; return 0; fi
+    if GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false -c credential.helper= -c 'credential.helper=!gh auth git-credential' clone --quiet --branch "$_branch" -- "$REPO_URL" "$_dest" 2>"$_err"; then rm -f "$_err"; return 0; fi
     rm -rf "$_dest"
   fi
   sed 's#\(https\{0,1\}://\)[^/@ ]*@#\1#g' "$_err" >&2; rm -f "$_err"
@@ -511,6 +533,18 @@ git_clone() {
 # otherwise the release tag when it exists.
 engine_checkout_version() {
   _dir="$1"
+  case "$VERSION" in main|master)
+    if git -C "$_dir" show-ref --verify --quiet "refs/heads/$VERSION"; then
+      git -C "$_dir" checkout --quiet "$VERSION"
+      return 0
+    fi
+    if git -C "$_dir" show-ref --verify --quiet "refs/remotes/origin/$VERSION"; then
+      git -C "$_dir" checkout --quiet -B "$VERSION" "origin/$VERSION"
+      return 0
+    fi
+    return 1
+    ;;
+  esac
   if [ -n "${INSTALL_SOURCE:-}" ]; then
     _src_ver="$(node -p 'require(process.argv[1]).version' "$INSTALL_SOURCE/package.json" 2>/dev/null || echo '')"
     if [ "v$_src_ver" = "$VERSION" ]; then
@@ -527,7 +561,10 @@ engine_checkout_version() {
 }
 
 record_install_channel() {
-  _ch="${AIK_INSTALL_CHANNEL:-release}"
+  _ch="${AIK_INSTALL_CHANNEL:-}"
+  if [ -z "$_ch" ]; then
+    case "$VERSION" in main|master) _ch=main ;; *) _ch=release ;; esac
+  fi
   [ -d "$ENGINE" ] || return 0
   ( cd "$ENGINE" && AIK_HOME="$AIK_HOME" ENGINE="$ENGINE" INSTALL_SOURCE="${INSTALL_SOURCE:-}" AIK_INSTALL_CHANNEL="$_ch" VERSION="$VERSION" \
     node --input-type=module -e "

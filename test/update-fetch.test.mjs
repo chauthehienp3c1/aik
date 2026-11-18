@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { PKG, gitc, tagAtHead, makeRemote, home, install, run } from './install-helpers.mjs';
+import { PKG, gitc, tagAtHead, makeRemote, home, installFromRemote, run } from './install-helpers.mjs';
 import { tmp, minimalPath } from './helpers.mjs';
 
 const testPath = (h) => minimalPath(path.join(h, '.local', 'bin'));
@@ -39,12 +39,12 @@ test('friendlyDownloadReason maps HTTP codes', () => {
 test('download fails then git updates the engine (bare origin)', () => {
   const { bare, remote, bareDir } = bareUpstream();
   const { h, env } = home();
-  const r0 = install({ ...env, AIK_REPO_URL: remote.url, AIK_NO_MODIFY_PATH: '1', PATH: testPath(h) });
+  const r0 = installFromRemote({ ...env, AIK_NO_MODIFY_PATH: '1', PATH: testPath(h) }, remote);
   assert.equal(r0.status, 0, r0.out);
   release({ remote, bareDir }, LATER);
   const r = run(
     h,
-    ['update'],
+    ['update', '--release'],
   {
     AIK_REPO_URL: bare,
     AIK_UPDATE_SKIP_DOWNLOAD: '0',
@@ -75,34 +75,36 @@ test('dirty source clone skips pull', () => {
 test('git failure leaves a clear error and non-zero exit', () => {
   const { h, env } = home();
   const remote = makeRemote();
-  assert.equal(install({ ...env, AIK_REPO_URL: remote.url, AIK_NO_MODIFY_PATH: '1', PATH: testPath(h) }).status, 0);
+  assert.equal(installFromRemote({ ...env, AIK_NO_MODIFY_PATH: '1', PATH: testPath(h) }, remote).status, 0);
   tagOnRemote(remote, LATER);
   const r = run(h, ['update'], {
     AIK_UPDATE_SKIP_DOWNLOAD: '1',
     AIK_REPO_URL: `file://${path.join(h, 'missing-repo')}`,
     AIK_SRC_DIR: path.join(h, 'nope-aik'),
+    AIK_ENGINE_SOURCE: path.join(h, 'nope-aik'),
     PATH: testPath(h),
   });
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr + r.stdout, /offline|git archive|AIK_REPO_URL/i);
+  assert.match(r.stderr + r.stdout, /\[2\/7\] failed  sync source clone|Could not update the engine from main/);
+  assert.match(r.stderr + r.stdout, /offline|git archive|AIK_REPO_URL|git pull|source clone/i);
   assert.equal(run(h, ['--version']).stdout.trim(), PKG.version);
 });
 
 test('failed staged install keeps previous engine version', () => {
   const { h, env } = home();
   const remote = makeRemote();
-  assert.equal(install({ ...env, AIK_REPO_URL: remote.url, AIK_NO_MODIFY_PATH: '1', PATH: testPath(h) }).status, 0);
+  assert.equal(installFromRemote({ ...env, AIK_NO_MODIFY_PATH: '1', PATH: testPath(h) }, remote).status, 0);
   tagOnRemote(remote, LATER);
-  const src = path.join(h, 'aik-bad');
-  assert.equal(gitc(remote.dir, 'clone', remote.url, src).status, 0);
-  gitc(src, 'checkout', '--quiet', `v${LATER}`);
-  fs.chmodSync(path.join(src, 'install.sh'), 0);
+  fs.writeFileSync(path.join(remote.dir, 'install.sh'), '#!/bin/bash\nexit 1\n');
+  assert.equal(gitc(remote.dir, 'commit', '-q', '-am', 'break install.sh').status, 0);
   const r = run(h, ['update'], {
     AIK_UPDATE_SKIP_DOWNLOAD: '1',
-    AIK_SRC_DIR: src,
+    AIK_SRC_DIR: remote.dir,
+    AIK_ENGINE_SOURCE: remote.dir,
     PATH: testPath(h),
   });
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr + r.stdout, /previous version|Could not update/i);
+  assert.match(r.stderr + r.stdout, /\[3\/7\] failed  stage engine|previous version|Could not update/i);
+  assert.match(r.stderr + r.stdout, /install from local files failed|Could not update the engine from main/i);
   assert.equal(run(h, ['--version']).stdout.trim(), PKG.version);
 });

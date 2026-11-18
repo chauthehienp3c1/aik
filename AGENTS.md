@@ -12,7 +12,7 @@ Open-source engine for team knowledge-base workspaces (Cursor skills, scripts, t
 | `global/skills/aik/`, `global/router.template.md` | Machine-wide `/aik` front door and the one template the thirteen `/aik-<verb>` routers are generated from (installed by `install.sh` and `aik update`) |
 | `global/rules/`, `global/standards/professional-work/` | The one always-applied rule (core, ~50 lines, `{{standards_dir}}` token) and what it reads on demand: `standard.md`, five playbooks (engineering-artifacts with `samples/`, code-review, design-and-build, knowledge-work, change-and-versioning with `samples/`), `engineering-checks.md`, `stack-checks.md`. Each rule lives in one file; `test/global-rules.test.mjs` fails on a repeated sentence, a second severity scale or a dead path |
 | `test/` | `node:test` suites; see **Test budget** below |
-| `install.sh`, `bin/install` | Machine install (`curl \| bash`, or git clone + `bin/install`) |
+| `install.sh`, `bin/install` | Machine install (primary: `git clone … && bash bin/install` on main; curl is optional). `aik update` defaults to main; `--release` / `--to` for tags. npm blocked → `depsStatus: degraded` in `update-state.json` |
 | `docs/` | Maintainer and workspace-shipped guides |
 
 ## Build and test
