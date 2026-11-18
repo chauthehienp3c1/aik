@@ -48,7 +48,7 @@ WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywher
 MORE
   sign|verify <dir>     provenance manifest for a publish output folder
   search index coverage work run  search/index/coverage/banners; work/run scripts
-  update [--force]  uninstall  list  add  upgrade <dir>  --version  uninstall keeps your data
+  update [-f|--force]  uninstall  list  add  upgrade <dir>  --version  uninstall keeps your data
 Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.`;
 
 const RESOLVE_HELP = `Usage: aik resolve [--ws <name>] [--from <file or folder>] [--verb <verb>] [--intent "<chat text>"] [--json]
@@ -111,7 +111,7 @@ async function main() {
     add: { team: { type: 'string' } },
     remove: {},
     uninstall: { yes: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, 'forget-records': { type: 'boolean' } },
-    update: { to: { type: 'string' }, main: { type: 'boolean' }, release: { type: 'boolean' }, check: { type: 'boolean' }, force: { type: 'boolean' }, 'no-workspaces': { type: 'boolean' }, 'after-move': { type: 'string' }, help: { type: 'boolean' } },
+    update: { to: { type: 'string' }, main: { type: 'boolean' }, release: { type: 'boolean' }, check: { type: 'boolean' }, force: { type: 'boolean', short: 'f' }, 'no-workspaces': { type: 'boolean' }, 'after-move': { type: 'string' }, help: { type: 'boolean' } },
   }[cmd];
   if (!spec) { console.error(`aik: unknown command "${cmd}". \`aik help\` lists them.`); process.exit(1); }
   let parsed;

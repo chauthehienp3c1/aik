@@ -178,3 +178,20 @@ test('after-move hand-over keeps --force', () => {
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.match(r.stdout, /forced|already current/);
 });
+
+test('bin/aik update -f and --force with --check parse and report force', () => {
+  const { h, env } = home();
+  const remote = makeRemote();
+  assert.equal(installFromRemote(env, remote).status, 0);
+  for (const flag of ['-f', '--force']) {
+    const r = run(h, ['update', flag, '--check', '--no-workspaces']);
+    const out = r.stderr + r.stdout;
+    assert.doesNotMatch(out, /Unknown option/);
+    assert.equal(r.status, 0, out);
+    assert.match(out, /forced|already current|would be forced/);
+  }
+  const throwaway = tmp('aik-force-cli-');
+  const cli = aik(['update', '-f', '--check', '--no-workspaces'], { env: { HOME: throwaway, AIK_HOME: path.join(throwaway, '.aik') } });
+  const cliOut = cli.stderr + cli.stdout;
+  assert.doesNotMatch(cliOut, /Unknown option/);
+});
