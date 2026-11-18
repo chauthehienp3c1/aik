@@ -12,6 +12,7 @@ import { sha256File, walk } from '../engine/scripts/lib/fs-safe.mjs';
 import { isManagedPath } from '../engine/scripts/lib/lock.mjs';
 import { legacyNestedSkills, locateSkill, AIK_VERBS } from '../engine/scripts/lib/skill-layout.mjs';
 import { skillFor, resolveReport } from '../src/resolve.mjs';
+import { standardsDir } from '../src/globalrules.mjs';
 
 const VERBS = AIK_VERBS;
 const COMPANIONS = ['onboard/inventory-onboard.md', 'onboard/role-guides.md', 'own/question-guides.md', 'verify/verifier-brief.md', 'verify/completeness-brief.md'];
@@ -185,8 +186,8 @@ test('doctor and status point out nested skills that can hide the global command
   // an old workspace: the same warnings, from the engine you run
   const old = initWs('old-aik', 'Old');
   makeLegacy(old);
-  assert.match(aik(['doctor', old, '--skip-tools'], { env }).stdout, /skills still in \.cursor\/skills\/ \(aik-ask, aik-brief/);
-  assert.match(aik(['status'], { cwd: old, env }).stderr, /still has skills in \.cursor\/skills\/ \(aik-ask, aik-brief/);
+  assert.match(aik(['doctor', old, '--skip-tools'], { env }).stdout, /skills still in \.cursor\/skills\/ \(aik-add, aik-ask/);
+  assert.match(aik(['status'], { cwd: old, env }).stderr, /still has skills in \.cursor\/skills\/ \(aik-add, aik-ask/);
 });
 
 test('router fallback for a workspace that is not upgraded: a legacy copy is followed with an upgrade notice, no copy at all stops with one; a current one says nothing', () => {
@@ -224,4 +225,13 @@ test('router fallback for a workspace that is not upgraded: a legacy copy is fol
   assert.equal(JSON.parse(aik(['resolve', '--json', '--verb', 'ask'], { cwd: old, env: { AIK_HOME: home } }).stdout).skill.layout, 'legacy');
   assert.equal(resolveReport({ cwd: tmp('elsewhere-'), home, env: {}, verb: 'ask', name: 'team-x' }).status, 'unknown-name', 'a workspace nobody added is not named by --ws');
   assert.equal(resolveReport({ cwd: ws, home, env: {}, verb: 'ask', name: 'team-x' }).status, 'ok', 'but the one you are standing in always is');
+});
+
+test('resolve ok JSON carries standards_dir for playbook paths', () => {
+  const ws = initWs();
+  const home = tmp('aik-home-');
+  const rep = resolveReport({ cwd: ws, home, env: {}, verb: 'ask' });
+  assert.equal(rep.status, 'ok');
+  assert.equal(rep.standards_dir, standardsDir());
+  assert.ok(fs.existsSync(path.join(rep.standards_dir, 'playbooks', 'knowledge-work', 'playbook.md')));
 });

@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Aik own
 
+**Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/change-and-versioning/playbook.md` first; otherwise follow `AGENTS.md`.
+
 This skill exists because: AI generated it; the human owner is accountable for understanding it, validating it, and being able to explain it.
 
 A note records what the owner answered about something they hand over, and the line each answer rests on. It shows where the owner was unsure; it does **not** prove they understood it, and it never blocks anything. There is no score, no pass mark and no per-person total: you record answers, never grades.

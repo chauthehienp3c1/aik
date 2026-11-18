@@ -622,7 +622,7 @@ test('aik doctor warns about Node and npm only when a site is configured', () =>
 
 test('/aik publish dispatches to the publish verb (one source of truth), and that skill builds and previews but never deploys', () => {
   const door = readFile(path.join(ROOT, 'global', 'skills', 'aik', 'SKILL.md'));
-  assert.match(door, /The verbs are `ask`, `brief`, `check`, `explore`, `ingest`, `learn`, `onboard`, `own`, `publish`, `reconcile`, `refresh`, `shape` and `verify`\./);
+  assert.match(door, /seven everyday words \(add, learn, ask, prepare, check, handover, share\)/);
   assert.doesNotMatch(door, /First word is `publish`|Never run `--deploy`/, 'the front door no longer carries its own publish logic');
   assert.doesNotMatch(door, /`aik publish site` \(never with `--deploy`\)/);
   const skill = readFile(path.join(ROOT, 'engine', 'skills', 'aik-publish', 'SKILL.md'));
@@ -638,7 +638,7 @@ test('/aik publish dispatches to the publish verb (one source of truth), and tha
   assert.match(skill, /node scripts\/publish\.mjs markdown/);
   assert.match(skill, /node scripts\/publish\.mjs confluence/);
   assert.doesNotMatch(skill, /node scripts\/publish\.mjs site --deploy/, 'it never tells the agent to run the deploy');
-  assert.match(aik(['help']).stdout, /publish markdown\|site\|confluence {3}one-way copies; site is built here, --deploy asks first/);
+  assert.match(aik(['help']).stdout, /sync \[--pull\]  stale  lint.*publish markdown\|site\|confluence/);
   assert.match(aik(['help']).stdout, /sign\|verify <dir>/);
 });
 

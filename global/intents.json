@@ -1,0 +1,49 @@
+{
+  "words": ["add", "learn", "ask", "prepare", "check", "handover", "share"],
+  "write_actions": ["add", "handover", "share", "ingest", "publish", "own"],
+  "reserved_chat": ["review"],
+  "never_typo_to": ["add", "share", "handover", "ingest", "publish", "own", "check-change", "learn-code", "shape", "brief", "refresh", "reconcile"],
+  "old_verbs": [
+    "ask", "brief", "check", "explore", "ingest", "learn", "onboard", "own", "publish", "reconcile", "refresh", "shape", "verify",
+    "add", "prepare", "handover", "share", "learn-code", "check-change"
+  ],
+  "synonyms": {
+    "add": [
+      "bring in", "import", "register", "connect", "them vao", "them vào", "dang ky", "đăng ký", "nhap", "nhập"
+    ],
+    "learn": [
+      "get oriented", "catch up", "onboard", "orient", "lam quen", "làm quen", "tiep can", "tiếp cận", "hoc", "học"
+    ],
+    "ask": [
+      "question", "query", "hoi", "hỏi", "dat cau hoi", "đặt câu hỏi"
+    ],
+    "prepare": [
+      "shorten", "brief me", "get ready", "chuan bi", "chuẩn bị", "rut gon", "rút gọn", "tom tat", "tóm tắt"
+    ],
+    "check": [
+      "compare", "verify work", "does this match", "kiem tra", "kiểm tra", "so sanh", "so sánh", "doi chieu", "đối chiếu"
+    ],
+    "handover": [
+      "own", "sign", "prove", "ban giao", "bàn giao", "ky", "ký", "chiu trach nhiem", "chịu trách nhiệm"
+    ],
+    "share": [
+      "publish", "show", "preview", "chia se", "chia sẻ", "cong bo", "công bố", "phat hanh", "phát hành"
+    ]
+  },
+  "old_verb_aliases": {
+    "ingest": "ingest",
+    "onboard": "onboard",
+    "explore": "explore",
+    "shape": "shape",
+    "brief": "brief",
+    "verify": "verify",
+    "refresh": "refresh",
+    "reconcile": "reconcile",
+    "own": "own",
+    "publish": "publish"
+  },
+  "auto_route": {
+    "check-change": ["github.com/", "gitlab.com/", "pull/", "/pull/", "bitbucket.org/"],
+    "learn-code": ["kb/system/", ".java", ".ts", ".py", ".go", "src/"]
+  }
+}

@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Aik verify
 
+**Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/code-review/playbook.md` first; otherwise follow `AGENTS.md`.
+
 A script can check that a citation points at something real and that a quote is verbatim. It cannot check that the quote *supports the sentence* it is attached to: that the
 number was not changed, the direction not reversed, a cause not added, "can" not turned into "does". That is the gap a language model falls into most easily, because its
 paraphrases read as faithful. This skill closes it with a second reader who has seen only the page and the cited text.

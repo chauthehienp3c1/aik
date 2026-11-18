@@ -31,19 +31,16 @@ BRING MATERIAL IN
   ingest repo <repo> ...       register code: clone paths or git URLs  (more kinds: ingest --help)
   adapters [set|remove]        how each source is brought in; manual unless you choose
   Cursor: /aik-ingest        the same, plus a spot-check of what came in
-CATCH UP
-  Cursor: /aik-onboard       guided catch-up for your role; writes your reading path
-  Cursor: /aik-ask           ask a question; the answer cites its sources
-  Cursor: /aik-explore       not sure what to ask? it asks as a newcomer would  explore  progress
-  findings list                where documents and code disagree        cite  find a line to cite
-KEEP CURRENT
-  sync [--pull]                re-read the sources, then list pages that went stale
-  stale                        list out-of-date pages                   lint  check citations, links
-  Cursor: /aik-refresh       re-check stale pages     /aik-verify  a second agent checks a page
-  own due                      what waits for you   Cursor: /aik-own  explain what you hand over
-SHARE
-  publish markdown|site|confluence   one-way copies; site is built here, --deploy asks first
-  review <page>  findings decide  work approve  own sign   a person confirms; needs a real terminal
+EVERYDAY (Cursor, from any folder)
+  /aik                         seven words: add learn ask prepare check handover share
+  /aik-add /aik-learn /aik-ask /aik-prepare /aik-check /aik-handover /aik-share
+  resolve --intent "<text>"    map a plain sentence to a verb (read-only)
+ADVANCED CURSOR (same jobs, older names)
+  /aik-onboard /aik-explore /aik-ingest /aik-shape /aik-brief /aik-check-change
+  /aik-refresh /aik-verify /aik-reconcile /aik-own /aik-publish /aik-learn-code
+TERMINAL ON WORKSPACE
+  sync [--pull]  stale  lint  findings list  own due  publish markdown|site|confluence
+  review <page>  findings decide  work approve  own sign   person confirms; needs a terminal
 WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywhere?)
   --ws <name>  or  AIK_WORKSPACE=<name>   else: the one you are in, a saved default, or a choice in
   use [<name>|--clear]  save a default for this folder   resolve [--json]  show what would be used
@@ -54,8 +51,8 @@ MORE
   update  uninstall  list  add  upgrade <dir>  --version  uninstall keeps your data
 Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.`;
 
-const RESOLVE_HELP = `Usage: aik resolve [--ws <name>] [--from <file or folder>] [--verb <verb>] [--json]
-Says which workspace a command would act on, and how it was chosen. Read-only.
+const RESOLVE_HELP = `Usage: aik resolve [--ws <name>] [--from <file or folder>] [--verb <verb>] [--intent "<chat text>"] [--json]
+Says which workspace a command would act on, and how it was chosen. With --intent, maps plain chat text to a skill verb (read-only). Read-only.
 A <name> (--ws, AIK_WORKSPACE, @name in chat) matches a registered workspace by its name, that name
 without suffix -aik, -workspace, -kb, or -knowledge, or its team name: the whole name, in any case. There is no prefix matching
 ("peb" matches nothing). A folder that holds a workspace also works. A name that matches two
@@ -108,7 +105,7 @@ async function main() {
     init: { team: { type: 'string' }, 'no-git': { type: 'boolean' }, adapters: { type: 'string' }, 'discover-repos': { type: 'string' }, 'kb-template': { type: 'string' }, 'yes-install': { type: 'string', multiple: true } },
     upgrade: { check: { type: 'boolean' } },
     doctor: { 'skip-tools': { type: 'boolean' }, 'require-sources': { type: 'boolean' } },
-    resolve: { json: { type: 'boolean' }, from: { type: 'string' }, verb: { type: 'string' }, help: { type: 'boolean' } },
+    resolve: { json: { type: 'boolean' }, from: { type: 'string' }, verb: { type: 'string' }, intent: { type: 'string' }, help: { type: 'boolean' } },
     use: { clear: { type: 'boolean' }, folder: { type: 'string' } },
     list: {},
     add: { team: { type: 'string' } },
@@ -170,6 +167,21 @@ async function main() {
   if (cmd === 'resolve') {
     if (values.help) { console.log(RESOLVE_HELP); return; }
     if (positionals.length) { console.error(USAGE); process.exit(1); }
+    if (values.intent != null) {
+      const { resolveIntent } = await import('../src/intent.mjs');
+      let wsPath;
+      try {
+        const rep = resolveReport({ from: values.from, name: wsName, verb: values.verb });
+        if (rep.status === 'ok') wsPath = rep.workspace.path;
+      } catch { /* intent-only */ }
+      const intent = resolveIntent(values.intent, { workspacePath: wsPath });
+      if (values.json) {
+        console.log(JSON.stringify({ intent, standards_dir: (await import('../src/globalrules.mjs')).standardsDir(ENGINE_ROOT) }, null, 2));
+      } else {
+        console.log(`action: ${intent.action}  confidence: ${intent.confidence}  write: ${intent.write}`);
+      }
+      process.exit(0);
+    }
     let rep;
     try { rep = resolveReport({ from: values.from, name: wsName, verb: values.verb }); } catch (e) { console.error(`aik resolve: ${e.message.replace(/^aik: /, '')}`); process.exit(1); }
     if (values.json) console.log(JSON.stringify(rep, null, 2));

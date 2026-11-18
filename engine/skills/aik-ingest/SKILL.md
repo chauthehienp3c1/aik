@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Aik ingest
 
+**Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/knowledge-work/playbook.md` first; otherwise follow `AGENTS.md`.
+
 A source is anything the knowledge base's claims can rest on. Ingesting does three things: converts it to Markdown the other skills can read
 (`sources/normalized/<id>.md`), records it in `sources/manifest.yaml` (type, location, trust tier, commit or fetch date), and tells the team how far to
 trust it. The other skills read **only** `sources/normalized/` and the code repositories themselves, so a source that is not ingested does not exist

@@ -304,29 +304,23 @@ test('publish is the twelfth verb: a skill the workspace carries, a router gener
   assert.ok(JSON.parse(readFile(path.join(ws, '.aik', 'engine.lock.json'))).files['.aik/skills/publish/SKILL.md'], 'and it is an engine-managed file');
   const dir = tmp('skills-');
   const rows = installGlobalSkills({ skillsDir: dir });
-  assert.equal(rows.length, 14);
+  assert.equal(rows.length, skillVerbs().length + 1);
   assert.ok(fs.existsSync(path.join(dir, 'aik-publish', 'SKILL.md')));
 });
 
-test('learn is the thirteenth verb: a skill the workspace carries, a router generated from the same template, in every list that names the verbs', () => {
+test('learn is a menu skill with learn-code carrying the code job; lists stay aligned with skillVerbs', () => {
   assert.ok(skillVerbs().includes('learn') && AIK_VERBS.includes('learn'));
-  assert.equal(skillVerbs().length, 13);
+  assert.ok(skillVerbs().includes('learn-code'));
   assert.deepEqual([...AIK_VERBS].sort(), skillVerbs());
   const router = renderRouter('learn');
   assert.match(router, /^---\nname: aik-learn\ndescription:/);
-  assert.match(router, /disable-model-invocation: true/);
-  assert.match(router, /aik resolve --json --verb learn/);
-  assert.match(router, /Only its \*\*first word\*\* can name a workspace/, 'the same workspace pick as every router');
-  assert.match(router, /aik-global-skill/);
-  const skill = readFile(path.join(ROOT, 'engine/skills/aik-learn/SKILL.md'));
-  assert.match(skill, /learn\.mjs facts/);
-  assert.match(readFile(path.join(ROOT, 'engine/AGENTS.md')), /\| `learn` \| `\.aik\/skills\/learn\/SKILL\.md` \|/);
-  const ws = copyDemo();
-  assert.ok(fs.existsSync(path.join(ws, '.aik', 'skills', 'learn', 'SKILL.md')), 'a workspace carries the skill');
-  assert.ok(JSON.parse(readFile(path.join(ws, '.aik', 'engine.lock.json'))).files['.aik/skills/learn/SKILL.md'], 'and it is an engine-managed file');
+  assert.match(router, /standards_dir/);
+  const menu = readFile(path.join(ROOT, 'engine/skills/aik-learn/SKILL.md'));
+  assert.match(menu, /Get oriented/);
+  assert.match(readFile(path.join(ROOT, 'engine/skills/aik-learn-code/SKILL.md')), /learn\.mjs facts/);
   const dir = tmp('skills-');
   const rows = installGlobalSkills({ skillsDir: dir });
-  assert.equal(rows.length, 14);
+  assert.equal(rows.length, skillVerbs().length + 1);
   assert.ok(fs.existsSync(path.join(dir, 'aik-learn', 'SKILL.md')));
 });
 

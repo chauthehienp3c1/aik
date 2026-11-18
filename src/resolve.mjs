@@ -20,8 +20,10 @@ import { loadConfig } from '../engine/scripts/lib/workspace.mjs';
 import { readLock } from '../engine/scripts/lib/lock.mjs';
 import { locateSkill, legacyNestedSkills } from '../engine/scripts/lib/skill-layout.mjs';
 import { aikHome, describeWorkspaces } from './home.mjs';
-import { compareVersions } from './managed.mjs';
+import { compareVersions, ENGINE_ROOT } from './managed.mjs';
 import { skillVerbs } from './globalskills.mjs';
+import { standardsDir } from './globalrules.mjs';
+import { resolveIntent } from './intent.mjs';
 import { stripWorkspaceNameSuffix } from '../engine/scripts/lib/workspace-name.mjs';
 
 /** Exit statuses of `aik resolve`. */
@@ -373,7 +375,16 @@ export function skillFor(workspace, verb) {
 export function resolveReport({ cwd = process.cwd(), from, name, verb, env = process.env, home = aikHome() } = {}) {
   const r = resolveWorkspaceChoice({ cwd, from, name, env, home });
   if (r.status === 'ok') {
-    const out = { status: 'ok', exit: EXIT.ok, workspace: r.workspace, how: r.how, ...(r.via ? { via: r.via } : {}), using_line: usingLine(r), legacy_nested_skills: legacyNestedSkills(r.workspace.path) };
+    const out = {
+      status: 'ok',
+      exit: EXIT.ok,
+      workspace: r.workspace,
+      how: r.how,
+      ...(r.via ? { via: r.via } : {}),
+      using_line: usingLine(r),
+      legacy_nested_skills: legacyNestedSkills(r.workspace.path),
+      standards_dir: standardsDir(ENGINE_ROOT),
+    };
     if (verb) out.skill = skillFor(r.workspace, verb);
     return out;
   }

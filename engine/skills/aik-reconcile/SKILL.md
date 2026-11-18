@@ -6,6 +6,12 @@ disable-model-invocation: true
 
 # Aik reconcile
 
+**Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/change-and-versioning/playbook.md` first; otherwise follow `AGENTS.md`.
+
+## Baseline and delta labels
+
+State the baseline for each comparison (page version, artifact approval, commit). Label each difference **NEW**, **CHANGED**, **REMOVED**, **UNCHANGED**, **IMPACTED** or **OPEN**. Record team decisions append-only; do not overwrite decided findings.
+
 Documents go stale against the implementation. This skill finds the differences and puts the choice in front of a person; it never decides which side is right. In this workspace the authority depends on the question (`AGENTS.md`, "Authority"): the code answers what exists today, the approved artifact answers what was intended, and a difference between them is a finding for the team.
 Read `WORKING-AGREEMENT.md` and the "Work artifacts" section of `AGENTS.md` first.
 

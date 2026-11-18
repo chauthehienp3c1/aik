@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Aik publish
 
+**Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/knowledge-work/playbook.md` first; otherwise follow `AGENTS.md`.
+
 Publishing makes a **one-way copy** of the pages. The workspace in git stays the only place anyone edits; a copy is never read back. You build and preview; **you never deploy**.
 
 Work from the workspace root. `AGENTS.md` and `.aik/publishers/README.md` hold the rules the publishers keep.
