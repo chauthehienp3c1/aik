@@ -1,6 +1,6 @@
 # Learn: service pages and a map from code
 
-Use this after code repos are registered and located. The first release reads **Spring** code only.
+Use this after code repos are registered and located. With `knowledge.profile: software` (default), static learn extracts **Spring** Java/Kotlin facts; other stacks stay open questions until a profile exists.
 
 ## Scope in chat
 

@@ -47,7 +47,7 @@ A GitHub workflow runs the same report each week and opens an issue when pages n
 
 ## When something looks wrong
 
-- **A source changed and its reliability went back to `unverified`.** Intended: `/aik-ingest` spot-checks it again.
+- **A source changed and its reliability went back to `unverified`.** Intended: `/aik-add` spot-checks it again.
 - **`lint-kb` now fails on a page.** The page quotes text from the old version of a source. `/aik-refresh` re-cites it; if the statement is no longer supported, it is removed or becomes a question.
 - **"no clone of this repo on this machine".** `aik ingest locate <id> <path-to-clone>`.
 - **A page you edited by hand.** Refresh re-checks it like any other page: citations decide, not who wrote it.

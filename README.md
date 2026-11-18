@@ -2,189 +2,137 @@
 
 <p align="center"><img src="assets/monogram.svg" width="72" height="72" alt="aik monogram"/></p>
 
-You have joined a team, or maintain one, with a lot of code, documents, pull requests and recordings. aik reads them and keeps a short, checkable knowledge base up to date: an orientation, a system map, a glossary, a reading path for each role, and a list of where documents and code disagree. Every statement cites the line it came from. What nobody could find out is a question, not a guess.
+aik reads a team's or a person's material — code, documents, meeting transcripts, pull requests — and keeps a short knowledge base current. Every statement cites the line it came from; gaps become questions, not guesses. It works in [Cursor](https://cursor.com) for technical and non-technical people: software teams, operations, policy, finance, HR, healthcare, manufacturing, and other fields; team workspaces or one person’s folder.
 
-Four terms:
-
-- A **workspace** is a team's knowledge-base folder (a git repository). Names like `pebble-aik` or `acme-workspace` are common, but any folder name works; `aik init <name> [--team "<Team>"]` derives the team from the name when `--team` is omitted (strips suffixes `-aik`, `-workspace`, `-kb`, `-knowledge` once). Examples: `aik init acme-aik` (team **Acme**), `aik init acme-workspace` (team **Acme**), `aik init knowledge-hub --team "Acme"` (free name; without `--team` the team would be **Knowledge Hub**). `--team` is optional but recommended when the name does not start with the team. This repository, `aik`, is the engine; each team has its own workspace.
-- A **source** is one thing brought in: a code repo, a document, a transcript.
-- A **page** is a short Markdown file under `kb/`.
-- A **finding** is a place where two sources disagree, left for a person to decide.
+You need Node 18.17+, git, Cursor, and a Mac, Linux, or WSL. Status: working draft, v0.19.0. [What is and is not built](docs/status.md)
 
 ```mermaid
 flowchart LR
-  M[Code, docs, transcripts] -->|aik ingest| W[(Workspace)]
-  W -->|/aik-onboard in Cursor| P[Pages and findings]
-  P --> R[Read, ask, publish]
+  Material[Code, docs, transcripts] --> Add["add"]
+  Add --> Workspace[(Workspace)]
+  Workspace --> Learn[learn]
+  Workspace --> Ask[ask]
+  Workspace --> Prepare[prepare]
+  Workspace --> Check[check]
+  Learn --> Share[share]
+  Ask --> Share
+  Prepare --> Share
+  Check --> Share
 ```
 
-The terminal sets up and imports. **Cursor is required for the catch-up part**: catch-up is `/aik-...` in Cursor chat, not the terminal.
+The terminal installs, registers workspaces, and imports. **Cursor is required for catch-up:** type `/aik` or `/aik-<word>` in chat from any folder, not in the terminal.
 
-When you hand over something AI helped write, `/aik-own` asks a few questions and records your answers. AI generated it; the human owner is accountable for understanding it, validating it, and being able to explain it.
+## Get started
 
-You need Node 18.17+, git, [Cursor](https://cursor.com), and a Mac, Linux or WSL.
+> Everything you import is committed to the workspace repository: check your company's policy first.
 
-Status: working draft, v0.19.0. [What is and is not built](docs/status.md)
-
-## You have just joined Pebble Pizza as a solution designer
-
-> Everything you import is committed to the team's workspace repository: check your company's policy first.
-
-1. **Install, once** — [install options](docs/install.md) (curl, `git clone` + `bin/install`, mirror, offline). Installs `/aik` and `/aik-<verb>` for Cursor.
+1. **Install once** — [more options](docs/install.md). Installs `/aik` and `/aik-<verb>` for Cursor.
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.19.0/install.sh | bash
    aik --version
    ```
 
-2. **Get the workspace**
+2. **Create or register a workspace**
 
    ```bash
-   git clone <pebble-aik URL> pebble-aik
-   aik add pebble-aik
-   aik status
+   aik init my-team-aik --team "My Team"
+   aik init ops-kb --profile general --field "operations policy" --audience team
+   git clone <workspace URL> my-team-aik && aik add my-team-aik
    ```
 
-   Clone it anywhere. Your team has none yet? `aik init pebble-aik --team "Pebble Pizza"` makes one. Started with an empty GitHub repository? Clone it and `aik add` it. You never need to `cd` into the workspace or open it in Cursor. If it already holds sources, skip steps 3 and 4.
+   `--team` is optional (derived from the name). `--profile` is `software` (default) or `general`; `--audience` is `team` or `individual`; `--field` is free text for non-software work.
 
-3. **Gather the material**
-
-   Code needs nothing: you give aik clone paths or git URLs. Everything else goes in one folder, `~/pebble-material`:
-
-   | You have | Save it as |
-   |---|---|
-   | Confluence pages | PDF |
-   | OneDrive files | PDF or Markdown |
-   | A meeting | its transcript, `.vtt` (a recording alone is not enough) |
-
-   [How to get each](docs/sources.md)
-
-4. **Import**
+3. **Bring material in**
 
    ```bash
-   aik ingest repo ~/code/pebble-api ~/code/pebble-web git@github.com:pebble/ledger.git
-   aik ingest folder ~/pebble-material
+   aik ingest folder ~/exports
+   aik ingest repo ~/code/api git@github.com:org/web.git
    ```
 
-   Every repository is a local clone or a git URL, mixed freely, and gets its own name as id. A URL is cloned once under `~/.aik/repos/`, never into the workspace; git never asks for a password. One line per repository or file, and a failure stops no other (the exit status says so). Text lands under `sources/normalized/`, not summarised yet. A file aik cannot read is skipped with what to do instead (`.pptx`: save as PDF; `.mp4`: bring the transcript); one holding a key is refused.
-
-   Or in Cursor chat (not the terminal), which also spot-checks what came in:
+   In Cursor chat (not the terminal), with a spot-check:
 
    ```text
-   /aik-ingest ~/code/pebble-api https://github.com/pebble/pebble-web.git
+   /aik add
    ```
 
-5. **Onboard, from any folder**
-
-   Any folder in Cursor will do, your folder of repositories included. In Cursor chat (not the terminal):
+4. **Catch up and ask** — in Cursor chat (not the terminal):
 
    ```text
-   /aik-onboard
+   /aik learn
+   how does this process work?
    ```
 
-   Answer its one question card (role: solution designer; pick several roles if you have them). Say "continue" after each stage. With several workspaces on this machine, add the name: `/aik-onboard @pebble`.
+   Plain questions work too; `/aik` routes them (default: **ask**).
 
-6. **What you get**
-
-   ```text
-   kb/orientation.md            read first, ten minutes
-   kb/system/map.md             the parts and how they connect
-   kb/glossary.md               the team's words
-   roles/solution-designer.md   your reading path
-   kb/open-questions.md         what nobody could find out, and who to ask
-   kb/doc-vs-code.md            where documents and code disagree
-   ```
-
-   Draft pages; each banner says what was checked. From the [demo](examples/demo-workspace/kb/orientation.md):
-
-   > Kitchen tickets are published to the `kitchen-tickets` queue, and the kitchen display app consumes it. [^3]
-
-   `[^3]` is `[pebble-api@2d462c2] src/kitchen/tickets.ts:1-2`.
-
-   Finding F-0004: the design draft says tickets use a WebSocket; the code publishes to a queue.
-
-7. **Ask and explore**
-
-   In Cursor chat (not the terminal):
-
-   ```text
-   /aik-ask
-   how does a kitchen ticket reach the display?
-   ```
-
-   Not sure what to ask? In Cursor chat (not the terminal):
-
-   ```text
-   /aik-explore
-   ```
-
-   [Details](docs/explore.md)
-
-8. **Lost?**
+5. **Update the engine**
 
    ```bash
-   aik status
-   aik help
+   aik update
+   aik update --main
+   aik update --to vX.Y.Z
    ```
 
-   `aik status` says the next thing to do; `aik help` lists every command.
+   `aik status` and `aik help` when lost.
 
-## Everyday work
+## Cheatsheet — Cursor chat
 
-Type these plain words in Cursor (`/aik <sentence>` or `/aik-<word>`), from any folder; each follows the workspace's own copy of its skill.
+Type `/aik`, a plain sentence (`/aik reconcile the handover pack`), or `/aik-<word>`. Seven everyday words (menus in **bold**):
 
-| Word | Use it to |
-|---|---|
-| **add** | bring material into the knowledge base (`/aik-add` → ingest) |
-| **learn** | get oriented, explore what to ask, or document registered parts (`/aik-learn` menu) |
-| **ask** | ask a question; answers cite sources |
-| **prepare** | shorten material or get a role brief before starting (`/aik-prepare` menu) |
-| **check** | compare a change, verify a page, refresh stale pages, or list disagreements (`/aik-check` menu) |
-| **handover** | explain what you hand over; you sign at a terminal |
-| **share** | preview or publish a one-way copy |
+| Word | One line | Menu |
+|---|---|---|
+| **add** | Register sources; confirms before writing | Same as `/aik-ingest` |
+| **learn** | Catch up on the material | Get oriented · Explore questions · Document the code (*software* only) |
+| **ask** | Answer from sources with citations | — |
+| **prepare** | Get ready to start work | Shorten material · Prepare me to start |
+| **check** | Compare, verify, refresh, or list disagreements | Compare a change · Second opinion on a page · Update stale pages · List disagreements |
+| **handover** | Record what you can explain; sign in a terminal | Hidden when `knowledge.audience` is `individual` |
+| **share** | Preview or publish a one-way copy | Follows publish skill |
 
-### Advanced (same jobs, older names)
+**Advanced names** (same jobs): `/aik-ingest` · `/aik-onboard` · `/aik-explore` · `/aik-learn-code` · `/aik-shape` · `/aik-brief` · `/aik-check-change` · `/aik-verify` · `/aik-refresh` · `/aik-reconcile` · `/aik-own` · `/aik-publish`
 
-| Command | Use it to |
-|---|---|
-| `/aik-ingest`, `/aik-shape`, `/aik-brief`, `/aik-check-change`, `/aik-reconcile`, `/aik-own`, `/aik-refresh`, `/aik-verify`, `/aik-publish`, … | same as before; `aik help` lists every verb |
+## Cheatsheet — terminal
 
-Share a copy, from the terminal (`site` builds a Docusaurus site here to look at; `--deploy` publishes it only after you type the repository name):
+Grouped like `aik help` (workspace verbs run on the workspace you are in, or name it with `--ws` / `AIK_WORKSPACE`):
 
-```bash
-aik publish markdown
-aik publish site
-```
+| Group | Command | One line |
+|---|---|---|
+| Set up | `aik init <name> [--team …] [--profile …] [--audience …] [--field …]` | New workspace |
+| | `aik status` | Where you are; the one next step |
+| | `aik doctor [--require-sources]` | Check workspace and tools |
+| Bring in | `aik ingest <item> …` | Mixed folders, files, URLs, repos |
+| | `aik ingest folder [dir]` | `.md` `.pdf` `.vtt` `.txt` batch |
+| | `aik ingest repo <repo> …` | Register code clones or git URLs |
+| | `aik adapters [set\|remove]` | Optional automatic fetch adapters |
+| Everyday | `aik resolve --intent "<text>"` | Map plain text to a verb (read-only) |
+| On workspace | `aik sync [--pull]` | Refresh registered clones |
+| | `aik stale` | Pages out of date vs sources |
+| | `aik lint` | Citations, links, diagrams, secrets |
+| | `aik index` / `aik search "…"` / `aik coverage` | Search index and coverage |
+| | `aik banners` | Review banners under each page title |
+| | `aik findings list` / `aik findings decide …` | Open disagreements; decide in terminal |
+| | `aik work …` / `aik work approve …` | Work artifacts |
+| | `aik own due` / `aik own sign` | Handover notes; sign in terminal |
+| | `aik review <page>` | Record that you reviewed a page |
+| | `aik publish markdown\|site\|confluence` | One-way export |
+| | `aik sign <dir>` / `aik verify <dir>` | Provenance on a publish folder |
+| | `aik explore` / `aik adapters` / `aik run <script>` | Scripts via verb or `run` |
+| Which workspace | `aik use [<name>\|--clear]` | Default workspace for this folder |
+| | `aik resolve [--json]` | Which workspace would run |
+| | `aik list` / `aik add` / `aik remove` | Registered workspaces |
+| More | `aik update [--main] [--to vX.Y.Z]` | Engine, Cursor skills, workspaces |
+| | `aik upgrade <dir>` | One workspace engine bump |
+| | `aik uninstall` | Remove install; keep workspaces |
+| | `aik --version` | Installed engine version |
 
 > A GitHub Pages site is public on most plans, even for a private repository.
 
-## Keep it current
+## Works for any field
 
-1. **The code moved.** `aik sync` refreshes registered clones (fast-forward only; dirty ones are skipped). It lists stale pages; then run `/aik-refresh`. [Details](docs/refresh.md)
-2. **A new release.** One update moves the engine, Cursor commands, and every recorded workspace (commit when convenient). [Details](docs/upgrading.md). Install tracks **main** or a **release tag**; switch with the flags below.
+In `aik.config.yaml`, optional `knowledge.profile` is `software` (default) or `general`; `knowledge.field` names the domain (for example retail banking operations); `knowledge.audience` is `team` or `individual` (individual hides **handover** on the front door). Software workspaces use service templates and code learn; general ones use process, policy, and obligation templates and general default roles. See [examples/demo-workspace](examples/demo-workspace) (fictional pizza software) and [examples/general-demo](examples/general-demo) (fictional retail banking operations).
 
-```bash
-aik update
-aik update --main
-aik update --to vX.Y.Z
-```
+## License
 
-## Several workspaces on one machine
+Licensed under the [Apache License, Version 2.0](LICENSE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md). [CLA.md](CLA.md) applies to substantive contributions.
 
-`aik list` shows them. The workspace is picked in this order, stopping at the first step that gives exactly one:
-
-1. **Named:** `--ws <name>`, `AIK_WORKSPACE=<name>`, or `@pebble` or `pebble:` as the first word of a chat command (registered name, short name with suffix `-aik`, `-workspace`, `-kb`, or `-knowledge` stripped once, or the team; whole, any case)
-2. **Where you are:** the folder or open file is inside a workspace
-3. **Under this folder:** exactly one registered workspace is below it
-4. **Your default:** saved with `aik use <name>`; it applies below that folder
-5. **The only one** on this machine
-
-Otherwise Cursor shows a question card; a terminal asks, or lists the choices and stops. [Details](docs/reference.md#choosing-a-workspace)
-
-## Limits
-
-Remote and cloud agents get no machine-wide skills; they read `AGENTS.md`, which names each verb's file under `.aik/skills/`. Tests run aik's scripts, not agents, and no real Cursor session has been driven end to end: [what is and is not verified](docs/status.md). Keyword search for `/aik-ask` uses `aik search` ([reference](docs/reference.md)). Optional fetch adapters for Confluence, OneDrive or pull requests stay off until you say yes: [connect sources](docs/reference.md#connect-sources-automatically-optional).
-
-More: [reference](docs/reference.md), [install and removal](docs/install.md).
-
-Licensed under the [Apache License 2.0](LICENSE).
+More detail: [docs/](docs/).

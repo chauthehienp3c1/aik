@@ -18,10 +18,10 @@ Pick what you have. Each kind is two or three lines.
 4. **Spot-check.** In Cursor chat (not the terminal):
 
    ```text
-   /aik-ingest
+   /aik-add
    ```
 
-   It checks the new sources against the code.
+   Everyday name for the same ingest skill; it spot-checks what came in.
 
 The command picks the adapter by file type: `.md` and text documents, `.pdf`, `.vtt` and `.txt` transcripts. It does not guess what matters:
 
@@ -77,7 +77,7 @@ One command takes all of them: each is a local clone or a git URL (https, ssh, o
    Or in Cursor chat (not the terminal), with the paths or URLs after the command, or pasted one per line:
 
    ```text
-   /aik-ingest ~/code/pebble-api https://github.com/pebble/pebble-web.git
+   /aik-add ~/code/pebble-api https://github.com/pebble/pebble-web.git
    ```
 2. **Read the lines.** One per repository: `ingested as <id> at <commit>`, or `failed` with the reason. A failure stops no other repository; the exit status is 1 if any failed.
 
@@ -137,7 +137,7 @@ Rules: **https only**; URLs with embedded credentials, and addresses on this mac
 
 ## Afterwards
 
-- Each new source is `unverified` until `/aik-ingest` spot-checks it.
+- Each new source is `unverified` until `/aik-add` (or `/aik-ingest`) spot-checks it.
 - Read the files in `sources/normalized/` for private content before you commit: they are what gets committed.
 - To bring sources up to date later: [refresh.md](refresh.md).
 - Tired of exporting? A team can have aik fetch some sources for it, only if each connector is confirmed first: `aik adapters` (optional; manual stays the default).

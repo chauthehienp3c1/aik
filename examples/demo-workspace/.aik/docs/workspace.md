@@ -9,7 +9,7 @@ Everyday commands, how the checks work, what is where. The steps for the main ta
 | Ask how something works | **`/aik-ask`** (or just ask in a Cursor chat). It answers only from the sources, with citations, says so when the sources do not contain the answer (and records the question), and writes what it learned back as a new or updated page. |
 | Not know what to ask | **`/aik-explore`**. It plays a curious newcomer in your role, proposes about ten questions this system raises, and answers them one at a time from the sources, citing each. [explore.md](explore.md). |
 | Check a page independently | **`/aik-verify`**. A separate agent checks every statement and diagram element against the text it cites. The other skills run it before proposing changes. |
-| Add sources | [sources.md](sources.md): `aik ingest folder`, or **`/aik-ingest`** for one source. |
+| Add sources | [sources.md](sources.md): `aik ingest folder`, or **`/aik-add`** in Cursor (same ingest skill; spot-check included). |
 | Bring stale pages up to date | [refresh.md](refresh.md): `aik sync`, then **`/aik-refresh`**. |
 | Publish a copy | [publishing.md](publishing.md): `aik publish markdown\|site\|confluence`. |
 | Shorten a long requirement, epic, feature or story | **`/aik-shape`**. It writes a one-screen version in which every line quotes the original, lists what it left out, and files a finding if the original contradicts the code. You read it and approve it. |
