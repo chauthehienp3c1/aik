@@ -1,6 +1,6 @@
 # Worked decomposition of the login flow
 
-How the login part of the [authentication document pack](../authentication-document-pack/00-README-and-document-index.md) became Features and Stories. The resulting ticket text is [RALLY-AUTH-001](../authentication-document-pack/07-rally-backlog.md); it is not repeated here. IDs are illustrative.
+How the login part of the [authentication document pack](../authentication-document-pack/00-README-and-document-index.md) became Features and Stories. The resulting ticket text is [BKL-AUTH-001](../authentication-document-pack/07-delivery-backlog.md); it is not repeated here. IDs are illustrative.
 
 ## 1. The flow being delivered
 
@@ -41,4 +41,4 @@ Where several causes share one outcome, one criterion lists them (AC-112-02) ins
 
 ## 5. Coverage check
 
-Every requirement `BR-AUTH-001.01` to `.10` has a Story, shown in the matrix in [RALLY-AUTH-001 §7](../authentication-document-pack/07-rally-backlog.md). `BR-AUTH-001.04` (lockout) needs its own delivery path, which is why AUTH-114 exists.
+Every requirement `BR-AUTH-001.01` to `.10` has a Story, shown in the matrix in [BKL-AUTH-001 §7](../authentication-document-pack/07-delivery-backlog.md). `BR-AUTH-001.04` (lockout) needs its own delivery path, which is why AUTH-114 exists.

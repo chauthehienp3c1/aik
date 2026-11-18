@@ -1,4 +1,4 @@
-# RALLY-AUTH-001 – Authentication Service Delivery Backlog
+# BKL-AUTH-001 – Authentication Service Delivery Backlog
 
 | Attribute | Value |
 |---|---|
@@ -13,7 +13,7 @@
 | Data/event mapping | [DATA-AUTH-001](05-data-and-kafka-mapping.md) |
 | Technical design | [TDD-AUTH-001](06-technical-design.md) |
 
-> Rally IDs below are sample IDs. Create the Rally objects and set the real Parent/Child links. This backlog states the behaviour to deliver and points to the documents that define it; it does not restate them. Business rules are in BR-AUTH-001, the decisions still open are DEC-01 to DEC-06 in BR-AUTH-001 §10, and Definition of Ready is in the [decomposition approach](../rally-decomposition/01-decomposition-approach.md) §10.
+> IDs below are illustrative sample IDs; tracker IDs come from the project. Create the items in the team's own tracker and set the real parent/child links. This backlog states the behaviour to deliver and points to the documents that define it; it does not restate them. Business rules are in BR-AUTH-001, the decisions still open are DEC-01 to DEC-06 in BR-AUTH-001 §10, and Definition of Ready is in the [decomposition approach](../backlog-decomposition/01-decomposition-approach.md) §10.
 
 ## 1. Hierarchy
 
@@ -260,7 +260,7 @@ As an audit or notification service, I want authentication events on the agreed 
 ## 6. Definition of Done
 
 A Story is done when:
-- every acceptance criterion passes and the evidence is attached to the Rally item;
+- every acceptance criterion passes and the evidence is attached to the work item;
 - unit, integration and relevant contract tests pass;
 - the API, mapping and design documents are updated if the implementation changed an agreed contract;
 - security and logging checks pass where the Story touches them;

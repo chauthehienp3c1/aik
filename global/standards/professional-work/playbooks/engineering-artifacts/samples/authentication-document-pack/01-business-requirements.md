@@ -6,7 +6,7 @@
 | Author | Business Analyst |
 | Version / status | 1.0 / Sample for review |
 | Related service | Authentication Service |
-| Related documents | [API](02-rest-api-and-business-processing.md) · [Mappings](03-api-field-and-business-mapping.md) · [Errors](04-frontend-api-error-mapping.md) · [TDD](06-technical-design.md) · [Rally](07-rally-backlog.md) |
+| Related documents | [API](02-rest-api-and-business-processing.md) · [Mappings](03-api-field-and-business-mapping.md) · [Errors](04-frontend-api-error-mapping.md) · [TDD](06-technical-design.md) · [Delivery backlog](07-delivery-backlog.md) |
 
 ## 1. Business background
 
@@ -186,4 +186,4 @@ And after the approved lock duration the user can sign in again.
 - Frontend error mapping: [ERR-AUTH-001](04-frontend-api-error-mapping.md)
 - Persistence and event mapping: [DATA-AUTH-001](05-data-and-kafka-mapping.md)
 - Technical design: [TDD-AUTH-001](06-technical-design.md)
-- Delivery backlog: [RALLY-AUTH-001](07-rally-backlog.md)
+- Delivery backlog: [BKL-AUTH-001](07-delivery-backlog.md)

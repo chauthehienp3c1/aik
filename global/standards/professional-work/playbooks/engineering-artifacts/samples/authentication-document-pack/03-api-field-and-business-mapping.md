@@ -119,7 +119,7 @@ flowchart LR
 - Do not include tokens in logs, tracing attributes, exception messages, or Kafka events.
 - Username may be personal data; use masking or a stable internal user reference in logs.
 - All timestamps are UTC.
-- Field additions or changes require coordinated updates to API-AUTH-001, this mapping, the TDD, and affected Rally stories.
+- Field additions or changes require coordinated updates to API-AUTH-001, this mapping, the TDD, and affected Stories.
 
 ## 9. Related documents
 
@@ -128,4 +128,4 @@ flowchart LR
 - [ERR-AUTH-001](04-frontend-api-error-mapping.md)
 - [DATA-AUTH-001](05-data-and-kafka-mapping.md)
 - [TDD-AUTH-001](06-technical-design.md)
-- [RALLY-AUTH-001](07-rally-backlog.md)
+- [BKL-AUTH-001](07-delivery-backlog.md)

@@ -41,10 +41,11 @@ export const TEST_CURSOR_HOME = tmp('cursor-home-');
 export const TEST_HOME = tmp('home-');
 process.env.HOME = TEST_HOME;
 delete process.env.AIK_WORKSPACE;
+delete process.env.CODEX_HOME;
 export function cleanEnv(env = process.env) {
   const out = { ...env, AIK_CURSOR_HOME: TEST_CURSOR_HOME };
   for (const k of Object.keys(out)) {
-    if (k.startsWith('AIK_ADAPTER_') || k === 'AIK_INSTALL_POLICY' || k === 'AIK_WORKSPACE') delete out[k];
+    if (k.startsWith('AIK_ADAPTER_') || k === 'AIK_INSTALL_POLICY' || k === 'AIK_WORKSPACE' || k === 'CODEX_HOME') delete out[k];
     if (k === 'CURSOR_AGENT' || k === 'AIK_AGENT') delete out[k];
   }
   return out;

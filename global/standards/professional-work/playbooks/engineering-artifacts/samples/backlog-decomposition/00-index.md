@@ -1,14 +1,14 @@
-# Requirements-to-Rally Working Pack
+# Requirements-to-Backlog Working Pack
 
-How a BA/PO, solution designer and technical lead turn agreed requirements and design documents into a maintainable Rally backlog.
+How a BA/PO, solution designer and technical lead turn agreed requirements and design documents into a maintainable backlog in the team's own tracker. Which trackers this applies to and what the level names mean: the [playbook](../../playbook.md) scope paragraph. Tracker IDs come from the project; `AUTH-100` and the other IDs here are illustrative.
 
-The example is the Authentication Service in [the authentication document pack](../authentication-document-pack/00-README-and-document-index.md). It uses that pack's IDs, scope and error behaviour (`BR-AUTH-001.04`, `AUTH-110`, `AUTH-FAILED`). The full backlog text is [RALLY-AUTH-001](../authentication-document-pack/07-rally-backlog.md); this pack explains how it was derived and how to review one.
+The example is the Authentication Service in [the authentication document pack](../authentication-document-pack/00-README-and-document-index.md). It uses that pack's IDs, scope and error behaviour (`BR-AUTH-001.04`, `AUTH-110`, `AUTH-FAILED`). The full backlog text is [BKL-AUTH-001](../authentication-document-pack/07-delivery-backlog.md); this pack explains how it was derived and how to review one.
 
 ## Documents in this pack
 
 - [01 — Decomposition approach and decision rules](01-decomposition-approach.md)
-- [02 — Source-document to Rally traceability](02-document-to-rally-mapping.md)
-- [03 — Worked decomposition of the login flow](03-rally-backlog-example.md)
+- [02 — Source-document to backlog traceability](02-document-to-backlog-mapping.md)
+- [03 — Worked decomposition of the login flow](03-backlog-example.md)
 - [04 — Story and acceptance-criteria quality review](04-backlog-quality-checklist.md)
 
 ## Relationship to the design pack
@@ -30,9 +30,9 @@ flowchart TD
     ERR[Frontend error mapping] --> D
     DATA[Data and Kafka mapping] --> D
     TDD[Technical design] --> D
-    D --> E[Rally Epic: business outcome]
-    E --> F[Rally Features: coherent capabilities]
-    F --> S[Rally Stories: testable behaviour]
+    D --> E[Epic: business outcome]
+    E --> F[Features: coherent capabilities]
+    F --> S[Stories: testable behaviour]
     S --> T[Engineering tasks / QE tests]
     S -. references .-> BR
     S -. references .-> API

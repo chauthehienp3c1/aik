@@ -15,6 +15,9 @@
 #      (so the commands work from any folder; each finds the team workspace and follows its own instructions)
 #   4. installs one always-applied rule, the professional-work standard, at   ~/.cursor/rules/aik-professional-work.mdc
 #      and, only if ~/.claude already exists, at                              ~/.claude/rules/aik-professional-work.md
+#      and, only if ~/.gemini already exists (Google Antigravity), at         ~/.gemini/config/rules/aik-professional-work.md
+#      and, only if the Codex home already exists ($CODEX_HOME, default ~/.codex), as one marked block inside its AGENTS.md
+#      (your own text there is never touched; nothing is written while a non-empty AGENTS.override.md exists, which Codex reads instead)
 #      (it points at the standard and playbooks kept in the engine; a file with that name that is not ours is left alone)
 # It never uses sudo, never edits a startup file unless it had to fall back to a folder that is not on your PATH (and
 # never with AIK_NO_MODIFY_PATH=1: then it prints the line to add), and stops without changing anything if an `aik` that
@@ -72,6 +75,9 @@ main() {
   AIK_HOME="${AIK_HOME:-$HOME/.aik}"
   SKILLS_DIR="$HOME/.cursor/skills"
   RULES_DIR="$HOME/.cursor/rules"
+  # Codex's home: $CODEX_HOME when it is an absolute path, else ~/.codex (a relative CODEX_HOME is ignored by aik: nothing is written for Codex)
+  CODEX_DIR="$HOME/.codex"
+  if [ -n "${CODEX_HOME:-}" ]; then case "$CODEX_HOME" in /*) CODEX_DIR="$CODEX_HOME" ;; *) CODEX_DIR="" ;; esac; fi
   ENGINE="$AIK_HOME/engine"
   SKILL_DIR="$SKILLS_DIR/aik"
   case "${AIK_NO_MODIFY_PATH:-}" in ""|0) NO_MODIFY=0 ;; *) NO_MODIFY=1 ;; esac
@@ -148,6 +154,11 @@ main() {
   RULE_CURSOR_STATE="$(rule_state "$RULES_DIR/aik-professional-work.mdc")"
   RULE_CLAUDE_STATE="skip"
   if [ -d "$HOME/.claude" ]; then RULE_CLAUDE_STATE="$(rule_state "$HOME/.claude/rules/aik-professional-work.md")"; fi
+  RULE_CODEX_STATE="skip"
+  if [ -z "$CODEX_DIR" ]; then RULE_CODEX_STATE="badhome"
+  elif [ -d "$CODEX_DIR" ]; then RULE_CODEX_STATE="$(codex_rule_state "$CODEX_DIR")"; fi
+  RULE_GEMINI_STATE="skip"
+  if [ -d "$HOME/.gemini" ]; then RULE_GEMINI_STATE="$(rule_state "$HOME/.gemini/config/rules/aik-professional-work.md")"; fi
   SKILL_STATE="new"
   if [ "$ENGINE_ONLY" = "0" ]; then
     if [ -e "$SKILL_DIR" ] || [ -L "$SKILL_DIR" ]; then
@@ -183,6 +194,21 @@ main() {
       foreign) say "     and leave alone for Claude Code   $HOME/.claude/rules/aik-professional-work.md   (exists and is not ours)" ;;
       new) say "     and install it for Claude Code    $HOME/.claude/rules/aik-professional-work.md" ;;
       *) say "     (no ~/.claude folder, so nothing is written for Claude Code)" ;;
+    esac
+    case "$RULE_CODEX_STATE" in
+      ours) say "     and refresh it for Codex          $CODEX_DIR/AGENTS.md   (only the aik block)" ;;
+      new) say "     and install it for Codex          $CODEX_DIR/AGENTS.md   (one marked block; your own text stays as it is)" ;;
+      overridden) say "     and leave alone for Codex         $CODEX_DIR/AGENTS.md   (a non-empty AGENTS.override.md exists, so Codex would ignore it)" ;;
+      foreign) say "     and leave alone for Codex         $CODEX_DIR/AGENTS.md   (a symlink or hard link, or aik markers that are unterminated, repeated or nested)" ;;
+      toolarge) say "     and leave alone for Codex         $CODEX_DIR/AGENTS.md   (already over 24 KiB, so the block would pass Codex's size budget)" ;;
+      badhome) say "     (CODEX_HOME is not an absolute path, so it is ignored and nothing is written for Codex)" ;;
+      *) say "     (no Codex home folder, so nothing is written for Codex)" ;;
+    esac
+    case "$RULE_GEMINI_STATE" in
+      ours) say "     and refresh it for Antigravity    $HOME/.gemini/config/rules/aik-professional-work.md" ;;
+      foreign) say "     and leave alone for Antigravity   $HOME/.gemini/config/rules/aik-professional-work.md   (exists and is not ours)" ;;
+      new) say "     and install it for Antigravity    $HOME/.gemini/config/rules/aik-professional-work.md" ;;
+      *) say "     (no ~/.gemini folder, so nothing is written for Antigravity)" ;;
     esac
   else say "  (Cursor commands and the rule are skipped; run \`aik update\` after the engine move.)"
   fi
@@ -257,12 +283,21 @@ main() {
       if RL_OUT="$(node "$ENGINE/src/globalrules.mjs" apply 2>/dev/null)"; then
         printf '%s\n' "$RL_OUT" | while IFS= read -r _l; do
           _t="$(printf '%s' "$_l" | sed -n 's/^rule=\([a-z]*\) .*/\1/p')"
-          _a="$(printf '%s' "$_l" | sed -n 's/^rule=[a-z]* action=\([a-z]*\) .*/\1/p')"
-          _f="$(printf '%s' "$_l" | sed -n 's/^rule=[a-z]* action=[a-z]* file=//p')"
+          _a="$(printf '%s' "$_l" | sed -n 's/^rule=[a-z]* action=\([a-z-]*\) .*/\1/p')"
+          _f="$(printf '%s' "$_l" | sed -n 's/^rule=[a-z]* action=[a-z-]* file=//p')"
           case "$_a" in
             installed|updated|unchanged) say "  ok  professional-work rule ($_t): $_f" ;;
-            foreign) say "  note: $_f exists and is not the aik rule, so it was left alone" ;;
-            skipped) say "  ok  professional-work rule ($_t): skipped, no ~/.claude folder" ;;
+            foreign) say "  note: $_f exists and is not the aik rule (or a safe file to edit), so it was left alone" ;;
+            skipped)
+              case "$_t" in
+                claude) _h="no ~/.claude folder" ;;
+                codex) if [ -z "$CODEX_DIR" ]; then _h="CODEX_HOME is not an absolute path, so it is ignored"; else _h="no Codex home folder"; fi ;;
+                antigravity) _h="no ~/.gemini folder" ;;
+                *) _h="no folder for it" ;;
+              esac
+              say "  ok  professional-work rule ($_t): skipped, $_h" ;;
+            overridden) say "  note: $_f is ignored by Codex while a non-empty AGENTS.override.md exists next to it, so the rule was not written for Codex" ;;
+            too-large) say "  note: $_f would pass 24 KiB with the aik block (Codex stops at 32 KiB combined with project files), so the rule was not written for Codex" ;;
           esac
         done
       else
@@ -402,6 +437,28 @@ rule_state() {
   if [ -L "$1" ] || [ -e "$1" ]; then
     if [ -f "$1" ] && [ ! -L "$1" ] && grep -q 'aik-global-rule' "$1"; then echo ours; else echo foreign; fi
   else echo new; fi
+}
+
+# Codex's global file: skip (no home) is decided by the caller. overridden | foreign | ours | new for AGENTS.md in $1.
+# ours = exactly one begin line then one end line; new = no aik marker at all (a block will be appended); anything else is foreign.
+codex_rule_state() {
+  _cf="$1/AGENTS.md"
+  if [ -s "$1/AGENTS.override.md" ]; then echo overridden; return; fi
+  if [ -L "$_cf" ]; then echo foreign; return; fi
+  if [ ! -e "$_cf" ]; then echo new; return; fi
+  if [ ! -f "$_cf" ]; then echo foreign; return; fi
+  if [ -n "$(find "$_cf" -type f -links +1 2>/dev/null)" ]; then echo foreign; return; fi
+  _any="$(grep -Ec 'aik-global-rule:(begin|end)' "$_cf" || true)"
+  if [ "$_any" = "0" ]; then
+    # no block yet: one is appended, unless the file alone is already past aik's 24 KiB limit (the exact check is made after install)
+    if [ "$(wc -c < "$_cf" | tr -d ' ')" -gt 24576 ]; then echo toolarge; else echo new; fi
+    return
+  fi
+  _b="$(grep -c '^[[:space:]]*<!-- aik-global-rule:begin professional-work -->[[:space:]]*$' "$_cf" || true)"
+  _e="$(grep -c '^[[:space:]]*<!-- aik-global-rule:end -->[[:space:]]*$' "$_cf" || true)"
+  _bl="$(grep -n 'aik-global-rule:begin' "$_cf" | head -n 1 | cut -d: -f1)"
+  _el="$(grep -n 'aik-global-rule:end' "$_cf" | head -n 1 | cut -d: -f1)"
+  if [ "$_any" = "2" ] && [ "$_b" = "1" ] && [ "$_e" = "1" ] && [ "$_bl" -lt "$_el" ]; then echo ours; else echo foreign; fi
 }
 
 real_path() {
