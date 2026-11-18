@@ -1,6 +1,6 @@
 # Engineering artifacts playbook
 
-The professional work standard (`../../standard.md`) applies; this adds the rules specific to software delivery documents and backlogs: requirements, designs, API, error and data mappings, Epics, Features, Stories, acceptance criteria, test scenarios, defect reports, RCAs and PoCs. Code review is in `../code-review/playbook.md`; building and designing products is in `../design-and-build/playbook.md`. Worked examples are under `samples/`; each section below names the sample that shows it.
+The professional work standard (`../../standard.md`) applies; this adds the rules specific to software delivery documents and backlogs: requirements, designs, API, error and data mappings, Epics, Features, Stories, acceptance criteria, test scenarios, defect reports, RCAs and PoCs. Baseline-first deltas, versioning and change records for existing artefacts are in `../change-and-versioning/playbook.md`. Code review is in `../code-review/playbook.md`; building and designing products is in `../design-and-build/playbook.md`. Worked examples are under `samples/`; each section below names the sample that shows it.
 
 Backlog items live in the team's own tracker (for example Jira, Rally, Azure Boards, ClickUp, Monday.com, Trello, Linear or GitHub Issues). Epic, Feature, Story and Task are this playbook's neutral level names: use the tool's own names, and section 8 says which levels to show.
 
@@ -122,6 +122,7 @@ Use Mermaid only for a real flow, sequence, state change, component boundary or 
 - Delivery backlog: Epic only if justified; Features only for distinct capabilities; Stories under the right existing or new Feature with concise criteria, exact references and real dependencies.
 - Both: the design is the source of truth and the backlog is the delivery view; do not paste the design into the backlog, and do not let a backlog item become the only place a system rule exists.
 - A change to a requirement or mapping is traced to the affected Features and Stories through the matrix, then the source is updated before the backlog.
+- When the change amends an approved baseline document or scope history, also follow `../change-and-versioning/playbook.md` for the delta ledger and CR links.
 
 ## 13. Defect report
 

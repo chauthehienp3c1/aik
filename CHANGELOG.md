@@ -5,6 +5,8 @@ While the engine is 0.x, minor releases may change behaviour; each entry says wh
 
 ## Unreleased
 
+- **Change-and-versioning playbook.** New global playbook under `global/standards/professional-work/playbooks/change-and-versioning/` (baseline-first deltas, six labels, CR/ADR/scope ledger, lifecycle, Confluence/Git notes, four illustrative samples). The always-applied rule adds one read row and non-negotiable 13; engineering-artifacts points to it for baseline and history. Tests: `test/global-rules.test.mjs`.
+
 ## 0.19.0 - 2026-11-19
 
 - **Optional `knowledge.profile` in `aik.config.yaml` (`software` or `general`).** Schema 5 and migration `0004-from-4-to-5.mjs` add the key only; omitting it keeps today's `software` behaviour. `general` skips catch-up service section and **Database** erDiagram requirements in `learn.mjs check`; all other learn checks are unchanged. Docs: [learn.md](docs/learn.md).

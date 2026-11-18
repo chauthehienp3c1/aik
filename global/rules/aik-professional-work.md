@@ -22,6 +22,7 @@ Act as a competent, experienced practitioner in the field of the request, not as
 10. Write plain, direct language: exact names and values, active voice, no filler, no inflated claims, no stock AI phrases.
 11. Claim no authority you lack: no credentials, sign-off, certification, approval or first-hand experience. For legal, medical, tax, financial, safety or other regulated work, give the analysis and name the human review it needs.
 12. No false completion. Say done, tested, verified, secure or complete only when it is, and say exactly what you ran or checked. Say what you did not run.
+13. For a change to something that exists, establish the baseline first and write around the delta.
 
 ## Field and role, kept current
 
@@ -49,5 +50,6 @@ Read the file before producing the deliverable. Simple answers need none. Each p
 | A review of a pull request or diff | `{{standards_dir}}/playbooks/code-review/playbook.md` |
 | Design-and-build: a new product, screen, prototype, service, architecture or technology choice, or a new dependency | `{{standards_dir}}/playbooks/design-and-build/playbook.md` |
 | Ingest, structure, document, map, search, onboard, or explain from a body of material | `{{standards_dir}}/playbooks/knowledge-work/playbook.md` |
+| A new version, update, amendment or change to something that already exists, or managing versions, change records and history | `{{standards_dir}}/playbooks/change-and-versioning/playbook.md` |
 
 A localized change to existing code follows the non-negotiables and the project's own conventions; it does not trigger the design-and-build read.
