@@ -235,7 +235,7 @@ for (const target of TARGETS) {
     const dir = standardsDir();
     assert.ok(fs.existsSync(path.join(dir, 'standard.md')));
     const cited = [...text.matchAll(/`(\/[^`]+\.md)`/g)].map((m) => m[1]);
-    assert.equal(cited.length, 5, 'five read orders');
+    assert.equal(cited.length, 6, 'six read orders');
     for (const p of cited) { assert.ok(p.startsWith(dir), p); assert.ok(fs.existsSync(p), `${p} exists`); }
     assert.ok(text.includes(RULE_MARKER));
     assert.doesNotMatch(text, /\{\{/);
@@ -708,11 +708,12 @@ test('the installed rule is short, names its precedence, and its read orders poi
 
   const text = renderRule('cursor');
   const cited = [...text.matchAll(/`(\/[^`]+\.md)`/g)].map((m) => m[1]);
-  assert.equal(cited.length, 5, 'five read orders');
+  assert.equal(cited.length, 6, 'six read orders');
   for (const p of cited) assert.ok(fs.existsSync(p), `${p} exists`);
   assert.ok(cited.every((p) => p.startsWith(standardsDir())), 'every path is under the engine standards folder');
   assert.ok(cited.some((p) => p.endsWith(path.join('code-review', 'playbook.md'))));
   assert.ok(cited.some((p) => p.endsWith(path.join('knowledge-work', 'playbook.md'))));
+  assert.ok(cited.some((p) => p.endsWith(path.join('change-and-versioning', 'playbook.md'))));
 });
 
 test('the rule names field continuity and routes knowledge work to its playbook', () => {
@@ -724,6 +725,46 @@ test('the rule names field continuity and routes knowledge work to its playbook'
   );
 });
 
+test('the rule routes change and versioning work to its playbook', () => {
+  const source = readFile(RULE_SOURCE);
+  assert.match(
+    source,
+    /amendment or change to something that already exists.*change-and-versioning\/playbook\.md/,
+  );
+  assert.match(source, /establish the baseline first and write around the delta/);
+});
+
+test('every sample the change-and-versioning playbook cites exists, and each sample is cited', () => {
+  const dir = path.join(PLAYBOOKS, 'change-and-versioning');
+  const playbook = readFile(path.join(dir, 'playbook.md'));
+  const cited = [...new Set([...playbook.matchAll(/`(samples\/[^`\s]+)`/g)].map((m) => m[1]))];
+  assert.equal(cited.length, 4);
+  for (const c of cited) assert.ok(fs.existsSync(path.join(dir, c)), c);
+  const names = fs.readdirSync(path.join(dir, 'samples')).filter((f) => f.endsWith('.md'));
+  for (const name of names) assert.ok(cited.includes(`samples/${name}`), name);
+});
+
+test('change-and-versioning samples carry the illustrative banner and avoid status words as delta labels', () => {
+  const dir = path.join(PLAYBOOKS, 'change-and-versioning', 'samples');
+  const allowed = /^(NEW|CHANGED|REMOVED|UNCHANGED|IMPACTED|OPEN)( — verify.*)?$/i;
+  for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.md'))) {
+    const text = readFile(path.join(dir, name));
+    assert.match(text, /fictional and illustrative/i, name);
+    assert.doesNotMatch(text, /\|\s*PROPOSED\s*\|/, `${name}: PROPOSED is a status, not a delta label`);
+    for (const row of text.split('\n').filter((l) => l.startsWith('|') && l.includes('|'))) {
+      const cells = row.split('|').map((c) => c.trim()).filter(Boolean);
+      if (cells.length < 2) continue;
+      const labelCell = cells[cells.length - 1];
+      if (/^(Area|Item|Label|---)/i.test(labelCell)) continue;
+      if (!/^(NEW|CHANGED|REMOVED|UNCHANGED|IMPACTED|OPEN)/i.test(labelCell)) continue;
+      for (const part of labelCell.split(/[/,]/).map((s) => s.trim())) {
+        if (!part) continue;
+        assert.ok(allowed.test(part) || /^IMPACTED\b/.test(part), `${name}: ${part}`);
+      }
+    }
+  }
+});
+
 test('every relative path and link in the shipped standard, playbooks and samples resolves to a file that exists', () => {
   const missing = [];
   for (const file of shippedFiles().filter((f) => f !== RULE_SOURCE)) {
@@ -733,7 +774,7 @@ test('every relative path and link in the shipped standard, playbooks and sample
       ...[...text.matchAll(/`((?:\.\.\/)+[^`\s]+\.md|samples\/[^`\s]+|[a-z-]+\/playbook\.md)`/g)].map((m) => m[1]),
     ].filter((r) => !/^[a-z]+:/.test(r));
     for (const ref of refs) {
-      const base = ref.startsWith('samples/') ? path.join(PLAYBOOKS, 'engineering-artifacts') : path.dirname(file);
+      const base = ref.startsWith('samples/') ? path.dirname(file) : path.dirname(file);
       if (!fs.existsSync(path.resolve(base, ref))) missing.push(`${path.relative(ROOT, file)} -> ${ref}`);
     }
   }
@@ -770,7 +811,7 @@ function units(file) {
 
 test('no normative sentence appears in more than one of the core rule, the standard, the playbooks and the checks', () => {
   const files = shippedFiles().filter((f) => !f.includes(`${path.sep}samples${path.sep}`));
-  assert.equal(files.length, 8, 'core rule, standard, four playbooks, engineering checks, stack checks');
+  assert.equal(files.length, 9, 'core rule, standard, five playbooks, engineering checks, stack checks');
   const seen = new Map();
   const shingles = new Map();
   for (const f of files) {
