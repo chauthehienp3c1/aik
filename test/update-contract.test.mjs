@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { write } from './helpers.mjs';
-import { PKG, gitc, tagAtHead, makeRemote, home, install, run } from './install-helpers.mjs';
+import { PKG, gitc, tagAtHead, makeRemote, home, installFromRemote, run } from './install-helpers.mjs';
 
 const LATER = '9.9.9';
 
@@ -19,7 +19,7 @@ function release(remote, version) {
 function machine(names = []) {
   const { h, env } = home();
   const remote = makeRemote();
-  const r = install({ ...env, AIK_REPO_URL: remote.url });
+  const r = installFromRemote(env, remote);
   assert.equal(r.status, 0, r.out);
   const wss = {};
   for (const n of names) {
@@ -46,12 +46,18 @@ test('a missing recorded workspace does not fail update when the others succeed'
   assert.match(r.stdout, /alpha-aik .*: upgraded from/);
 });
 
-test('update --check accepts --main and --to', () => {
+test('update --check accepts --main, --release and --to', () => {
   const m = machine();
   release(m.remote, LATER);
-  let r = run(m.h, ['update', '--main', '--check', '--no-workspaces']);
+  let r = run(m.h, ['update', '--check', '--no-workspaces']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /Update channel: main/);
+  r = run(m.h, ['update', '--main', '--check', '--no-workspaces']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.match(r.stdout, /Update channel: main \(--main\)/);
+  r = run(m.h, ['update', '--release', '--check', '--no-workspaces']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /Update channel: release \(--release\)/);
   r = run(m.h, ['update', '--to', `v${LATER}`, '--check', '--no-workspaces']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.match(r.stdout, /Update channel: release \(--to v9\.9\.9\)/);

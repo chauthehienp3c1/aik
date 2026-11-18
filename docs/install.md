@@ -2,14 +2,19 @@
 
 ## Ways to install
 
+**Restricted network (git only):**
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.19.0/install.sh | bash
+git clone https://github.com/chauthehienp3c1/aik.git ~/aik
+bash ~/aik/bin/install
+# if `aik update` cannot find your clone:
+export AIK_ENGINE_SOURCE=~/aik
 ```
 
 | Way | Command |
 |---|---|
-| **curl one-liner** (default in the README) | `curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/v0.19.0/install.sh \| bash` |
-| **git clone + `bin/install`** (no curl; engine from local files) | `git clone https://github.com/chauthehienp3c1/aik.git ~/aik && bash ~/aik/bin/install` |
+| **git clone + `bin/install`** (primary in the README; no curl) | `git clone https://github.com/chauthehienp3c1/aik.git ~/aik && bash ~/aik/bin/install` |
+| **curl one-liner** (alternative) | `curl -fsSL https://raw.githubusercontent.com/chauthehienp3c1/aik/main/install.sh \| bash` (add `--version vX.Y.Z` for a release tag) |
 | **Update from the same clone** | `bash ~/aik/bin/install` (latest `main`, ff-only) or `bash ~/aik/bin/install v0.19.0` |
 | **Company mirror** | `AIK_REPO_URL=https://git.example.com/aik.git bash ~/aik/bin/install` |
 | **Offline** | On a connected machine: `git archive --format=tar.gz -o aik.tgz v0.19.0`; copy the tarball; extract; `bash <dir>/bin/install v0.19.0` |

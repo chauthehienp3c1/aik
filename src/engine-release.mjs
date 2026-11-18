@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { engineInfo } from './managed.mjs';
+import { engineInfo, compareVersions } from './managed.mjs';
 import { writeDownloadBlocked, writeInstallChannel } from './update-state.mjs';
 
 const DEFAULT_REPO = 'chauthehienp3c1/aik';
@@ -136,7 +136,13 @@ export function syncGitSource({ srcDir, tag, repoUrl, env = process.env, log = c
         }
         if (!branch) throw new Error(`no main branch in ${srcDir}`);
         const pull = git(['pull', '--ff-only', '--quiet', 'origin', branch], srcDir, env);
-        if (pull.status !== 0) throw new Error(`git pull --ff-only failed on ${branch}: ${(pull.stderr || '').trim().split('\n')[0]}`);
+        if (pull.status !== 0) {
+          const err = (pull.stderr || pull.stdout || '').trim();
+          if (!/origin.*does not appear|No such remote/i.test(err)) {
+            throw new Error(`git pull --ff-only failed on ${branch}: ${err.split('\n')[0]}`);
+          }
+          log('note: source has no git remote; using its current checkout (local clone).');
+        }
       } else if (tag) {
         let exists = git(['rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`], srcDir, env);
         if (exists.status !== 0) git(['fetch', '--tags', '--force', '--quiet', 'origin'], srcDir, env);
@@ -184,8 +190,11 @@ export function applyMainChannelUpdate({ home, env, log, engineRoot }) {
   });
   const target = gitHead(src);
   if (!target) throw new Error('Could not read commit from the aik source clone.');
-  if (before && before === target) {
-    return { changed: false, commit: target, version: engineInfo(liveEngine).version, previous: engineInfo(liveEngine).version };
+  const verLive = engineInfo(liveEngine).version;
+  const verSrc = engineInfo(src).version;
+  const needsUpgrade = compareVersions(verSrc, verLive) > 0;
+  if (!needsUpgrade && before && before === target) {
+    return { changed: false, commit: target, version: verLive, previous: verLive };
   }
   const version = `v${engineInfo(src).version}`;
   const applied = installEngineStaged({

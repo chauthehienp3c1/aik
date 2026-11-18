@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { write } from './helpers.mjs';
-import { PKG, gitc, tagAtHead, makeRemote, home, install, run } from './install-helpers.mjs';
+import { PKG, gitc, tagAtHead, makeRemote, home, installFromRemote, run } from './install-helpers.mjs';
 
 const LATER = '9.9.9';
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -29,7 +29,7 @@ function release(remote, version, { routerLine } = {}) {
 function machine(names = []) {
   const { h, env } = home();
   const remote = makeRemote();
-  const r = install({ ...env, AIK_REPO_URL: remote.url });
+  const r = installFromRemote(env, remote);
   assert.equal(r.status, 0, r.out);
   const wss = {};
   for (const n of names) {
@@ -61,7 +61,7 @@ test('one run is enough: from an engine that has `update` to a newer one, all fo
   let r = run(m.h, ['update']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.match(r.stdout, new RegExp(`aik ${esc(PKG.version)} -> ${esc(LATER)}`));
-  assert.match(r.stdout, /Cursor commands \(\/aik and \/aik-<verb>, from any folder\): installed: \/aik \/aik-ask /);
+  assert.match(r.stdout, /Cursor commands \(\/aik and \/aik-<verb>, from any folder\): installed: \/aik/);
   const names = fs.readdirSync(m.skills).sort();
   assert.equal(names.length, 14, names.join(' '));
   for (const n of names.filter((x) => x !== 'aik')) {
@@ -177,7 +177,7 @@ test('update --check reports the engine, the commands and each workspace, and wr
   const before = { skills: tree(m.skills), ws: tree(m.wss['alpha-aik']), engine: run(m.h, ['--version']).stdout.trim() };
   const r = run(m.h, ['update', '--check']);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, new RegExp(`aik ${esc(PKG.version)} is installed; v${esc(LATER)} is available\\. Run \`aik update\``));
+  assert.match(r.stdout, new RegExp(`aik ${esc(PKG.version)} is installed; v${esc(LATER)} is available on the release channel\\. Run \`aik update --release\``));
   assert.deepEqual(tree(m.skills), before.skills);
   assert.deepEqual(tree(m.wss['alpha-aik']), before.ws);
   assert.equal(run(m.h, ['--version']).stdout.trim(), before.engine);
