@@ -25,7 +25,7 @@ const USAGE = cliUsage(`Usage:
 scope with no repo names lists every type:repo source in aik.config.yaml / the manifest.
 facts reads the local clone via .aik/local.yaml (same as cite.mjs code).
 outline groups facts into catch-up page sections (inbound, outbound, schedulers, database erDiagram skeleton, suggested flows).
-check validates service-map and kb/system/*.md pages: required catch-up sections, mermaid arrow labels and footnotes, erDiagram on service pages, 12-node cap, sample labels, no secrets in samples.
+check validates a kb/ page's grounding, not its structure: footnotes defined, mermaid arrows labelled and backed by a cited who-talks-to-whom row, legend, 12-node cap, sample labels, no secrets or personal data in samples. It requires no particular sections or order.
 Exit status: 0 ok, 1 error, 2 (check) one or more problems.`);
 
 export function cmdScope(ws, ids, { json = false } = {}) {

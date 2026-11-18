@@ -27,11 +27,11 @@ export const LIMITS = {
   why: 120,
   basis: 100,
   firstTask: 200,
+  role: 120, // the persona, in the person's own words: one line
   digestWords: 350,
 };
 const HEADER = '# Where you are in /aik-explore. Yours alone: machine-local and git-ignored, never committed. Delete this folder to start over.\n';
 const ID_RE = /^q\d{1,3}$/;
-const ROLE_RE = /^[a-z][a-z0-9-]{0,40}$/;
 
 const oneLine = (v, what, max) => {
   const t = String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -40,6 +40,9 @@ const oneLine = (v, what, max) => {
   if (t.length > max) throw new Error(`${what} is ${t.length} characters; the limit is ${max}, so the agenda stays readable on one screen. Say it shorter.`);
   return t;
 };
+
+/** A role is the person's own words ("plant supervisor, night shift"), one line. Old progress files hold short ids; both read the same. */
+const checkRole = (r) => oneLine(r, 'the role', LIMITS.role);
 
 export const emptyState = () => ({ version: 1, role: null, roles: [], mode: 'guided', started: today(), updated: today(), questions: [] });
 
@@ -64,8 +67,9 @@ export function loadExploreQuietly(ws) {
 }
 
 export function validateState(s) {
-  if (s.role !== null && !ROLE_RE.test(String(s.role))) throw new Error(`${STATE_FILE}: role "${s.role}" is not a role id (lowercase letters, digits, hyphens)`);
-  for (const r of s.roles ?? []) if (!ROLE_RE.test(String(r))) throw new Error(`${STATE_FILE}: role "${r}" is not a role id (lowercase letters, digits, hyphens)`);
+  const roleOk = (r) => { try { checkRole(r); } catch (e) { throw new Error(`${STATE_FILE}: role "${r}": ${e.message}`); } };
+  if (s.role !== null) roleOk(s.role);
+  for (const r of s.roles ?? []) roleOk(r);
   if (!MODES.includes(s.mode)) throw new Error(`${STATE_FILE}: mode must be guided or unattended`);
   if (!Array.isArray(s.questions)) throw new Error(`${STATE_FILE}: questions must be a list`);
   const seen = new Set();
@@ -133,11 +137,10 @@ const cleanQuestion = (q) => ({
 
 // ---- changes -----------------------------------------------------------------------------------------------------
 
-/** One role id or several (a person can be a developer and a solution designer): the list is kept in order, once each, and the first is the main one. */
+/** One persona or several, as free text (a person can be a developer and a solution designer, or a plant supervisor): kept in order, once each; the first is the main one. */
 export function setRole(s, role, firstTask) {
-  const list = [...new Set([role].flat().map(String))];
-  if (!list.length) throw new Error('give at least one role id');
-  for (const r of list) if (!ROLE_RE.test(r)) throw new Error(`"${r}" is not a role id: lowercase letters, digits and hyphens (for example solution-designer)`);
+  const list = [...new Set([role].flat().map(checkRole))];
+  if (!list.length) throw new Error('give at least one role, in the person\'s own words');
   s.role = list[0];
   s.roles = list;
   if (firstTask !== undefined) {
@@ -155,8 +158,8 @@ export function setMode(s, mode) {
 export function addQuestion(s, { topic, ask, why, basis, from, own = false }, check = () => {}) {
   topic = oneLine(topic, 'topic', LIMITS.topic);
   ask = oneLine(ask, 'the question', LIMITS.ask);
-  why = oneLine(why, 'why, in one line (what this role gains from the answer)', LIMITS.why);
-  basis = oneLine(basis, 'the basis (what in this team\'s material the question comes from: a finding, a placeholder page, a commit, a pull request, the first task, the role guide)', LIMITS.basis);
+  why = oneLine(why, 'why, in one line (what this reader gains from the answer)', LIMITS.why);
+  basis = oneLine(basis, 'the basis (what in this team\'s material the question comes from: a finding, a placeholder page, a commit, a pull request, the first task)', LIMITS.basis);
   if (!ask.endsWith('?')) throw new Error('a question ends with a question mark: the role-play asks, it does not state');
   if (from !== undefined) {
     const parent = s.questions.find((q) => q.id === from);

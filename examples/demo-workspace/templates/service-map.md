@@ -12,6 +12,8 @@ evidence: documented-only
 
 # Service map
 
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
+
 > <The same one-line summary.>
 
 <!-- Fictional example in comments only: order-service calls payment-service over REST, publishes order.created,

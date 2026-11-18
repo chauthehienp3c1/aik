@@ -13,6 +13,8 @@ evidence: documented-only
 
 # <Obligations>
 
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
+
 ## Must
 
 <Each obligation is one cited statement.> [^1]

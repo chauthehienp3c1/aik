@@ -1,4 +1,5 @@
-// Which kb page templates apply for a workspace knowledge profile (software vs general).
+// Which kb page templates are offered as optional starting points for a workspace knowledge profile (software vs general).
+// Templates are examples, not a schema: nothing here or in learn-check requires a page to use one or to keep its sections.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
