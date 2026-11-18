@@ -109,7 +109,7 @@ export function installGlobalSkills({ engineRoot = ENGINE_ROOT, skillsDir = glob
     if (!/^aik-[a-z0-9-]+$/.test(name) || verbs.includes(name.slice(4))) continue;
     const dir = path.join(skillsDir, name);
     if (globalSkillState(dir) !== 'ours') continue;
-    fs.rmSync(dir, { recursive: true });
+    if (!dryRun) fs.rmSync(dir, { recursive: true });
     rows.push({ name, action: 'removed' });
   }
   return rows;

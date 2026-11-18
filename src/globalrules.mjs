@@ -289,19 +289,14 @@ function installCodex(t, block, dryRun, force) {
   const s = codexFileState(t.dir);
   const row = (action, extra = {}) => ({ target: 'codex', file: s.file, action, ...extra });
   if (s.state === 'overridden') return row('overridden', { overrideFile: path.join(t.dir, 'AGENTS.override.md'), reason: s.reason });
-  if (s.state === 'foreign') {
-    if (!force) return row('foreign', { reason: s.reason });
-    if (s.reason === MALFORMED) return row('foreign', { reason: s.reason });
-    const cleared = clearRuleInstallPath(s.file);
-    if (!cleared.ok) return row('foreign', { reason: cleared.reason });
-    return installCodex(t, block, dryRun, false);
-  }
+  if (s.state === 'foreign') return row('foreign', { reason: s.reason });
   const current = s.buf ?? Buffer.alloc(0);
   const next = withCodexBlock(current, block, { created: s.state === 'absent' });
   if (next.length > CODEX_MAX_BYTES) return row('too-large', { reason: tooLargeReason(s.file, next.length) });
   const gitRoot = gitRootOf(t.dir) ?? undefined;
   const same = s.state === 'ours' && next.equals(current);
-  const action = finishRuleAction(same ? 'unchanged' : (s.state === 'ours' ? 'updated' : 'installed'), { force });
+  const raw = same ? 'unchanged' : (s.state === 'ours' ? 'updated' : 'installed');
+  const action = finishRuleAction(raw, { force });
   if (!dryRun && !['unchanged', 'foreign', 'overridden', 'too-large'].includes(action)) writeAtomic(s.file, next);
   return row(action, { gitRoot });
 }

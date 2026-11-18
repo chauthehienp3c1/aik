@@ -33,9 +33,24 @@ test('update --check --force writes nothing and reports would force', async () =
   const home = tmp('force-chk-home-');
   const cursorDir = path.join(home, '.cursor', 'rules');
   fs.mkdirSync(cursorDir, { recursive: true });
-  write(path.join(cursorDir, `${RULE_NAME}.mdc`), 'foreign\n');
-  const dir = path.join(home, '.cursor', 'skills');
-  write(path.join(dir, 'aik-ask', 'SKILL.md'), '---\nname: aik-ask\n---\nforeign\n');
+  const rulePath = path.join(cursorDir, `${RULE_NAME}.mdc`);
+  write(rulePath, 'foreign\n');
+  const skillsDir = path.join(home, '.cursor', 'skills');
+  fs.mkdirSync(skillsDir, { recursive: true });
+  const foreignSkill = path.join(skillsDir, 'aik-ask', 'SKILL.md');
+  write(foreignSkill, '---\nname: aik-ask\n---\nforeign\n');
+  const codexDir = path.join(home, '.codex');
+  fs.mkdirSync(codexDir, { recursive: true });
+  const userAgents = path.join(tmp(), 'codex-user-agents.md');
+  write(userAgents, 'my codex instructions\n');
+  const agentsLink = path.join(codexDir, 'AGENTS.md');
+  fs.symlinkSync(userAgents, agentsLink);
+  const snap = {
+    rule: readFile(rulePath),
+    skill: readFile(foreignSkill),
+    agents: readFile(userAgents),
+    link: fs.lstatSync(agentsLink).isSymbolicLink(),
+  };
   const logs = [];
   const prev = process.env.HOME;
   process.env.HOME = home;
@@ -43,7 +58,15 @@ test('update --check --force writes nothing and reports would force', async () =
     await update({ check: true, force: true, log: (l) => logs.push(l), workspaces: false, engineRoot: ROOT, movedFrom: PKG.version });
   } finally { process.env.HOME = prev; }
   assert.match(logs.join('\n'), /would be forced/);
-  assert.equal(readFile(path.join(cursorDir, `${RULE_NAME}.mdc`)), 'foreign\n');
+  assert.equal(readFile(rulePath), snap.rule);
+  assert.equal(readFile(foreignSkill), snap.skill);
+  assert.equal(readFile(userAgents), snap.agents);
+  assert.ok(fs.lstatSync(agentsLink).isSymbolicLink());
+  installGlobalRules({ engineRoot: ROOT, dryRun: true, force: true, cursorDir, codexDir });
+  installGlobalSkills({ engineRoot: ROOT, dryRun: true, force: true, skillsDir });
+  assert.equal(readFile(rulePath), snap.rule);
+  assert.equal(readFile(foreignSkill), snap.skill);
+  assert.equal(readFile(userAgents), snap.agents);
 });
 
 test('force replaces foreign rule file and foreign skill folder; symlink removed, target untouched', () => {
@@ -83,6 +106,33 @@ test('Codex overridden stays unchanged under force', () => {
   fs.mkdirSync(codexDir);
   write(path.join(codexDir, 'AGENTS.override.md'), 'wins\n');
   assert.equal(installGlobalRules({ engineRoot: ROOT, force: true, codexDir }).find((r) => r.target === 'codex')?.action, 'overridden');
+});
+
+test('Codex symlinked AGENTS.md stays foreign under force; link and target unchanged', () => {
+  const codexDir = path.join(tmp(), 'codex-symlink');
+  fs.mkdirSync(codexDir);
+  const userFile = path.join(tmp(), 'user-codex.md');
+  write(userFile, 'keep my words\n');
+  const agents = path.join(codexDir, 'AGENTS.md');
+  fs.symlinkSync(userFile, agents);
+  const row = installGlobalRules({ engineRoot: ROOT, force: true, codexDir }).find((r) => r.target === 'codex');
+  assert.equal(row.action, 'foreign');
+  assert.ok(fs.lstatSync(agents).isSymbolicLink());
+  assert.equal(readFile(userFile), 'keep my words\n');
+});
+
+test('Codex hard-linked AGENTS.md stays foreign under force', () => {
+  const codexDir = path.join(tmp(), 'codex-hardlink');
+  fs.mkdirSync(codexDir);
+  const canonical = path.join(codexDir, 'my-agents.md');
+  write(canonical, 'shared body\n');
+  const agents = path.join(codexDir, 'AGENTS.md');
+  fs.linkSync(canonical, agents);
+  const row = installGlobalRules({ engineRoot: ROOT, force: true, codexDir }).find((r) => r.target === 'codex');
+  assert.equal(row.action, 'foreign');
+  assert.match(String(row.reason), /hard link/);
+  assert.equal(readFile(canonical), 'shared body\n');
+  assert.equal(readFile(agents), 'shared body\n');
 });
 
 test('force leaves unrelated skills and team workspace rules alone', async () => {
