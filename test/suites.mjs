@@ -7,6 +7,7 @@ export const GATE_FILES = [
   'test/add-starter.test.mjs',
   'test/cli.test.mjs',
   'test/convert.test.mjs',
+  'test/general-profile.test.mjs',
   'test/global-rules.test.mjs',
   'test/global-skills.test.mjs',
   'test/intent.test.mjs',
@@ -81,7 +82,6 @@ export const FULL_ONLY_FILES = [
   'test/kb-coverage.test.mjs',
   'test/kb-sections.test.mjs',
   'test/knowledge-profile.test.mjs',
-  'test/general-profile.test.mjs',
 ];
 
 export const FULL_FILES = [...GATE_FILES, ...FULL_ONLY_FILES];

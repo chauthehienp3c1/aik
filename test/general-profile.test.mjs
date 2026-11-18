@@ -9,7 +9,15 @@ import { pageTemplatesForProfile, isSoftwareOnlyTemplate } from '../engine/scrip
 import { defaultRolesForProfile } from '../engine/scripts/lib/default-roles-data.mjs';
 import { resolveIntent } from '../src/intent.mjs';
 import { resolveReport } from '../src/resolve.mjs';
-import { resolveAudience, resolveField } from '../engine/scripts/lib/profile.mjs';
+import { resolveAudience, resolveField, resolveProfile } from '../engine/scripts/lib/profile.mjs';
+
+test('demo config without knowledge block validates and defaults software profile and team audience', () => {
+  const ws = copyDemo();
+  const cfg = loadConfig(ws);
+  assert.equal(resolveProfile(cfg), 'software');
+  assert.equal(resolveAudience(cfg), 'team');
+  assert.equal(cfg.knowledge, undefined);
+});
 
 test('schema accepts optional knowledge.field and knowledge.audience', () => {
   const ws = copyDemo();
