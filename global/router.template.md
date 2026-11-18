@@ -55,6 +55,7 @@ When `using_line` is not null, make it the first line of your reply, exactly as 
 - `skill.file` is `null`: say `skill.message` and stop. Do nothing else.
 - Otherwise read the file `skill.file` and follow it exactly, as if it were this skill, with the input (without the workspace token) as what the person typed. If `skill.message` is not null, say it once first: the workspace is on an older layout, and following its copy is fine for now.
 - `workspace.path` is the working directory for every script and command (`cd <path> && node scripts/...`). Every relative path in the skill (`kb/`, `sources/`, `scripts/`, `.aik/`) is relative to the workspace. A link from the skill to a companion file next to it is relative to the skill's own folder.
+- Who the person is (field and role) is inferred by the workspace skill from what they typed and from the material, and stated in one line so they can correct it. Do not ask for a role from a fixed list here, and never write a per-role reading-path file.
 - When the skill hands over to another `/aik-<verb>`, read `<path>/.aik/skills/<verb>/SKILL.md` yourself and follow it the same way, in the same workspace. Do not resolve again.
 
 ## Rules

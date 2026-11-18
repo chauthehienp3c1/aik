@@ -3,10 +3,10 @@
 //   node scripts/onboard.mjs status [--json]                 where you stopped, what is next, and anything the progress claims that is no longer true
 //   node scripts/onboard.mjs mark intake [--answered a,b]    the intake was asked (the questions, not the answers)
 //   node scripts/onboard.mjs mark stage <1-4> [--pages p,q]  a stage's stop point was reached, with the kb pages it wrote
-//   node scripts/onboard.mjs mark chunk <role> <n> [--pages] a chunk of a role's Stage 3 guide is done
+//   node scripts/onboard.mjs mark topic "<name>" [--pages]   a Stage 3 topic is done
 //   node scripts/onboard.mjs mark finish | mark site built|later|already
 //   node scripts/onboard.mjs reset [--stage N]               forget it all, or start again from stage N
-// Per person and per clone: .aik/onboard/progress.json, git-ignored. The roles and the first task are read from the /aik-explore record.
+// Per person and per clone: .aik/onboard/progress.json, git-ignored. The persona and the first task are read from the /aik-explore record.
 import { parseArgs } from 'node:util';
 import { resolveWorkspace } from './lib/workspace.mjs';
 import { isMain } from './lib/fs-safe.mjs';
@@ -15,7 +15,6 @@ import { lockOrExit } from './lib/workspace-lock.mjs';
 import {
   STATE_FILE, INTAKE_QUESTIONS, loadProgress, mark, resetProgress, claimedPages, realityCheck, nextStep, siteSignal, recordedPerson,
 } from './lib/onboard-state.mjs';
-import { buildCandidates } from './explore.mjs';
 import { checkStale } from './check-stale.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/onboard.mjs <command> [--workspace <dir>]
@@ -23,7 +22,7 @@ const USAGE = cliUsage(`Usage: node scripts/onboard.mjs <command> [--workspace <
   status [--json]                      where you stopped and what is next (read-only)
   mark intake [--answered a,b,...]     the intake was asked; the questions are ${INTAKE_QUESTIONS.join(', ')}
   mark stage <1-4> [--pages p,q]       a stage's stop point was reached; --pages are the kb/ or roles/ pages it wrote
-  mark chunk <role> <n> [--pages p,q]  a chunk of a role's Stage 3 guide is done
+  mark topic "<name>" [--pages p,q]    a Stage 3 topic is done (a short name; the person's time decides how many)
   mark finish                          verify, lint and the report are done
   mark inventory                       inventory and coverage preamble before stage 1 is done
   mark pace staged|continuous          stage-by-stage stops vs run all stages
@@ -35,21 +34,17 @@ const USAGE = cliUsage(`Usage: node scripts/onboard.mjs <command> [--workspace <
 
 It records dates, step numbers and kb page paths only, never an answer. The file is yours alone (${STATE_FILE}, git-ignored).`);
 
-const STAGE_NAME = { 1: 'map the sources', 2: 'the orientation', 3: 'depth for the role', 4: 'the first task' };
+const STAGE_NAME = { 1: 'map the sources', 2: 'the orientation', 3: 'depth topics', 4: 'the first task' };
 
 /** Everything status needs, computed from the files: the progress, what no longer holds, the next step. */
 export function describeProgress(ws) {
   const p = loadProgress(ws);
   const { roles, firstTask } = recordedPerson(ws);
-  if (!p) return { progress: null, roles, firstTask, redo: [], next: { kind: 'intake' }, site: siteSignal(ws), chunksByRole: {} };
+  if (!p) return { progress: null, roles, firstTask, redo: [], next: { kind: 'intake' }, site: siteSignal(ws) };
   let staleStatus = {};
   try { for (const r of checkStale(ws).results ?? []) staleStatus[r.page] = r.status; } catch { staleStatus = {}; }
   const redo = realityCheck(ws, p, staleStatus);
-  const chunksByRole = {};
-  if (roles.length) {
-    try { for (const c of buildCandidates(ws, roles).guide.chunks) (chunksByRole[c.role] ??= []).push(c.n); } catch { /* no sources yet: no guide chunks */ }
-  }
-  return { progress: p, roles, firstTask, redo, next: nextStep(p, { roles, firstTask, chunksByRole, redo }), site: siteSignal(ws), chunksByRole };
+  return { progress: p, roles, firstTask, redo, next: nextStep(p, { firstTask, redo }), site: siteSignal(ws) };
 }
 
 export function renderNext(n) {
@@ -57,8 +52,7 @@ export function renderNext(n) {
     case 'intake': return 'the intake';
     case 'inventory': return 'inventory and coverage before stage 1';
     case 'stage': return `stage ${n.stage} (${STAGE_NAME[n.stage]})${n.note ? `: ${n.note}` : ''}`;
-    case 'chunk': return `stage 3, ${n.role}, chunk ${n.chunk} of its guide`;
-    case 'redo': return `redo ${n.role ? `stage 3, ${n.role}, chunk ${n.chunk}` : `stage ${n.stage} (${STAGE_NAME[n.stage]})`}: ${n.pages.join(', ')} ${n.why}`;
+    case 'redo': return `redo ${n.topic ? `stage 3, topic "${n.topic}"` : n.role ? `stage 3, ${n.role}, chunk ${n.chunk}` : `stage ${n.stage} (${STAGE_NAME[n.stage]})`}: ${n.pages.join(', ')} ${n.why}`;
     case 'finish': return 'finish (verify, lint, the report)';
     case 'site': return 'the site-preview question';
     default: return 'nothing: onboarding is complete';
@@ -98,7 +92,9 @@ export function renderStatus(d) {
   L.push(`  Inventory ${p.inventory?.done ? `done ${p.inventory.done}` : 'not yet'}; coverage baseline ${p.coverage?.baseline ? `recorded ${p.coverage.baseline.recorded}` : 'not recorded'}`);
   for (const n of [1, 2, 3, 4]) {
     const s = p.stages[n];
-    const extra = n === 3 && Object.keys(p.chunks).length ? `; chunks done: ${Object.entries(p.chunks).map(([r, c]) => `${r} ${Object.keys(c).sort((a, b) => a - b).join(',')}`).join('; ')}` : '';
+    const topics = Object.keys(p.topics ?? {});
+    const legacy = Object.entries(p.chunks ?? {});
+    const extra = n === 3 ? `${topics.length ? `; topics done: ${topics.join('; ')}` : ''}${legacy.length ? `; chunks done (earlier engine): ${legacy.map(([r, c]) => `${r} ${Object.keys(c).sort((a, b) => a - b).join(',')}`).join('; ')}` : ''}` : '';
     if (s || extra) L.push(`  Stage ${n}   ${s ? `stopped ${s.done}${s.pages.length ? `, wrote ${s.pages.join(', ')}` : ''}` : 'in progress'}${extra}`);
   }
   L.push(`  Finish    ${p.finished ? `done ${p.finished}` : 'not yet'}`);
@@ -108,7 +104,7 @@ export function renderStatus(d) {
   const covLine = d.progress ? formatCoverageDelta(d.progress.coverage?.baseline, d.progress.coverage?.latest, d.progress.coverage?.threshold) : null;
   if (covLine) L.push(covLine);
   if (d.progress?.verify) L.push(`  Verify    ${d.progress.verify.status}${d.progress.verify.status === 'skipped' ? `: ${d.progress.verify.reason}` : ''} (${d.progress.verify.recorded})`);
-  for (const r of d.redo) L.push(`  No longer true: ${r.page} (${r.why}), written in stage ${r.stage}${r.role ? ` chunk ${r.chunk} for ${r.role}` : ''}`);
+  for (const r of d.redo) L.push(`  No longer true: ${r.page} (${r.why}), written in stage ${r.stage}${r.topic ? ` (topic "${r.topic}")` : r.role ? ` chunk ${r.chunk} for ${r.role}` : ''}`);
   L.push(`Next: ${renderNext(d.next)}`);
   return L.join('\n');
 }

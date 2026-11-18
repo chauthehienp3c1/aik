@@ -40,9 +40,10 @@ test('ingest skill reports inventory counts and recommended ingest without widen
   assert.match(t, /run `aik update`, then `aik sync`/);
 });
 
-test('start-here and service-depth templates pin required sections', () => {
+test('start-here and service-depth templates carry their starting-point sections (optional examples, not enforced)', () => {
   const sh = startHereTpl();
-  for (const h of ['## What this is', '## Sources', '## Run order', '## Configuration', '## Who to ask', '## Your reading path', '## Evidence']) assert.ok(sh.includes(h), h);
+  for (const h of ['## What this is', '## Sources', '## Run order', '## Configuration', '## Who to ask', '## Evidence']) assert.ok(sh.includes(h), h);
+  assert.ok(!sh.includes('## Your reading path'), 'no per-role reading path section: the path is told in chat on demand');
   const d = depthTpl();
   assert.match(d, /layer: depth/);
   for (const h of [
