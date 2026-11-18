@@ -1,6 +1,7 @@
 // aik update: keep everything on this machine current in one run.
 //   1. move the installed engine (a git checkout in $AIK_HOME/engine) to a release tag or main HEAD;
-//   2. install or refresh the machine-wide Cursor skills (/aik and one /aik-<verb> router per verb, only the folders it owns);
+//   2. install or refresh the machine-wide Cursor skills (/aik and one /aik-<verb> router per verb, only the folders it owns) and the
+//      always-applied professional-work rule (Cursor always; Claude Code only if ~/.claude exists; only the files it owns);
 //   3. bring every workspace in the record (`aik list`) up to that engine, with the logic and the safety of `aik upgrade`.
 // Steps 2 and 3 run from the NEW engine: after the checkout the command starts the new `bin/aik` with the hidden
 // `--after-move <old version>` flag, because this process still holds the old code. It never runs git in a workspace:
@@ -9,8 +10,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ENGINE_ROOT, engineInfo, compareVersions } from './managed.mjs';
-import { aikHome, describeWorkspaces } from './home.mjs';
+import { aikHome, describeWorkspaces, isInstalledEngine } from './home.mjs';
 import { installGlobalSkills, summarizeRows } from './globalskills.mjs';
+import { installGlobalRules, summarizeRuleRows } from './globalrules.mjs';
 import { diagnosePath, describeProblem, repairPath } from './pathsetup.mjs';
 import { upgradeWorkspace } from './upgrade.mjs';
 import { applyReleaseUpdate, applyMainChannelUpdate, gitHead } from './engine-release.mjs';
@@ -63,6 +65,28 @@ function refreshGlobalSkills(root, log) {
   const { line, notes } = summarizeRows(installGlobalSkills({ engineRoot: root }));
   for (const n of notes) log(`note: ~/.cursor/skills/${n}.`);
   log(`Cursor commands (/aik and /aik-<verb>, from any folder): ${line}.`);
+}
+
+/**
+ * Install or refresh the always-applied professional-work rule from the engine at `root`, and say what happened. With `check` nothing is
+ * written. A failure here is reported and does not stop the workspaces from being updated.
+ */
+export function refreshGlobalRules(root, log, { check = false, requireInstalled = false, home = aikHome() } = {}) {
+  try {
+    if (requireInstalled) {
+      const { ok, installed } = isInstalledEngine(root, home);
+      if (!ok) {
+        log(`Professional-work rule: not installed, because this aik is not the engine in the aik home (${installed}). Run \`aik update\` (or the installer) from the installed aik to install it.`);
+        return;
+      }
+    }
+    const { line, notes, written } = summarizeRuleRows(installGlobalRules({ engineRoot: root, dryRun: check }), { check });
+    for (const n of notes) log(`note: ${n}.`);
+    log(`Professional-work rule (always applied, from any folder): ${line}.`);
+    for (const w of written) log(`  wrote ${w}`);
+  } catch (e) {
+    log(`note: the professional-work rule could not be ${check ? 'checked' : 'installed'}: ${String(e.message).split('\n')[0]}`);
+  }
 }
 
 /**
@@ -125,6 +149,7 @@ export async function update(opts = {}) {
   }
   const diag = diagnosePath({ engineRoot, aikHomeDir: home, env });
   if (!check) refreshGlobalSkills(engineRoot, log);
+  refreshGlobalRules(engineRoot, log, { check });
   if (diag?.state === 'not-on-path') {
     if (check) log(`warning: ${describeProblem(diag, env)}`);
     else repairPath({ diag, env, log });
@@ -191,9 +216,8 @@ function channelLine(channel, reason) {
 }
 
 function updateEngine({ to, main, check = false, log = console.log, engineRoot = ENGINE_ROOT, home = aikHome(), env = process.env } = {}) {
-  const root = fs.realpathSync(engineRoot);
-  const installed = path.join(fs.existsSync(home) ? fs.realpathSync(home) : home, 'engine');
-  if (root !== installed) {
+  const { ok, root, installed } = isInstalledEngine(engineRoot, home);
+  if (!ok) {
     throw new Error(`This engine is at ${root}, not in the aik home (${installed}), so update will not touch it. If it is a clone you manage yourself, update it with git (git fetch --tags; git checkout vX.Y.Z), then run \`aik upgrade\` in each workspace.`);
   }
   if (to !== undefined && !ANY_TAG.test(to)) throw new Error(`--to takes a release tag like v0.4.0, not "${to}"`);
