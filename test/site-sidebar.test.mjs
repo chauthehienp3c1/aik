@@ -2,9 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSidebar } from '../engine/scripts/lib/site.mjs';
 import { buildNewcomerSidebar, sidebarTreeLines } from '../engine/scripts/lib/site-sidebar.mjs';
-import { kbSectionGaps, newcomerSectionOf } from '../engine/scripts/lib/kb-sections.mjs';
-import { copyDemo, tmp, write } from './helpers.mjs';
-import path from 'node:path';
+import { newcomerSectionOf } from '../engine/scripts/lib/kb-sections.mjs';
 
 const page = (rel, body, data = {}) => ({
   rel, body, text: '', data: { title: rel, evidence: 'documented-only', ...data },
@@ -101,18 +99,19 @@ test('buildSidebar uses newcomer path with siteUx', () => {
   assert.equal(s[1].label, 'Start here');
 });
 
-test('kbSectionGaps lists empty topics with ingest hints', () => {
-  const ws = tmp('kbgap-');
-  write(path.join(ws, 'kb', 'domain', 'overview.md'), '---\ntitle: D\nsummary: Not filled in yet.\nstatus: placeholder\n---\n# D\n');
-  write(path.join(ws, 'sources', 'manifest.yaml'), 'sources: []\n');
-  write(path.join(ws, 'aik.config.yaml'), 'schema_version: 4\nworkspace: t\nteam: T\nengine_version: "0.15.0"\n');
-  const gaps = kbSectionGaps(ws);
-  const domain = gaps.find((g) => g.topic === 'domain');
-  assert.ok(domain);
-  assert.match(domain.hint, /onboard|domain/i);
-});
-
 test('newcomerSectionOf maps glossary to reference not start', () => {
   assert.equal(newcomerSectionOf('kb/glossary.md'), 'reference');
   assert.equal(newcomerSectionOf('kb/orientation.md'), 'start');
+});
+
+test('buildSidebar with a site plan uses its groups; without one the newcomer sections are unchanged', () => {
+  const pages = [
+    page('kb/index.md', '# H\n'), page('kb/orientation.md', '# O\n'), page('kb/system/map.md', '# M\n'),
+    page('kb/glossary.md', '# G\n'), page('kb/aik-all-pages.md', '# All\n'),
+  ];
+  const plan = { version: 1, audience: 'a', intro: 'b', start_here: ['kb/orientation.md'], groups: [{ label: 'Parts', pages: ['kb/system/map.md'] }] };
+  const planned = buildSidebar(pages, { siteUx: true, plan });
+  assert.deepEqual(planned.map((x) => (typeof x === 'string' ? x : x.label)), ['index', 'Start here', 'Parts', 'aik-all-pages']);
+  assert.deepEqual(sidebarTreeLines(planned).slice(0, 4), ['index', '[Start here]', '  orientation', '[Parts]']);
+  assert.deepEqual(buildSidebar(pages, { siteUx: true }), buildNewcomerSidebar(pages));
 });

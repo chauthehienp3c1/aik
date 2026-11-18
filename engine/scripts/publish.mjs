@@ -37,10 +37,9 @@ import {
   resolvePublishSiteAdapter,
   siteConvertOpts,
 } from './lib/site-publish-handover.mjs';
-import {
-  kbSectionGaps, formatKbSectionGaps, serviceFlowLinkGaps, formatServiceFlowGaps,
-} from './lib/kb-sections.mjs';
 import { sidebarTreeLines } from './lib/site-sidebar.mjs';
+import { SITE_PLAN_REL, loadSitePlan, placedRels } from './lib/site-plan.mjs';
+import { ALL_PAGES_REL } from './lib/site-ux.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/publish.mjs <target> [options]
 
@@ -79,10 +78,14 @@ function printLinks(unresolved) {
   console.log(`${unresolved.length} link(s) point at pages that are not published (${targets.slice(0, 4).join(', ')}${targets.length > 4 ? ', ...' : ''}); they show as plain text.`);
 }
 
-function printKbGaps(ws, pages, sidebar) {
-  const publishedRels = new Set(pages.map((p) => p.rel));
-  for (const line of formatKbSectionGaps(kbSectionGaps(ws, { publishedRels }))) console.log(line);
-  for (const line of formatServiceFlowGaps(serviceFlowLinkGaps(ws))) console.log(line);
+/** Which menu the site got (the site plan or the automatic grouping) and the sidebar tree. */
+function printSidebar(sitePlan, pages, sidebar) {
+  if (sitePlan) {
+    const placed = new Set(placedRels(sitePlan));
+    const inMenu = (p) => p.rel === 'kb/index.md' || p.rel === ALL_PAGES_REL || p.rel === 'kb/open-questions.md' || placed.has(p.rel);
+    const only = pages.filter((p) => !inMenu(p)).length;
+    console.log(`Site menu: ${SITE_PLAN_REL}, ${sitePlan.groups.length} group(s), ${placed.size} page(s) placed${only ? `; ${only} other published page(s) are in All pages only` : ''}.`);
+  } else console.log(`Site menu: automatic grouping (no ${SITE_PLAN_REL}).`);
   const tree = sidebarTreeLines(sidebar);
   if (tree.length) {
     console.log('Site sidebar:');
@@ -121,6 +124,7 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   if (pages.length === 0) throw new Error('Nothing to publish: no pages matched the include/exclude settings (placeholders are never published).');
   const secrets = scanForSecrets(pages);
   if (secrets.length) throw new Error(`Not publishing: secret-shaped text in ${secrets.join('; ')}`);
+  const sitePlan = loadSitePlan(ws, { pages, left }); // absent: automatic menu; present and wrong: refuse, listing every problem
   const commit = currentCommit(ws);
   const attr = publishAttributionOptions(config, { noStamp: Boolean(args.values['no-stamp']) });
   const aikVersion = config.engine_version;
@@ -144,6 +148,7 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
       entry,
       siteStamp,
       engineVersion: aikVersion,
+      sitePlan,
     });
     finalizePublication(result.abs, { target: 'site', version: aikVersion, signing: attr.signing, key: attr.key, warn: out });
     out(`Exported ${result.pageCount} page(s) in handover bundle v1 for your team publisher (${result.outRel}/handover.json).`);
@@ -152,11 +157,11 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
     return 0;
   }
 
-  const siteConvertOptsVal = siteConvertOpts(config, entry, { ws, commit, stamp: siteStamp, left });
+  const siteConvertOptsVal = siteConvertOpts(config, entry, { ws, commit, stamp: siteStamp, left, sitePlan });
   const customCommand = typeof entry.command === 'string' ? entry.command.trim() : '';
   if (customCommand) {
     const { docs, pages: all, unresolved, navbar } = convertPages(pages, siteConvertOptsVal);
-    const sidebar = buildSidebar(all, { siteUx: true, profile: resolveProfile(config) });
+    const sidebar = buildSidebar(all, { siteUx: true, profile: resolveProfile(config), plan: sitePlan });
     const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
     const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
     const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl };
@@ -200,7 +205,7 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   }
 
   const { docs, pages: all, unresolved, navbar } = convertPages(pages, siteConvertOptsVal);
-  const sidebar = buildSidebar(all, { siteUx: true, profile: resolveProfile(config) });
+  const sidebar = buildSidebar(all, { siteUx: true, profile: resolveProfile(config), plan: sitePlan });
   const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
   const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
   const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl, navbar };
@@ -247,7 +252,7 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   }
   out(`Built ${docs.length} page(s) into ${workdir}/build with Docusaurus${materialised.choice === 'default' ? ' (the bundled default template)' : ''}. Each page keeps its review banner, evidence line and footnotes.`);
   printLeft(left);
-  printKbGaps(ws, pages, sidebar);
+  printSidebar(sitePlan, pages, sidebar);
   printLinks(unresolved);
   for (const w of buildWarnings(built.output)) out(`Docusaurus: ${w}`);
 

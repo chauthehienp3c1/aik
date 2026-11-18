@@ -129,17 +129,18 @@ function landingIntro({ field, profile }) {
   return 'This site is a generated copy of the team knowledge base: architecture, flows, and decisions.';
 }
 
-export function buildLandingMarkdown({ team, pages, byRel, stats, field = null, profile = 'software' }) {
+export function buildLandingMarkdown({ team, pages, byRel, stats, field = null, profile = 'software', plan = null }) {
   const lines = [];
   lines.push(`# ${team} knowledge base`, '');
-  lines.push(landingIntro({ field, profile }));
+  // with a site plan (publish/site-plan.json) the intro and the start-here list are the plan's; otherwise the fixed wording and pages
+  lines.push(plan ? plan.intro : landingIntro({ field, profile }));
   lines.push('');
+  if (plan) lines.push(`**Written for:** ${plan.audience}`, '');
   lines.push('## Start here', '');
-  const startRel = byRel.has('kb/start-here.md') ? 'kb/start-here.md' : 'kb/orientation.md';
-  if (byRel.has(startRel)) lines.push(`- [${resolvePageTitle(byRel.get(startRel))}](${publishMarkdownHref(LANDING_REL, startRel)})`);
-  if (byRel.has('kb/orientation.md') && startRel !== 'kb/orientation.md') {
-    lines.push(`- [${resolvePageTitle(byRel.get('kb/orientation.md'))}](${publishMarkdownHref(LANDING_REL, 'kb/orientation.md')})`);
-  }
+  const startRels = plan
+    ? plan.start_here.filter((rel) => byRel.has(rel))
+    : [byRel.has('kb/start-here.md') ? 'kb/start-here.md' : 'kb/orientation.md', ...(byRel.has('kb/start-here.md') ? ['kb/orientation.md'] : [])].filter((rel) => byRel.has(rel));
+  for (const rel of startRels) lines.push(`- [${resolvePageTitle(byRel.get(rel))}](${publishMarkdownHref(LANDING_REL, rel)})`);
   lines.push(`- [All pages](${publishMarkdownHref(LANDING_REL, ALL_PAGES_REL)}) — full catalogue with review status`);
   lines.push('');
   lines.push('## Ask in Cursor', '');
@@ -206,7 +207,7 @@ export function buildAllPagesMarkdown(pages) {
   return lines.join('\n');
 }
 
-export function augmentPagesForSite(ws, pages, left, { team, field = null, profile = 'software' }) {
+export function augmentPagesForSite(ws, pages, left, { team, field = null, profile = 'software', plan = null }) {
   for (const p of pages) {
     p.title = resolvePageTitle(p);
   }
@@ -215,7 +216,7 @@ export function augmentPagesForSite(ws, pages, left, { team, field = null, profi
   const list = pages.slice();
   const index = list.find((p) => p.rel === 'kb/index.md');
   if (index) {
-    index.body = buildLandingMarkdown({ team, pages: list, byRel, stats, field, profile });
+    index.body = buildLandingMarkdown({ team, pages: list, byRel, stats, field, profile, plan });
     index.title = team ? `${team} knowledge base` : index.title;
     index.data = { ...(index.data ?? {}), summary: 'Where to start, how to ask, status, and sources.' };
   }
@@ -231,15 +232,21 @@ export function augmentPagesForSite(ws, pages, left, { team, field = null, profi
   return { pages: list, stats, allPagesRel: ALL_PAGES_REL };
 }
 
-export function buildSiteNavbar(pages, { allPagesRel = ALL_PAGES_REL } = {}) {
+export function buildSiteNavbar(pages, { allPagesRel = ALL_PAGES_REL, plan = null } = {}) {
   const byRel = new Map(pages.map((p) => [p.rel, p]));
   const item = (label, rel) => (byRel.has(rel) ? { label, to: siteRouteForPageRel(rel) } : null);
-  const startRel = byRel.has('kb/start-here.md') ? 'kb/start-here.md' : 'kb/orientation.md';
   const items = [];
-  const a = item('Start here', startRel);
-  if (a) items.push(a);
-  const b = item('Orientation', 'kb/orientation.md');
-  if (b && startRel !== 'kb/orientation.md') items.push(b);
+  if (plan) {
+    // the plan's first start-here page; no fixed page is assumed
+    const a = item('Start here', plan.start_here.find((rel) => byRel.has(rel)));
+    if (a) items.push(a);
+  } else {
+    const startRel = byRel.has('kb/start-here.md') ? 'kb/start-here.md' : 'kb/orientation.md';
+    const a = item('Start here', startRel);
+    if (a) items.push(a);
+    const b = item('Orientation', 'kb/orientation.md');
+    if (b && startRel !== 'kb/orientation.md') items.push(b);
+  }
   if (byRel.has(allPagesRel)) items.push({ label: 'All pages', to: siteRouteForPageRel(allPagesRel) });
   const oq = item('Open questions', 'kb/open-questions.md');
   if (oq) items.push(oq);

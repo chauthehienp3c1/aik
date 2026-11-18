@@ -1,6 +1,7 @@
 # Schemas
 
 `provenance.schema.json` describes `aik-provenance.json` in a publish output folder (not workspace config; not migrated with `schema_version`).
+`site-plan.schema.json` describes the optional `publish/site-plan.json` (the published site's menu and landing intro; not migrated with `schema_version`; `scripts/lib/site-plan.mjs` adds the checks a schema cannot, see `publishers/docusaurus.md`).
 
 Six file formats are versioned together by `schema_version` (see `version.json`):
 

@@ -22,13 +22,13 @@ Run `node scripts/adapters.mjs list` (or read `adapters:` in `aik.config.yaml`).
 2. Tell the person in **two lines** what was generated (`export_dir`, page count, `manifest: …/handover.json`) and where it lives.
 3. Read `team_skill` from the output (full path to `SKILL.md` when the provider is a skill) and **follow that skill next** with the bundle dir. From that point the **team skill** decides template, static site generator, repository, branch, preview and deploy; **its** rules govern where it writes output. aik's rule "never deploy" applies only to **aik's** commands, not to what the team skill does after handover.
 
-Then stop — **zero further aik questions** about website vs Markdown, Docusaurus template, npm, `--serve`, or `--deploy`. No further aik publish steps.
+If `publish/site-plan.json` exists, it is already in `handover.json` as `site_plan` (a menu and landing the person chose); say so and do not rewrite it. Then stop — **zero further aik questions** about website vs Markdown, Docusaurus template, npm, `--serve`, or `--deploy`. No further aik publish steps.
 
 ## 2. What do they want? (no publish-site adapter)
 
 When `publish-site` is `manual` (default), ask what they want:
 
-- A **website** (the default, and what "publish", "preview" or "GitHub Pages" mean): sections 3 to 6 below.
+- A **website** (the default, and what "publish", "preview" or "GitHub Pages" mean): sections 3 to 7 below.
 - A **plain Markdown copy**: `node scripts/publish.mjs markdown`, then say where it is (`_markdown/`) and that it is a generated copy to leave out of git unless they mean to commit it.
 - **Confluence pages**: needs a space and a token the person sets in their own environment. Run `node scripts/publish.mjs confluence` (it only shows a plan and sends nothing), read them the plan, and tell them that sending is `aik publish confluence --apply`, run by them; the token is never written anywhere. Details: `.aik/docs/publishing.md`.
 
@@ -37,10 +37,10 @@ If it is not clear, ask in one question card: website (Recommended) / Markdown c
 When they want their own publisher but `publish-site` is not set yet, ask in **one `AskQuestion` card**:
 
 1. **Register a team publish skill** (Recommended) — `aik adapters set publish-site skill:<name>` with `provides: [site.publish]` in `adapters/<name>/SKILL.md`; then the handover path above.
-2. **Use aik's Docusaurus flow** — sections 2–5 below (`--template` optional).
+2. **Use aik's Docusaurus flow** — sections 3–7 below (`--template` optional).
 3. **Shortcut: `publish.site.command`** — only if they need aik to stage Docusaurus-shaped files and run one shell command (see `.aik/docs/publishing.md`); do not use this when `publish-site` adapter is already set.
 
-## 2. The site template, first time only
+## 3. The site template, first time only
 
 Read `publish:` in `aik.config.yaml`. If the `site` entry already has a `template`, use it and say which. If not, ask once in **one Cursor question card** (the `AskQuestion` tool; a numbered list in chat if the card is unavailable):
 
@@ -50,7 +50,32 @@ Read `publish:` in `aik.config.yaml`. If the `site` entry already has a `templat
 
 **A template is code that npm runs while the site builds.** For choices 2 and 3, say so plainly and only go on if the person trusts the source. Then record the choice by building with it: `node scripts/publish.mjs site --template <default | owner/name | folder>` (it records the choice in `aik.config.yaml` once the template can build; a stock Docusaurus project without aik wiring is fine — aik adapts it in the staging copy only. A template that truly cannot build is refused with a specific list of what to add and why; nothing is recorded: report that list).
 
-## 3. Build
+## 4. Design the menu and landing (website only)
+
+The site's menu (sidebar) and landing intro come from an optional plan, `publish/site-plan.json`, which **you write at publish time from the material**. It is a normal workspace file: committed with the workspace, never read back from the site. Without a plan `aik publish site` groups pages automatically, unchanged; if the person says to keep the automatic menu, skip this section.
+
+1. **Is a plan needed?** Yes when `publish/site-plan.json` is missing, or the knowledge base changed since it was written: with the plan committed, `git log -1 --format=%H -- publish/site-plan.json` gives its commit, then `git diff --name-only <that commit> -- kb` and `git status --short kb` list the changes; with it uncommitted, `find kb -name '*.md' -newer publish/site-plan.json`. Nothing changed: reuse the plan and say so in one line.
+2. **Ask who it is for, once.** One `AskQuestion` card: "Who will read this site and what do they need first?" Infer the answer first from `knowledge.field` / `knowledge.audience` in `aik.config.yaml`, the sources and what the person already said, and offer it as the Recommended option (Other = their own words). When they have already said who it is for, do not ask: state it in one line ("Planning the menu for <audience>; tell me if that is wrong") and go on.
+3. **Write the plan from the evidence**, following § 5 of `standards_dir/playbooks/knowledge-work/playbook.md` (structure from the material, no fixed groups, skip empty layers). Read `kb/index.md` and each page's `title` and `summary` (open a body only when a summary is missing); never invent a page. Shape (schema `.aik/schema/site-plan.schema.json`):
+
+   ```json
+   {
+     "version": 1,
+     "audience": "new backend developers joining the payments team",
+     "intro": "How payments are taken and settled here. Start with the overview, then the part you will work on.",
+     "start_here": ["kb/orientation.md"],
+     "groups": [
+       { "label": "How a payment moves", "pages": ["kb/flows/place-order.md", "kb/system/payments.md"] }
+     ]
+   }
+   ```
+
+   - `start_here`: the one to five pages this reader needs first (may be empty). `groups`: names taken from what the pages are about, in the reader's order, each with at least one page; `label` at most 40 characters.
+   - `audience` (one line) and `intro` (one or two sentences) are plain text: no links, addresses, HTML or backticks.
+   - List only published pages: they exist under `kb/`, are not placeholders and not in `exclude:`. Never list `kb/index.md` (the landing) or `kb/aik-all-pages.md`. A page appears once in the whole plan. Pages you leave out stay in **All pages**; **Open questions** is added to the menu by itself when published.
+4. **Say what you chose in one line** (audience, group labels), run `node scripts/lint-kb.mjs`, then go on to the build. If `aik publish site` refuses with "`publish/site-plan.json` is not valid", fix the plan from the list it prints; never delete it to get past the refusal.
+
+## 5. Build
 
 ```bash
 node scripts/publish.mjs site
@@ -77,9 +102,9 @@ Custom templates sometimes read `process.env` in `docusaurus.config.*`. If aik c
 
 Say plainly when the build fails or env is missing: **the site was not published.**
 
-## 4. Relay the preview
+## 6. Relay the preview
 
-Read the output to the person: how many pages were built, what was left out on purpose (pages listed under `exclude:` and pages not filled in yet), how many links point at pages that are not published (they show as plain text with a note), and any Docusaurus warning. Mention the **landing page with offline search**, the **All pages** catalogue, and **clickable citations** when relevant; note `clickable_citations: false` on the `site` publish entry if they must not link into private repos. Then give them exactly how to look at it: the folder printed after "To look at it" (by default `.aik/site`) and the command
+Read the output to the person: how many pages were built, what was left out on purpose (pages listed under `exclude:` and pages not filled in yet), how many links point at pages that are not published (they show as plain text with a note), which menu the site got (the `Site menu:` line: the plan's groups or the automatic grouping), and any Docusaurus warning. Mention the **landing page with offline search**, the **All pages** catalogue, and **clickable citations** when relevant; note `clickable_citations: false` on the `site` publish entry if they must not link into private repos. Then give them exactly how to look at it: the folder printed after "To look at it" (by default `.aik/site`) and the command
 
 ```bash
 cd <that folder> && npm run serve
@@ -87,7 +112,7 @@ cd <that folder> && npm run serve
 
 then open <http://localhost:3000>. (`aik publish site --serve` builds and serves in the foreground.) The preview is for localhost only: opening the HTML file directly does not render it.
 
-## 5. Deploying is theirs
+## 7. Deploying is theirs
 
 **Never run `--deploy`.** It puts the site on the internet, and it needs the person at their own terminal to type the repository name. Tell them, in your own words, once they have looked at the preview:
 

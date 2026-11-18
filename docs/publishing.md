@@ -43,6 +43,10 @@ The site is built in `.aik/site/` (git-ignored; `--out` picks another folder). I
 
 The bundled default template adds **offline full-text search** (no API key) and replaces the long generated `kb/index.md` catalogue with a **landing page** (start here, an Ask in Cursor block, status, sources) plus a separate **All pages** table. Footnote **code citations** link to the file and line range on GitHub, GitLab or Bitbucket when the source manifest entry has a recognised remote, or when the manifest records a **local clone path** and the clone's `origin` is a recognised remote (from `.aik/local.yaml`, no network). Opt out with `clickable_citations: false`. For self-hosted GitLab, add hostnames under `gitlab_hosts:` on the `site` publish entry.
 
+### The menu and landing
+
+By default the site groups pages automatically. To have the menu and landing intro designed for the people who will read it, run `/aik-publish` in Cursor: it asks who will read the site and what they need first (or infers it and says so in one line), reads the page summaries and writes `publish/site-plan.json` from the material. Commit that file with the workspace; it never carries anything but page paths, plain labels and two short sentences. `aik publish site` checks it every time and refuses to publish, listing every problem, when a page it names does not exist or is not published, a page is listed twice, or a label or sentence is not plain text. Delete the file to return to the automatic menu. Pages the plan does not list stay on the site and in **All pages**. Details: `engine/publishers/docusaurus.md`.
+
 ### Your own look
 
 A team can use its own Docusaurus template instead of the bundled one. **A template is code that npm runs while the site builds: only use one you trust.**

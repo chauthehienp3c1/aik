@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "aik site plan (publish/site-plan.json)",
+  "description": "Optional. The menu and landing of the published site, written at publish time from the material. Shape only: scripts/lib/site-plan.mjs also checks that every path exists and is published, that no page is listed twice, and that text is plain.",
+  "type": "object",
+  "required": ["version", "audience", "intro", "start_here", "groups"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "audience": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "intro": { "type": "string", "minLength": 1, "maxLength": 400 },
+    "start_here": {
+      "type": "array",
+      "maxItems": 12,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "groups": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["label", "pages"],
+        "additionalProperties": false,
+        "properties": {
+          "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "pages": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    }
+  }
+}
