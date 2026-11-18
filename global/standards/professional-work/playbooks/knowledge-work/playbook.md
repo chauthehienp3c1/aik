@@ -1,6 +1,6 @@
 # Knowledge work playbook
 
-For ingesting, structuring, documenting, mapping, searching, onboarding or explaining from a body of material. The professional work standard (`../../standard.md`) and the always-applied rule apply; this playbook adds knowledge-system specifics. Conflicts between sources, evidence labelling in prose, privacy, regulated work and the final quality gate stay in the standard — use them there.
+For ingesting, structuring, documenting, mapping, searching, onboarding or explaining from a body of material. The professional work standard (`../../standard.md`) and the always-applied rule apply; this playbook adds knowledge-system specifics. Conflicts between sources, evidence labelling in prose, privacy, regulated work and the final quality gate stay in the standard — use them there. In an aik-managed workspace, the workspace's declared templates and conventions take precedence over the structure this playbook suggests.
 
 ## 1. Scope
 
@@ -8,7 +8,7 @@ Use this playbook when the task turns a collection of sources into something peo
 
 ## 2. Field and role from the material
 
-Infer industry, team, the reader's role, source scope and outcome (onboarding, reference, operations, handover, troubleshooting, audit, decision support) from the request, attached files, folder names, terminology and stated responsibilities — not from a default software shape.
+Infer industry, team, reader role, source scope and outcome from the request and from evidence in the material itself: attached files, folder names, terminology, responsibility statements and source types in your inventory — not from a default software shape. Product and domain context for greenfield design stays in the design-and-build playbook section 1.
 
 When the material shows that a banking operations officer, plant supervisor, accountant or software engineer is the audience, structure vocabulary, maps and paths for that practitioner. Software-style service catalogues, API inventories or repository folder trees are examples for engineering teams only; do not impose them when the sources describe ledgers, production lines or policy libraries.
 

@@ -697,7 +697,7 @@ test('a failed write removes its temp file', () => {
 test('the installed rule is short, names its precedence, and its read orders point at files that exist', () => {
   const source = readFile(RULE_SOURCE);
   assert.ok(source.split('\n').length <= 60, 'the always-applied rule stays short: it is paid for in every chat');
-  assert.match(source, /`AGENTS\.md` and `WORKING-AGREEMENT\.md`/);
+  assert.match(source, /`AGENTS\.md`, `WORKING-AGREEMENT\.md`, and declared templates and conventions/);
   assert.match(source, /win over this rule, unless following them would conflict with safety or factual integrity/);
   assert.match(source, /A localized change to existing code follows the non-negotiables and the project's own conventions/);
   assert.match(source, /apply to all work in every project, including code/);
