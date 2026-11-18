@@ -11,10 +11,12 @@ import { registerWorkspace, removeWorkspace, describeWorkspaces, aikHome } from 
 import { update, refreshGlobalRules } from '../src/update.mjs';
 import { diagnosePath, describeProblem } from '../src/pathsetup.mjs';
 import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript, takeWsFlag } from '../src/run.mjs';
-import { pickWorkspace, resolveReport, formatReport, useCommand, defaultFor, WorkspaceChooseError } from '../src/resolve.mjs';
+import { pickWorkspace, resolveReport, formatReport, useCommand, defaultFor, WorkspaceChooseError, isInteractive, readLineSync } from '../src/resolve.mjs';
 import { globalSkillStatus } from '../src/globalskills.mjs';
 import { ruleDoctorChecks } from '../src/globalrules.mjs';
 import { checkAdapterFlags, runAdapterStep } from '../src/adapters-step.mjs';
+import { parseMixed, runMixedIngest } from '../src/ingest-cli.mjs';
+import { planUninstall, applyUninstall, describePlan } from '../src/uninstall.mjs';
 
 const USAGE = `aik - catch up on a team's code, docs and meetings; every claim cites its source
 Verbs run on a team workspace (its knowledge-base folder): the one you are in, or one you name.
@@ -24,6 +26,7 @@ SET UP
   status                       where you are, and the one next thing to do
   doctor [--require-sources]   check the workspace and the tools it needs
 BRING MATERIAL IN
+  ingest <item> ...            any mix of folders, files, web pages, repos (Word, Excel, PDF, zip)
   ingest folder [dir]          import every .md .pdf .vtt .txt (default: sources/exports)
   ingest repo <repo> ...       register code: clone paths or git URLs  (more kinds: ingest --help)
   adapters [set|remove]        how each source is brought in; manual unless you choose
@@ -48,7 +51,7 @@ WHICH WORKSPACE   (several on one machine? from an umbrella folder? from anywher
 MORE
   sign|verify <dir>     provenance manifest for a publish output folder
   search index coverage work run  search/index/coverage/banners; work/run scripts
-  update  list  add  upgrade <dir>  --version   update: engine, workspaces, and global commands
+  update  uninstall  list  add  upgrade <dir>  --version  uninstall keeps your data
 Each workspace runs its own pinned copy of these tools. Reference: docs/ in aik.`;
 
 const RESOLVE_HELP = `Usage: aik resolve [--ws <name>] [--from <file or folder>] [--verb <verb>] [--json]
@@ -86,6 +89,11 @@ async function main() {
   const [cmd, ...rest] = argv;
   if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') { console.log(USAGE); return; }
   if (cmd === '--version' || cmd === '-v') { console.log(engineInfo().version); return; }
+  // `aik ingest <folder|file|URL|repo> ...` (the mixed form) is the engine's own; `aik ingest folder|repo|...` is the workspace's script, as before.
+  if (cmd === 'ingest') {
+    const mixed = parseMixed(rest);
+    if (mixed) process.exit(await runMixedIngest(mixed, { wsName }));
+  }
   // Workspace verbs run the workspace's own script; arguments go through untouched (including --help).
   if (cmd === 'run' || Object.hasOwn(VERBS, cmd)) {
     let script = VERBS[cmd];
@@ -105,6 +113,7 @@ async function main() {
     list: {},
     add: { team: { type: 'string' } },
     remove: {},
+    uninstall: { yes: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, 'forget-records': { type: 'boolean' } },
     update: { to: { type: 'string' }, main: { type: 'boolean' }, check: { type: 'boolean' }, 'no-workspaces': { type: 'boolean' }, 'after-move': { type: 'string' } },
   }[cmd];
   if (!spec) { console.error(`aik: unknown command "${cmd}". \`aik help\` lists them.`); process.exit(1); }
@@ -214,6 +223,21 @@ async function main() {
     if (positionals.length) { console.error(USAGE); process.exit(1); }
     const r = await update({ to: values.to, main: values.main, check: values.check, workspaces: !values['no-workspaces'], movedFrom: values['after-move'] });
     process.exitCode = r.exit ?? 0;
+    return;
+  }
+  if (cmd === 'uninstall') {
+    if (positionals.length) { console.error(USAGE); process.exit(1); }
+    const forgetRecords = Boolean(values['forget-records']);
+    const plan = planUninstall({ forgetRecords });
+    console.log(describePlan(plan, { forgetRecords }));
+    if (values['dry-run']) { console.log('\n--dry-run: nothing was removed.'); return; }
+    if (!values.yes) {
+      if (!isInteractive()) { console.error('\nNothing was removed. Run `aik uninstall --yes` to remove the items above (aik asks only at a terminal).'); process.exit(1); }
+      process.stderr.write('\nRemove these? [y/N] ');
+      if (!/^y(es)?$/i.test(readLineSync(0).trim())) { console.log('Nothing was removed.'); return; }
+    }
+    const r = applyUninstall(plan);
+    console.log(`\nRemoved ${r.removed.length} item${r.removed.length === 1 ? '' : 's'}. aik is off this machine; the workspaces and exports listed above were not touched.`);
     return;
   }
   if (cmd === 'doctor') {
