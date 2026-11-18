@@ -201,15 +201,11 @@ test('url adapter refuses http, credentials, and secret-shaped content', async (
 test('ingest url behind fetch_urls with mocked https fetch', async () => {
   const ws = initWs('url-ing');
   enableFetchUrls(ws);
-  try {
-    const r = await ingestSource(ws, 'url', 'https://example.com/policy', { id: 'policy', transport: stubPage('# Page\n\nPublished facts only.\n', { etag: 'W/"abc"', 'content-type': 'text/plain' }) });
-    assert.equal(r.created, true);
-    const manifest = readFile(path.join(ws, 'sources', 'manifest.yaml'));
-    assert.match(manifest, /id: policy[\s\S]*type: url/);
-    assert.match(manifest, /source_url: "?https:\/\/example\.com\/policy"?/);
-  } finally {
-    urlHooks.transport = null;
-  }
+  const r = await ingestSource(ws, 'url', 'https://example.com/policy', { id: 'policy', transport: stubPage('# Page\n\nPublished facts only.\n', { etag: 'W/"abc"', 'content-type': 'text/plain' }) });
+  assert.equal(r.created, true);
+  const manifest = readFile(path.join(ws, 'sources', 'manifest.yaml'));
+  assert.match(manifest, /id: policy[\s\S]*type: url/);
+  assert.match(manifest, /source_url: "?https:\/\/example\.com\/policy"?/);
 });
 
 test('ingest url refused when fetch_urls is false', () => {
@@ -223,8 +219,8 @@ test('sync-sources re-fetches url sources when content changes', async () => {
   const ws = initWs('sync-url');
   enableFetchUrls(ws);
   let body = 'version-one\n';
-  urlHooks.transport = stubPage(() => body, { 'content-type': 'text/plain' });
   try {
+    urlHooks.transport = stubPage(() => body, { 'content-type': 'text/plain' });
     await ingestSource(ws, 'url', 'https://example.com/sync', { id: 'synced' });
     body = 'version-two\n';
     const { rows } = await syncSources(ws);

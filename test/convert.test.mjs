@@ -143,15 +143,15 @@ test('zip: declared sizes that understate the real ones are not trusted, and not
 });
 
 test('html: javascript:, data: and look-alike schemes are removed from links and pictures, with or without a base address', async () => {
-  const html = '<p><a href="javascript:alert(1)">a</a> <a href=" JaVa\tScRiPt:alert(2)">b</a> <a href="data:text/html;base64,PHNjcmlwdD4=">c</a> <a href="vbscript:x">d</a> <a href="file:///etc/passwd">e</a> <a href="https://example.com/ok">f</a> <a href="mailto:x@example.org">g</a> <a href="/rel/path">h</a> <img src="data:image/png;base64,AAAA" alt="pic"></p>';
+  const html = '<p><a href="javascript:alert(1)">a</a> <a href=" JaVa\tScRiPt:alert(2)">b</a> <a href="data:text/html;base64,PHNjcmlwdD4=">c</a> <a href="vbscript:x">d</a> <a href="java&#x09;script:alert(3)">i</a> <a href="&#106;avascript:alert(4)">j</a> <a href="file:///etc/passwd">e</a> <a href="https://example.com/ok">f</a> <a href="mailto:x@example.org">g</a> <a href="/rel/path">h</a> <img src="data:image/png;base64,AAAA" alt="pic"></p>';
   const r = await one('links.html', Buffer.from(html));
-  for (const bad of ['javascript', 'JaVa', 'data:', 'vbscript', 'file:']) assert.ok(!r.markdown.includes(bad), `${bad} survived: ${r.markdown}`);
+  for (const bad of ['javascript', 'JaVa', 'script:', 'data:', 'vbscript', 'file:']) assert.ok(!r.markdown.includes(bad), `${bad} survived: ${r.markdown}`);
   assert.match(r.markdown, /\[f\]\(https:\/\/example\.com\/ok\)/);
   assert.match(r.markdown, /\[g\]\(mailto:x@example\.org\)/);
   assert.match(r.markdown, /\[h\]\(\/rel\/path\)/);
   const { htmlToMarkdown } = await import('../src/convert/html.mjs');
   const based = await htmlToMarkdown(html, { baseUrl: 'https://base.example/dir/' });
-  assert.ok(!/javascript|data:|vbscript|file:/i.test(based.markdown), based.markdown);
+  assert.ok(!/javascript|script:|data:|vbscript|file:/i.test(based.markdown), based.markdown);
   assert.match(based.markdown, /\[h\]\(https:\/\/base\.example\/rel\/path\)/);
 });
 

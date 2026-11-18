@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
+import http from 'node:http';
 import { isPublicAddress, isPrivateName, resolvePublic, guardedLookup, fetchPage, describePersonalData } from '../engine/scripts/adapters/url.mjs';
 
 const PUBLIC = '93.184.216.34';
@@ -120,4 +121,21 @@ test('the test-only loopback hook lets this machine through over http, and nothi
 test('the personal-data sentence names a kind it does not know as the scanner names it', () => {
   const s = describePersonalData([{ kind: 'email address', lines: [3] }, { kind: 'national id', lines: [9, 12] }]);
   assert.match(s, /1 line with an e-mail address, 2 lines with personal data \(national id\)/);
+});
+
+test('the real transport asks the guarded lookup at connect time: a name that resolves to 127.0.0.1 is refused, and the injected resolver is what answered', async () => {
+  // no transport is injected: this is node:https with the `lookup` option, so removing that option from the request fails this test
+  let asked = 0;
+  const resolve = async (host) => { asked++; assert.equal(host, 'docs.example.org'); return [{ address: '127.0.0.1', family: 4 }]; };
+  await assert.rejects(() => fetchPage('https://docs.example.org/page', { resolve, timeoutMs: 5000 }), /docs\.example\.org resolves to 127\.0\.0\.1.*private network/);
+  assert.equal(asked, 1);
+  // and the allowed path through the same real transport really connects to the address the lookup returned
+  const srv = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/plain' }); res.end('through the guarded lookup'); });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  try {
+    let named = 0;
+    const page = await fetchPage(`http://localhost:${srv.address().port}/x`, { resolve: async () => { named++; return [{ address: '127.0.0.1', family: 4 }]; }, allowLoopbackHttp: true, timeoutMs: 5000 });
+    assert.equal(page.buffer.toString(), 'through the guarded lookup');
+    assert.ok(named >= 1, 'the connection asked the injected resolver');
+  } finally { await new Promise((r) => srv.close(r)); }
 });
