@@ -1,0 +1,386 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "aik.config.yaml",
+  "description": "Team-owned workspace configuration. The engine only ever rewrites the engine_version and schema_version lines (during init/upgrade) and the sources block (when aik-ingest registers a source). `aik adapters set|remove` edits only the adapters block.",
+  "type": "object",
+  "required": ["schema_version", "workspace", "team", "engine_version", "engine_source", "roles", "sources", "publish"],
+  "additionalProperties": false,
+  "definitions": {
+    "approved_by": { "type": "string", "pattern": "^[^\\u0000-\\u001f\\u007f]{1,80}$", "patternHint": "1-80 characters, no control characters" },
+    "adapter": {
+      "description": "How one source type is brought in. manual (default): export, then aik ingest folder. The object forms name a team's own adapter; nothing in config installs anything.",
+      "oneOf": [
+        { "type": "string", "enum": ["manual"] },
+        { "type": "object", "additionalProperties": false, "required": ["use"], "properties": { "use": { "const": "own" }, "todo": { "type": "boolean" }, "required": { "type": "boolean" }, "approved_by": { "$ref": "#/definitions/approved_by" } } },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "name", "path"], "properties": { "kind": { "const": "skill" }, "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$", "patternHint": "lowercase letters, digits and hyphens" }, "path": { "type": "string", "maxLength": 200, "pattern": "^(?!/)(?!\\.aik(/|$))(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$", "patternHint": "a folder inside the workspace (for example adapters/<name>), never under .aik/ and never containing .." }, "required": { "type": "boolean" }, "approved_by": { "$ref": "#/definitions/approved_by" }, "write": { "type": "boolean" } } },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "server"], "properties": { "kind": { "const": "mcp" }, "server": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", "patternHint": "one MCP server name from .cursor/mcp.json" }, "required": { "type": "boolean" }, "approved_by": { "$ref": "#/definitions/approved_by" }, "write": { "type": "boolean" } } },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "command"], "properties": { "kind": { "const": "cli" }, "command": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", "patternHint": "one program name found on PATH (no spaces, no arguments)" }, "required": { "type": "boolean" }, "approved_by": { "$ref": "#/definitions/approved_by" }, "write": { "type": "boolean" } } },
+        { "type": "object", "additionalProperties": false, "required": ["enabled"], "properties": { "enabled": { "const": false }, "required": { "type": "boolean" }, "approved_by": { "$ref": "#/definitions/approved_by" } } }
+      ],
+      "oneOfMessage": "must be manual, { use: own, todo: true }, { kind: skill, name, path }, { kind: mcp, server }, { kind: cli, command } or { enabled: false }, with no other fields (a skill path is a folder inside the workspace such as adapters/<name>, never under .aik/ and never containing ..)"
+    }
+  },
+  "properties": {
+    "schema_version": { "type": "integer", "minimum": 1 },
+    "workspace": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$" },
+    "team": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "engine_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$", "patternHint": "a semver like 0.1.0" },
+    "engine_source": { "type": "string" },
+    "roles": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$" },
+          "type": { "enum": ["repo", "markdown", "pdf", "transcript", "github-pr", "confluence", "onedrive", "rally"] },
+          "location": { "type": "string" }
+        }
+      }
+    },
+    "publish": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["target"],
+        "additionalProperties": false,
+        "properties": {
+          "target": { "enum": ["markdown", "site", "confluence"] },
+          "include": { "type": "array", "items": { "type": "string" } },
+          "exclude": { "type": "array", "items": { "type": "string" } },
+          "out": { "type": "string" },
+          "template": {
+            "oneOf": [
+              { "const": "default" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "repo": { "type": "string", "minLength": 1, "maxLength": 300 },
+                  "commit": { "type": "string", "pattern": "^[0-9a-f]{7,64}$" },
+                  "path": { "type": "string", "minLength": 1, "maxLength": 500 }
+                },
+                "oneOf": [{ "required": ["repo"] }, { "required": ["path"] }]
+              }
+            ]
+          },
+          "base_url": { "type": "string" },
+          "space": { "type": "string", "pattern": "^[A-Za-z0-9~_-]{1,255}$" },
+          "parent": { "type": ["string", "integer"] },
+          "title_prefix": { "type": "string", "maxLength": 80 },
+          "env": {
+            "type": "object",
+            "description": "Optional. Environment variables passed to npm run build for a custom Docusaurus template (names the template reads in docusaurus.config), or to publish.site.command.",
+            "additionalProperties": { "type": "string" }
+          },
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Optional. Bring-your-own publisher: aik stages docs/, sidebars.generated.json, and aik-site.json, then runs this shell command with AIK_SITE_DOCS_DIR, AIK_SITE_SIDEBAR, AIK_SITE_OUT, and AIK_SITE_SETTINGS."
+          },
+          "clickable_citations": {
+            "type": "boolean",
+            "description": "Optional on site publish. When true (default), footnote code citations link to the repo file at the cited commit on GitHub, GitLab or Bitbucket when the manifest location is a recognised remote. Document citations link when the source has an https source_url or location. Set false for public sites that must not link into private repositories."
+          },
+          "gitlab_hosts": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 253 },
+            "description": "Optional on site publish. Extra GitLab hostnames (self-hosted) allowed for code-citation links, in addition to gitlab.com and *.gitlab.com."
+          },
+          "handover_out": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Optional. Output folder (workspace-relative) for publish-site adapter handover exports when no --out is passed. Default _site-handover."
+          },
+          "skill": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Deprecated, no-op. Team publish skills are configured with aik adapters set publish-site skill:<name> (or an explicit skill path on the adapter entry)."
+          }
+        }
+      }
+    },
+    "grounding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inference": { "enum": ["forbid", "label"] }
+      }
+    },
+    "refresh": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "max_age_days": { "type": "integer", "minimum": 1 } }
+    },
+    "ownership": {
+      "type": "object",
+      "description": "Optional. How ownership notes (scripts/own.mjs, /aik-own) are asked for and where notes for another repo are kept. Absent means mode suggest, 3 questions, expected for the high tier only, and ask each person where notes for a repo go.",
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["off", "suggest", "expect"], "description": "off: never asked for; suggest: expected only for the tiers in expect_tiers; expect: expected for every artifact an owner approves. Warnings only, never a block." },
+        "questions": { "enum": [2, 3, 4, 5], "description": "How many questions /aik-own asks." },
+        "expect_tiers": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,30}$", "patternHint": "a tier name such as high" } },
+        "place_default": { "enum": ["ask", "repo", "workspace"], "description": "Where notes for a document in another registered repo are kept. ask: each person is asked once per repo and the answer is remembered in .aik/local.yaml." }
+      }
+    },
+    "adapters_policy": {
+      "type": "object",
+      "description": "Optional. When enforce_team is true, every team skill/mcp/cli adapter is treated as required on all machines.",
+      "additionalProperties": false,
+      "properties": {
+        "enforce_team": { "type": "boolean" }
+      }
+    },
+    "kb": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "template": {
+          "oneOf": [
+            { "const": "default" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "repo": { "type": "string", "minLength": 1, "maxLength": 300 },
+                "commit": { "type": "string", "pattern": "^[0-9a-f]{7,64}$" },
+                "path": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "oneOf": [{ "required": ["repo"] }, { "required": ["path"] }]
+            }
+          ]
+        }
+      }
+    },
+    "ingest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fetch_urls": { "type": "boolean", "description": "When true, aik ingest url fetches https pages (default false: export offline)." }
+      }
+    },
+    "knowledge": {
+      "type": "object",
+      "description": "Optional. Whether this workspace is shaped like a software system (catch-up service pages from code) or a general knowledge base. Written by a person; the engine does not infer it.",
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "type": "string",
+          "enum": ["software", "general"],
+          "description": "software: learn check requires catch-up service sections and an erDiagram under Database (default when knowledge is omitted). general: those two checks are skipped; every other learn check is unchanged."
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Optional. What field or domain this material belongs to, for example retail banking operations. Written by a person during orientation when the sources do not make it obvious."
+        },
+        "audience": {
+          "type": "string",
+          "enum": ["team", "individual"],
+          "description": "Optional. team (default): shared team knowledge base with handover and team wording. individual: one person's workspace; handover is hidden and skills avoid team language."
+        }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "description": "Optional. Caps for sources/inventory/<repo>.json structural extraction during repo ingest and sync.",
+      "additionalProperties": false,
+      "properties": {
+        "max_file_bytes": { "type": "integer", "minimum": 1 },
+        "max_items_per_repo": { "type": "integer", "minimum": 1 },
+        "max_items_per_kind": { "type": "integer", "minimum": 1 },
+        "include_git_authors": { "type": "boolean" }
+      }
+    },
+    "adapters": {
+      "type": "object",
+      "description": "Optional. How each source type is brought in. Absent means manual for all. See .aik/adapters/README.md.",
+      "additionalProperties": false,
+      "properties": {
+        "confluence": { "$ref": "#/definitions/adapter" },
+        "onedrive": { "$ref": "#/definitions/adapter" },
+        "rally": { "$ref": "#/definitions/adapter" },
+        "github-pr": { "$ref": "#/definitions/adapter" },
+        "markdown": { "$ref": "#/definitions/adapter" },
+        "pdf": { "$ref": "#/definitions/adapter" },
+        "repo": { "$ref": "#/definitions/adapter" },
+        "transcript": {
+          "oneOf": [
+            { "$ref": "#/definitions/adapter" },
+            { "type": "object", "additionalProperties": false, "properties": { "teams": { "$ref": "#/definitions/adapter" }, "zoom": { "$ref": "#/definitions/adapter" } } }
+          ],
+          "oneOfMessage": "must be one adapter, or a mapping of teams and/or zoom to adapters"
+        }
+      }
+    },
+    "stamp": {
+      "type": "object",
+      "description": "Optional. Attribution stamp on published copies (footer on each page). Absent means enabled.",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true }
+      }
+    },
+    "signing": {
+      "type": "object",
+      "description": "Optional. SSH signing of publish output (aik-provenance.json). Absent means enabled when a key is available.",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Path to an SSH private key for ssh-keygen -Y sign; overrides AIK_SIGNING_KEY."
+        }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "description": "Optional. The stages and artifact kinds of the working agreement. Absent means the engine defaults (see docs/lifecycle.md); present means overrides merged over them.",
+      "additionalProperties": false,
+      "properties": {
+        "stages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,30}$"
+          }
+        },
+        "tiers": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "high_triggers": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "high_requires": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+              }
+            }
+          }
+        },
+        "budgets": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "human_words": {
+              "type": "integer",
+              "minimum": 50
+            },
+            "brief_words": {
+              "type": "integer",
+              "minimum": 50
+            }
+          }
+        },
+        "kinds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "stage": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,30}$"
+              },
+              "owner_role": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,30}$"
+              },
+              "parents": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+                }
+              },
+              "budget": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              },
+              "sections": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                }
+              },
+              "criteria": {
+                "type": "boolean"
+              },
+              "tiered": {
+                "type": "boolean"
+              },
+              "generated": {
+                "type": "boolean"
+              },
+              "per_role": {
+                "type": "boolean"
+              },
+              "grounding": {
+                "enum": [
+                  "all",
+                  "sections",
+                  "none"
+                ]
+              },
+              "cited_sections": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "proposal_sections": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "uncited_sections": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "evidence_section": {
+                "type": "string"
+              },
+              "covers_criteria": {
+                "type": "string"
+              },
+              "template": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -81,6 +81,9 @@ test('invalid knowledge.profile and unknown knowledge keys are rejected', () => 
   const ws2 = copyDemo();
   edit(ws2, 'aik.config.yaml', 'publish: []', 'publish: []\nknowledge:\n  profile: general\n  extra: 1\n');
   assert.throws(() => loadConfig(ws2), /extra/);
+  const ws3 = copyDemo();
+  edit(ws3, 'aik.config.yaml', 'publish: []', 'publish: []\nknowledge:\n  audience: solo\n');
+  assert.throws(() => loadConfig(ws3), /knowledge\.audience/);
 });
 
 test('migration 0004 is a no-op on config bytes; upgrade 4 to 5 is idempotent', async () => {

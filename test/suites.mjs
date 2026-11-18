@@ -7,6 +7,7 @@ export const GATE_FILES = [
   'test/add-starter.test.mjs',
   'test/cli.test.mjs',
   'test/convert.test.mjs',
+  'test/general-profile.test.mjs',
   'test/global-rules.test.mjs',
   'test/global-skills.test.mjs',
   'test/intent.test.mjs',

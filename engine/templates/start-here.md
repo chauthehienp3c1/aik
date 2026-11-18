@@ -1,6 +1,6 @@
 ---
 title: Start here
-summary: Day-one orientation — what this system is, how to run it, and where to go next for your role.
+summary: Day-one orientation — what this material covers, how to work with it, and where to go next for your role.
 roles: [all]
 kind: overview
 layer: skim
@@ -27,15 +27,15 @@ evidence: documented-only
 
 <Up to five short lines: what the product does, who it is for, and the main moving parts — each cited.> [^1]
 
-## Repositories
+## Sources
 
-| Repository (source id) | What it holds | How you get a clone |
+| Source id | What it holds | How you open or refresh it |
 |---|---|---|
-| <id> | <as README or manifest states> [^2] | <command or path from README / ingest docs, cited> [^3] |
+| <id> | <as manifest or cover page states> [^2] | <command or path from ingest docs, cited> [^3] |
 
 ## Run order
 
-<Numbered steps: dependencies first (config, databases, message buses), then services. Each step is one cited command with what “healthy” looks like.> [^4]
+<Numbered steps for this workspace: dependencies first, then main work. Each step is one cited command or checklist with what “done” looks like.> [^4]
 
 1. <Step — command and smoke check, cited.> [^5]
 

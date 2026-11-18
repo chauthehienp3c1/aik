@@ -13,6 +13,7 @@ import { parseKbTemplateArg, applyKbTemplate } from '../engine/scripts/lib/kb-te
 import { replaceTopLevelBlock } from '../engine/scripts/lib/workspace.mjs';
 import { stringify } from '../engine/scripts/lib/yaml-lite.mjs';
 import { defaultTeamFromName } from '../engine/scripts/lib/workspace-name.mjs';
+import { applyKnowledgeSettings } from './knowledge-init.mjs';
 
 export function defaultTeam(name) {
   return defaultTeamFromName(name);
@@ -115,7 +116,7 @@ export function scaffoldInto(target, { name, team, engineRoot = ENGINE_ROOT } = 
   return { created, kept, mergedGitignore, teamName, info, files, lock, name };
 }
 
-export function initWorkspace(name, targetArg, { team, git = true, kbTemplate, engineRoot = ENGINE_ROOT } = {}) {
+export function initWorkspace(name, targetArg, { team, git = true, kbTemplate, profile, audience, field, engineRoot = ENGINE_ROOT } = {}) {
   assertName(name, 'workspace name');
   const target = path.resolve(targetArg ?? name);
   const kind = classifyWorkspaceFolder(target);
@@ -125,6 +126,12 @@ export function initWorkspace(name, targetArg, { team, git = true, kbTemplate, e
   if (kind === 'missing') fs.mkdirSync(target, { recursive: true });
 
   const scaffold = scaffoldInto(target, { name, team, engineRoot });
+
+  const profileNorm = profile === 'general' ? 'general' : 'software';
+  const audienceNorm = audience === 'individual' ? 'individual' : 'team';
+  if (profileNorm === 'general' || audienceNorm === 'individual' || field) {
+    applyKnowledgeSettings(target, { profile: profileNorm, audience: audienceNorm, field, engineRoot });
+  }
 
   if (git && !fs.existsSync(path.join(target, '.git'))) {
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: target, stdio: 'ignore' });

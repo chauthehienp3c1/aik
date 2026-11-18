@@ -1,0 +1,19 @@
+---
+name: aik-learn
+description: Helps someone learn the team's material through orientation, guided questions or cited documentation of registered parts. Use when someone wants to learn, catch up, get oriented or explore what to ask, or types /aik-learn.
+disable-model-invocation: true
+---
+
+# Aik learn
+
+**Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/knowledge-work/playbook.md` first; otherwise follow `AGENTS.md`.
+
+Pick one path unless the input already names it:
+
+| Choice | When | Follow |
+|---|---|---|
+| **Get oriented** | A new member or someone returning needs a reading path for their role | `.aik/skills/onboard/SKILL.md` |
+| **Explore questions** | They read the orientation but do not know what to ask next | `.aik/skills/explore/SKILL.md` |
+| **Document the code** | Registered code parts need cited pages or a map (**when profile is software** only) | `.aik/skills/learn-code/SKILL.md` |
+
+When the input is a repository path, service name or `kb/system/…`, go straight to **Document the code** (software profile only). When they name a role or say "onboard", go to **Get oriented**. When they say they are stuck after reading, go to **Explore questions**. Otherwise show ONE `AskQuestion` card: **Get oriented** first (Recommended). Omit **Document the code** when `knowledge.profile` is `general`.

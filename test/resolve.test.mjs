@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { aik, tmp, write, readFile, copyDemoWithClone, ROOT } from './helpers.mjs';
-import { resolveWorkspaceChoice, usingLine, chooseInteractively, pickWorkspace, isAgentMode, WorkspaceChooseError, matchName, registeredWorkspaces, setDefault, clearDefault, defaultFor, readDefaults, discoverLocalWorkspaces, EXIT } from '../src/resolve.mjs';
+import { aik, tmp, write, readFile, copyDemo, copyDemoWithClone, edit, ROOT } from './helpers.mjs';
+import { resolveWorkspaceChoice, resolveReport, usingLine, chooseInteractively, pickWorkspace, isAgentMode, WorkspaceChooseError, matchName, registeredWorkspaces, setDefault, clearDefault, defaultFor, readDefaults, discoverLocalWorkspaces, EXIT } from '../src/resolve.mjs';
 import { takeWsFlag } from '../src/run.mjs';
 
 /** A fresh aik home and an umbrella folder; `ws(name, team, where)` creates and registers a workspace. */
@@ -447,6 +447,22 @@ test('aik use refuses an unknown or ambiguous name, a name with --clear, and sav
 });
 
 // ---- aik resolve -----------------------------------------------------------------------------------------------------------
+
+test('resolveReport knowledge: team default offers handover; individual audience omits it', () => {
+  const m = machine();
+  const teamWs = m.ws('team-aik', 'TeamWs');
+  const teamRep = resolveReport({ cwd: teamWs, home: m.home, env: {} });
+  assert.equal(teamRep.status, 'ok');
+  assert.equal(teamRep.knowledge.profile, 'software');
+  assert.equal(teamRep.knowledge.audience, 'team');
+  assert.deepEqual(teamRep.knowledge.everyday_words, ['add', 'learn', 'ask', 'prepare', 'check', 'handover', 'share']);
+  const indWs = copyDemo();
+  edit(indWs, 'aik.config.yaml', 'publish: []', 'publish: []\nknowledge:\n  audience: individual\n');
+  const indRep = resolveReport({ cwd: indWs, env: {} });
+  assert.equal(indRep.status, 'ok');
+  assert.equal(indRep.knowledge.audience, 'individual');
+  assert.deepEqual(indRep.knowledge.everyday_words, ['add', 'learn', 'ask', 'prepare', 'check', 'share']);
+});
 
 test('aik resolve: distinct exit codes and one JSON shape for chosen, choose, unknown name, ambiguous name and none; read-only', () => {
   const m = machine();

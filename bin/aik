@@ -102,7 +102,7 @@ async function main() {
     try { process.exit(runWorkspaceScript(script, args, { verb: cmd, wsName })); } catch (e) { console.error(e.message.startsWith('aik:') ? e.message : `aik ${cmd}: ${e.message}`); process.exit(1); }
   }
   const spec = {
-    init: { team: { type: 'string' }, 'no-git': { type: 'boolean' }, adapters: { type: 'string' }, 'discover-repos': { type: 'string' }, 'kb-template': { type: 'string' }, 'yes-install': { type: 'string', multiple: true } },
+    init: { team: { type: 'string' }, profile: { type: 'string' }, audience: { type: 'string' }, field: { type: 'string' }, 'no-git': { type: 'boolean' }, adapters: { type: 'string' }, 'discover-repos': { type: 'string' }, 'kb-template': { type: 'string' }, 'yes-install': { type: 'string', multiple: true } },
     upgrade: { check: { type: 'boolean' } },
     doctor: { 'skip-tools': { type: 'boolean' }, 'require-sources': { type: 'boolean' } },
     resolve: { json: { type: 'boolean' }, from: { type: 'string' }, verb: { type: 'string' }, intent: { type: 'string' }, help: { type: 'boolean' } },
@@ -122,7 +122,30 @@ async function main() {
     if (positionals.length < 1 || positionals.length > 2) { console.error(`init takes <name> and an optional [path].\n\n${USAGE}`); process.exit(1); }
     let wanted;
     try { wanted = checkAdapterFlags({ adapters: values.adapters, yesInstall: values['yes-install'] }); } catch (e) { console.error(`aik init: ${e.message}`); process.exit(1); }
-    const r = initWorkspace(positionals[0], positionals[1], { team: values.team, git: !values['no-git'], kbTemplate: values['kb-template'] });
+    let profile;
+    if (values.profile != null) {
+      profile = String(values.profile).toLowerCase();
+      if (!['software', 'general'].includes(profile)) {
+        console.error('aik init: --profile must be software or general');
+        process.exit(1);
+      }
+    }
+    let audience;
+    if (values.audience != null) {
+      audience = String(values.audience).toLowerCase();
+      if (!['team', 'individual'].includes(audience)) {
+        console.error('aik init: --audience must be team or individual');
+        process.exit(1);
+      }
+    }
+    const r = initWorkspace(positionals[0], positionals[1], {
+      team: values.team,
+      git: !values['no-git'],
+      kbTemplate: values['kb-template'],
+      profile,
+      audience,
+      field: values.field,
+    });
     if (!values.team) {
       const { defaultTeamFromName } = await import('../engine/scripts/lib/workspace-name.mjs');
       console.log(`Team: "${defaultTeamFromName(positionals[0])}" (from the name; pass --team "<Team>" to set it)`);

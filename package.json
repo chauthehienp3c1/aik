@@ -16,7 +16,9 @@
     "test": "node test/run-suite.mjs gate",
     "test:full": "node test/run-suite.mjs full",
     "demo:sync": "node bin/aik upgrade examples/demo-workspace",
-    "demo:check": "node bin/aik upgrade examples/demo-workspace --check"
+    "demo:check": "node bin/aik upgrade examples/demo-workspace --check",
+    "general:sync": "node bin/aik upgrade examples/general-demo",
+    "general:check": "node bin/aik upgrade examples/general-demo --check"
   },
   "dependencies": {
     "@mozilla/readability": "0.6.0",

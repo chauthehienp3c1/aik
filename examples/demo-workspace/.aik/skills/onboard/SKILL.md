@@ -13,7 +13,13 @@ large amount of documentation, much of it AI-generated, so fluent but of unknown
 productive quickly *and* leave the workspace knowledge base better than you found it, so the next person starts further ahead.
 
 Read `AGENTS.md` first if it is not already in context: the trust order, grounding rules and page style there apply to
-everything below. The reasoning behind the main rules, so you can handle cases this skill does not cover:
+everything below.
+
+**Wording:** for `knowledge.profile: general`, use **material**, **work item**, and **part** in chat and page titles. Use repository, service, and story only **when profile is software** (the default when omitted).
+
+**Field and audience:** when `knowledge.field` or `knowledge.audience` is not in `aik.config.yaml`, ask once during intake if the registered sources do not make it obvious; record confirmed values in config (optional `field` free text; `audience` `team` or `individual`).
+
+The reasoning behind the main rules, so you can handle cases this skill does not cover:
 
 - **Code is the highest source, and docs are claims.** New joiners believe what they read and repeat it to the team. A doc that
   sounds right but describes last year's system does more harm than no doc. So you verify before you assert.
@@ -53,7 +59,7 @@ Read what is already known first: `node scripts/explore.mjs status` (a recorded 
 2. **Background** (multi-select): what they already know, which sets how much to explain. Options from what the sources show: read the manifest and the `## File types` of each repository snapshot in `sources/normalized/`, and offer the languages and frameworks they point to (at most five); always also "the business domain", "similar systems" and "new to all of it".
 3. **First task or area** they will own: options "none yet / skip", and the person types it in Other.
 4. **Time available** (single choice: half a day, 1 day, 3 days, 1 week, 2 weeks or more). This decides how deep stage 3 goes.
-5. **Other code repositories**. When the manifest already lists code repositories, name them and ask once whether that is **every** code repository the team has: offer "these are all for now" and "I will add more"; for "I will add more", take one pasted list (paths or URLs) for a **single** `node scripts/ingest.mjs repo <repo> <repo> ...` call (ids come from the names, a URL is cloned for you under the aik home; follow `aik-ingest`). When none is registered, ask for the list the same way: **every** code repository of the team, because you cannot verify anything without the code. If the manifest already lists a repository (a member cloning a workspace the team has), do not re-ingest it (that would replace the snapshot the existing pages cite): write the clone's path into `.aik/local.yaml` (`repo_paths: {<source id>: <path>}`, git-ignored; or `node scripts/ingest.mjs locate <id> <path>`) and run `node scripts/lint-kb.mjs` to see the code citations resolve.
+5. **Other code repositories** (**when profile is software**; for general profile, ask about **other material folders or exports** instead). When the manifest already lists code repositories, name them and ask once whether that is **every** code repository the team has: offer "these are all for now" and "I will add more"; for "I will add more", take one pasted list (paths or URLs) for a **single** `node scripts/ingest.mjs repo <repo> <repo> ...` call (ids come from the names, a URL is cloned for you under the aik home; follow `aik-ingest`). When none is registered, ask for the list the same way: **every** code repository of the team, because you cannot verify anything without the code. If the manifest already lists a repository (a member cloning a workspace the team has), do not re-ingest it (that would replace the snapshot the existing pages cite): write the clone's path into `.aik/local.yaml` (`repo_paths: {<source id>: <path>}`, git-ignored; or `node scripts/ingest.mjs locate <id> <path>`) and run `node scripts/lint-kb.mjs` to see the code citations resolve.
 6. **Sources outside the code** (multi-select): Confluence, OneDrive or SharePoint, Jira or Rally, meeting recordings or transcripts, shared drives, "I will provide them later", "none". Skip the kinds the manifest already holds.
 
 On the **same card** (after role/time): **Run stages one at a time with a report after each** (Recommended) / **Run all stages without stopping** (`mark pace continuous` after the card).

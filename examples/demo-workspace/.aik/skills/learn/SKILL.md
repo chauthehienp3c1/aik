@@ -14,6 +14,6 @@ Pick one path unless the input already names it:
 |---|---|---|
 | **Get oriented** | A new member or someone returning needs a reading path for their role | `.aik/skills/onboard/SKILL.md` |
 | **Explore questions** | They read the orientation but do not know what to ask next | `.aik/skills/explore/SKILL.md` |
-| **Document the code** | Registered repositories need cited pages or a map (software workspaces) | `.aik/skills/learn-code/SKILL.md` |
+| **Document the code** | Registered code parts need cited pages or a map (**when profile is software** only) | `.aik/skills/learn-code/SKILL.md` |
 
-When the input is a repository path, service name or `kb/system/…`, go straight to **Document the code**. When they name a role or say "onboard", go to **Get oriented**. When they say they are stuck after reading, go to **Explore questions**. Otherwise show ONE `AskQuestion` card with the three choices (list **Get oriented** first as Recommended for a new member).
+When the input is a repository path, service name or `kb/system/…`, go straight to **Document the code** (software profile only). When they name a role or say "onboard", go to **Get oriented**. When they say they are stuck after reading, go to **Explore questions**. Otherwise show ONE `AskQuestion` card: **Get oriented** first (Recommended). Omit **Document the code** when `knowledge.profile` is `general`.

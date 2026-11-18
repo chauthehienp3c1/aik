@@ -35,10 +35,10 @@ Optional workspace prefix: only the **first word** may name a workspace (`@pebbl
 | **ask** | plain question with citations (default when unsure) |
 | **prepare** | menu — shorten material or brief to start |
 | **check** | menu — compare a change, verify a page, refresh stale pages, or list disagreements |
-| **handover** | explain and sign what you hand over (terminal sign) |
+| **handover** | explain and sign what you hand over (terminal sign); **hidden** when `knowledge.audience` is `individual` |
 | **share** | preview or publish a one-way copy |
 
-**`/aik` alone:** run resolve; print `using_line` when present; show a short status line from `aik status --ws` when ok; then show the seven-word card (Recommended: **ask** — ask a plain question).
+**`/aik` alone:** run resolve; print `using_line` when present; show a short status line from `aik status --ws` when ok; then show the everyday-word card from `resolve.knowledge.everyday_words` when present, else all seven words (Recommended: **ask**). Do not offer **handover** for individual workspaces.
 
 ## Step 1: which workspace
 
