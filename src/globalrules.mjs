@@ -205,6 +205,26 @@ function targetsFor({ cursorDir, claudeDir, codexDir, geminiDir }) {
   ];
 }
 
+/** Remove only what sits at `target` (symlink removed, not followed; non-empty real directory left). Returns { ok: true } or { ok: false, reason }. */
+export function clearRuleInstallPath(target) {
+  let st;
+  try { st = fs.lstatSync(target); } catch { return { ok: true }; }
+  if (st.isSymbolicLink()) {
+    fs.rmSync(target);
+    return { ok: true };
+  }
+  if (st.isDirectory()) {
+    if (fs.readdirSync(target).length > 0) return { ok: false, reason: 'is a non-empty directory, so it was left alone' };
+    fs.rmdirSync(target);
+    return { ok: true };
+  }
+  if (st.isFile()) {
+    fs.rmSync(target);
+    return { ok: true };
+  }
+  return { ok: false, reason: 'is not a file, symlink or empty directory' };
+}
+
 /** Write through a temp file and rename, keeping an existing file's permissions; the temp file is removed if anything fails, so no `.tmp` is left behind. */
 export function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -232,24 +252,40 @@ const withDefaults = (o) => ({
  * Install or refresh the rule. With `dryRun` nothing is written and the rows say what would happen.
  * @returns {{ target: string, file?: string, action: 'installed' | 'updated' | 'unchanged' | 'foreign' | 'skipped' | 'overridden' | 'too-large', home?: string, reason?: string, gitRoot?: string }[]}
  */
-export function installGlobalRules({ engineRoot = ENGINE_ROOT, dryRun = false, ...dirs } = {}) {
+function finishRuleAction(action, { force, replacedForeign = false } = {}) {
+  if (replacedForeign && (action === 'installed' || action === 'updated')) return 'forced';
+  if (action === 'unchanged' && force) return 'forced';
+  if (action === 'updated' && force) return 'forced';
+  return action;
+}
+
+export function installGlobalRules({ engineRoot = ENGINE_ROOT, dryRun = false, force = false, ...dirs } = {}) {
   const rows = [];
   for (const t of targetsFor(withDefaults(dirs))) {
     if (!t.enabled) { rows.push({ target: t.target, file: t.file, action: 'skipped', home: t.home, reason: t.skipReason }); continue; }
     const text = renderRule(t.target, engineRoot);
-    if (t.target === 'codex') { rows.push(installCodex(t, text, dryRun)); continue; }
-    const state = ruleFileState(t.file);
+    if (t.target === 'codex') { rows.push(installCodex(t, text, dryRun, force)); continue; }
+    let state = ruleFileState(t.file);
+    let replacedForeign = false;
+    if (state === 'foreign' && force) {
+      if (dryRun) { rows.push({ target: t.target, file: t.file, action: 'forced' }); continue; }
+      const cleared = clearRuleInstallPath(t.file);
+      if (!cleared.ok) { rows.push({ target: t.target, file: t.file, action: 'foreign', reason: cleared.reason }); continue; }
+      replacedForeign = true;
+      state = 'absent';
+    }
     let action;
     if (state === 'foreign') action = 'foreign';
     else if (state === 'ours' && fs.readFileSync(t.file, 'utf8') === text) action = 'unchanged';
     else action = state === 'ours' ? 'updated' : 'installed';
-    if (!dryRun && (action === 'installed' || action === 'updated')) writeAtomic(t.file, text);
-    rows.push({ target: t.target, file: t.file, action });
+    const out = finishRuleAction(action, { force, replacedForeign });
+    if (!dryRun && out !== 'unchanged' && out !== 'foreign' && out !== 'skipped') writeAtomic(t.file, text);
+    rows.push({ target: t.target, file: t.file, action: out });
   }
   return rows;
 }
 
-function installCodex(t, block, dryRun) {
+function installCodex(t, block, dryRun, force) {
   const s = codexFileState(t.dir);
   const row = (action, extra = {}) => ({ target: 'codex', file: s.file, action, ...extra });
   if (s.state === 'overridden') return row('overridden', { overrideFile: path.join(t.dir, 'AGENTS.override.md'), reason: s.reason });
@@ -258,9 +294,11 @@ function installCodex(t, block, dryRun) {
   const next = withCodexBlock(current, block, { created: s.state === 'absent' });
   if (next.length > CODEX_MAX_BYTES) return row('too-large', { reason: tooLargeReason(s.file, next.length) });
   const gitRoot = gitRootOf(t.dir) ?? undefined;
-  if (s.state === 'ours' && next.equals(current)) return row('unchanged', { gitRoot });
-  if (!dryRun) writeAtomic(s.file, next);
-  return row(s.state === 'ours' ? 'updated' : 'installed', { gitRoot });
+  const same = s.state === 'ours' && next.equals(current);
+  const raw = same ? 'unchanged' : (s.state === 'ours' ? 'updated' : 'installed');
+  const action = finishRuleAction(raw, { force });
+  if (!dryRun && !['unchanged', 'foreign', 'overridden', 'too-large'].includes(action)) writeAtomic(s.file, next);
+  return row(action, { gitRoot });
 }
 
 const tooLargeReason = (file, size) => `${shown(file)} would be ${size} bytes with the aik block, over the ${CODEX_MAX_BYTES / 1024} KiB limit aik keeps (Codex stops at 32 KiB combined with project files), so nothing was written`;
@@ -334,6 +372,9 @@ export function summarizeRuleRows(rows, { check = false } = {}) {
     if (r.action === 'overridden') return overriddenWord;
     if (r.action === 'too-large') return tooLargeWord;
     if (r.action === 'unchanged') return 'already current';
+    if (r.action === 'forced') return check ? 'would be forced' : 'forced';
+    if (r.action === 'would be installed') return 'would be installed';
+    if (r.action === 'would be refreshed') return 'would be refreshed';
     if (r.action === 'installed') return check ? 'would be installed' : 'installed';
     return check ? 'would be refreshed' : 'refreshed';
   };
@@ -345,7 +386,7 @@ export function summarizeRuleRows(rows, { check = false } = {}) {
     if (r.action === 'too-large') notes.push(r.reason);
     if (r.gitRoot) notes.push(`${shown(r.file)} is inside the git repository at ${shown(r.gitRoot)}, so the aik block may be committed with it`);
   }
-  const written = check ? [] : rows.filter((r) => r.action === 'installed' || r.action === 'updated').map((r) => shown(r.file));
+  const written = check ? [] : rows.filter((r) => r.action === 'installed' || r.action === 'updated' || r.action === 'forced').map((r) => shown(r.file));
   return { line, notes, written };
 }
 

@@ -29,6 +29,7 @@ export const GATE_FILES = [
   'test/skills.test.mjs',
   'test/uninstall.test.mjs',
   'test/update-contract.test.mjs',
+  'test/update-force.test.mjs',
   'test/update-channel.test.mjs',
   'test/update-log.test.mjs',
   'test/workflows.test.mjs',

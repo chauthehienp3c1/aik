@@ -12,7 +12,7 @@ import { safeJoin, sha256File, writeFileEnsured } from '../engine/scripts/lib/fs
 import { LOCK_PATH, readLock, isManagedPath } from '../engine/scripts/lib/lock.mjs';
 import { loadConfig, setTopLevelScalar } from '../engine/scripts/lib/workspace.mjs';
 import { ENGINE_ROOT, engineInfo, managedFileMap, managedHashes, compareVersions } from './managed.mjs';
-import { planPlaceholderRefresh, applyPlaceholderRefresh, recordPlaceholders } from './placeholders.mjs';
+import { planPlaceholderRefresh, applyPlaceholderRefresh, recordPlaceholders, templateKbPages, textHash } from './placeholders.mjs';
 import { planReadmeRefresh, applyReadmeRefresh, recordRendered } from './readme.mjs';
 import { CONNECTORS } from '../engine/scripts/lib/connectors.mjs';
 import { lockWorkspace } from '../engine/scripts/lib/workspace-lock.mjs';
@@ -21,7 +21,7 @@ function stamp() {
   return new Date().toISOString().replace(/[:.]/g, '-');
 }
 
-export async function upgradeWorkspace(wsArg, { check = false, log = console.log, engineRoot = ENGINE_ROOT } = {}) {
+export async function upgradeWorkspace(wsArg, { check = false, force = false, log = console.log, engineRoot = ENGINE_ROOT } = {}) {
   const ws = path.resolve(wsArg ?? '.');
   const cfgFile = path.join(ws, 'aik.config.yaml');
   if (!fs.existsSync(cfgFile)) throw new Error(`${ws} is not an aik workspace (no aik.config.yaml)`);
@@ -65,16 +65,33 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
     migrations.push(path.join(dir, hit));
   }
 
-  const placeholders = planPlaceholderRefresh(ws, engineRoot, lock);
-  const readme = planReadmeRefresh(ws, engineRoot, lock, cfg);
+  let placeholders = planPlaceholderRefresh(ws, engineRoot, lock);
+  let readme = planReadmeRefresh(ws, engineRoot, lock, cfg);
+
+  if (force) {
+    for (const rel of plan.same) plan.update.push(rel);
+    plan.same = [];
+    plan.edited = [];
+    if (readme.action === 'left-alone') readme = { ...readme, action: 'refresh' };
+    const extra = [];
+    for (const rel of placeholders.leftAlone) {
+      const abs = safeJoin(ws, rel);
+      if (!fs.existsSync(abs)) continue;
+      const tpl = templateKbPages(engineRoot).get(rel);
+      if (tpl) extra.push({ rel, from: textHash(fs.readFileSync(abs, 'utf8')), to: tpl.hash });
+    }
+    if (extra.length) placeholders = { refresh: [...placeholders.refresh, ...extra], leftAlone: [] };
+    else placeholders = { ...placeholders, leftAlone: [] };
+  }
 
   const versionChange = pinned !== info.version || cfg.engine_version !== info.version;
-  const changes = plan.add.length + plan.update.length + plan.remove.length + migrations.length + skipped.length + placeholders.refresh.length + (readme.action === 'refresh' ? 1 : 0) + (versionChange ? 1 : 0);
+  let changes = plan.add.length + plan.update.length + plan.remove.length + migrations.length + skipped.length + placeholders.refresh.length + (readme.action === 'refresh' ? 1 : 0) + (versionChange ? 1 : 0);
   log(`Engine ${info.version} (workspace pinned to ${pinned}, schema ${wsSchema} -> ${info.schemaVersion})`);
   log(`  engine files: ${plan.add.length} to add, ${plan.update.length} to update, ${plan.remove.length} to remove, ${plan.same.length} unchanged`);
   const movesSkills = plan.remove.some((r) => r.startsWith('.cursor/skills/aik-')) && plan.add.some((r) => r.startsWith('.aik/skills/'));
   if (movesSkills) log('  skills move from .cursor/skills/aik-* to .aik/skills/ (Cursor does not scan it): the /aik-<verb> commands are the machine-wide ones, installed by `aik update`; other skills in .cursor/skills/ are not touched');
-  for (const rel of plan.edited) log(`  edited by hand (will be backed up to .aik/backup/ first): ${rel}`);
+  if (!force) for (const rel of plan.edited) log(`  edited by hand (will be backed up to .aik/backup/ first): ${rel}`);
+  else if (plan.update.length) log('  force: every engine-managed file will be rewritten (no backup)');
   for (const rel of skipped) log(`  ignoring lock entry outside the managed area: ${rel}`);
   if (placeholders.refresh.length) log(`  placeholder pages to refresh (unedited since the engine shipped them): ${placeholders.refresh.map((p) => p.rel).join(', ')}`);
   if (placeholders.leftAlone.length) log(`  placeholder pages left alone (their text is not a version the engine shipped, so someone has edited them): ${placeholders.leftAlone.join(', ')}`);
@@ -100,19 +117,22 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
   }
 
   if (check) {
-    log(changes === 0 ? 'Workspace is up to date.' : 'Workspace is NOT up to date. Run `aik upgrade` to apply.');
-    return { changes, plan, placeholders, applied: false };
+    log(changes === 0 ? 'Workspace is up to date.' : force ? 'Workspace files would be forced from the engine.' : 'Workspace is NOT up to date. Run `aik upgrade` to apply.');
+    return { changes, plan, placeholders, applied: false, force };
   }
-  if (changes === 0) { log('Nothing to do.'); return { changes, plan, placeholders, applied: false }; }
+  if (changes === 0) { log('Nothing to do.'); return { changes, plan, placeholders, applied: false, force }; }
 
   // one writer at a time: taken only now, so the lock file does not show up as an uncommitted change in the checks above; .git is not touched
   const release = lockWorkspace(ws, 'upgrade', { ignore: false });
   try {
-    const backupDir = path.join(ws, '.aik', 'backup', stamp());
-    for (const rel of new Set(plan.edited)) {
-      const dest = safeJoin(backupDir, rel);
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.copyFileSync(safeJoin(ws, rel), dest);
+    let backupDir;
+    if (!force && plan.edited.length) {
+      backupDir = path.join(ws, '.aik', 'backup', stamp());
+      for (const rel of new Set(plan.edited)) {
+        const dest = safeJoin(backupDir, rel);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.copyFileSync(safeJoin(ws, rel), dest);
+      }
     }
     for (const rel of [...plan.add, ...plan.update]) {
       const dest = safeJoin(ws, rel);
@@ -142,9 +162,9 @@ export async function upgradeWorkspace(wsArg, { check = false, log = console.log
       if (fs.existsSync(path.join(ws, 'scripts', script))) execFileSync(process.execPath, [path.join(ws, 'scripts', script), '--workspace', ws], { stdio: 'pipe' });
     }
     for (const a of actions) log(`  migration: ${a}`);
-    log(`Upgraded to ${info.version}. The changed files are uncommitted: review them with \`git diff\` and commit them when convenient (git was not touched).`);
-    if (plan.edited.length) log(`Hand-edited engine files were saved under ${path.relative(ws, backupDir)}/ (git-ignored).`);
-    return { changes, plan, placeholders, applied: true };
+    log(force ? `Forced engine ${info.version} files into the workspace (no backup). The changed files are uncommitted: review them with \`git diff\` and commit them when convenient (git was not touched).` : `Upgraded to ${info.version}. The changed files are uncommitted: review them with \`git diff\` and commit them when convenient (git was not touched).`);
+    if (!force && backupDir && plan.edited.length) log(`Hand-edited engine files were saved under ${path.relative(ws, backupDir)}/ (git-ignored).`);
+    return { changes, plan, placeholders, applied: true, force };
   } finally {
     release();
   }
