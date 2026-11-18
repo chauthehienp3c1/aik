@@ -1,5 +1,5 @@
 // The per-machine side of aik: where the engine is installed ($AIK_HOME, default ~/.aik), the small record of
-// workspaces created or added on this machine, the one global Cursor skill (/aik), and where the global rule files go.
+// workspaces created or added on this machine, the one global Cursor skill (/aik), and where the global rule files go (Cursor, Claude Code, Codex, Antigravity).
 // Nothing here is read by a workspace, and nothing in a workspace reads it.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -32,6 +32,17 @@ export const globalSkillsDir = () => path.join(os.homedir(), '.cursor', 'skills'
 /** Cursor's user-level rules folder, and Claude Code's (documented at https://code.claude.com/docs/en/memory, section User-level rules). */
 export const globalRulesDir = () => path.join(os.homedir(), '.cursor', 'rules');
 export const claudeRulesDir = () => path.join(os.homedir(), '.claude', 'rules');
+/**
+ * OpenAI Codex's home: $CODEX_HOME, else ~/.codex. Its global instructions are AGENTS.override.md (when not empty) or else AGENTS.md in
+ * that folder (https://learn.chatgpt.com/docs/agent-configuration/agents-md). Returns null when CODEX_HOME is set but not absolute,
+ * so aik never writes relative to whatever folder it happens to run in.
+ */
+export const codexHome = (env = process.env) => {
+  if (!env.CODEX_HOME) return path.join(os.homedir(), '.codex');
+  return path.isAbsolute(env.CODEX_HOME) ? path.resolve(env.CODEX_HOME) : null;
+};
+/** Google Antigravity's global modular rules folder, ~/.gemini/config/rules (https://antigravity.google/docs/rules/); scanned one level deep. */
+export const geminiRulesDir = () => path.join(os.homedir(), '.gemini', 'config', 'rules');
 
 // ---- the workspace record: ~/.aik/workspaces.json -------------------------------------------------------------
 // One entry per workspace: { name, team, path, added }. Nothing else is recorded (no contents, no remotes, no tokens).

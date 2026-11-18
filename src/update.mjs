@@ -1,7 +1,7 @@
 // aik update: keep everything on this machine current in one run.
 //   1. move the installed engine (a git checkout in $AIK_HOME/engine) to a release tag or main HEAD;
 //   2. install or refresh the machine-wide Cursor skills (/aik and one /aik-<verb> router per verb, only the folders it owns) and the
-//      always-applied professional-work rule (Cursor always; Claude Code only if ~/.claude exists; only the files it owns);
+//      always-applied professional-work rule (Cursor always; Claude Code, Codex and Antigravity only if their folder exists; only what it owns);
 //   3. bring every workspace in the record (`aik list`) up to that engine, with the logic and the safety of `aik upgrade`.
 // Steps 2 and 3 run from the NEW engine: after the checkout the command starts the new `bin/aik` with the hidden
 // `--after-move <old version>` flag, because this process still holds the old code. It never runs git in a workspace:
