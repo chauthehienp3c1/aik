@@ -24,7 +24,7 @@ Run `AIK_AGENT=1 aik resolve --json --intent "<the person's sentence>"` when the
 
 Legacy first words (`ingest`, `onboard`, `shape`, …) still dispatch to `/aik-<verb>` the same way as before (example: `/aik @pebble ask how does ordering work?` → `/aik-ask` with the same request).
 
-Optional workspace prefix: only the **first word** may name a workspace (`@pebble`, `pebble:`, `--ws pebble`). Strip it before intent and dispatch.
+Optional workspace prefix: look at the input after `/aik`. Only the first word of the input can name a workspace (`@pebble`, `pebble:`, or `--ws pebble` as the first two words), and only as a bare name of letters, digits, `-` and `_`; it matches a registered name, that name without `-aik`, or the team name, whole and in any case, never a prefix. Strip such a leading token before intent and dispatch. Everything else is the request, untouched: a git or web address (`git@github.com:org/name.git`), a Cursor mention such as `@api-gateway/README.md`, an opening word like `Note:`.
 
 ### Seven words (everyday)
 
@@ -48,7 +48,7 @@ Read `standards_dir` from the JSON when present; workspace skills name which pla
 
 ### A workspace was found
 
-Hand off by situation (ingest/add first, learn/onboard for new members, ask for questions, explore when stuck, check/refresh when stale, share for preview). Use the seven words in chat; use `/aik-<verb>` in instructions.
+Hand off by situation (ingest/add first, learn/onboard for new members, ask for questions, explore when stuck, check/refresh when stale, share for preview). Use the seven words in chat; use `/aik-<verb>` in instructions. Do not ask which role the person has from a fixed list: the workspace skill infers their field and role from what they typed and from the material, and states it in one line so they can correct it.
 
 ### No workspace yet
 

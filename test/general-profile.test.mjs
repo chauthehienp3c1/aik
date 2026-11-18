@@ -6,7 +6,6 @@ import { spawnSync } from 'node:child_process';
 import { aik, copyDemo, edit, ROOT, tmp } from './helpers.mjs';
 import { loadConfig } from '../engine/scripts/lib/workspace.mjs';
 import { pageTemplatesForProfile, isSoftwareOnlyTemplate } from '../engine/scripts/lib/page-templates.mjs';
-import { defaultRolesForProfile } from '../engine/scripts/lib/default-roles-data.mjs';
 import { resolveIntent } from '../src/intent.mjs';
 import { resolveReport } from '../src/resolve.mjs';
 import { resolveAudience, resolveField, resolveProfile } from '../engine/scripts/lib/profile.mjs';
@@ -45,17 +44,17 @@ test('template catalogue hides software-only templates for general profile', () 
   assert.ok(isSoftwareOnlyTemplate('component.md'));
 });
 
-test('init --profile general installs general default roles', () => {
+test('init --profile general writes the knowledge block and no roles', () => {
   const home = tmp('aik-home-gp-');
   const dir = path.join(tmp(), 'ops-aik');
   const r = aik(['init', 'ops-aik', dir, '--team', 'Ops Policy', '--profile', 'general', '--field', 'operations policy'], { env: { AIK_HOME: home } });
   assert.equal(r.status, 0, r.stderr);
   const cfg = loadConfig(dir);
-  assert.deepEqual(cfg.roles, defaultRolesForProfile('general'));
+  assert.equal(cfg.roles, undefined, 'no roles: list');
   assert.equal(cfg.knowledge.profile, 'general');
   assert.equal(cfg.knowledge.field, 'operations policy');
-  assert.ok(fs.existsSync(path.join(dir, 'roles', 'owner.md')));
-  assert.ok(!fs.existsSync(path.join(dir, 'roles', 'developer.md')));
+  assert.ok(!fs.existsSync(path.join(dir, 'roles')), 'no roles/ folder');
+  assert.equal(aik(['doctor', dir], { env: { AIK_HOME: home } }).status, 0);
 });
 
 test('individual workspace hides handover in intent and resolve knowledge', () => {

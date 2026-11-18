@@ -34,37 +34,40 @@ async function holdLock(ws, command = 'ingest folder') {
 
 // ---- 1. the progress file ----------------------------------------------------------------------------------------------------------
 
-test('progress is recorded, read and reset: dates, numbers and page paths only, the roles and first task read from the explore record and not stored twice', () => {
+test('progress is recorded, read and reset: dates, numbers and page paths only, the persona and first task read from the explore record and not stored twice', () => {
   const ws = gitWs();
   assert.match(onboard(ws, 'status').stdout, /No onboarding progress is recorded on this clone yet\./);
   assert.ok(!fs.existsSync(path.join(ws, STATE_FILE)), 'reading writes nothing');
-  assert.equal(onboard(ws, 'mark', 'intake', '--answered', 'role,background,repos').status, 0);
-  assert.equal(run(ws, 'explore', ['role', 'solution-designer', 'tech-lead', '--first-task', 'Own the ticket flow']).status, 0);
+  assert.equal(onboard(ws, 'mark', 'intake', '--answered', 'background,repos').status, 0);
+  assert.equal(run(ws, 'explore', ['role', 'solution designer who owns tickets', 'tech-lead', '--first-task', 'Own the ticket flow']).status, 0);
   assert.equal(onboard(ws, 'mark', 'stage', '1', '--pages', 'kb/orientation.md').status, 0);
   assert.equal(onboard(ws, 'mark', 'stage', '2', '--pages', 'kb/glossary.md,kb/system/map.md').status, 0);
-  assert.equal(onboard(ws, 'mark', 'chunk', 'solution-designer', '1', '--pages', 'kb/system/map.md').status, 0);
+  assert.equal(onboard(ws, 'mark', 'topic', 'how a ticket reaches the kitchen', '--pages', 'kb/system/map.md').status, 0);
   const raw = stateOf(ws);
-  assert.deepEqual(raw.intake.answered, ['role', 'background', 'repos']);
+  assert.deepEqual(raw.intake.answered, ['background', 'repos']);
   assert.deepEqual(Object.keys(raw.stages), ['1', '2']);
   assert.deepEqual(raw.stages['2'].pages, ['kb/glossary.md', 'kb/system/map.md']);
-  assert.deepEqual(raw.chunks, { 'solution-designer': { 1: { done: raw.chunks['solution-designer'][1].done, pages: ['kb/system/map.md'] } } });
+  assert.deepEqual(raw.topics, { 'how a ticket reaches the kitchen': { done: raw.topics['how a ticket reaches the kitchen'].done, pages: ['kb/system/map.md'] } });
+  assert.deepEqual(raw.chunks, {}, 'stage 3 is tracked by topic, not by role and guide chunk');
   const text = readFile(path.join(ws, STATE_FILE));
-  assert.doesNotMatch(text, /Own the ticket flow|tech-lead|"roles"|"first_task"/, 'the roles and the first task live in the explore record only');
+  assert.doesNotMatch(text, /Own the ticket flow|tech-lead|solution designer|"roles"|"first_task"/, 'the persona and the first task live in the explore record only');
   const s = onboard(ws, 'status');
   assert.equal(s.status, 0, s.stderr);
-  assert.match(s.stdout, /Intake {4}asked \d{4}-\d{2}-\d{2} \(role, background, repos\)/);
+  assert.match(s.stdout, /Intake {4}asked \d{4}-\d{2}-\d{2} \(background, repos\)/);
   assert.match(s.stdout, /Stage 1 {3}stopped .*wrote kb\/orientation\.md/);
-  assert.match(s.stdout, /Stage 3 {3}in progress; chunks done: solution-designer 1/);
-  assert.match(s.stdout, /Roles {5}solution-designer \+ tech-lead \(from \/aik-explore's record\)/);
-  assert.match(s.stdout, /Next: stage 3, solution-designer, chunk 2 of its guide/);
+  assert.match(s.stdout, /Stage 3 {3}in progress; topics done: how a ticket reaches the kitchen/);
+  assert.match(s.stdout, /Roles {5}solution designer who owns tickets \+ tech-lead \(from \/aik-explore's record\)/);
+  assert.match(s.stdout, /Next: stage 3 \(depth topics\): 1 topic done so far; take the next one, or close the stage when the person's time is used/);
+  assert.doesNotMatch(s.stdout, /chunk|guide/);
   const j = JSON.parse(onboard(ws, 'status', '--json').stdout);
-  assert.deepEqual(j.roles, ['solution-designer', 'tech-lead']);
+  assert.deepEqual(j.roles, ['solution designer who owns tickets', 'tech-lead']);
   assert.equal(j.first_task, 'Own the ticket flow');
-  assert.deepEqual(j.next, { kind: 'chunk', stage: 3, role: 'solution-designer', chunk: 2 });
+  assert.deepEqual(j.next, { kind: 'stage', stage: 3, note: '1 topic done so far; take the next one, or close the stage when the person\'s time is used' });
   // start a stage again: later steps are forgotten, earlier ones kept
   assert.equal(onboard(ws, 'reset', '--stage', '2').status, 0);
   const again = stateOf(ws);
   assert.deepEqual(Object.keys(again.stages), ['1']);
+  assert.deepEqual(again.topics, {});
   assert.deepEqual(again.chunks, {});
   assert.equal(again.intake.done, raw.intake.done);
   assert.match(onboard(ws, 'status').stdout, /Next: stage 2 \(the orientation\)/);
@@ -87,9 +90,9 @@ test('coverage and verify marks are validated and stored', () => {
   assert.equal(p.verify.status, 'skipped');
 });
 
-test('a step is checked before it is recorded: unknown questions, stages, roles, chunks and page paths are refused and nothing is written', () => {
+test('a step is checked before it is recorded: unknown questions, stages, topics and page paths are refused and nothing is written', () => {
   const ws = gitWs();
-  for (const args of [['mark', 'intake', '--answered', 'shoe-size'], ['mark', 'stage', '5'], ['mark', 'stage', 'x'], ['mark', 'chunk', 'Bad Role', '1'], ['mark', 'chunk', 'qa', '0'], ['mark', 'chunk', 'qa'], ['mark', 'stage', '1', '--pages', '../secrets.md'], ['mark', 'stage', '1', '--pages', 'sources/exports/x.md'], ['mark', 'site', 'maybe'], ['mark', 'dance'], ['mark'], ['reset', '--stage', '9'], ['frobnicate']]) {
+  for (const args of [['mark', 'intake', '--answered', 'shoe-size'], ['mark', 'stage', '5'], ['mark', 'stage', 'x'], ['mark', 'topic'], ['mark', 'topic', 'x'.repeat(81)], ['mark', 'topic', 'ok', '--pages', '../secrets.md'], ['mark', 'chunk', 'qa', '1'], ['mark', 'stage', '1', '--pages', '../secrets.md'], ['mark', 'stage', '1', '--pages', 'sources/exports/x.md'], ['mark', 'site', 'maybe'], ['mark', 'dance'], ['mark'], ['reset', '--stage', '9'], ['frobnicate']]) {
     const r = onboard(ws, ...args);
     assert.equal(r.status, 1, args.join(' '));
   }
@@ -98,11 +101,10 @@ test('a step is checked before it is recorded: unknown questions, stages, roles,
   assert.match(onboard(ws, 'status').stderr, /\.aik\/onboard\/progress\.json: /);
 });
 
-const CHUNKS = { 'solution-designer': [1, 2, 3], 'tech-lead': [1, 2] };
 const p0 = () => emptyProgress();
 
-test('the resume point: intake, stage 1, stage 2, then each role\'s chunks (main role first), stage 4 only with a first task, finish, the site question, complete', () => {
-  const ctx = (extra = {}) => ({ roles: ['solution-designer', 'tech-lead'], firstTask: null, chunksByRole: CHUNKS, ...extra });
+test('the resume point: intake, inventory, stage 1, stage 2, stage 3 by topic (the person\'s time closes it), stage 4 only with a first task, finish, the site question, complete', () => {
+  const ctx = (extra = {}) => ({ firstTask: null, ...extra });
   const p = p0();
   assert.deepEqual(nextStep(p, ctx()), { kind: 'intake' });
   p.intake.done = '2026-11-16';
@@ -112,14 +114,12 @@ test('the resume point: intake, stage 1, stage 2, then each role\'s chunks (main
   p.stages[1] = { done: 'd', pages: [] };
   assert.deepEqual(nextStep(p, ctx()), { kind: 'stage', stage: 2 });
   p.stages[2] = { done: 'd', pages: [] };
-  assert.deepEqual(nextStep(p, ctx()), { kind: 'chunk', stage: 3, role: 'solution-designer', chunk: 1 });
-  p.chunks['solution-designer'] = { 1: { done: 'd', pages: [] }, 3: { done: 'd', pages: [] } };
-  assert.deepEqual(nextStep(p, ctx()), { kind: 'chunk', stage: 3, role: 'solution-designer', chunk: 2 }, 'a chunk that was skipped is the next one');
-  p.chunks['solution-designer'][2] = { done: 'd', pages: [] };
-  assert.deepEqual(nextStep(p, ctx()), { kind: 'chunk', stage: 3, role: 'tech-lead', chunk: 1 }, 'then the next role');
-  assert.deepEqual(nextStep(p, ctx({ roles: ['tech-lead', 'solution-designer'] })), { kind: 'chunk', stage: 3, role: 'tech-lead', chunk: 1 }, 'the order of roles is the order recorded');
-  p.chunks['tech-lead'] = { 1: { done: 'd', pages: [] }, 2: { done: 'd', pages: [] } };
-  assert.deepEqual(nextStep(p, ctx()), { kind: 'stage', stage: 3, note: 'every chunk of the guides is done: close the stage' });
+  assert.deepEqual(nextStep(p, ctx()), { kind: 'stage', stage: 3 }, 'no role, no chunk list: stage 3 is one step');
+  p.topics['month-end close'] = { done: 'd', pages: [] };
+  p.topics['approval limits'] = { done: 'd', pages: [] };
+  const mid = nextStep(p, ctx());
+  assert.equal(mid.stage, 3);
+  assert.match(mid.note, /^2 topics done so far/);
   p.stages[3] = { done: 'd', pages: [] };
   assert.deepEqual(nextStep(p, ctx()), { kind: 'finish' }, 'no first task: no stage 4');
   assert.deepEqual(nextStep(p, ctx({ firstTask: 'Own tickets' })), { kind: 'stage', stage: 4 });
@@ -129,14 +129,37 @@ test('the resume point: intake, stage 1, stage 2, then each role\'s chunks (main
   assert.deepEqual(nextStep(p, ctx()), { kind: 'site' });
   p.site = 'later';
   assert.deepEqual(nextStep(p, ctx()), { kind: 'complete' });
-  // the person closed Stage 3 early (their time was used): the chunks left are not asked for
+  // the person closed Stage 3 early (their time was used): no topic is asked for
   const early = p0();
   early.intake.done = 'd'; early.inventory = { done: 'd' }; early.stages[1] = { done: 'd', pages: [] }; early.stages[2] = { done: 'd', pages: [] }; early.stages[3] = { done: 'd', pages: [] };
   assert.deepEqual(nextStep(early, ctx()), { kind: 'finish' });
-  // a role without a guide has no chunks: Stage 3 is closed by hand
-  const noGuide = p0();
-  noGuide.intake.done = 'd'; noGuide.inventory = { done: 'd' }; noGuide.stages[1] = { done: 'd', pages: [] }; noGuide.stages[2] = { done: 'd', pages: [] };
-  assert.deepEqual(nextStep(noGuide, { roles: ['data-analyst'], chunksByRole: {} }).stage, 3);
+});
+
+test('a progress file from an engine that tracked Stage 3 per role and guide chunk still reads: its chunks count as done work and its pages are still checked', () => {
+  const ws = gitWs();
+  write(path.join(ws, STATE_FILE), JSON.stringify({
+    version: 1, started: '2026-11-01', updated: '2026-11-02',
+    intake: { done: '2026-11-01', answered: ['role', 'background'] },
+    stages: { 1: { done: '2026-11-01', pages: [] }, 2: { done: '2026-11-01', pages: [] } },
+    chunks: { 'solution-designer': { 1: { done: '2026-11-02', pages: ['kb/system/map.md'] }, 2: { done: '2026-11-02', pages: ['kb/system/integrations.md'] } } },
+    finished: null, site: null, pace: null,
+  }));
+  const p = loadProgress(ws);
+  assert.deepEqual(p.topics, {}, 'a missing topics key reads as none');
+  assert.equal(Object.keys(p.chunks['solution-designer']).length, 2);
+  const s = onboard(ws, 'status');
+  assert.equal(s.status, 0, s.stderr);
+  assert.match(s.stdout, /Intake {4}asked 2026-11-01 \(role, background\)/);
+  assert.match(s.stdout, /chunks done \(earlier engine\): solution-designer 1,2/);
+  assert.match(s.stdout, /No longer true: kb\/system\/integrations\.md \(a placeholder again\), written in stage 3 chunk 2 for solution-designer/);
+  assert.match(s.stdout, /Next: redo stage 3, solution-designer, chunk 2: kb\/system\/integrations\.md a placeholder again/);
+  // new work is recorded as topics next to the old chunks, and reset forgets both
+  assert.equal(onboard(ws, 'mark', 'topic', 'who owns what', '--pages', 'kb/system/ownership.md').status, 0);
+  const raw = stateOf(ws);
+  assert.deepEqual(Object.keys(raw.topics), ['who owns what']);
+  assert.equal(Object.keys(raw.chunks).length, 1);
+  assert.equal(onboard(ws, 'reset', '--stage', '3').status, 0);
+  assert.deepEqual([stateOf(ws).topics, stateOf(ws).chunks], [{}, {}]);
 });
 
 test('after intake, status names inventory and coverage until mark inventory', () => {
@@ -157,14 +180,15 @@ test('what the progress claims is checked against the files: a page that is gone
   p.inventory = { done: 'd' };
   p.stages[1] = { done: 'd', pages: ['kb/orientation.md'] };
   p.stages[2] = { done: 'd', pages: ['kb/glossary.md', 'kb/flows/vanished.md'] };
-  p.chunks['solution-designer'] = { 1: { done: 'd', pages: ['kb/system/integrations.md'] }, 2: { done: 'd', pages: ['kb/system/map.md'] } };
+  p.topics['boundaries and integrations'] = { done: 'd', pages: ['kb/system/integrations.md'] };
+  p.topics['the system map'] = { done: 'd', pages: ['kb/system/map.md'] };
   const redo = realityCheck(ws, p, { 'kb/system/map.md': 'stale', 'kb/orientation.md': 'aging' });
   assert.deepEqual(redo.map((r) => [r.page, r.stage, r.why]), [
     ['kb/flows/vanished.md', 2, 'missing'],
     ['kb/system/integrations.md', 3, 'a placeholder again'],
     ['kb/system/map.md', 3, 'out of date (stale)'],
   ], 'aging is not a reason to redo');
-  const n = nextStep(p, { roles: ['solution-designer'], chunksByRole: { 'solution-designer': [1, 2] }, redo });
+  const n = nextStep(p, { redo });
   assert.deepEqual([n.kind, n.stage, n.pages], ['redo', 2, ['kb/flows/vanished.md']], 'the earliest step first');
   assert.deepEqual(realityCheck(ws, p, {}).map((r) => r.page), ['kb/flows/vanished.md', 'kb/system/integrations.md']);
   assert.equal(claimedPages(p).length, 5);
@@ -225,11 +249,12 @@ test('the onboard skill resumes from the progress file with one card, records at
   assert.match(step0, /a `No longer true:` line names a page the progress says was written that is now missing, a placeholder again, or out of date; say so and redo only those pages/);
   assert.match(step0, /With no progress file \(a first session, or a teammate who cloned a workspace that already has content\), go on with the three situations below\./);
   assert.match(t, /\*\*Empty knowledge base\*\*[\s\S]*\*\*Knowledge base has content\*\*/);
-  assert.match(t, /`mark intake --answered role,background,first-task,time,repos,outside-sources`/);
+  assert.match(t, /`mark intake --answered background,first-task,time,repos,outside-sources`/);
   assert.match(t, /`mark inventory`/);
   assert.match(t, /Record it: `node scripts\/onboard\.mjs mark stage 1`\./);
   assert.match(t, /Record it: `node scripts\/onboard\.mjs mark stage 2 --pages <the pages you wrote>`\./);
-  assert.match(t, /`node scripts\/onboard\.mjs mark chunk <role> <n> --pages <the pages it wrote>`/);
+  assert.match(t, /`node scripts\/onboard\.mjs mark topic "<short name>" --pages <the pages it wrote>`/);
+  assert.doesNotMatch(t, /mark chunk|chunk <role>/, 'stage 3 is tracked by topic, not by role and guide chunk');
   assert.match(t, /`node scripts\/onboard\.mjs mark stage 3`/);
   assert.match(t, /When it is done record it: `node scripts\/onboard\.mjs mark stage 4`\./);
   assert.match(t, /Run `node scripts\/onboard\.mjs mark finish`\./);
@@ -286,9 +311,9 @@ test('the site answer is recorded once (built, later or already) so a re-run doe
 
 // ---- 3. /aik-publish ----------------------------------------------------------------------------------------------------------------------
 
-test('publish is the twelfth verb: a skill the workspace carries, a router generated from the same template, in every list that names the verbs', () => {
+test('publish is a verb: a skill the workspace carries, a router generated from the same template, in every list that names the verbs', () => {
   assert.ok(skillVerbs().includes('publish') && AIK_VERBS.includes('publish'));
-  assert.equal(skillVerbs().length, 13);
+  assert.equal(skillVerbs().length, 19);
   assert.deepEqual([...AIK_VERBS].sort(), skillVerbs());
   const router = renderRouter('publish');
   assert.match(router, /^---\nname: aik-publish\ndescription: Publishes the team knowledge base as a website preview/);
@@ -357,10 +382,11 @@ test('explore first-task none skips stage 4 in onboard status', () => {
 
 test('the docs and README list /aik-publish, and the front door points at it', () => {
   const readme = readFile(path.join(ROOT, 'README.md'));
-  assert.match(readme, /\| `\/aik-publish` \|/);
+  assert.match(readme, /`\/aik-publish`/, 'the README lists it among the advanced names');
   const door = readFile(path.join(ROOT, 'global/skills/aik/SKILL.md'));
-  assert.match(door, /put the knowledge base on a website to look at -> `\/aik-publish` \(it builds a preview; deploying is the person's own step\)/);
-  assert.match(readFile(path.join(ROOT, 'docs/install.md')), /\| `~\/\.cursor\/skills\/aik-<verb>\/SKILL\.md` \(14\) \|/);
+  assert.match(door, /\| \*\*share\*\* \| preview or publish a one-way copy \|/, 'the front door sends publishing through the share word');
+  assert.match(readFile(path.join(ROOT, 'engine/skills/aik-share/SKILL.md')), /Follow `\.aik\/skills\/publish\/SKILL\.md`[\s\S]*Never deploy/, 'and share hands the job to the publish skill');
+  assert.match(readFile(path.join(ROOT, 'docs/install.md')), /\| `~\/\.cursor\/skills\/aik-<verb>\/SKILL\.md` \(19\) \|/);
   assert.match(readFile(path.join(ROOT, 'docs/reference.md')), /\| `\/aik-publish` \|/);
   assert.match(readFile(path.join(ROOT, 'docs/publishing.md')), /`\/aik-publish`/);
 });

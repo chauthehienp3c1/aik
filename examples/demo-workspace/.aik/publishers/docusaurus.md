@@ -1,12 +1,12 @@
 # Publisher: site (Docusaurus)
 
-`aik publish site` turns the published pages (`kb/`, `roles/`, ...) into a [Docusaurus](https://docusaurus.io) site. It **builds on the person's own machine to be looked at, and stops**. `aik publish site --deploy` pushes the build to GitHub Pages only after the person confirms.
+`aik publish site` turns the published pages (`kb/`, plus `work/`, `findings/` or `roles/` when `include:` lists them) into a [Docusaurus](https://docusaurus.io) site. It **builds on the person's own machine to be looked at, and stops**. `aik publish site --deploy` pushes the build to GitHub Pages only after the person confirms.
 
 The engine itself is Node-standard-library only and never runs npm, except in this explicit build step, where it runs the person's own `npm` (Node.js 20 or newer) in the working folder. **npm runs the template's code during the build**, so only use a template you trust. `aik doctor` warns when Node or npm is missing and a site is configured.
 
 ## What it does
 
-1. Checks `lint-kb` is clean (secrets included) and picks the pages (`include` / `exclude` as for the other targets; placeholders never publish; `kb/open-questions.md` and `kb/doc-vs-code.md` publish by default unless `exclude:` lists them). Relative links are rewritten for the site (including bare kb paths from `roles/`); links to unpublished pages become plain text. A link check refuses publish when a generated page still contains an internal link to a page that is not published.
+1. Checks `lint-kb` is clean (secrets included) and picks the pages (`include` / `exclude` as for the other targets; placeholders never publish; `kb/open-questions.md` and `kb/doc-vs-code.md` publish by default unless `exclude:` lists them). Relative links are rewritten for the site; links to unpublished pages become plain text. A link check refuses publish when a generated page still contains an internal link to a page that is not published.
 2. Chooses the template (below), fetches it, and checks that it can build (package.json, a build script, `@docusaurus/core`, a Docusaurus config with docs enabled).
 3. Assembles a working folder (`.aik/site/`, git-ignored; `--out` for another, even outside the workspace): a **staging copy** of the template (the template folder and git are never modified) with what aik writes into it; when the template is not already wired for aik, aik wraps the config in that copy only.
 4. Scans the staged config for `process.env.*` references, resolves each from the shell environment, `publish.site.env` in `aik.config.yaml`, or inference (for example `GITHUB_ORGANISATION` / `GITHUB_REPO` from `origin` or `gh`), prints one line per variable (`name=value (source)`), and passes them only to `npm run build` (never written into the template). If anything is still missing or only a low-confidence guess exists, it stops before npm with exit **12** and, with `--json`, prints the list for an agent to ask once; answers belong under `env:` on the `site` publish entry.
@@ -34,7 +34,7 @@ A template is a Docusaurus 3 project. aik writes **only** these into the **stagi
 | Path | What |
 |---|---|
 | `<docs.path>/` (default `docs/`) | the pages as plain `.md` (not MDX): front matter `id`, `title`, `description`, and `slug: /` for the home page; the review banner in the page; the evidence line under the title; footnotes; Mermaid blocks; a note at the end that the page is a generated copy |
-| `sidebars.generated.json` | the sidebar: landing home, **All pages**, newcomer-ordered KB sections (start → system → flows → current work → reference; section overviews are category links only, not duplicated; single-page folders flatten), then reading paths under `roles/` |
+| `sidebars.generated.json` | the sidebar: landing home, **All pages**, newcomer-ordered KB sections (start → system → flows → current work → reference; section overviews are category links only, not duplicated; single-page folders flatten), then any other published folder (`work/`, `findings/`, `roles/`) as its own category; the landing page has an "Ask in Cursor" block and no role-based navigation. Section labels are software-oriented when `knowledge.profile` is `software` and neutral ("How it is organised", "How work flows", "Reference") when it is `general`; `knowledge.field` appears in the landing intro |
 | `aik-site.json` | `title`, `tagline`, `url`, `baseUrl`, `organizationName`, `projectName`, `footer`, `navbar`, `generated`, `commit`, `workspace`, `team` |
 
 ## What a template must have

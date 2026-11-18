@@ -69,7 +69,7 @@ test('handover bundle layout, neutral front matter, landing, all-pages, shipped 
   const outRel = '_handover-test';
   const sidebarBefore = buildSidebar(
     convertPages(pages, siteConvertOpts(config, entry, { ws, commit: 'abc', stamp: null, left })).pages,
-    { roleOrder: [], siteUx: true },
+    { siteUx: true },
   );
   const bundle = buildHandoverBundle(ws, {
     pages, left, outRel, team: 'T', workspace: 'w', commit: 'abc', config: { workspace: 'w', roles: [] },
@@ -96,6 +96,7 @@ test('handover bundle layout, neutral front matter, landing, all-pages, shipped 
   assert.deepEqual(JSON.parse(readFile(path.join(ws, outRel, 'sidebars.generated.json'))), handover.sidebar);
   assert.deepEqual(JSON.parse(readFile(path.join(ws, outRel, 'sidebars/docusaurus.json'))), handover.sidebar);
   assert.deepEqual(handover.sidebar, sidebarBefore);
+  assert.ok(handover.pages.every((x) => x.kind !== 'role'), 'no role kind in the page index');
   const landing = fs.readFileSync(path.join(ws, outRel, 'pages/kb/index.md'), 'utf8');
   assert.match(landing, /\]\(orientation\.md\)/);
   assert.doesNotMatch(landing, /^id:/m);

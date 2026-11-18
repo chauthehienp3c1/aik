@@ -8,13 +8,11 @@ Use this after code repos are registered and located. With `knowledge.profile: s
 /aik-learn
 /aik-learn order-service payment-service
 /aik-learn --depth deep
-/aik-learn --role developer
 ```
 
 - **No repo names** — every `type: repo` source in the manifest.
 - **Named repos** — only those clones.
 - **`--depth deep`** — extends catch-up pages in place (more flows, rules, retries).
-- **`--role <id>`** — reading order in `roles/<role>.md` only; does not change the pages.
 
 ## What you get
 

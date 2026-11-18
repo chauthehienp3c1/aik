@@ -1,17 +1,17 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "kb/ page frontmatter",
-  "description": "Every page under kb/ (except the generated index) starts with this block. Indexing, refresh and linting all read it. A page with status: placeholder only needs title, summary, roles and status; a page with generated: findings needs only title, summary and roles.",
+  "description": "Every page under kb/ (except the generated index) starts with this block. Indexing, refresh and linting all read it. A page with status: placeholder only needs title, summary and status; a page with generated: findings needs only title and summary. `roles` is optional: free audience hints (any string) or `all`.",
   "type": "object",
-  "required": ["title", "summary", "roles"],
+  "required": ["title", "summary"],
   "additionalProperties": false,
   "properties": {
     "title": { "type": "string", "minLength": 1, "maxLength": 120 },
     "summary": { "type": "string", "minLength": 1, "maxLength": 200 },
     "roles": {
+      "description": "Optional audience hints, free text (for example developer, auditor, new-hire) or all. Never checked against a list.",
       "type": "array",
-      "minItems": 1,
-      "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" }
+      "items": { "type": "string", "minLength": 1, "maxLength": 60 }
     },
     "kind": {
       "enum": ["overview", "system-map", "component", "flow", "lifecycle", "data", "domain", "decision", "delivery", "current", "reference"]

@@ -1,7 +1,7 @@
 ---
 title: <Component name, e.g. "Order service">
 summary: <One line: what this component is responsible for, and what depends on it.>
-roles: [developer, tech-lead]
+roles: [all]
 kind: component
 sources:
   - repo: <source-id>
@@ -11,6 +11,8 @@ evidence: verified            # verified only if every statement cites code or g
 ---
 
 # <Component name>
+
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
 
 > <The same one-line summary.>
 

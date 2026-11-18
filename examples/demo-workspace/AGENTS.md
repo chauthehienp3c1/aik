@@ -3,7 +3,7 @@
 # Working rules for the team knowledge base and way of working
 
 This repository is a team's knowledge base about a product it builds and runs: pages in `kb/`, the sources they
-rest on in `sources/`, and reading paths per role in `roles/`. It is also where the team's work is kept short and
+rest on in `sources/`. It is also where the team's work is kept short and
 checked: artifacts in `work/` (opportunities, epics, features, stories, briefs, checks) and mismatches in `findings/`.
 `WORKING-AGREEMENT.md` is the one-page agreement for how people and agents share that work; read it before you
 create or change anything in `work/`. People use all of this to get up to speed and to keep the shared understanding honest. You are one of the writers, and often the main one, so the
@@ -23,20 +23,20 @@ checked (the page's review banner says exactly that).
 | Path | What it is | Who edits it |
 |---|---|---|
 | `kb/` | The knowledge base people read. Start from `kb/index.md` (generated). | the team and you, via the skills |
-| `roles/` | Reading paths per role. They link into `kb/`; they never duplicate it and state no facts. | the team |
+| `roles/` | Optional and no longer created. Older workspaces may keep reading-path files here; they are not published and the engine never deletes them. Reading paths are generated in chat from `kb/`. | the team |
 | `sources/manifest.yaml` | Every source: type, location, trust tier, commit or fetch date, hash of its normalized file; schema 4 adds `canonical_key`, optional `revisions`, `aliases`, `supersedes`, and URL `source_url` / `last_checked`. | `scripts/ingest.mjs` |
 | `sources/normalized/` | Every input converted to Markdown plus metadata. Citations point here. **Never edit these files**: a citation to an edited file fails the lint. | `scripts/ingest.mjs` |
-| `sources/inventory/` | Per-repo structural inventory (`<id>.json`, `items[]`, optional `truncated[]` when caps hit). Citations in `kb/` and `roles/` overlap item paths for coverage. | `scripts/ingest.mjs` and `scripts/sync-sources.mjs` |
+| `sources/inventory/` | Per-repo structural inventory (`<id>.json`, `items[]`, optional `truncated[]` when caps hit). Citations in `kb/` overlap item paths for coverage. | `scripts/ingest.mjs` and `scripts/sync-sources.mjs` |
 | `sources/history/<id>/` | Prior normalized snapshots when content changes (schema 4). | `scripts/ingest.mjs` |
 | `sources/exports/` | Raw files. **Never committed** (they can hold credentials, customer data, HR content). | the person who exported them |
 | `work/<ID>/` | One folder per work item: `opportunity.md`, `epic.md`, `feature.md`, `story.md`, `design-note.md` (owned by a person), and generated `brief-<role>.md`, `check.md`, `release-note.md`, and one `left-out-<artifact>.md` per slim artifact. Kinds and sections come from the `lifecycle` block of the config. | people own intent; you draft and check, via the skills |
 | `findings/` | One small file per mismatch between two layers, plus a generated `index.md`. `kb/doc-vs-code.md` is generated from it. | you raise (`scripts/findings.mjs new`); only a person decides |
 | `ownership/` | Ownership notes: an owner's answers to a few questions about something they hand over, each with the line it rests on, plus a generated `index.md`. A note for a file of a registered repo may instead live in that repo's own `ownership/`, if the person chose that. | you record (`scripts/own.mjs record`); only a person signs |
 | `WORKING-AGREEMENT.md` | How the team works: stages, tiers, budgets, who decides what. | engine-managed |
-| `aik.config.yaml` | Engine version pin, roles, declared sources, publish targets, optional `stamp` / `signing`, grounding mode, optional lifecycle. | the team |
+| `aik.config.yaml` | Engine version pin, declared sources, publish targets, optional `stamp` / `signing`, grounding mode, optional lifecycle. | the team |
 | `.aik/verify/` | Verification packets and reports. Git-ignored, regenerated. | `scripts/verify-packet.mjs` and the verifier |
 | `.aik/explore/` | One person's `/aik-explore` progress (role, agenda, which questions are covered) and digest. Git-ignored, per person; pointers to `kb/` pages, never answers. | `scripts/explore.mjs` |
-| `.aik/onboard/` | One person's `/aik-onboard` progress (stage reached, chunks done per role, whether the site preview was offered), written by `scripts/onboard.mjs`. Git-ignored, per person; dates, numbers and page paths only, never an answer. | `/aik-onboard` through `scripts/onboard.mjs` |
+| `.aik/onboard/` | One person's `/aik-onboard` progress (stage reached, topics done, whether the site preview was offered), written by `scripts/onboard.mjs`. Git-ignored, per person; dates, numbers and page paths only, never an answer. | `/aik-onboard` through `scripts/onboard.mjs` |
 | `AGENTS.md`, `WORKING-AGREEMENT.md`, `.aik/skills/`, `templates/`, `scripts/`, `.aik/` | Engine-managed. | `aik update` only |
 
 Skills. Each verb's instructions are a file in this workspace, `.aik/skills/<verb>/SKILL.md` (some have companion files beside it), pinned to this workspace's engine version. Cursor does not scan `.aik/`, so the only `/aik-<verb>` commands it shows are the machine-wide ones that `aik` installs once per machine: they find a workspace (`aik resolve`) and follow that file. When you have no such commands (a cloud or remote agent, a teammate without aik installed), "run onboard" means: read `.aik/skills/onboard/SKILL.md` and follow it with this workspace as the working directory; every path in it is relative to this workspace. Never copy a skill into `.cursor/skills/`: a skill there with the same name hides the machine-wide command.
@@ -51,7 +51,7 @@ Skills. Each verb's instructions are a file in this workspace, `.aik/skills/<ver
 | `share` | `.aik/skills/share/SKILL.md` | preview or publish a copy (hands off to publish) |
 | `learn-code` | `.aik/skills/learn-code/SKILL.md` | cited pages and maps from registered code |
 | `check-change` | `.aik/skills/check-change/SKILL.md` | compare a change with story criteria and scope |
-| `onboard` | `.aik/skills/onboard/SKILL.md` | a new member catches up for their role |
+| `onboard` | `.aik/skills/onboard/SKILL.md` | a new member catches up, tailored to the field and role you infer |
 | `ask` | `.aik/skills/ask/SKILL.md` | answer a question and write what was learned back |
 | `ingest` | `.aik/skills/ingest/SKILL.md` | register a source and judge how reliable it is |
 | `refresh` | `.aik/skills/refresh/SKILL.md` | re-verify what went stale |
@@ -59,7 +59,7 @@ Skills. Each verb's instructions are a file in this workspace, `.aik/skills/<ver
 | `shape` | `.aik/skills/shape/SKILL.md` | slim a long original to a one-screen artifact, or gate a new one |
 | `brief` | `.aik/skills/brief/SKILL.md` | generate the detail a role needs when it picks work up |
 | `reconcile` | `.aik/skills/reconcile/SKILL.md` | compare any two layers and file findings |
-| `explore` | `.aik/skills/explore/SKILL.md` | a newcomer who does not know what to ask: you play a curious newcomer in their role, they get questions and cited answers |
+| `explore` | `.aik/skills/explore/SKILL.md` | a newcomer who does not know what to ask: you play a curious newcomer in the person's inferred role, they get questions and cited answers |
 | `publish` | `.aik/skills/publish/SKILL.md` | build the website to preview it on the person's machine (or a Markdown or Confluence copy); you never deploy, the person does, at a terminal |
 | `own` | `.aik/skills/own/SKILL.md` | the owner of an artifact, a document or a pull request answers a few evidence-backed questions about it; you record the note, they sign it |
 
@@ -196,7 +196,7 @@ Create artifacts with `node scripts/work.mjs new <kind> <ID> --owner "Name"`, an
 - **Slimming a long original** (`/aik-shape`): the artifact sets `derived_from: <source id>` and **every line cites the original with a verbatim quote**, exactly as a `kb/` page does. Do not add a requirement, reword a rule into something stronger,
   or fill a gap. A point that is unclear or contradictory becomes an open question for the owner. Then run `node scripts/left-out.mjs`: it lists, mechanically, every block of the original the artifact does not cite, and a second agent checks that nothing
   that changes behaviour, scope or acceptance was dropped.
-- **Briefs** (`/aik-brief`) are generated per role when someone picks the work up. "What exists today" is cited and linted exactly like a `kb/` page. "Proposed" is visibly your proposal: it is not fact, never flows into `kb/`, and the owner decides what is used.
+- **Briefs** (`/aik-brief`) are generated for the reader's role when someone picks the work up. "What exists today" is cited and linted exactly like a `kb/` page. "Proposed" is visibly your proposal: it is not fact, never flows into `kb/`, and the owner decides what is used.
   This is the only place in the repository where you may state something no source says, and only under that label.
 - **Tiers** (small, medium, high) guide how much a change needs; they do not gate it. Propose a tier with the reasons from the sources (what changes, and which trigger in the working agreement it matches) and let a person confirm it. High calls for a design note.
 - **Outcomes** (`outcome`) may cite only reports that have been ingested. With none, the result is an open question, never an estimate.

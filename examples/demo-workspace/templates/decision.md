@@ -1,7 +1,7 @@
 ---
 title: <Decision as a short statement, e.g. "Kitchen tickets go through a queue">
 summary: <One line: what was decided, and where it is recorded.>
-roles: [tech-lead, developer]
+roles: [all]
 kind: decision
 sources:
   - repo: <source-id>
@@ -12,6 +12,8 @@ evidence: documented-only     # documented-only when the reason comes from a doc
 ---
 
 # <Decision>
+
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
 
 > <The same one-line summary.>
 

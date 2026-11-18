@@ -31,7 +31,7 @@ export function runDoctor(ws, engine, { skipTools = false, requireSources = fals
   let manifest = null;
   try { manifest = loadManifest(ws); ok(`sources/manifest.yaml is valid (${manifest.sources.length} source(s))`); } catch (e) { fail(e.message); }
 
-  for (const d of ['kb', 'roles', 'sources/normalized']) {
+  for (const d of ['kb', 'sources/normalized']) {
     if (fs.existsSync(path.join(ws, d))) ok(`${d}/ exists`); else fail(`${d}/ is missing`);
   }
 

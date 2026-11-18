@@ -1,7 +1,7 @@
 ---
 title: <Process name>
 summary: <One line: what this process achieves and when someone uses it.>
-roles: [operator, owner]
+roles: [all]
 kind: flow
 layer: skim
 sources:
@@ -12,6 +12,8 @@ evidence: documented-only
 ---
 
 # <Process name>
+
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
 
 > <The same one-line summary.>
 

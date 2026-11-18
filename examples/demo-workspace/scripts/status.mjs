@@ -73,7 +73,6 @@ export function workspaceStatus(ws) {
   const stale = checkStale(ws);
   const outOfDate = stale.summary.stale + stale.summary.possibly + stale.summary.unknown + stale.summary.aging;
   const open = stale.openFindings.length;
-  const roles = fs.existsSync(path.join(ws, 'roles')) ? fs.readdirSync(path.join(ws, 'roles')).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)).sort() : [];
 
   let next;
   if (manifest.sources.length === 0 && pending.length === 0) {
@@ -83,16 +82,16 @@ export function workspaceStatus(ws) {
   } else if (noClone.length) {
     next = { here: `The code (${noClone.join(', ')}) is registered, but this machine does not know where your clone is.`, do: hint('ingest', `locate ${noClone[0]} <path to your clone>`), then: 'Without the clone, code citations cannot be opened, so pages cannot be checked against it.' };
   } else if (written === 0 || orientationPlaceholder) {
-    next = { here: written === 0 ? 'Material is in, but no knowledge-base page has been written yet.' : 'The orientation page is still a placeholder.', cursor: '/aik-onboard', then: 'It asks for your role, then writes the orientation, glossary, system map and your reading path from the registered sources.' };
+    next = { here: written === 0 ? 'Material is in, but no knowledge-base page has been written yet.' : 'The orientation page is still a placeholder.', cursor: '/aik-onboard', then: 'It infers your field and role from what you say, then writes the orientation, glossary and system map, and the topics you need, from the registered sources.' };
   } else if (outOfDate) {
     next = { here: `${outOfDate} page${outOfDate === 1 ? '' : 's'} may be out of date.`, do: hint('sync-sources'), then: `Then, ${inCursor('/aik-refresh')}: it re-checks only those pages.` };
   } else if (!explore || explore.total === 0 || explore.planned > 0) {
     // Sources are in, an orientation exists and nothing is stale: the newcomer's next problem is not knowing what to ask.
     next = explore?.planned > 0
       ? { here: `You are partway through /aik-explore: ${explore.covered + explore.unanswered + explore.skipped} of ${explore.total} questions dealt with.`, cursor: '/aik-explore', then: 'It picks up where you left off.' }
-      : { here: 'Pages exist and nothing is out of date.', cursor: '/aik-explore', then: `Not sure what to ask? It plays a curious newcomer in your role, proposes the questions this system raises and answers them from the sources, citing each. Or ${roles.length ? 'read roles/<your role>.md, or ' : ''}ask one thing: /aik-ask.` };
+      : { here: 'Pages exist and nothing is out of date.', cursor: '/aik-explore', then: `Not sure what to ask? It plays a curious newcomer in your role, proposes the questions this system raises and answers them from the sources, citing each. Or ask one thing: /aik-ask.` };
   } else {
-    next = { here: 'Pages exist and nothing is out of date.', do: roles.length ? `open roles/<your role>.md (${roles.join(', ')}) and read it top to bottom` : 'read kb/orientation.md', then: `${placeholders ? `${placeholders} page${placeholders === 1 ? ' is' : 's are'} still placeholders (a reading path links to them): ${inCursor('/aik-onboard')}, then "continue", writes the next stage. ` : ''}Ask anything: ${inCursor('/aik-ask')} and your question.` };
+    next = { here: 'Pages exist and nothing is out of date.', do: 'read kb/orientation.md', then: `${placeholders ? `${placeholders} page${placeholders === 1 ? ' is' : 's are'} still placeholders (the orientation page links to them): ${inCursor('/aik-onboard')}, then "continue", writes the next stage. ` : ''}Ask anything: ${inCursor('/aik-ask')} and your question.` };
   }
   if (open && !next.also) next.also = `${open} place${open === 1 ? '' : 's'} where two documents or a document and the code disagree: ${hint('findings', 'list')}`;
 

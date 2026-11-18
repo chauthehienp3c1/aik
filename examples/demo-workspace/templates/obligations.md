@@ -1,7 +1,7 @@
 ---
 title: <Obligations — topic>
 summary: <One line: what must be done or kept true.>
-roles: [approver, reviewer]
+roles: [all]
 kind: reference
 layer: skim
 sources:
@@ -12,6 +12,8 @@ evidence: documented-only
 ---
 
 # <Obligations>
+
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
 
 ## Must
 

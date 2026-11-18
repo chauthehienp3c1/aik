@@ -1,7 +1,7 @@
 ---
 title: <Flow name, e.g. "Placing an order">
 summary: <One line: how X goes from A to B, and where it can fail.>
-roles: [developer, ba-product, qa]
+roles: [all]
 kind: flow
 sources:
   - repo: <source-id>
@@ -11,6 +11,8 @@ evidence: verified            # verified only if every statement cites code or g
 ---
 
 # <Flow name>
+
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
 
 > <The same one-line summary.>
 

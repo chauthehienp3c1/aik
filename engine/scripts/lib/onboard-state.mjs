@@ -1,6 +1,7 @@
-// Where one person is in /aik-onboard, so a second session continues exactly there: the intake, the stage reached (1-4), the Stage 3 chunks
-// done per role, whether it was finished, and whether the site-preview question was answered. Per person and per clone: git-ignored,
-// like the /aik-explore progress file next to it (lib/explore-state.mjs), whose recorded roles and first task are READ here, not stored twice.
+// Where one person is in /aik-onboard, so a second session continues exactly there: the intake, the stage reached (1-4), the Stage 3 topics
+// done, whether it was finished, and whether the site-preview question was answered. Per person and per clone: git-ignored,
+// like the /aik-explore progress file next to it (lib/explore-state.mjs), whose recorded persona and first task are READ here, not stored twice.
+// A progress file written by an engine that tracked Stage 3 per role and guide chunk (`chunks`) is still read: its pages still count for the reality check.
 // It holds names, numbers, dates and kb page paths only: never an answer, never a quote.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +18,8 @@ export const STATE_FILE = `${ONBOARD_DIR}/progress.json`;
 export const INTAKE_QUESTIONS = ['role', 'background', 'first-task', 'time', 'repos', 'outside-sources'];
 export const STAGES = [1, 2, 3, 4];
 export const SITE_ANSWERS = ['built', 'later', 'already'];
-const ROLE_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
+const ROLE_RE = /^[a-z0-9][a-z0-9-]{0,40}$/; // legacy `chunks` keys only
+const TOPIC_MAX = 80;
 const PAGE_RE = /^(kb|roles)\/[A-Za-z0-9_./-]+\.md$/;
 
 /** Shrink a coverage.mjs --json report for progress storage. */
@@ -52,6 +54,7 @@ export const emptyProgress = () => ({
   updated: today(),
   intake: { done: null, answered: [] },
   stages: {},
+  topics: {},
   chunks: {},
   finished: null,
   site: null,
@@ -71,6 +74,8 @@ export function loadProgress(ws) {
   const p = {
     ...base,
     ...raw,
+    topics: raw.topics ?? {},
+    chunks: raw.chunks ?? {},
     intake: { ...base.intake, ...(raw.intake ?? {}) },
     coverage: { ...base.coverage, ...(raw.coverage ?? {}) },
     inventory: { ...base.inventory, ...(raw.inventory ?? {}) },
@@ -88,7 +93,11 @@ export function validateProgress(p) {
     if (!STAGES.includes(Number(n))) throw new Error(`${STATE_FILE}: stage ${n} is not 1 to 4`);
     for (const pg of s.pages ?? []) if (!PAGE_RE.test(pg) || pg.includes('..')) throw new Error(`${STATE_FILE}: "${pg}" is not a kb or roles page`);
   }
-  for (const [role, chunks] of Object.entries(p.chunks)) {
+  for (const [topic, t] of Object.entries(p.topics ?? {})) {
+    if (!topic.trim() || topic.length > TOPIC_MAX || /[\u0000-\u001f\u007f]/.test(topic)) throw new Error(`${STATE_FILE}: topic "${topic}" is not a one-line name of at most ${TOPIC_MAX} characters`);
+    for (const pg of t.pages ?? []) if (!PAGE_RE.test(pg) || pg.includes('..')) throw new Error(`${STATE_FILE}: "${pg}" is not a kb or roles page`);
+  }
+  for (const [role, chunks] of Object.entries(p.chunks ?? {})) {
     if (!ROLE_RE.test(role)) throw new Error(`${STATE_FILE}: "${role}" is not a role id`);
     for (const [n, c] of Object.entries(chunks)) {
       if (!/^\d{1,2}$/.test(n)) throw new Error(`${STATE_FILE}: chunk "${n}" is not a number`);
@@ -115,7 +124,7 @@ export function resetProgress(ws, { fromStage } = {}) {
   if (fromStage === undefined) { fs.rmSync(file); return null; }
   const p = loadProgress(ws);
   for (const n of STAGES) if (n >= fromStage) delete p.stages[n];
-  if (fromStage <= 3) p.chunks = {};
+  if (fromStage <= 3) { p.topics = {}; p.chunks = {}; }
   p.finished = null;
   if (fromStage <= 4) p.site = p.site === 'built' || p.site === 'already' ? p.site : null;
   saveProgress(ws, p);
@@ -124,7 +133,7 @@ export function resetProgress(ws, { fromStage } = {}) {
 
 const pageList = (csv) => [...new Set(String(csv ?? '').split(',').map((s) => s.trim()).filter(Boolean))];
 
-/** Record one step. Returns the progress. `what` is intake | stage | chunk | finish | site. */
+/** Record one step. Returns the progress. `what` is intake | stage | topic | finish | site | pace | inventory | coverage | verify. */
 export function mark(ws, what, args = [], { answered, pages, file, reason } = {}) {
   const p = loadProgress(ws) ?? emptyProgress();
   const pg = pageList(pages);
@@ -136,12 +145,11 @@ export function mark(ws, what, args = [], { answered, pages, file, reason } = {}
     const n = Number(args[0]);
     if (!STAGES.includes(n)) throw new Error('stage takes a number from 1 to 4');
     p.stages[n] = { done: today(), pages: [...new Set([...(p.stages[n]?.pages ?? []), ...pg])] };
-  } else if (what === 'chunk') {
-    const [role, n] = args;
-    if (!ROLE_RE.test(String(role))) throw new Error(`"${role}" is not a role id: lowercase letters, digits and hyphens`);
-    if (!/^\d{1,2}$/.test(String(n)) || Number(n) < 1) throw new Error('chunk takes a role and the number of the chunk of its guide');
-    p.chunks[role] ??= {};
-    p.chunks[role][Number(n)] = { done: today(), pages: [...new Set([...(p.chunks[role][Number(n)]?.pages ?? []), ...pg])] };
+  } else if (what === 'topic') {
+    const name = args.join(' ').replace(/\s+/g, ' ').trim();
+    if (!name) throw new Error('topic takes a short name for what was covered, for example "how a change reaches production"');
+    if (name.length > TOPIC_MAX || /[\u0000-\u001f\u007f]/.test(name)) throw new Error(`a topic is one line of at most ${TOPIC_MAX} characters`);
+    p.topics[name] = { done: today(), pages: [...new Set([...(p.topics[name]?.pages ?? []), ...pg])] };
   } else if (what === 'finish') {
     p.finished = today();
   } else if (what === 'site') {
@@ -179,7 +187,7 @@ export function mark(ws, what, args = [], { answered, pages, file, reason } = {}
       if (!why) throw new Error('verify skipped takes --reason "<why /aik-verify did not run>"');
       p.verify = { status: 'skipped', reason: why, recorded: today() };
     } else throw new Error('verify takes done or skipped --reason');
-  } else throw new Error(`unknown step "${what}" (intake, stage, chunk, finish, site, pace, coverage, verify)`);
+  } else throw new Error(`unknown step "${what}" (intake, stage, topic, finish, site, pace, inventory, coverage, verify)`);
   saveProgress(ws, p);
   return p;
 }
@@ -188,14 +196,15 @@ export function mark(ws, what, args = [], { answered, pages, file, reason } = {}
 export function claimedPages(p) {
   const out = [];
   for (const [n, s] of Object.entries(p.stages)) for (const page of s.pages ?? []) out.push({ page, stage: Number(n) });
-  for (const [role, chunks] of Object.entries(p.chunks)) for (const [n, c] of Object.entries(chunks)) for (const page of c.pages ?? []) out.push({ page, stage: 3, role, chunk: Number(n) });
+  for (const [topic, t] of Object.entries(p.topics ?? {})) for (const page of t.pages ?? []) out.push({ page, stage: 3, topic });
+  for (const [role, chunks] of Object.entries(p.chunks ?? {})) for (const [n, c] of Object.entries(chunks)) for (const page of c.pages ?? []) out.push({ page, stage: 3, role, chunk: Number(n) });
   return out;
 }
 
 /**
  * Check what the progress claims against what is on disk now: a page that is gone, is a placeholder again, or that check-stale reports as
  * stale / possibly out of date / unknown. `staleStatus` is { path -> status } from check-stale (passed in, so this stays read-only and testable).
- * Returns [{ page, stage, role?, chunk?, why }].
+ * Returns [{ page, stage, topic?, role?, chunk?, why }].
  */
 export function realityCheck(ws, p, staleStatus = {}) {
   const pages = new Map(listPages(ws).map((pg) => [pg.rel, pg]));
@@ -212,24 +221,22 @@ export function realityCheck(ws, p, staleStatus = {}) {
 }
 
 /**
- * The next unfinished step, in order: intake, stage 1, stage 2, stage 3 (each recorded role's guide chunks, main role first), stage 4 (only when a
- * first task is recorded), finish, the site question. `chunksByRole` is { role -> [chunk numbers of its guide] }. A step whose pages are now
- * missing or stale (the `redo` list) comes first: only those are redone.
+ * The next unfinished step, in order: intake, inventory, stage 1, stage 2, stage 3 (the depth topics: the person's time decides when it closes), stage 4
+ * (only when a first task is recorded), finish, the site question. A step whose pages are now missing or stale (the `redo` list) comes first: only
+ * those are redone.
  */
-export function nextStep(p, { roles = [], firstTask = null, chunksByRole = {}, redo = [] } = {}) {
+export function nextStep(p, { firstTask = null, redo = [] } = {}) {
   if (redo.length) {
+    const key = (x) => `${x.stage}|${x.topic ?? ''}|${x.role ?? ''}|${x.chunk ?? ''}`;
     const r = redo.slice().sort((a, b) => a.stage - b.stage || (a.chunk ?? 0) - (b.chunk ?? 0))[0];
-    return { kind: 'redo', stage: r.stage, role: r.role ?? null, chunk: r.chunk ?? null, pages: redo.filter((x) => x.stage === r.stage && x.role === r.role && x.chunk === r.chunk).map((x) => x.page), why: r.why };
+    return { kind: 'redo', stage: r.stage, topic: r.topic ?? null, role: r.role ?? null, chunk: r.chunk ?? null, pages: redo.filter((x) => key(x) === key(r)).map((x) => x.page), why: r.why };
   }
   if (!p.intake.done) return { kind: 'intake' };
   if (!p.inventory?.done && !p.stages[1]) return { kind: 'inventory' };
   for (const n of [1, 2]) if (!p.stages[n]) return { kind: 'stage', stage: n };
   if (!p.stages[3]) {
-    for (const role of roles) {
-      const todo = (chunksByRole[role] ?? []).find((n) => !p.chunks[role]?.[n]);
-      if (todo !== undefined) return { kind: 'chunk', stage: 3, role, chunk: todo };
-    }
-    return { kind: 'stage', stage: 3, note: 'every chunk of the guides is done: close the stage' };
+    const done = Object.keys(p.topics ?? {}).length + Object.values(p.chunks ?? {}).reduce((n, c) => n + Object.keys(c).length, 0);
+    return { kind: 'stage', stage: 3, ...(done ? { note: `${done} topic${done === 1 ? '' : 's'} done so far; take the next one, or close the stage when the person's time is used` } : {}) };
   }
   if (firstTask && !p.stages[4]) return { kind: 'stage', stage: 4 };
   if (!p.finished) return { kind: 'finish' };

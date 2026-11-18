@@ -1,6 +1,6 @@
 ---
 title: Start here
-summary: Day-one orientation — what this material covers, how to work with it, and where to go next for your role.
+summary: Day-one orientation — what this material covers, how to work with it, and where to go next.
 roles: [all]
 kind: overview
 layer: skim
@@ -19,9 +19,10 @@ evidence: documented-only
 
 > Day-one facts only: every command and path below is cited; nothing is invented.
 
-<!-- Skim layer: readable in about five minutes. One diagram at most.
-     Fill every section; if a fact is missing, say so and add an open question — do not leave placeholders.
-     Link to roles/<role>.md at the end. Delete this comment before you save. -->
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest.
+     Skim layer: readable in about five minutes. One diagram at most.
+     If a fact you need is missing, say so and add an open question — do not leave placeholders.
+     Do not link to a per-role reading path: readers ask /aik-ask for one tailored to them. Delete this comment before you save. -->
 
 ## What this is
 
@@ -51,12 +52,6 @@ evidence: documented-only
 |---|---|---|
 | <area> | <CODEOWNERS line, doc owner, or open question> [^7] | [^7] |
 
-## Your reading path
-
-<One line per role you built paths for; link to roles/<role>.md with why that path matters.> [^8]
-
-- **<Role>**: [Reading path for <role>](../roles/<role>.md) — <one cited reason this order helps that role.> [^9]
-
 ## Open questions
 
 <What still blocks a confident day-one run; also on [open-questions](open-questions.md).>
@@ -70,5 +65,3 @@ evidence: documented-only
 [^5]: [<source-id>@<commit>] <path>:<first>-<last>
 [^6]: [<source-id>@<commit>] <path>:<first>-<last>
 [^7]: [<source-id>@<commit>] <path>:<first>-<last>
-[^8]: [<source-id>@<commit>] <path>:<first>-<last>
-[^9]: [<source-id>@<commit>] <path>:<first>-<last>

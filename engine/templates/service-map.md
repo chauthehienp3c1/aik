@@ -1,7 +1,7 @@
 ---
 title: Service map
 summary: <One line: which services talk, and how.>
-roles: [developer, tech-lead, solution-designer]
+roles: [all]
 kind: system-map
 sources:
   - repo: <source-id-a>
@@ -11,6 +11,8 @@ evidence: documented-only
 ---
 
 # Service map
+
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
 
 > <The same one-line summary.>
 

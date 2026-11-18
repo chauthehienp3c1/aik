@@ -1,7 +1,7 @@
 ---
 title: <Service name, e.g. "order-service">
 summary: <One line: what this service does in the system.>
-roles: [developer, tech-lead]
+roles: [all]
 kind: component
 sources:
   - repo: <source-id>
@@ -11,6 +11,8 @@ evidence: documented-only            # verified only after /aik-verify; until th
 ---
 
 # <Service name>
+
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
 
 > <The same one-line summary.>
 

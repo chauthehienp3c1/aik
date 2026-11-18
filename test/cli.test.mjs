@@ -14,10 +14,12 @@ function initWs(name = 'team-x') {
 test('init creates a workspace that passes doctor, build-index --check and lint', () => {
   const { dir, status, stdout } = initWs();
   assert.equal(status, 0, stdout);
-  for (const f of ['aik.config.yaml', 'AGENTS.md', '.aik/skills/onboard/SKILL.md', 'kb/index.md', 'sources/manifest.yaml', '.aik/engine.lock.json', '.gitignore', 'roles/developer.md']) {
+  for (const f of ['aik.config.yaml', 'AGENTS.md', '.aik/skills/onboard/SKILL.md', 'kb/index.md', 'sources/manifest.yaml', '.aik/engine.lock.json', '.gitignore']) {
     assert.ok(fs.existsSync(path.join(dir, f)), f);
   }
   assert.match(fs.readFileSync(path.join(dir, 'aik.config.yaml'), 'utf8'), new RegExp(`engine_version: "${JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version.replace(/\./g, '\\.')}"`));
+  assert.ok(!fs.existsSync(path.join(dir, 'roles')), 'init writes no roles/ folder');
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'aik.config.yaml'), 'utf8'), /^roles:/m, 'init writes no roles: list');
   assert.equal(aik(['doctor', dir]).status, 0);
   assert.equal(node([path.join(dir, 'scripts', 'lint-kb.mjs'), '--workspace', dir]).status, 0);
   assert.equal(node([path.join(dir, 'scripts', 'build-index.mjs'), '--workspace', dir, '--check']).status, 0);
@@ -55,7 +57,8 @@ test('upgrade: up to date reports nothing; never touches team content; backs up 
   // team edits that must survive, engine edit that must be backed up and replaced
   const kb = path.join(dir, 'kb', 'orientation.md');
   fs.appendFileSync(kb, '\nTEAM EDIT\n');
-  fs.appendFileSync(path.join(dir, 'roles', 'developer.md'), '\nTEAM ROLE EDIT\n');
+  fs.mkdirSync(path.join(dir, 'roles'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'roles', 'developer.md'), '# Developer: reading path\n\nTEAM ROLE EDIT\n');
   fs.appendFileSync(path.join(dir, 'AGENTS.md'), '\nHAND EDIT\n');
   fs.writeFileSync(path.join(dir, 'aik.config.yaml'), fs.readFileSync(path.join(dir, 'aik.config.yaml'), 'utf8').replace('max_age_days: 90', 'max_age_days: 30'));
   const r1 = await upgradeWorkspace(dir, { log });

@@ -68,12 +68,13 @@ test('status on the demo with its clone: refresh comes first; once nothing is st
   assert.match(r, /Explore {6}2 of 4 questions dealt with \(yours, not shared\)/);
   assert.match(r, /You are here: You are partway through \/aik-explore: 2 of 4 questions dealt with\./);
   assert.match(r, /Next, in Cursor chat \(not the terminal\): \/aik-explore\n {2}It picks up where you left off\./);
-  // finished: back to the reading path and /aik-ask
+  // finished: back to the orientation and /aik-ask (there is no per-role reading path to open)
   ok(exp(ws, 'mark', 'q3', 'skipped'));
   ok(exp(ws, 'mark', 'q4', 'skipped'));
   r = status(ws);
   assert.doesNotMatch(r, /Next, in Cursor chat \(not the terminal\): \/aik-explore/);
-  assert.match(r, /Next: open roles\/<your role>\.md/);
+  assert.match(r, /Next: read kb\/orientation\.md/);
+  assert.doesNotMatch(r, /roles\//);
 });
 
 

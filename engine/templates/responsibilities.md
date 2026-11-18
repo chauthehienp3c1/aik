@@ -1,7 +1,7 @@
 ---
 title: <Responsibilities — role or function>
 summary: <One line: who is responsible for what.>
-roles: [owner, operator]
+roles: [all]
 kind: reference
 layer: skim
 sources:
@@ -12,6 +12,8 @@ evidence: documented-only
 ---
 
 # <Responsibilities>
+
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
 
 ## Accountabilities
 

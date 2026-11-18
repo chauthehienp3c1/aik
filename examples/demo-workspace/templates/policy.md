@@ -1,7 +1,7 @@
 ---
 title: <Policy title>
 summary: <One line: what obligation or rule this policy states.>
-roles: [reviewer, approver, owner]
+roles: [all]
 kind: reference
 layer: skim
 sources:
@@ -12,6 +12,8 @@ evidence: documented-only
 ---
 
 # <Policy title>
+
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
 
 ## Scope
 

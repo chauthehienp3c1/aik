@@ -84,7 +84,7 @@ test('no skill, rule or doc the engine ships still points at the old location, a
     for (const m of t.matchAll(/\.aik\/skills\/([a-z-]+)\/([A-Za-z-]+\.md)/g)) assert.ok(fs.existsSync(path.join(ws, '.aik', 'skills', m[1], m[2])), `${path.relative(ROOT, f)}: .aik/skills/${m[1]}/${m[2]}`);
   }
   assert.doesNotMatch(readFile(path.join(ROOT, 'engine/scripts/explore.mjs')), /\.cursor\/skills/);
-  assert.match(readFile(path.join(ROOT, 'engine/scripts/explore.mjs')), /const GUIDE = '\.aik\/skills\/onboard\/role-guides\.md'/);
+  assert.doesNotMatch(readFile(path.join(ROOT, 'engine/scripts/explore.mjs')), /GUIDE_HEADING|role-guides/, 'explore no longer dispatches on a role guide');
 });
 
 test('the managed AGENTS.md lists each verb with its .aik/skills path, so an agent without the global commands can still "run onboard" from the file', () => {
@@ -99,14 +99,15 @@ test('the managed AGENTS.md lists each verb with its .aik/skills path, so an age
   assert.match(agents, /Never copy a skill into `\.cursor\/skills\/`/);
 });
 
-test('verify\'s briefs and onboard\'s link to ingest name the new paths, and explore reads the role guide from where it now lives', () => {
+test('verify\'s briefs and onboard\'s link to ingest name the new paths, and explore needs no role guide', () => {
   const verify = readFile(path.join(ROOT, 'engine/skills/aik-verify/SKILL.md'));
   assert.ok(verify.includes('`.aik/skills/verify/verifier-brief.md`') && verify.includes('`.aik/skills/verify/completeness-brief.md`'));
   assert.ok(readFile(path.join(ROOT, 'engine/skills/aik-onboard/SKILL.md')).includes('`.aik/skills/ingest/SKILL.md`'));
   const demo = copyDemo();
   const out = aik(['explore', 'candidates', '--role', 'developer'], { cwd: demo, env: { AIK_HOME: tmp() } });
   assert.equal(out.status, 0, out.stderr);
-  assert.match(out.stdout, /What this role needs, from its guide \(\.aik\/skills\/onboard\/role-guides\.md\)\n {3}1\. Local setup/);
+  assert.match(out.stdout, /Material to draw questions from, for a person who is developer/);
+  assert.doesNotMatch(out.stdout, /its guide|role-guides/);
 });
 
 // ---- upgrade from the old layout --------------------------------------------------------------------------------------------

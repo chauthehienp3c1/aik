@@ -49,7 +49,6 @@ export function newArtifact(ws, { kind, id, role, title, owner, origin, parent, 
   if (lc.kinds[kind].enabled === false) throw new Error(`Kind "${kind}" is disabled in the lifecycle block of aik.config.yaml`);
   assertWorkId(id);
   const file = artifactPath(ws, lc, id, kind, role); // validates role and keeps the path under work/<ID>/
-  if (role && !config.roles.includes(role)) throw new Error(`Unknown role "${role}" (known: ${config.roles.join(', ')})`);
   if (fs.existsSync(file)) throw new Error(`${path.relative(ws, file)} already exists`);
   if (!owner) throw new Error('say who owns it: --owner "Name" (the person who stands behind this; for a generated artifact, whoever asked for it)');
   if (parent !== undefined) {

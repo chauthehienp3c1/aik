@@ -48,11 +48,11 @@ test('demo workspace learn findings unchanged without knowledge.profile', () => 
   assert.deepEqual(demoSystemLearnFindings(ws), demoSystemLearnFindings(copyDemo()));
 });
 
-test('general profile skips catch-up sections and erDiagram checks only', () => {
+test('neither profile requires catch-up sections or an erDiagram; diagram grounding applies to both', () => {
   const general = { knowledge: { profile: 'general' } };
   const software = { knowledge: { profile: 'software' } };
   const softProblems = checkLearnPage(minimalCatchUp, { rel: 'kb/system/minimal.md', config: software }).problems;
-  assert.ok(softProblems.some((p) => /missing required section/.test(p.message)));
+  assert.equal(softProblems.some((p) => /missing required section|erDiagram/.test(p.message)), false, 'sections are the author\'s choice under the software profile too');
   const genProblems = checkLearnPage(minimalCatchUp, { rel: 'kb/system/minimal.md', config: general }).problems;
   assert.equal(genProblems.some((p) => /missing required section|erDiagram/.test(p.message)), false);
   const mapBody = `---

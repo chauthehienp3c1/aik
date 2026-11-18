@@ -1,7 +1,7 @@
 ---
 title: <Specific title, e.g. "Refund rules">
 summary: <One line: what this page tells the reader, and when to use it.>
-roles: [developer]            # who needs this: a role from aik.config.yaml (software or general profile), or all
+roles: [all]            # optional audience hint (any word, e.g. auditor, new-hire) or all
 sources:                      # every source a footnote below cites, by id from sources/manifest.yaml
   - repo: <source-id>
     paths: [<path/in/repo/>]  # every file a code citation points at must be under one of these; check-stale watches them
@@ -13,6 +13,8 @@ evidence: verified            # verified: EVERY statement cites code or git hist
 ---
 
 # <Title>
+
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
 
 > <The same one-line summary.>
 

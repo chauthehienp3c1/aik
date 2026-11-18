@@ -122,10 +122,17 @@ export function publishStats(ws, pages, left) {
 const LANDING_REL = 'kb/index.md';
 const ALL_PAGES_FROM = ALL_PAGES_REL;
 
-export function buildLandingMarkdown({ team, pages, byRel, stats, roleOrder }) {
+/** One plain sentence describing the site; the field names the subject when the workspace sets knowledge.field. */
+function landingIntro({ field, profile }) {
+  if (field) return `This site is a generated copy of the team knowledge base for ${field}.`;
+  if (profile === 'general') return 'This site is a generated copy of the team knowledge base: how things are organised, how work flows, and what was decided.';
+  return 'This site is a generated copy of the team knowledge base: architecture, flows, and decisions.';
+}
+
+export function buildLandingMarkdown({ team, pages, byRel, stats, field = null, profile = 'software' }) {
   const lines = [];
   lines.push(`# ${team} knowledge base`, '');
-  lines.push(`This site is a generated copy of the team knowledge base: architecture, flows, decisions, and reading paths by role.`);
+  lines.push(landingIntro({ field, profile }));
   lines.push('');
   lines.push('## Start here', '');
   const startRel = byRel.has('kb/start-here.md') ? 'kb/start-here.md' : 'kb/orientation.md';
@@ -135,15 +142,8 @@ export function buildLandingMarkdown({ team, pages, byRel, stats, roleOrder }) {
   }
   lines.push(`- [All pages](${publishMarkdownHref(LANDING_REL, ALL_PAGES_REL)}) — full catalogue with review status`);
   lines.push('');
-  lines.push('## Reading paths by role', '');
-  const roles = pages.filter((p) => p.rel.startsWith('roles/'));
-  const sorted = roles.slice().sort((a, b) => {
-    const ia = roleOrder.indexOf(path.posix.basename(a.rel, '.md'));
-    const ib = roleOrder.indexOf(path.posix.basename(b.rel, '.md'));
-    return (ia < 0 ? 1e6 : ia) - (ib < 0 ? 1e6 : ib) || a.rel.localeCompare(b.rel);
-  });
-  if (sorted.length) for (const p of sorted) lines.push(`- [${resolvePageTitle(p)}](${publishMarkdownHref(LANDING_REL, p.rel)})`);
-  else lines.push('- No role reading paths are published yet.');
+  lines.push('## Ask in Cursor', '');
+  lines.push('Run `/aik ask <your question>` in Cursor for an answer written for your field and role, with citations to the sources; run `/aik learn` to get oriented.');
   lines.push('');
   lines.push('## Status', '');
   const c = stats.counts;
@@ -206,7 +206,7 @@ export function buildAllPagesMarkdown(pages) {
   return lines.join('\n');
 }
 
-export function augmentPagesForSite(ws, pages, left, { team, roleOrder = [] }) {
+export function augmentPagesForSite(ws, pages, left, { team, field = null, profile = 'software' }) {
   for (const p of pages) {
     p.title = resolvePageTitle(p);
   }
@@ -215,9 +215,9 @@ export function augmentPagesForSite(ws, pages, left, { team, roleOrder = [] }) {
   const list = pages.slice();
   const index = list.find((p) => p.rel === 'kb/index.md');
   if (index) {
-    index.body = buildLandingMarkdown({ team, pages: list, byRel, stats, roleOrder });
+    index.body = buildLandingMarkdown({ team, pages: list, byRel, stats, field, profile });
     index.title = team ? `${team} knowledge base` : index.title;
-    index.data = { ...(index.data ?? {}), summary: 'Where to start, reading paths, status, and sources.' };
+    index.data = { ...(index.data ?? {}), summary: 'Where to start, how to ask, status, and sources.' };
   }
   if (!byRel.has(ALL_PAGES_REL)) {
     list.push({
@@ -240,14 +240,6 @@ export function buildSiteNavbar(pages, { allPagesRel = ALL_PAGES_REL } = {}) {
   if (a) items.push(a);
   const b = item('Orientation', 'kb/orientation.md');
   if (b && startRel !== 'kb/orientation.md') items.push(b);
-  const roles = pages.filter((p) => p.rel.startsWith('roles/'));
-  if (roles.length && byRel.has('kb/index.md')) {
-    items.push({
-      label: 'Reading paths',
-      to: `${siteRouteForPageRel('kb/index.md')}#reading-paths-by-role`,
-      activeBaseRegex: '^$',
-    });
-  }
   if (byRel.has(allPagesRel)) items.push({ label: 'All pages', to: siteRouteForPageRel(allPagesRel) });
   const oq = item('Open questions', 'kb/open-questions.md');
   if (oq) items.push(oq);

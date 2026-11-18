@@ -167,3 +167,14 @@ No file format changes and no migration. 0.10.0 was merged to the main branch bu
 - **Which workspace.** `--ws <name>`, `AIK_WORKSPACE`, `aik use`, `aik resolve`, and the order in which a workspace is chosen from outside it are in [reference.md](reference.md#choosing-a-workspace).
 - **Agents without the global commands** (a cloud or remote agent, a teammate without aik installed) follow the table in the workspace's `AGENTS.md`, which names each verb's file under `.aik/skills/`.
 - **The README** is replaced only if it is an unedited release README (as above); the 0.9.x one counts. It no longer asks for the workspace folder to be opened in Cursor. Edited ones are left alone and reported.
+
+## Upgrading from 0.19.x to 0.20.0 (schema 5, no migration)
+
+No file format changes and no migration. Run `aik update` and then `aik doctor`.
+
+- **`roles:` in `aik.config.yaml` and the `roles/` folder are now unused.** They are team-owned and never deleted or rewritten by an update. The engine accepts the key and checks nothing against it; page `roles:` tags and `owner_role` are free text. `roles/*.md` files a workspace still has are not published (publish defaults to `kb/**`); lint still checks their links.
+- **To drop them:** delete the `roles:` list from `aik.config.yaml` and `git rm -r roles/`, remove `roles/**` from any `publish:` `include:`, and run `aik lint` and `aik publish site` to confirm. Nothing requires it.
+- **Reading paths** are no longer files. Ask `/aik ask where do I start as a <role>` and the path is generated in chat from the `kb/` pages that exist.
+- **Skills** infer the person's field and role and say it in one line. The `aik onboard mark chunk` command is replaced by `mark topic "<name>"`; an older progress file with `chunks` is still read. A workspace copy of the skills that has not been updated still calls `mark chunk` until `aik update` refreshes `.aik/skills/`.
+- **The published site** loses the "Reading paths" category and gains an "Ask in Cursor" block. Republish to see it.
+- **Page structure:** templates are optional starting points, and `learn.mjs check` no longer requires a section order or an `erDiagram`; its grounding checks are unchanged.

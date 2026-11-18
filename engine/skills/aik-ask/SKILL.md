@@ -9,7 +9,7 @@ description: Answers a question about the team's system with evidence and labels
 
 Someone has a question about the team's **material** (the registered sources and pages). Answer in a way they can trust and repeat, and make sure the next person who asks the same thing gets the answer from the knowledge base instead of from another investigation.
 
-**When profile is software** (default), repository, service, and story naming in sources and pages is expected. **When profile is general**, prefer material, work item, and part; use `templates/process.md`, `policy.md`, `responsibilities.md`, or `obligations.md` for new pages instead of `service*.md` or `component.md`.
+**When profile is software** (default), repository, service, and story naming in sources and pages is expected. **When profile is general**, prefer material, work item, and part; for new pages the closest of `templates/process.md`, `policy.md`, `responsibilities.md`, or `obligations.md` is a starting point instead of `service*.md` or `component.md`.
 
 `AGENTS.md` (trust order, grounding rules, page style) governs everything below. The reason for the order of work: the knowledge base is
 cheaper and already organised, but may be stale; the sources are authoritative but expensive. So you use the first to find your way and the
@@ -18,6 +18,12 @@ second to check it.
 **The rule that matters most here: answer from the sources, never from what you know.** The person will act on and repeat your answer. If the registered sources (and the pages built from them) do not contain the answer, the correct answer is
 "the sources I have do not say", plus a question on `kb/open-questions.md`. A confident answer assembled from general knowledge of how such systems work is the failure this repository exists to prevent. Before answering anything team-specific, confirm there are sources:
 `node scripts/doctor.mjs --require-sources`; if none are registered, say so and point to `aik-ingest` instead of answering.
+
+## Who is asking
+
+Work out the asker's field and role from their own words, from `knowledge.field` and `knowledge.audience` in `aik.config.yaml`, and from the material the question is about, not from a default software shape. When it changes the vocabulary, depth or order of the answer, state the inference in ONE line first, so they can correct it (*"Reading this as a claims handler asking about the refund procedure."*). Do not ask which role they are, and do not offer a list of roles. A question that already answers it needs no line.
+
+When they ask for a reading path ("where do I start as a …"), generate it in chat from the `kb/` pages that exist: an ordered list of links, one line on why each matters for this person, and a note of what no page covers yet. Do not store the path in a file: it is told, not saved, so it cannot drift from the pages.
 
 ## 1. Consult the knowledge base first
 
@@ -66,8 +72,8 @@ If the sources do not say, write "the sources I have do not say this", not an an
 
 Do this in the same turn, unless the question was trivial or personal (for example, "where is my local clone?"):
 
-- **New page** when the answer is a topic someone will look up again and no page covers it: copy the right template from `templates/` (`page.md`,
-  `flow.md`, `component.md` or `decision.md`), keep it to about five minutes of reading, one diagram at most, a footnote citation on every statement, definitions in the evidence section at the bottom.
+- **New page** when the answer is a topic someone will look up again and no page covers it: start from the template in `templates/` that fits (`page.md`,
+  `flow.md`, `component.md` or `decision.md`) or from no template, keeping only the sections the sources can fill; keep it to about five minutes of reading, one diagram at most, a footnote citation on every statement, definitions in the evidence section at the bottom.
   Set `verified_at` to today's date and the repo's current commit (`git -C <clone> rev-parse HEAD`), cite code at that commit, and list the `sources[].paths` the claims rest on.
   Only what you could cite goes in; the rest of your answer stays in the conversation or becomes a question.
 - **Update an existing page** when it covers the topic but was incomplete or wrong. Change only what you checked, keep its structure, and re-stamp

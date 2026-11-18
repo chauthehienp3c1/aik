@@ -46,7 +46,7 @@ test('the installer leaves a /aik-<verb> folder that is not ours alone and says 
   assert.equal(fs.readFileSync(path.join(h, '.cursor/skills/aik-ask/SKILL.md'), 'utf8'), '---\nname: aik-ask\n---\nsomeone else\'s\n');
   assert.equal(fs.readFileSync(path.join(h, '.cursor/skills/my-skill/SKILL.md'), 'utf8'), 'unrelated\n');
   assert.ok(fs.existsSync(path.join(h, '.cursor/skills/aik-onboard/SKILL.md')));
-  assert.match(r.out, /Cursor commands: 12 \/aik-<verb> commands/);
+  assert.match(r.out, /Cursor commands: 18 \/aik-<verb> commands/);
 });
 
 test('update installs and refreshes the fourteen global skills in one run, removes only its own, and restores routers a machine from an older engine never got', () => {

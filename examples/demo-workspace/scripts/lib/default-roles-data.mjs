@@ -1,3 +1,5 @@
+// Illustrative role names only. Nothing in the engine reads this list: init writes no `roles:` and no roles/ folder,
+// and lint accepts any audience tag. Kept for examples and for tests that need sample names.
 export const SOFTWARE_ROLES = [
   'developer',
   'tech-lead',
