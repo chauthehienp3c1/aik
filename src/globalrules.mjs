@@ -390,24 +390,82 @@ export function summarizeRuleRows(rows, { check = false } = {}) {
   return { line, notes, written };
 }
 
-const joinLabels = (labels) => (labels.length < 2 ? labels.join('') : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`);
+/** Absolute `.md` paths cited in backticks in rule text (the read-order table in the installed rule). */
+export function citedMdPaths(text) {
+  return [...new Set([...text.matchAll(/`(\/[^`]+\.md)`/g)].map((m) => m[1]))];
+}
+
+function readInstalledRuleText(target, opts) {
+  const t = targetsFor(withDefaults(opts)).find((x) => x.target === target);
+  if (!t) return null;
+  if (target === 'codex') {
+    if (typeof t.dir !== 'string' || !isDir(t.dir)) return null;
+    const s = codexFileState(t.dir);
+    if (s.state !== 'ours' || !s.buf) return null;
+    const text = bytesView(s.buf);
+    const found = findCodexBlock(text);
+    if (found.kind !== 'block') return null;
+    return text.slice(found.start, found.end);
+  }
+  if (ruleFileState(t.file) !== 'ours') return null;
+  return fs.readFileSync(t.file, 'utf8');
+}
+
+function playbookPathDoctorChecks(opts, engineRoot) {
+  const checks = [];
+  const missing = new Set();
+  try {
+    for (const p of citedMdPaths(renderRule('cursor', engineRoot))) {
+      if (!fs.existsSync(p)) missing.add(p);
+    }
+  } catch (e) {
+    checks.push({ level: 'fail', msg: `the professional-work rule in the engine is broken (${String(e.message).split('\n')[0]}). Run \`aik update\`` });
+    return checks;
+  }
+  for (const target of TARGETS) {
+    const text = readInstalledRuleText(target, opts);
+    if (!text) continue;
+    for (const p of citedMdPaths(text)) {
+      if (!fs.existsSync(p)) missing.add(p);
+    }
+  }
+  for (const p of [...missing].sort()) {
+    checks.push({ level: 'fail', msg: `the professional-work rule cites a missing file: ${shown(p)}. Run \`aik update\`` });
+  }
+  return checks;
+}
 
 /** The checks `aik doctor` adds for the rule. A failure to read the state becomes one warning, never an exception. */
 export function ruleDoctorChecks(opts = {}) {
   try {
-    const rule = globalRuleStatus(opts);
+    const engineRoot = opts.engineRoot ?? ENGINE_ROOT;
+    const rule = globalRuleStatus({ ...opts, engineRoot });
+    const dirs = withDefaults(opts);
     const checks = [];
-    const current = TARGETS.filter((t) => rule[t] === 'current').map((t) => LABEL[t]);
-    if (rule.cursor === 'current') checks.push({ level: 'ok', msg: `the professional-work rule is installed for ${joinLabels(current)}` });
-    else if (rule.cursor === 'foreign') checks.push({ level: 'warn', msg: 'the professional-work rule file in ~/.cursor/rules is not the aik one, so it was left alone. Rename or remove it, then run `aik update`' });
-    else checks.push({ level: 'warn', msg: `the professional-work rule is ${rule.cursor === 'outdated' ? 'out of date' : 'not installed'} for Cursor. Run \`aik update\` (or the installer) to ${rule.cursor === 'outdated' ? 'refresh' : 'install'} it` });
-    for (const t of TARGETS.slice(1)) {
-      const state = rule[t];
-      if (state === 'outdated' || state === 'absent') checks.push({ level: 'warn', msg: `the professional-work rule is ${state === 'outdated' ? 'out of date' : 'not installed'} for ${LABEL[t]}. Run \`aik update\` to ${state === 'outdated' ? 'refresh' : 'install'} it` });
-      else if (state === 'foreign') checks.push({ level: 'warn', msg: `the professional-work rule file for ${LABEL[t]} is not the aik one (or, for Codex, AGENTS.md has markers or a link aik will not edit around), so it was left alone. Fix or remove it, then run \`aik update\`` });
-      else if (state === 'too-large') checks.push({ level: 'warn', msg: `adding the professional-work block would take the Codex AGENTS.md past ${CODEX_MAX_BYTES / 1024} KiB (Codex stops at 32 KiB combined with project files), so it was not written. Shorten that file, then run \`aik update\`` });
-      else if (state === 'overridden') checks.push({ level: 'warn', msg: 'a non-empty AGENTS.override.md in the Codex home makes Codex ignore AGENTS.md, so the professional-work rule is not loaded by Codex. Empty or rename that file, then run `aik update`' });
+    for (const target of TARGETS) {
+      const label = LABEL[target];
+      const state = rule[target];
+      const t = targetsFor(dirs).find((x) => x.target === target);
+      if (state === 'current') {
+        checks.push({ level: 'ok', msg: `the professional-work rule is current for ${label}` });
+      } else if (state === 'outdated') {
+        checks.push({ level: 'warn', msg: `the professional-work rule is out of date for ${label}. Run \`aik update\` to refresh it` });
+      } else if (state === 'absent') {
+        checks.push({ level: 'warn', msg: `the professional-work rule is not installed for ${label}. Run \`aik update\` to install it` });
+      } else if (state === 'skipped') {
+        const where = t?.skipReason ? `skipped (${t.skipReason})` : `skipped (no ${t?.home ?? label} folder)`;
+        checks.push({ level: 'info', msg: `the professional-work rule is ${where} for ${label}: start ${label} once, then run \`aik update\`` });
+      } else if (state === 'foreign') {
+        if (target === 'cursor') checks.push({ level: 'warn', msg: 'the professional-work rule file in ~/.cursor/rules is not the aik one, so it was left alone. Rename or remove it, then run `aik update`' });
+        else if (target === 'codex') checks.push({ level: 'warn', msg: `the professional-work rule for ${label} is not the aik one (AGENTS.md has markers or a link aik will not edit around), so it was left alone. Fix or remove it, then run \`aik update\`` });
+        else checks.push({ level: 'warn', msg: `the professional-work rule file for ${label} is not the aik one, so it was left alone. Rename or remove it, then run \`aik update\`` });
+      } else if (state === 'overridden') {
+        checks.push({ level: 'warn', msg: 'a non-empty AGENTS.override.md in the Codex home makes Codex ignore AGENTS.md, so the professional-work rule is not loaded by Codex. Empty or rename that file, then run `aik update`' });
+      } else if (state === 'too-large') {
+        checks.push({ level: 'warn', msg: `adding the professional-work block would take the Codex AGENTS.md past ${CODEX_MAX_BYTES / 1024} KiB (Codex stops at 32 KiB combined with project files), so it was not written. Shorten that file, then run \`aik update\`` });
+      }
     }
+    checks.push(...playbookPathDoctorChecks(opts, engineRoot));
     return checks;
   } catch (e) {
     return [{ level: 'warn', msg: `could not check the professional-work rule: ${String(e.message).split('\n')[0]}` }];

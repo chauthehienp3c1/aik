@@ -78,6 +78,12 @@ test('outside a workspace, with none recorded on the machine, every workspace ve
   for (const verb of [...Object.keys(VERBS), 'run', 'doctor', 'upgrade', 'add']) {
     const r = aik(verb === 'run' ? ['run', 'doctor'] : [verb], { cwd: empty, env });
     assert.equal(r.status, 1, verb);
+    if (verb === 'doctor') {
+      assert.match(r.stdout, /professional-work rule is not installed for Cursor/);
+      assert.match(r.stderr, /aik init <name> \[--team/);
+      assert.doesNotMatch(r.stderr, /\n\s+at |node:internal|Error:/);
+      continue;
+    }
     assert.equal(r.stdout, '', verb);
     const lines = r.stderr.trim().split('\n');
     assert.equal(lines.length, 1, `${verb}: ${r.stderr}`);

@@ -112,7 +112,36 @@ When the Codex home is inside a git repository (a dotfiles repository, for examp
 
 **Not yet confirmed live.** The Claude Code, Codex and Antigravity locations and loading rules above are as those tools' own documentation states them (read on 2026-11-18). That Codex and Antigravity actually load the rule has not yet been confirmed on a machine. For Cursor, the `alwaysApply` frontmatter is documented but a global `~/.cursor/rules` folder is not described in the page above; aik has installed there since v0.16.0 and that was not re-verified here. To check any of them yourself, ask the tool to summarize its current instructions and look for "Professional work".
 
-The rule is short; the standard, three playbooks (engineering documents, code review, design and build), the shared engineering checks and the sample document packs it points to stay in the engine at `~/.aik/engine/global/standards/professional-work/`, and the installed rule carries that absolute path. A rule file is ours only if it is a regular file carrying the `aik-global-rule` marker; install and `update` write only such files (or an absent one), a file that is not ours (including a symlink) is left alone and reported, and writes are atomic, so a second run changes nothing. `aik update --check` reports what it would write and writes nothing, and `aik doctor` warns when the rule is missing or out of date. Explicit instructions from you and a project's own rules (inside an aik workspace, its `AGENTS.md` and `WORKING-AGREEMENT.md`) win over the rule.
+The rule is short; the standard, three playbooks (engineering documents, code review, design and build), the shared engineering checks and the sample document packs it points to stay in the engine at `~/.aik/engine/global/standards/professional-work/`, and the installed rule carries that absolute path. A rule file is ours only if it is a regular file carrying the `aik-global-rule` marker; install and `update` write only such files (or an absent one), a file that is not ours (including a symlink) is left alone and reported, and writes are atomic, so a second run changes nothing. `aik update --check` reports what it would write and writes nothing. Explicit instructions from you and a project's own rules (inside an aik workspace, its `AGENTS.md` and `WORKING-AGREEMENT.md`) win over the rule.
+
+### `aik doctor` and the rule
+
+`aik doctor` runs machine-level checks before it picks a workspace, so you still see rule rows when several workspaces live under one folder or on one machine. After the workspace checks (when a workspace is known), the summary line counts every row.
+
+| Row | Meaning | Fix |
+|---|---|---|
+| **ok** — current for *tool* | Installed and identical to what `aik update` would write now | none |
+| **warn** — out of date for *tool* | Yours but content differs from the current render | `aik update` |
+| **warn** — not installed for *tool* | That tool's folder exists but the rule is absent | `aik update` |
+| **info** — skipped for *tool* | That tool's home folder does not exist yet | start the tool once, then `aik update` |
+| **warn** — foreign for *tool* | A file at the rule path has no aik marker (Codex: unreadable markers) | rename or remove it, then `aik update` |
+| **warn** — overridden (Codex) | Non-empty `AGENTS.override.md` shadows `AGENTS.md` | empty or rename the override, then `aik update` |
+| **warn** — too-large (Codex) | The block would pass 24 KiB | shorten `AGENTS.md`, then `aik update` |
+| **FAIL** — cites a missing file | A playbook path in the engine or an installed rule does not exist on disk | `aik update` (reinstall the engine) |
+
+The same doctor run also reports global Cursor commands (`/aik` and routers) and, when applicable, PATH and document libraries.
+
+### Check that a chat follows the rule
+
+Manual spot-check per tool (plain words; do this after `aik update` shows **current** for that tool in `aik doctor`):
+
+**Cursor.** Open a new chat in any folder (not necessarily an aik workspace). Ask for a short code review of a tiny diff, or for one paragraph summarising a knowledge-base page you paste. In the transcript, confirm the agent read a playbook under `~/.aik/engine/global/standards/professional-work/playbooks/` (for a review, `code-review/playbook.md`; for documentation work, `knowledge-work/playbook.md`).
+
+**Claude Code.** Start a new session in any folder. Ask the same kind of review or documentation question. Confirm it opened the matching playbook path under `~/.aik/engine/global/standards/professional-work/playbooks/` before answering.
+
+**Codex.** In a new Codex chat, ask for a code review of a small diff. Confirm the reply shows it read `~/.aik/engine/global/standards/professional-work/playbooks/code-review/playbook.md` (or the path your installed `AGENTS.md` block cites).
+
+**Antigravity.** Open a new Antigravity chat. Ask for a design note for a small new screen. Confirm it read `~/.aik/engine/global/standards/professional-work/playbooks/design-and-build/playbook.md` (or the cited path in your installed rule file).
 
 ## Removing it
 
