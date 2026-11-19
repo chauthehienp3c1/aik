@@ -179,7 +179,7 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
       out('The site was not published: the custom publish command failed.');
       throw e;
     }
-    out(`Built ${docs.length} page(s) into ${paths.out} with your publish command (staged under ${workdir}). Each page keeps its review banner, evidence line and footnotes.`);
+    out(`Built ${docs.length} page(s) into ${paths.out} with your publish command (staged under ${workdir}). Each page has a one-line review status (details collapsed) and its footnotes as a Sources section.`);
     printLeft(left);
     printLinks(unresolved);
     for (const w of buildWarnings(built.output)) out(`Publish: ${w}`);
@@ -250,7 +250,7 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
     out('The site was not published: the build failed.');
     throw e;
   }
-  out(`Built ${docs.length} page(s) into ${workdir}/build with Docusaurus${materialised.choice === 'default' ? ' (the bundled default template)' : ''}. Each page keeps its review banner, evidence line and footnotes.`);
+  out(`Built ${docs.length} page(s) into ${workdir}/build with Docusaurus${materialised.choice === 'default' ? ' (the bundled default template)' : ''}. Each page has a one-line review status (details collapsed) and its footnotes as a Sources section.`);
   printLeft(left);
   printSidebar(sitePlan, pages, sidebar);
   printLinks(unresolved);

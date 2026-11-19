@@ -27,7 +27,15 @@ function markerOf(node) {
   return el;
 }
 
+var SENTINEL = '__aikSourcePreview';
+var instance = null;
+
+/**
+ * Starts the preview on a document. Safe to call twice (hot reload, a second import): the previous instance is disposed first, so
+ * each event reaches one handler. Returns { show, hide, dispose }.
+ */
 function init(doc, win) {
+  if (doc[SENTINEL]) doc[SENTINEL].dispose();
   var current = null;
 
   function popover() {
@@ -54,10 +62,18 @@ function init(doc, win) {
     el.style.top = box.bottom + scrollY + 6 + 'px';
   }
 
+  function hide() {
+    if (current) current.removeAttribute('aria-describedby');
+    current = null;
+    var el = doc.getElementById(POPOVER_ID);
+    if (el) el.setAttribute('hidden', '');
+  }
+
   function show(marker) {
     var id = (marker.getAttribute('href') || '').slice(1);
     var parts = previewParts(doc, id);
-    if (!parts) return;
+    if (!parts) { hide(); return; }
+    if (current && current !== marker) current.removeAttribute('aria-describedby');
     var el = popover();
     el.textContent = '';
     var what = doc.createElement('div');
@@ -76,20 +92,36 @@ function init(doc, win) {
     current = marker;
   }
 
-  function hide() {
-    if (current) current.removeAttribute('aria-describedby');
-    current = null;
+  // the marker the popover belongs to can be removed by a navigation while it is open
+  function dropIfDetached() { if (current && !current.isConnected) hide(); }
+
+  var handlers = {
+    mouseover: function (e) { dropIfDetached(); var m = markerOf(e.target); if (m && m !== current) show(m); },
+    mouseout: function (e) { var m = markerOf(e.target); if (m && m === current && !(e.relatedTarget && m.contains(e.relatedTarget))) hide(); },
+    focusin: function (e) { dropIfDetached(); var m = markerOf(e.target); if (m) show(m); },
+    focusout: function (e) { if (markerOf(e.target)) hide(); },
+    keydown: function (e) { if (e.key === 'Escape' && current) hide(); },
+    scroll: function () { dropIfDetached(); },
+  };
+  Object.keys(handlers).forEach(function (type) { doc.addEventListener(type, handlers[type], type === 'scroll'); });
+
+  function dispose() {
+    Object.keys(handlers).forEach(function (type) { doc.removeEventListener(type, handlers[type], type === 'scroll'); });
+    hide();
     var el = doc.getElementById(POPOVER_ID);
-    if (el) el.setAttribute('hidden', '');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+    if (doc[SENTINEL] === api) delete doc[SENTINEL];
+    if (instance === api) instance = null;
   }
 
-  doc.addEventListener('mouseover', function (e) { var m = markerOf(e.target); if (m && m !== current) show(m); });
-  doc.addEventListener('mouseout', function (e) { var m = markerOf(e.target); if (m && m === current && !(e.relatedTarget && m.contains(e.relatedTarget))) hide(); });
-  doc.addEventListener('focusin', function (e) { var m = markerOf(e.target); if (m) show(m); });
-  doc.addEventListener('focusout', function (e) { if (markerOf(e.target)) hide(); });
-  doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && current) hide(); });
-  return { show: show, hide: hide };
+  var api = { show: show, hide: hide, dispose: dispose };
+  doc[SENTINEL] = api;
+  instance = api;
+  return api;
 }
 
+/** Docusaurus calls this after every client-side navigation: a preview never outlives the page it was opened on. */
+function onRouteDidUpdate() { if (instance) instance.hide(); }
+
 if (typeof document !== 'undefined') init(document, typeof window !== 'undefined' ? window : null);
-if (typeof module !== 'undefined' && module.exports) module.exports = { init: init, previewParts: previewParts };
+if (typeof module !== 'undefined' && module.exports) module.exports = { init: init, previewParts: previewParts, onRouteDidUpdate: onRouteDidUpdate };

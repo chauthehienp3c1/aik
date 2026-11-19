@@ -1,26 +1,35 @@
 // Placeholder content: table cells and list items that only say "not found", and headings with nothing under them.
 // A page states what its sources show. What was not found is left out (its cell, row, item or section is removed); where a reader would
-// otherwise wrongly assume something, one cited sentence says so. A cell or item that holds nothing but a "nothing here" word is filler.
+// otherwise wrongly assume something, one cited sentence says so. A cell or item that holds nothing but a "nothing here" phrase is filler.
+// Only plain text counts: a value in code (`None`, `unknown`) is a value, not an absence, and a lone "None" says nothing about absence, so
+// it is left alone. Pages whose job is to record uncertainty (kb/open-questions.md, reference inventories) are exempt in lint-kb.
 
-/** The whole text of a cell or item, once markup, footnote markers and punctuation are removed, is one of these. */
-const FILLER = /^(?:not found|not found in the (?:sources|code|repository|material)|unknown|none|none shown|none found|n\/a|n\.a\.|tbd|to be determined|to be confirmed)$/i;
+/** The whole plain text of a cell or item (markup, footnote markers and wrapping punctuation removed) is one of these. */
+const FILLER = /^(?:not found(?: in (?:the )?(?:sources?|code|repo(?:sitory)?|material|docs?|documents?))?|not (?:specified|available|documented)|unknown|no data|none (?:shown|found|identified|listed)|n\/a|n\.a\.|n\/a\.|tbd|to be (?:determined|confirmed|decided))$/i;
+/** A cell or item that is only a dash. */
+const DASH_ONLY = /^[-\u2012\u2013\u2014\u2015]+$/;
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const HEADING = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
 const TABLE_SEP = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])\s+(.*)$/;
 
-/** Text with footnote markers, emphasis, code ticks, angle brackets and wrapping punctuation removed, for the filler test. */
+/** Text with footnote markers, emphasis, angle brackets and wrapping punctuation removed (code ticks are kept), for the filler test. */
 export function bareText(text) {
   return String(text)
     .replace(/\[\^[^\]]+\]/g, ' ')
-    .replace(/[*_`<>]/g, '')
-    .replace(/^[\s([{"'\u201c\u2018\u2014\u2013-]+|[\s)\]}"'\u201d\u2019.!:;,\u2014\u2013-]+$/g, '')
+    .replace(/[*_<>]/g, '')
+    .replace(/^[\s([{"'\u201c\u2018]+|[\s)\]}"'\u201d\u2019.!:;,]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-export const isFiller = (text) => FILLER.test(bareText(text));
+export function isFiller(text) {
+  const t = bareText(text);
+  if (/^`+[^`]*`+$/.test(t)) return false; // a value written as code is not an absence
+  const plain = t.replace(/[.!:;,]+$/g, '').trim();
+  return DASH_ONLY.test(plain) || FILLER.test(plain);
+}
 
 function splitCells(line) {
   let s = line.trim();

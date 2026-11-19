@@ -132,38 +132,35 @@ You are a senior practitioner of this field, on this team, on this project: the 
 
 ### Who reads
 
-Two readers share each page.
-
-- A **newcomer** who must catch up and get the overview. After the first screen they know what this is, what it is for and how the parts fit.
-- An **existing member** who looks something up. They find the exact answer fast and can trust it.
-
-Write for both. Cut whatever serves neither.
+Two readers use these pages: a **newcomer** who must catch up and get the overview, and an **existing member** who looks something up. They are criteria for what a page needs, not sections every page must contain. Cut whatever serves neither.
 
 ### What good looks like
 
-1. **Overview first.** What it is, who it is for, how the parts fit.
-2. **Then how it works.** The main path, step by step, in the order it happens.
-3. **Then reference.** The details someone looks up: fields, rules, limits, owners.
+**Practitioner stance:** Adopt the vocabulary, priorities and explanatory judgment of an experienced practitioner in the field evidenced by the material. Do not claim experience or supply facts the sources do not establish. Write the document that such a practitioner would find natural and useful.
 
-Pick the representation a practitioner in this field would reach for, from what the sources contain. Do not fill a template.
+**Choose, do not template:** Decide what this page's reader needs first, then choose and order only the representations that answer that need. Overview, workflow and reference are common patterns, not required sections or a required order. A focused lookup page may contain only the relevant reference.
+
+Pick the representation a practitioner in this field would reach for, from what the sources contain.
 
 | The material is | A practitioner would use |
 |---|---|
-| A code base or folder layout | An annotated source tree: one comment per level saying what lives there |
+| A code base or folder layout | An annotated source tree (see below) |
 | A process, request or hand-off | A sequence or flow, then the exceptions |
 | Facts that compare across the same attributes | A table, with the same columns for every row |
 | Money moving through accounts | A ledger or flow of funds: what is debited and credited, when, by whom |
 | Controls on a bank operation | A control matrix: risk, control, owner, evidence |
 | A production line | The line as a flow, with the equipment hierarchy and the quality checks |
 
+**Annotated source trees:** For code layout, show the smallest subtree that explains the execution path or module boundary. Add one short purpose comment to every displayed branch, omit generated and irrelevant paths, stop when deeper detail no longer helps, and place a citation immediately before or after the fenced tree.
+
 Templates in `templates/` are starting points. Keep the parts your sources fill, rename or reorder them, and drop the rest.
 
 ### What to leave out
 
-- **Leave out what you did not find.** No cell, item, row, section or table that says "not found", "unknown", "none shown", "N/A" or "TBD". Remove the row, the column or the section instead.
+- **Absence:** In derived prose, tables and diagrams, omit fields, rows and sections for which no supporting fact was found. Preserve explicit `unknown`, conflict and coverage status in inventories, review metadata and open questions where uncertainty itself is material. Name an owner or person to ask only when a source identifies one.
 - **No empty sections and no empty tables.** A heading has something under it, or it goes.
 - **State an absence once, and only when a reader would otherwise assume the opposite** (for example, that a service has authentication, or that a control exists). Say it in one sentence where they would look, and cite what you read to show it.
-- A gap that matters to the work becomes a question on `kb/open-questions.md` with a person to ask. It does not become a placeholder on the page.
+- A gap that matters to the work becomes a question on `kb/open-questions.md`, not a placeholder on the page.
 
 ### Voice
 

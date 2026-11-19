@@ -19,7 +19,7 @@ function lintWith(files, { sync = false } = {}) {
   for (const [rel, text] of Object.entries(files)) write(path.join(ws, rel), text);
   if (sync) script(ws, 'sync-status.mjs');
   const r = script(ws, 'lint-kb.mjs');
-  return { ...r, codes: [...r.stdout.matchAll(/\[([a-z-]+)\]/g)].map((m) => m[1]) };
+  return { ...r, ws, codes: [...r.stdout.matchAll(/\[([a-z-]+)\]/g)].map((m) => m[1]) };
 }
 
 // the demo's work item deliberately has one warning: a criterion with no evidence (that is what its check shows)
@@ -121,7 +121,7 @@ const FILLER_BODY = [
   '## Endpoints', '',
   '| Method | Validation | Note |',
   '|---|---|---|',
-  '| POST | not found [^1] | **None** |',
+  '| POST | not found [^1] | \u2014 |',
   '| GET | `@PreAuthorize` [^1] | Charges the order. [^1] |', '',
   '- Unknown',
   '- N/A.',
@@ -143,7 +143,7 @@ test('placeholder-content: filler cells and items and headings with nothing unde
   const hits = [...r.stdout.matchAll(/kb\/flows\/filler\.md:(\d+) error \[placeholder-content\] (.+)/g)];
   assert.equal(r.status, 1);
   assert.deepEqual(hits.map((m) => m[2].replace(/ is filler.*| has nothing under it.*/, '')), [
-    'table cell "not found [^1]"', 'table cell "**None**"', 'list item "Unknown"', 'list item "N/A."', 'list item "tbd [^1]"', 'heading "Nothing here"',
+    'table cell "not found [^1]"', 'table cell "\u2014"', 'list item "Unknown"', 'list item "N/A."', 'list item "tbd [^1]"', 'heading "Nothing here"',
   ]);
   const lineOf = (needle) => FILLER_BODY.split('\n').findIndex((l) => l.includes(needle)) + 1;
   const offset = bodyOffset() + 4; // sync-status put the three banner lines and a blank line under the title
@@ -159,12 +159,42 @@ function bodyOffset() {
 
 test('placeholderFindings: the whole text decides (case-insensitive, markup and footnote markers ignored); sentences that merely contain the words are fine; comments do not count as content', async () => {
   const { placeholderFindings, isFiller } = await import('../engine/scripts/lib/placeholder-content.mjs');
-  for (const f of ['not found', 'Not Found.', 'UNKNOWN', 'none', '*None*', '(none)', 'none shown', 'None shown [^3]', 'n/a', 'N/A', 'TBD', 'not found in the sources', '`unknown`']) assert.ok(isFiller(f), f);
+  for (const f of ['not found', 'Not Found.', 'UNKNOWN', '(none shown)', 'none shown', 'None shown [^3]', 'none found', 'n/a', 'N/A', 'n/a.', '**N/A**', 'TBD', 'not found in the sources', 'not found in repo', 'Not found in the repository.', 'no data', 'No data', '\u2014', '-', '\u2013', '--', 'to be confirmed']) assert.ok(isFiller(f), f);
   for (const f of ['None of the callers retry [^1]', 'Unknown-host handler', 'The order is not found when the id is wrong. [^1]', 'N/A rate applies to refunds', '']) assert.ok(!isFiller(f), f);
+  // a value written as code, or a lone "None", is not an absence statement
+  for (const f of ['`None`', '`unknown`', '`n/a`', '`not found`', 'None', 'none', '*None*', '(none)', 'The `None` default applies', 'No data loss on retry']) assert.ok(!isFiller(f), f);
   assert.deepEqual(placeholderFindings('# T\n\nA claim. [^1]\n', 1), []);
   assert.deepEqual(placeholderFindings('# T\n\n## Open questions\n\n<!-- delete when empty -->\n', 1).map((f) => f.line), [3], 'a heading holding only a template comment is empty');
   assert.deepEqual(placeholderFindings('# T\n\n## Evidence\n\n[^1]: [a@b] c:1-1\n', 5), [], 'footnote definitions are content');
-  assert.deepEqual(placeholderFindings('a | b\n---|---\nx | none\n', 1).map((f) => f.line), [3], 'a table without outer pipes');
+  assert.deepEqual(placeholderFindings('a | b\n---|---\nx | none shown\n', 1).map((f) => f.line), [3], 'a table without outer pipes');
+  assert.deepEqual(placeholderFindings('| Mode | Default |\n|---|---|\n| retry | `None` |\n| cache | None |\n', 1), [], 'a code value and a lone None are values');
+  assert.deepEqual(placeholderFindings('| a | b |\n|---|---|\n| x | \u2014 |\n| y | no data |\n', 1).map((f) => f.line), [3, 4]);
+});
+
+const TREE = ['```text', 'src/              # application code', '  orders/         # checkout and order state', '    checkout.ts   # charges the order', '```'].join('\n');
+
+test('an annotated source tree is a code block: a citation just before or just after it satisfies lint and learn check; without one it is uncited', () => {
+  const fm = GOOD_FM.replace('roles: [developer]', 'roles: [developer]\nkind: flow');
+  const after = `\n# T\n\n> One line.\n\n## Layout\n\n${TREE}\n\n[^1]\n\n## Evidence\n\n[^1]: [pebble-api@2d462c2] src/orders/checkout.ts:3-6\n`;
+  const before = `\n# T\n\n> One line.\n\n## Layout\n\nThe checkout code is under src/orders. [^1]\n\n${TREE}\n\n## Evidence\n\n[^1]: [pebble-api@2d462c2] src/orders/checkout.ts:3-6\n`;
+  const none = `\n# T\n\n> One line.\n\n## Layout\n\n${TREE}\n\n## Other\n\nCheckout charges the order. [^1]\n\n## Evidence\n\n[^1]: [pebble-api@2d462c2] src/orders/checkout.ts:3-6\n`;
+  for (const [name, body] of [['after', after], ['before', before]]) {
+    const r = lintWith({ [`kb/flows/tree-${name}.md`]: page(fm, body) }, { sync: true });
+    assert.ok(!r.codes.includes('claim-uncited'), `${name}: ${r.stdout}`);
+    assert.ok(!r.codes.includes('placeholder-content'), name);
+    const learnCheck = script(r.ws, 'learn.mjs', ['check', `kb/flows/tree-${name}.md`]);
+    assert.doesNotMatch(learnCheck.stdout + learnCheck.stderr, /code block|sample/i, name);
+  }
+  const r = lintWith({ 'kb/flows/tree-none.md': page(fm, none) }, { sync: true });
+  assert.ok(r.codes.includes('claim-uncited'), 'a tree with no adjacent citation is flagged');
+});
+
+test('placeholder-content is not checked on open-questions.md or on pages that declare kind: reference (they record what is unknown)', () => {
+  const body = '\n# T\n\n> One line.\n\n| Item | Owner |\n|---|---|\n| Retry budget | unknown [^1] |\n| Cache TTL | \u2014 [^1] |\n\n## Evidence\n\n[^1]: [pebble-api@2d462c2] src/orders/checkout.ts:3-6\n';
+  const ref = lintWith({ 'kb/reference/inv.md': page(GOOD_FM.replace('roles: [developer]', 'roles: [developer]\nkind: reference'), body.replace('> One line.\n', '> One line.\n\nAs listed. [^1]\n')) }, { sync: true });
+  assert.ok(!ref.codes.includes('placeholder-content'), ref.stdout);
+  const flow = lintWith({ 'kb/flows/inv2.md': page(GOOD_FM.replace('roles: [developer]', 'roles: [developer]\nkind: flow'), body.replace('> One line.\n', '> One line.\n\nAs listed. [^1]\n')) }, { sync: true });
+  assert.ok(flow.codes.includes('placeholder-content'), 'the same table on a flow page is flagged');
 });
 
 test('a page with real content in every table, list and section is not flagged, and the demo workspace has no placeholder-content', () => {

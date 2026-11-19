@@ -18,11 +18,12 @@
 | More than one diagram on a page; the older `graph` keyword | warning |
 | Strings shaped like private keys, AWS/GitHub/Slack/Google tokens, `sk-` keys, or URLs with embedded credentials | error |
 | `kb/index.md` exists and equals what `build-index` would generate now | error |
+| Writing: a table cell or list item whose whole plain text is "not found" (also "not found in repo"), "unknown", "none shown", "no data", "N/A", "TBD" or a lone dash, and a heading with nothing under it (`placeholder-content`). A value in code (`None`) or a lone "None" is not flagged. Not checked on `kb/open-questions.md` or on pages with front matter `kind: reference`, which record what is unknown. Existing workspaces see these errors until their pages are refreshed | error |
 | Page has an `## Evidence` section; repo sources list `paths`; page under about 1500 words | warning |
 
 ### Grounding checks (0.2.0): every statement has a source you can open
 
-These apply to every filled-in page (not placeholders). A "unit" is one paragraph, list item, table row, blockquote or code block in the body; headings, links-only lines, the one-line summary repeated under the title, the generated status banner, HTML comments, footnote definitions and the Mermaid blocks themselves are not units. On `kb/open-questions.md` (and under an "Open questions" heading, for lines containing a question mark) units need no citation, because a question is not a claim.
+These apply to every filled-in page (not placeholders). A "unit" is one paragraph, list item, table row, blockquote or code block in the body; headings, links-only lines, the one-line summary repeated under the title, the generated status banner, HTML comments, footnote definitions and the Mermaid blocks themselves are not units. On `kb/open-questions.md` (and under an "Open questions" heading, for lines containing a question mark) units need no citation, because a question is not a claim. A code block, including an annotated source tree, is cited by a footnote marker on the nearest non-blank line just before or just after the fence.
 
 | Check | Code | Level |
 |---|---|---|

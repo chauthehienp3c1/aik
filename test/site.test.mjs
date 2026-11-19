@@ -93,7 +93,7 @@ test('a page becomes plain Markdown for Docusaurus: braces, angle brackets and c
   assert.match(t, /const x = \{a: 1\}; \/\/ <div> in code/, 'a code block is left exactly as it is');
   assert.match(t, /`code <b>`.*`\[x\]\(y\.md\)`/);
   assert.doesNotMatch(t, /\[\^1\]/, 'no footnote syntax is left: the definition became a row');
-  assert.match(t, /\n## Sources\n\n1\. <a id="aik-src-1"><\/a>\*\*pebble-api\*\* · src\/a\.ts:1-2 · <details class="aik-source-quote"><summary>Quoted text<\/summary>`quote \{x\} <y>`<\/details>\n/);
+  assert.match(t, /\n## Sources\n\n1\. <a id="aik-src-1"><\/a><strong>pebble-api<\/strong> · src\/a\.ts:1-2 · <details class="aik-source-quote"><summary>Quoted text<\/summary><code>quote &#123;x&#125; &#60;y&#62;<\/code><\/details>\n/);
   assert.match(t, /\n---\n\n\*Generated from `kb\/flows\/place-order\.md` in the pebble-aik workspace at commit abc1234 on 2026-11-16\. This is a copy: do not edit it; edit the workspace and publish again\.\*\n$/);
 });
 
@@ -124,12 +124,12 @@ test('footnotes become a Sources section: rows numbered by first marker, path:li
   assert.match(t, /literal \[\^a\] in a fence/, 'a fence is left alone');
   assert.doesNotMatch(t, /^## Evidence/m, 'the Evidence heading that held only definitions is gone');
   const rows = t.slice(t.indexOf('## Sources')).split('\n').filter((l) => /^\d+\. /.test(l));
-  assert.equal(rows.length, 5);
-  assert.equal(rows[0], '1. <a id="aik-src-1"></a>**pebble-api** · [src/app/(routes)/page.tsx:1](https://github.com/acme/api/blob/2d462c2/src/app/%28routes%29/page.tsx#L1)');
-  assert.match(rows[1], /^2\. <a id="aik-src-2"><\/a>\*\*pebble-api\*\* · \[src\/orders\/checkout\.ts:3-6\]\(https:\/\/github\.com\/acme\/api\/blob\/2d462c2\/src\/orders\/checkout\.ts#L3-L6\) · <details class="aik-source-quote"><summary>Quoted text<\/summary>`charge\(order\)`<\/details>$/);
-  assert.match(rows[2], /^3\. .*\*\*ordering-design\*\* · \[L4-6\]\(https:\/\/example\.com\/design\) · <details/);
-  assert.match(rows[3], /^4\. .*\*\*local-api\*\* · x\.ts:1 · <details/, 'no remote known: the locator is plain text');
-  assert.match(rows[4], /^5\. .*src\/unused\.ts:9/, 'an unreferenced definition still gets a row');
+  assert.equal(rows.length, 4, 'a definition no marker refers to is not shown');
+  assert.equal(rows[0], '1. <a id="aik-src-1"></a><strong>pebble-api</strong> · <a href="https://github.com/acme/api/blob/2d462c2/src/app/%28routes%29/page.tsx#L1">src/app/(routes)/page.tsx:1</a>');
+  assert.match(rows[1], /^2\. <a id="aik-src-2"><\/a><strong>pebble-api<\/strong> · <a href="https:\/\/github\.com\/acme\/api\/blob\/2d462c2\/src\/orders\/checkout\.ts#L3-L6">src\/orders\/checkout\.ts:3-6<\/a> · <details class="aik-source-quote"><summary>Quoted text<\/summary><code>charge\(order\)<\/code><\/details>$/);
+  assert.match(rows[2], /^3\. .*<strong>ordering-design<\/strong> · <a href="https:\/\/example\.com\/design">L4-6<\/a> · <details/);
+  assert.match(rows[3], /^4\. .*<strong>local-api<\/strong> · x\.ts:1 · <details/, 'no remote known: the locator is plain text');
+  assert.doesNotMatch(t, /unused\.ts/);
   const off = convertWith(body, { evidence: 'verified', verified_at: { date: '2026-10-20', commit: '2d462c2aa' } }, { manifest: MANIFEST, clickableCitations: false });
   assert.doesNotMatch(off, /https:\/\/github\.com/, 'clickable_citations off: no link');
 });
@@ -138,10 +138,37 @@ test('Sources: an unreadable definition keeps its text, a page with its own "Sou
   const t = convertWith('# T\n\nA.[^1] B.[^2] Undefined.[^9]\n\n## Sources\n\nOur own table.\n\n[^1]: not a citation at all\n[^2]: [pebble-api] a.ts:1-1 "uses `tick` and ``double``"\n', { evidence: 'documented-only' }, { manifest: MANIFEST });
   assert.match(t, /Undefined\.\[\^9\]/, 'a marker with no definition is left as written');
   assert.match(t, /\n## Source references\n\n1\. <a id="aik-src-1"><\/a>not a citation at all\n2\. /);
-  assert.match(t, /<summary>Quoted text<\/summary>``` uses `tick` and ``double`` ```<\/details>|<summary>Quoted text<\/summary>```uses `tick` and ``double`````<\/details>/);
+  assert.match(t, /<summary>Quoted text<\/summary><code>uses &#96;tick&#96; and &#96;&#96;double&#96;&#96;<\/code><\/details>/, 'backticks cannot start a code span');
   const plain = convertWith('# T\n\nNo footnotes here.\n', null);
   assert.doesNotMatch(plain, /Sources/);
   assert.equal(sourcesSection('# T\n\nText.\n'), '# T\n\nText.\n');
+});
+
+test('Sources: hostile quotes, paths and names are escaped as text, so nothing in them can close the row\'s <details> or add markup, links or code', () => {
+  const hostile = [
+    '</details><img src=x onerror=alert(1)>',
+    '</details></li></ol><script>alert(1)</script>',
+    '[x](javascript:alert(1)) **bold** `tick` <a href="https://evil.example">click</a>',
+    '&lt;/details&gt;&lt;img src=x&gt; and &amp; and "q" and \'s\'',
+  ];
+  const body = ['# T', '', ...hostile.map((_, i) => `Claim ${i}.[^${i}]`), '', '## Evidence', '',
+    ...hostile.map((q, i) => `[^${i}]: [pebble-api@2d462c2] src/<b>x${i}</b>/a.ts:1-2 "${q.replace(/"/g, '\\"')}"`)].join('\n');
+  // what the pipeline does first: neutraliseMarkdown, then the Sources section
+  const t = convertWith(body, { evidence: 'verified', verified_at: { date: '2026-10-20', commit: '2d462c2aa' } }, { manifest: MANIFEST });
+  const rows = t.slice(t.indexOf('## Sources')).split('\n').filter((l) => /^\d+\. /.test(l));
+  assert.equal(rows.length, hostile.length);
+  const SAFE_TAGS = /<\/?(?:strong|code|details|summary|a|wbr)(?: class="aik-source-quote"| id="aik-src-\d+"| href="https:\/\/[^"<>]*")?>/g;
+  rows.forEach((row, i) => {
+    const bare = row.replace(SAFE_TAGS, '');
+    assert.doesNotMatch(bare, /[<>]/, `row ${i}: only the tags aik writes are left: ${row}`);
+    assert.equal((row.match(/<details /g) ?? []).length, 1, `row ${i}: one details element`);
+    assert.equal((row.match(/<\/details>/g) ?? []).length, 1, `row ${i}: the quote cannot close it early`);
+    assert.doesNotMatch(row, /<img|<script|href="javascript|href="https:\/\/evil/i, `row ${i}`);
+    assert.doesNotMatch(bare, /\*\*bold\*\*|`tick`|\[x\]\(/, `row ${i}: no Markdown is active inside the quote`);
+  });
+  assert.match(rows[0], /<code>&#60;&#47;|<code>&lt;\/|<code>&#60;\/details&#62;/);
+  assert.match(rows[0], /src\/&#60;b&#62;x0&#60;\/b&#62;\/a\.ts:1-2/, 'the path is escaped too');
+  assert.doesNotMatch(t, /<b>x\d/, 'no markup from a path reaches the page');
 });
 
 test('the page header is one short line with the review details collapsed; the banner in the page body is replaced, and generated pages get no header', () => {
@@ -194,6 +221,36 @@ test('the default template registers a client module that previews a source row 
   assert.ok(tip.hasAttribute('hidden'), 'hidden on blur');
   fire(document.getElementById('n'), 'focusin');
   assert.ok(tip.hasAttribute('hidden'), 'a marker whose row does not exist shows nothing');
+});
+
+test('the client module is idempotent and tidy: a second init replaces the first, a route change or a removed marker hides the preview, dispose removes everything', async () => {
+  const { parseHTML } = await import('linkedom');
+  const require = createRequire(import.meta.url);
+  const mod = require(path.join(BUNDLED, 'src', 'client', 'aik-sources.js'));
+  assert.equal(typeof mod.onRouteDidUpdate, 'function', 'Docusaurus calls onRouteDidUpdate after each navigation');
+  const { document, window } = parseHTML(`<html><body>
+    <p id="p">Claim.<a id="m" href="#aik-src-1">[1]</a></p>
+    <ol><li><a id="aik-src-1"></a><strong>repo</strong> · a.ts:1 · <details class="aik-source-quote"><summary>Quoted text</summary><code>q</code></details></li></ol>
+  </body></html>`);
+  const fire = (target, type) => target.dispatchEvent(new window.Event(type, { bubbles: true }));
+  const first = mod.init(document, null);
+  const second = mod.init(document, null); // a hot reload or a second import
+  assert.notEqual(first, second);
+  fire(document.getElementById('m'), 'mouseover');
+  assert.equal(document.querySelectorAll('#aik-source-preview').length, 1, 'one popover, not one per init');
+  const tip = document.getElementById('aik-source-preview');
+  assert.ok(!tip.hasAttribute('hidden'));
+  mod.onRouteDidUpdate();
+  assert.ok(tip.hasAttribute('hidden') && !document.getElementById('m').hasAttribute('aria-describedby'), 'a route change hides it');
+  fire(document.getElementById('m'), 'focusin');
+  document.getElementById('p').remove(); // navigation removed the marker while the preview was open
+  fire(document, 'scroll');
+  assert.ok(tip.hasAttribute('hidden'), 'a detached marker closes the preview');
+  second.dispose();
+  assert.equal(document.getElementById('aik-source-preview'), null, 'dispose removes the popover');
+  const again = mod.init(document, null);
+  again.dispose();
+  assert.equal(document.__aikSourcePreview, undefined, 'dispose clears the sentinel');
 });
 
 test('links: to another published page they point at its new place; to one that is not published they become plain text and are counted; code, external links and images are left alone', () => {
@@ -563,7 +620,7 @@ test('aik publish site: builds the demo into .aik/site with the bundled template
   assert.doesNotMatch(order, /Review status\./);
   assert.doesNotMatch(order, /\*\*Verified\*\* · checked 2026-10-20/);
   assert.match(order, /```mermaid\nsequenceDiagram/);
-  assert.match(order, /\n## Sources\n\n1\. <a id="aik-src-1"><\/a>\*\*pebble-api\*\* · /);
+  assert.match(order, /\n## Sources\n\n1\. <a id="aik-src-1"><\/a><strong>pebble-api<\/strong> · /);
   assert.doesNotMatch(order, /^\[\^\d+\]: /m);
   for (const f of docs.filter((d) => d.endsWith('.md'))) assert.doesNotMatch(readFile(path.join(dir, 'docs', f)), /not found/i, `${f}: no "not found" text`);
   const sidebar = JSON.parse(readFile(path.join(dir, 'sidebars.generated.json')));

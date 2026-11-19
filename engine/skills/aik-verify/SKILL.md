@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 **Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/code-review/playbook.md` first; otherwise follow `AGENTS.md`.
 
-**Writing:** every page, answer and document follows *Write as an expert practitioner* (`standards_dir/playbooks/knowledge-work/playbook.md`, section 12): a senior practitioner's overview-first writing for a newcomer and for a member looking things up, leaving out what was not found and keeping process talk out of the prose. Grounding still wins over style. This skill checks the writing as well as the claims (see "Before you start" step 4 and step 3 below).
+**Writing:** every page, answer and document follows *Write as an expert practitioner* (`standards_dir/playbooks/knowledge-work/playbook.md`, section 12): a senior practitioner's writing, shaped by what this page's reader needs (a newcomer catching up or a member looking something up) and not by a template, leaving out what was not found in derived content and keeping process talk out of the prose. Grounding still wins over style. This skill checks the writing as well as the claims (see "Before you start" step 4 and step 3 below).
 
 A script can check that a citation points at something real and that a quote is verbatim. It cannot check that the quote *supports the sentence* it is attached to: that the
 number was not changed, the direction not reversed, a cause not added, "can" not turned into "does". That is the gap a language model falls into most easily, because its

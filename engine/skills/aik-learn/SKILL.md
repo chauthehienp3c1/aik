@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 **Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/knowledge-work/playbook.md` first; otherwise follow `AGENTS.md`.
 
-**Writing:** every page, answer and document follows *Write as an expert practitioner* (`standards_dir/playbooks/knowledge-work/playbook.md`, section 12): a senior practitioner's overview-first writing for a newcomer and for a member looking things up, leaving out what was not found and keeping process talk out of the prose. Grounding still wins over style.
+**Writing:** every page, answer and document follows *Write as an expert practitioner* (`standards_dir/playbooks/knowledge-work/playbook.md`, section 12): a senior practitioner's writing, shaped by what this page's reader needs (a newcomer catching up or a member looking something up) and not by a template, leaving out what was not found in derived content and keeping process talk out of the prose. Grounding still wins over style.
 
 Pick one path unless the input already names it. Work out the person's field and role from what they typed and from the workspace (`knowledge.field`, `knowledge.audience`, the sources); state the inference in ONE line when it changes the path, so they can correct it, and do not ask for a role from a fixed list.
 

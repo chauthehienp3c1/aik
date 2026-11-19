@@ -59,11 +59,11 @@ export function siteHeaderLines(data, body) {
   if (!data || (!data.evidence && !data.verified_at && !data.verification && !data.human_review)) return [];
   const opts = { inference: 'label' };
   return [
-    `> ${reviewSummary(data, body, opts)}`,
+    `> ${neutraliseMarkdown(reviewSummary(data, body, opts))}`,
     '',
     '<details class="aik-review-details"><summary>Review details</summary>',
     '',
-    ...reviewDetails(data, body, opts),
+    ...reviewDetails(data, body, opts).map((l) => neutraliseMarkdown(l)),
     '',
     '</details>',
   ];
@@ -75,14 +75,22 @@ const FOOTNOTE_DEF = /^\[\^([A-Za-z0-9_-]+)\]:[ \t]+(.*)$/;
 const FOOTNOTE_REF = /\[\^([A-Za-z0-9_-]+)\](?!:)/g;
 export const sourceAnchor = (n) => `aik-src-${n}`;
 
-const mdEscapeText = (t) => String(t).replace(/([\\[\]])/g, '\\$1');
+/**
+ * Text from a citation as safe inline HTML text. neutraliseMarkdown wrote "&lt;" for each "<" that could start a tag; that is undone first so
+ * the reader sees the original character, then every character that HTML or Markdown could act on becomes a numeric character reference.
+ * Nothing in a quote, path, repo or locator can therefore open a tag, close the surrounding <details>, start emphasis, a code span or a link.
+ */
+export function htmlText(text) {
+  return String(text).replace(/&lt;/g, '<').replace(/[&<>"'`*_\[\]\\~{}@]/g, (c) => `&#${c.charCodeAt(0)};`)
+    // Docusaurus turns a web or e-mail address in decoded text into a link, even inside <code>, and fails the build on one it cannot parse
+    // (a quote can hold anything): an invisible <wbr> after the scheme, "www." and "@" splits the text so no address is recognised
+    .replace(/\b(https?|ftp|mailto):/gi, '$1:<wbr>').replace(/\bwww\./gi, 'www.<wbr>').replace(/&#64;/g, '<wbr>&#64;');
+}
 
-/** A quote as an inline code span: nothing in it is read as Markdown; "&lt;" put there to make raw HTML inert is shown as "<". */
-function codeSpan(text) {
-  const t = String(text).replace(/&lt;/g, '<');
-  const longest = Math.max(0, ...(t.match(/`+/g) ?? []).map((r) => r.length));
-  const ticks = '`'.repeat(longest + 1);
-  return `${ticks}${/^`|`$/.test(t) ? ` ${t} ` : t}${ticks}`;
+/** A URL for an href attribute: http(s) only, the characters HTML could act on as references; anything else is dropped. */
+function htmlHref(url) {
+  if (!/^https?:\/\/[^\s<>"']+$/i.test(url)) return null;
+  return url.replace(/[&<>"'`]/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 function locatorLabel(cit) {
@@ -103,15 +111,16 @@ function sourceRow(n, text, { manifest, local, gitlabHosts, clickable }) {
     const linked = linkifyFootnotes(`[^x]: ${text}`, manifest, { enabled: true, local, gitlabHosts });
     url = /\]\((https?:\/\/[^)\s]+)\)/.exec(linked)?.[1] ?? null;
   }
-  const loc = mdEscapeText(locatorLabel(cit));
-  const parts = [`**${cit.source}**`, url ? `[${loc}](${url})` : loc];
-  if (cit.quote) parts.push(`<details class="aik-source-quote"><summary>Quoted text</summary>${codeSpan(cit.quote)}</details>`);
+  const loc = htmlText(locatorLabel(cit));
+  const href = url ? htmlHref(url) : null;
+  const parts = [`<strong>${htmlText(cit.source)}</strong>`, href ? `<a href="${href}">${loc}</a>` : loc];
+  if (cit.quote) parts.push(`<details class="aik-source-quote"><summary>Quoted text</summary><code>${htmlText(cit.quote)}</code></details>`);
   return `${n}. ${anchor}${parts.join(' · ')}`;
 }
 
 /**
  * The footnotes of a page as a "Sources" section: each inline marker becomes a link to its row, each definition one row (source,
- * path:lines, quote collapsed), numbered in the order the markers appear. A page with no footnotes is returned as it is.
+ * path:lines, quote collapsed), numbered in the order the markers appear; a definition no marker refers to is not shown. A page with no footnotes is returned as it is.
  */
 export function sourcesSection(body, { manifest = null, local = null, gitlabHosts = [], clickable = true } = {}) {
   const lines = body.split('\n');
@@ -141,7 +150,6 @@ export function sourcesSection(body, { manifest = null, local = null, gitlabHost
     if (fenced.has(i)) { keptFenced.add(kept.length); kept.push(line); return; }
     kept.push(line.split(/(`+[^`]*`+)/).map((part, k) => (k % 2 === 1 ? part : part.replace(FOOTNOTE_REF, (all, id) => (defs.has(id) ? `[\\[${numberOf(id)}\\]](#${sourceAnchor(numberOf(id))})` : all)))).join(''));
   });
-  for (const id of defs.keys()) numberOf(id);
   // an "Evidence" heading that only held the definitions is replaced by the Sources section
   let end = kept.length;
   while (end > 0 && kept[end - 1].trim() === '') end--;
@@ -150,6 +158,7 @@ export function sourcesSection(body, { manifest = null, local = null, gitlabHost
   while (head.length && head[head.length - 1].trim() === '') head.pop();
   const titled = kept.some((l, i) => !keptFenced.has(i) && /^#{2}\s+Sources\s*#*\s*$/i.test(l));
   const rows = [...numbers].sort((a, b) => a[1] - b[1]).map(([id, n]) => sourceRow(n, defs.get(id), { manifest, local, gitlabHosts, clickable }));
+  if (!rows.length) return [...head, ''].join('\n'); // definitions nothing refers to are not shown
   return [...head, '', `## ${titled ? 'Source references' : 'Sources'}`, '', ...rows, ''].join('\n');
 }
 

@@ -49,11 +49,15 @@ export function reviewState(data, body) {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** "2026-11-19" as "19 Nov 2026"; anything that is not an ISO date is returned as written. */
+/** "2026-11-19" (or a full ISO timestamp) as "19 Nov 2026"; anything that is not a real calendar date is returned as written. */
 export function humanDate(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
-  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return String(iso ?? '');
-  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+  const text = String(iso ?? '');
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(text);
+  if (!m) return text;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const when = new Date(Date.UTC(y, mo - 1, d));
+  if (mo < 1 || mo > 12 || when.getUTCFullYear() !== y || when.getUTCMonth() !== mo - 1 || when.getUTCDate() !== d) return text;
+  return `${d} ${MONTHS[mo - 1]} ${y}`;
 }
 
 /** First seven characters of a commit hash, or '' when the page records none. */

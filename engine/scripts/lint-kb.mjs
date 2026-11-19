@@ -37,8 +37,9 @@ Checks every page under kb/ (and links/diagrams in roles/*.md when a workspace s
             timestamp does not exist, or whose quote is not verbatim in the cited place; code citations that
             cannot be found at their commit (when a local clone is registered); diagram boxes or arrows
             that no cited statement mentions; inferred statements when grounding.inference is "forbid".
-            WRITING: a table cell or list item whose whole text is "not found", "unknown", "none", "none shown",
-            "N/A" or "TBD" (leave out what was not found), and a heading with nothing under it (placeholder-content).
+            WRITING: a table cell or list item whose whole plain text is "not found", "unknown", "none shown",
+            "no data", "N/A", "TBD" or a dash (leave out what was not found), and a heading with nothing under
+            it (placeholder-content; not checked on kb/open-questions.md or pages with front matter kind: reference).
   warnings  diagrams over ${DIAGRAM_NODES_WARN} nodes or more than one per page; pages over ~1500 words;
             missing "## Evidence" section; repo sources without paths; broken #anchors; hedging words
             (probably, seems to, ...) that usually signal inference; claims resting only on a transcript;
@@ -318,7 +319,9 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
     checkMermaid(file, page.body, page.bodyStartLine, kindOf(page), d.layer);
     if (!placeholder && !generated) {
       checkGrounding(page, d, kindOf(page));
-      for (const f of placeholderFindings(page.body, page.bodyStartLine)) add(file, f.line, 'error', 'placeholder-content', f.msg);
+      // open questions and pages that declare themselves reference inventories exist to record what is unknown: filler words are content there
+      const recordsUncertainty = page.kbRel === 'open-questions.md' || d.kind === 'reference';
+      for (const f of recordsUncertainty ? [] : placeholderFindings(page.body, page.bodyStartLine)) add(file, f.line, 'error', 'placeholder-content', f.msg);
     }
   }
   for (const [id, bad] of resolver.integrity) if (bad.level === 'warning') add('sources/manifest.yaml', 1, 'warning', bad.code, bad.msg);

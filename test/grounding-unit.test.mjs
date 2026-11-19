@@ -113,3 +113,13 @@ test('the status banner is one short line: state of the review, second-agent che
   assert.equal(stripBanner(placed).replace(/\n{2,}/g, '\n'), body.replace(/\n{2,}/g, '\n'));
   assert.equal(withBanner(placed, lines), placed, 'writing the banner twice changes nothing');
 });
+
+test('humanDate formats only real calendar dates (ISO date or timestamp); anything else is shown as written', async () => {
+  const { humanDate } = await import('../engine/scripts/lib/status.mjs');
+  assert.equal(humanDate('2026-11-19'), '19 Nov 2026');
+  assert.equal(humanDate('2026-01-05T08:30:00Z'), '5 Jan 2026');
+  assert.equal(humanDate('2024-02-29'), '29 Feb 2024', 'a leap day');
+  for (const bad of ['2026-02-30', '2026-13-01', '2026-00-10', '2026-04-31', '2025-02-29', '19 Nov 2026', 'yesterday', '', null, undefined]) {
+    assert.equal(humanDate(bad), String(bad ?? ''), `${bad} is left as written`);
+  }
+});

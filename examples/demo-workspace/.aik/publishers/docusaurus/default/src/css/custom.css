@@ -48,7 +48,7 @@
   margin-bottom: 0.35rem;
 }
 
-.markdown ol:has(a[id^="aik-src-"]) > li:target {
+.markdown ol:has(a[id^="aik-src-"]) > li:has(> a:target) {
   background: var(--ifm-color-emphasis-200);
 }
 
