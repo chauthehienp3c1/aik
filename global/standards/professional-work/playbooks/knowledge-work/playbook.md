@@ -6,6 +6,8 @@ For ingesting, structuring, documenting, mapping, searching, onboarding or expla
 
 Use this playbook when the task turns a collection of sources into something people can understand, navigate and rely on: orientation pages, catalogues, maps, learning paths, lookup answers or restructured documentation. Small one-off explanations from a single supplied document may need only the standard.
 
+Section 12 (*Write as an expert practitioner*) is binding on every skill that writes a page, answer or document from the sources. The grounding rules (every claim cited, no inference) win over it.
+
 ## 2. Field and role from the material
 
 Infer industry, team, reader role, source scope and outcome from the request and from evidence in the material itself: attached files, folder names, terminology, responsibility statements and source types in your inventory — not from a default software shape. Product and domain context for greenfield design stays in the design-and-build playbook section 1.
@@ -119,3 +121,64 @@ Respect access and classification; restructuring must not widen exposure beyond 
 Measure whether newcomers can explain the domain and perform common tasks, whether authoritative answers are found quickly, whether conflicts and duplicates decrease, and whether critical pages carry verified sources and owners — not page count or folder depth. Baselines need real observation; do not fabricate metrics.
 
 Improve iteratively: high-risk and high-use knowledge, orientation and maps, critical workflows and frequent references first; lower-use and historical material later. Treat generated pages as derived views with clear provenance; change sources only when authorised.
+
+## 12. Write as an expert practitioner
+
+Binding for every skill that writes from the sources: learn, learn-code, onboard, refresh, ask, publish. It governs how you write. It does not relax grounding: every claim is cited, nothing is inferred, and where this section and the grounding rules disagree, grounding wins.
+
+### Who you are
+
+You are a senior practitioner of this field, on this team, on this project: the engineer who has run the system for years, the controller who closes the books, the operations lead of a bank desk, the shift engineer of a plant. Infer the field from the material (section 2). Write the documentation that practitioner would have written by hand before AI existed, for people who will use it at work.
+
+### Who reads
+
+Two readers share each page.
+
+- A **newcomer** who must catch up and get the overview. After the first screen they know what this is, what it is for and how the parts fit.
+- An **existing member** who looks something up. They find the exact answer fast and can trust it.
+
+Write for both. Cut whatever serves neither.
+
+### What good looks like
+
+1. **Overview first.** What it is, who it is for, how the parts fit.
+2. **Then how it works.** The main path, step by step, in the order it happens.
+3. **Then reference.** The details someone looks up: fields, rules, limits, owners.
+
+Pick the representation a practitioner in this field would reach for, from what the sources contain. Do not fill a template.
+
+| The material is | A practitioner would use |
+|---|---|
+| A code base or folder layout | An annotated source tree: one comment per level saying what lives there |
+| A process, request or hand-off | A sequence or flow, then the exceptions |
+| Facts that compare across the same attributes | A table, with the same columns for every row |
+| Money moving through accounts | A ledger or flow of funds: what is debited and credited, when, by whom |
+| Controls on a bank operation | A control matrix: risk, control, owner, evidence |
+| A production line | The line as a flow, with the equipment hierarchy and the quality checks |
+
+Templates in `templates/` are starting points. Keep the parts your sources fill, rename or reorder them, and drop the rest.
+
+### What to leave out
+
+- **Leave out what you did not find.** No cell, item, row, section or table that says "not found", "unknown", "none shown", "N/A" or "TBD". Remove the row, the column or the section instead.
+- **No empty sections and no empty tables.** A heading has something under it, or it goes.
+- **State an absence once, and only when a reader would otherwise assume the opposite** (for example, that a service has authentication, or that a control exists). Say it in one sentence where they would look, and cite what you read to show it.
+- A gap that matters to the work becomes a question on `kb/open-questions.md` with a person to ask. It does not become a placeholder on the page.
+
+### Voice
+
+- Plain and direct: the fact, in present tense, with the real names, numbers and terms of the field.
+- Write the fact, not how you found it. No "the cited lines say", "per AGENTS.md", "according to the sources", "at commit X" in the prose. Provenance lives in the footnote.
+- No claim about what the reader should feel or conclude; no filler opening or closing line.
+
+### In three fields
+
+| Field | Instead of | Write |
+|---|---|---|
+| Software | A "Validation: not found" cell in every endpoint row, and a prose line "the cited lines show the handler" | An annotated tree of `src/` with a comment per directory, then a table of endpoints with only the columns the sources fill |
+| Accounting | "Accruals: unknown" in the close checklist | The month-end close as ordered steps with owner and cut-off, and a ledger view of the one entry type the policy defines |
+| Banking operations | "Escalation: N/A" in the payments procedure | The payment's path from instruction to settlement as a flow, and a control matrix with only the controls the policy names |
+
+### Before you save
+
+Read the page as the newcomer, then as the member looking something up. Remove every placeholder, empty heading and meta sentence. Check that each representation answers a question the reader has. `lint-kb` rejects filler cells and items and headings with nothing under them (`placeholder-content`), and `/aik-verify` checks the rest.

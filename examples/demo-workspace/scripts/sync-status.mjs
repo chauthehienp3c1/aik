@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Keep the review-status banner under each page title in step with the page's review records.
-// The banner is generated: it is what tells a reader whether a script, a second agent and a human
-// have each looked at the page, and whether the page changed after they did.
+// Keep the one-line review status under each page title in step with the page's review records.
+// The line is generated: it tells a reader, in a few words ("Draft · agent-checked 19 Nov 2026 · source 01117ba"), whether a second
+// agent and a human have each looked at the page, and whether the page changed after they did.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -17,8 +17,8 @@ import { lockOrExit } from './lib/workspace-lock.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/sync-status.mjs [--workspace <dir>] [--check]
 
-Writes (or refreshes) the generated review-status banner right under each filled-in page's title
-and under the title of each work/ artifact.
+Writes (or refreshes) the generated one-line review status (inside the <!-- aik:status --> markers) right under
+each filled-in page's title, and the banner under the title of each work/ artifact.
   --check   do not write; exit 1 if any banner is missing or out of date
 Never edit a banner by hand: it is derived from the verification and human_review records in frontmatter,
 which are written only by scripts/verify-stamp.mjs and scripts/review.mjs.`);

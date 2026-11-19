@@ -7,6 +7,8 @@ description: Answers a question about the team's system with evidence and labels
 
 **Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/knowledge-work/playbook.md` first; otherwise follow `AGENTS.md`.
 
+**Writing:** every page, answer and document follows *Write as an expert practitioner* (`standards_dir/playbooks/knowledge-work/playbook.md`, section 12): a senior practitioner's overview-first writing for a newcomer and for a member looking things up, leaving out what was not found and keeping process talk out of the prose. Grounding still wins over style.
+
 Someone has a question about the team's **material** (the registered sources and pages). Answer in a way they can trust and repeat, and make sure the next person who asks the same thing gets the answer from the knowledge base instead of from another investigation.
 
 **When profile is software** (default), repository, service, and story naming in sources and pages is expected. **When profile is general**, prefer material, work item, and part; for new pages the closest of `templates/process.md`, `policy.md`, `responsibilities.md`, or `obligations.md` is a starting point instead of `service*.md` or `component.md`.

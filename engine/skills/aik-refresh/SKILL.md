@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 **Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/change-and-versioning/playbook.md` first; otherwise follow `AGENTS.md`.
 
+**Writing:** every page, answer and document follows *Write as an expert practitioner* (`standards_dir/playbooks/knowledge-work/playbook.md`, section 12): a senior practitioner's overview-first writing for a newcomer and for a member looking things up, leaving out what was not found and keeping process talk out of the prose. Grounding still wins over style.
+
 ## Baseline and delta labels
 
 Name the baseline each page was verified against (`verified_at`, cited commit). For every material update, label items **NEW**, **CHANGED**, **REMOVED**, **UNCHANGED**, **IMPACTED** or **OPEN** per the change-and-versioning playbook. Append changelog lines; do not rewrite history.

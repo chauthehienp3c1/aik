@@ -12,7 +12,7 @@ evidence: documented-only            # verified only after /aik-verify; until th
 
 # <Service name>
 
-<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. Leave out what the sources do not show: no "not found", "unknown" or "N/A" cells, no empty table, no heading with nothing under it (`lint-kb` rejects them), including Open questions when there are none. Standard: knowledge-work playbook, section 12. -->
 
 > <The same one-line summary.>
 
@@ -36,19 +36,21 @@ evidence: documented-only            # verified only after /aik-verify; until th
 
 | Method | Path | Purpose (as the handler or OpenAPI states) | Validation / auth | Downstream effects (cite) | Evidence |
 |---|---|---|---|---|---|
-| <POST> | </path> | <one line> | <@PreAuthorize, Bean Validation, or "not found"> | <Kafka, DB, Feign — cite lines> | [^4] |
+| <POST> | </path> | <one line> | <@PreAuthorize or Bean Validation, when the handler has one> | <Kafka, DB or Feign call, traced in the handler> | [^4] |
 
 ### gRPC
 
+<!-- Only when the facts list a gRPC service; otherwise leave this subsection out. -->
+
 | Service / method | Purpose | Evidence |
 |---|---|---|
-| <none — or method> | <detail or open question> | [^5] |
+| <service and method> | <what it does, as the code shows> | [^5] |
 
 ### Consumed events
 
 | Channel | Producer (if known) | Topic / queue | Payload / schema | Handling | Evidence |
 |---|---|---|---|---|---|
-| <Kafka/MQ> | <repo or unknown> | <name> | <Avro/OpenAPI sample or open question> | <listener class purpose> | [^6] |
+| <Kafka/MQ> | <producing repo, when matched> | <name> | <Avro/OpenAPI sample> | <listener class purpose> | [^6] |
 
 ## End-to-end flows
 
@@ -64,19 +66,19 @@ evidence: documented-only            # verified only after /aik-verify; until th
 
 | Client | Method | Path / target | Timeouts / retries (if stated in config) | Evidence |
 |---|---|---|---|---|
-| <Feign / WebClient> | <POST> | </path> | <feign.client or open question> | [^8] |
+| <Feign / WebClient> | <POST> | </path> | <feign.client setting> | [^8] |
 
 ### Produced topics and queues
 
 | Channel | Name | Known consumers | Evidence |
 |---|---|---|---|
-| <Kafka> | <topic> | <matched repo or open question> | [^9] |
+| <Kafka> | <topic> | <matched repo> | [^9] |
 
 ## Schedulers and jobs
 
 | Schedule | Method / class | What it does | Why it exists | Side effects | Evidence |
 |---|---|---|---|---|---|
-| <cron / fixedRate / unresolved> | <method> | <behaviour from code comments or body> | <comment, doc, or open question> | <DB/Kafka/REST> | [^10] |
+| <cron or fixedRate expression> | <method> | <behaviour from code comments or body> | <comment or doc that says why> | <DB/Kafka/REST> | [^10] |
 
 ## Database
 

@@ -70,14 +70,12 @@ test('shipped service template fills to a page that passes learn check and lint-
     ['<POST>', 'POST'],
     ['</path>', '/api/orders'],
     ['<one line>', 'Creates orders.'],
-    ['<@PreAuthorize, Bean Validation, or "not found">', 'not found in scan'],
-    ['<Kafka, DB, Feign — cite lines>', 'PaymentClient charge POST'],
-    ['<none — or method>', 'none'],
-    ['<detail or open question>', ''],
+    ['<@PreAuthorize or Bean Validation, when the handler has one>', 'Request body is validated'],
+    ['<Kafka, DB or Feign call, traced in the handler>', 'PaymentClient charge POST'],
     ['<Kafka/MQ>', 'Kafka'],
-    ['<repo or unknown>', 'payment-service'],
+    ['<producing repo, when matched>', 'payment-service'],
     ['<name>', 'order.created'],
-    ['<Avro/OpenAPI sample or open question>', 'open question'],
+    ['<Avro/OpenAPI sample>', 'open question'],
     ['<listener class purpose>', 'n/a inbound'],
     ['<Main use case>', 'Place order'],
     ['<repo>-<flow>', 'order-service-place-order'],
@@ -85,15 +83,10 @@ test('shipped service template fills to a page that passes learn check and lint-
     ['<Feign / WebClient>', 'PaymentClient'],
     ['<POST>', 'POST'],
     ['</path>', '/payments/charge'],
-    ['<feign.client or open question>', 'open question'],
+    ['<feign.client setting>', 'open question'],
     ['<Kafka>', 'Kafka'],
     ['<topic>', 'order.created'],
-    ['<matched repo or open question>', 'payment-service'],
-    ['<cron / fixedRate / unresolved>', 'none in fixture'],
-    ['<method>', 'n/a'],
-    ['<behaviour from code comments or body>', 'n/a'],
-    ['<comment, doc, or open question>', 'open question'],
-    ['<DB/Kafka/REST>', 'REST to payment-service'],
+    ['<matched repo>', 'payment-service'],
     ['<table_name>', 'orders'],
     ['string <column> PK', 'string id PK'],
     ['<orders>', 'orders'],
@@ -116,10 +109,11 @@ test('shipped service template fills to a page that passes learn check and lint-
     /```mermaid\nerDiagram[\s\S]*?```/,
     `\`\`\`mermaid\n${erBlock}\n\`\`\``,
   );
-  page = page.replace(
-    /## Documents versus code[\s\S]*?## Open questions/,
-    '## Documents versus code\n\n| Doc says | Code says | Status |\n|---|---|---|\n\n## Open questions\n\n',
-  );
+  // what the fixture does not have is left out, as a writer following the standard would: no gRPC subsection, no schedulers section,
+  // no documents-versus-code section and no empty Open questions
+  page = page.replace(/### gRPC[\s\S]*?(?=### Consumed events)/, '');
+  page = page.replace(/## Schedulers and jobs[\s\S]*?(?=## Database)/, '');
+  page = page.replace(/## Documents versus code[\s\S]*?(?=## Evidence)/, '');
   page = page.replace(
     'Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache.',
     'Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or cache. [^12]',
@@ -209,8 +203,8 @@ test('shipped service-flow template fills to a page that passes learn check and 
     ['<request>', 'place order'],
     ['<call>', 'POST /payments/charge'],
     ['<response>', 'accepted'],
-    ['<Gaps and unresolved facts as questions, also on [open-questions](../open-questions.md).>', ''],
   ]) page = page.replaceAll(a, b);
+  page = page.replace(/## Open questions[\s\S]*?(?=## Evidence)/, '');
 
   const seqNote = [
     'Client Order Pay place order POST /payments/charge accepted order-service payment-service. [^1]',

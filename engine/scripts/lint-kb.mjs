@@ -21,6 +21,7 @@ import { lintWork } from './lint-work.mjs';
 import { resolveLifecycle, parseArtifactFileName } from './lib/lifecycle.mjs';
 import { hint, cliUsage } from './lib/cli-hint.mjs';
 import { adapterFindings } from './lib/adapters.mjs';
+import { placeholderFindings } from './lib/placeholder-content.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/lint-kb.mjs [--workspace <dir>] [--strict] [--require-checked] [--mermaid-cli] [--json]
 
@@ -36,6 +37,8 @@ Checks every page under kb/ (and links/diagrams in roles/*.md when a workspace s
             timestamp does not exist, or whose quote is not verbatim in the cited place; code citations that
             cannot be found at their commit (when a local clone is registered); diagram boxes or arrows
             that no cited statement mentions; inferred statements when grounding.inference is "forbid".
+            WRITING: a table cell or list item whose whole text is "not found", "unknown", "none", "none shown",
+            "N/A" or "TBD" (leave out what was not found), and a heading with nothing under it (placeholder-content).
   warnings  diagrams over ${DIAGRAM_NODES_WARN} nodes or more than one per page; pages over ~1500 words;
             missing "## Evidence" section; repo sources without paths; broken #anchors; hedging words
             (probably, seems to, ...) that usually signal inference; claims resting only on a transcript;
@@ -313,7 +316,10 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
     }
     checkLinks(file, page.body, page.bodyStartLine - 1);
     checkMermaid(file, page.body, page.bodyStartLine, kindOf(page), d.layer);
-    if (!placeholder && !generated) checkGrounding(page, d, kindOf(page));
+    if (!placeholder && !generated) {
+      checkGrounding(page, d, kindOf(page));
+      for (const f of placeholderFindings(page.body, page.bodyStartLine)) add(file, f.line, 'error', 'placeholder-content', f.msg);
+    }
   }
   for (const [id, bad] of resolver.integrity) if (bad.level === 'warning') add('sources/manifest.yaml', 1, 'warning', bad.code, bad.msg);
 

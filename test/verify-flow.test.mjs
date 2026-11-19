@@ -32,7 +32,7 @@ test('packet lists every statement and the cited text; a stamp needs a complete,
   assert.ok(packet.ids.includes('S1') && packet.ids.includes('C1'));
   assert.match(packet.text, /Trust tier of this source: code/);
   assert.match(packet.text, /export const transitions/);
-  assert.doesNotMatch(packet.text, /Not reviewed by a human/, 'the banner is not a claim and is not in the packet');
+  assert.doesNotMatch(packet.text, /> Draft · not agent-checked/, 'the banner is not a claim and is not in the packet');
 
   const stamp = (report) => script(ws, 'verify-stamp.mjs', [PAGE, '--report', path.relative(ws, report)]);
   // each of these must NOT stamp
@@ -46,7 +46,7 @@ test('packet lists every statement and the cited text; a stamp needs a complete,
   assert.equal(ok.status, 0, ok.stderr);
   const text = readFile(path.join(ws, PAGE));
   assert.match(text, /^verification:/m);
-  assert.match(text, /Second-agent check: \*\*passed on /);
+  assert.match(text, /^> Draft · agent-checked \d{1,2} [A-Z][a-z]{2} \d{4} · source /m);
   const lint = script(ws, 'lint-kb.mjs');
   assert.equal(lint.status, 0, lint.stdout);
   assert.match(lint.stdout, /1 second-agent checked only|second-agent checked only/);
@@ -58,7 +58,7 @@ test('editing a verified page makes the record stale: the banner and the linter 
   script(ws, 'verify-stamp.mjs', [PAGE, '--report', path.relative(ws, writeReport(ws, packet))]);
   edit(ws, PAGE, 'The allowed moves are defined', 'The allowed moves are all defined');
   script(ws, 'sync-status.mjs');
-  assert.match(readFile(path.join(ws, PAGE)), /Second-agent check passed on [^\n]*but the page has changed since/);
+  assert.match(readFile(path.join(ws, PAGE)), /^> Draft · agent check out of date · source /m);
   assert.ok(codesOf(script(ws, 'lint-kb.mjs')).includes('verification-outdated'));
   // and the old report cannot be replayed on the edited page
   const r = script(ws, 'verify-stamp.mjs', [PAGE, '--report', '.aik/verify/report.json']);
@@ -69,13 +69,13 @@ test('editing a verified page makes the record stale: the banner and the linter 
 test('a human review is recorded with a hash, shows in the banner and the index, and goes stale on edit', () => {
   const ws = copyDemoWithClone();
   recordReview(ws, PAGE, 'Dana Reviewer', '2026-11-16');
-  assert.match(readFile(path.join(ws, PAGE)), /Reviewed by Dana Reviewer on 2026-11-16/);
+  assert.match(readFile(path.join(ws, PAGE)), /^> Reviewed by Dana Reviewer 16 Nov 2026 · /m);
   script(ws, 'build-index.mjs');
   assert.match(readFile(path.join(ws, 'kb/index.md')), /human-reviewed by Dana Reviewer/);
   assert.equal(script(ws, 'lint-kb.mjs').status, 0);
   edit(ws, PAGE, 'The allowed moves are defined', 'The allowed moves are all defined');
   script(ws, 'sync-status.mjs');
-  assert.match(readFile(path.join(ws, PAGE)), /Reviewed by Dana Reviewer on [^\n]*but the page has changed since/);
+  assert.match(readFile(path.join(ws, PAGE)), /^> Changed since review · /m);
   assert.ok(codesOf(script(ws, 'lint-kb.mjs')).includes('review-outdated'));
 });
 

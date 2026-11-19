@@ -216,9 +216,11 @@ The page's `evidence:` frontmatter field is `verified` or `documented-only` (and
 
 ## Page style
 
+**Binding for every page, answer and document you write:** write as a senior practitioner of this field, for a newcomer who needs the overview and a member who looks things up, as the documentation a person would have written before AI. Overview first, then how it works, then reference. Use the representation the field uses (an annotated source tree for code, a flow for a process, a ledger or control matrix where the material is that), chosen from the sources, not from a template. Leave out what you did not find: no "not found", "unknown" or "N/A" cells, no empty sections; say an absence once, cited, only where a reader would otherwise assume the opposite. Keep process talk ("the cited lines say", "per AGENTS.md", "at commit X") out of the prose: provenance is the footnote. The full standard is `standards_dir/playbooks/knowledge-work/playbook.md`, section 12 (`aik resolve --json` gives `standards_dir`); `scripts/lint-kb.mjs` enforces the placeholder part. Rules 4 and 5 (every statement cited, no inference) win over style.
+
 **Skim** pages (`layer: skim` or unset): readability in about five minutes. **Depth** reference pages (`layer: depth`, e.g. `templates/service-depth.md`): no reading-time cap; several diagrams allowed (each ≤12 nodes).
 
-- Frontmatter first (schema: `.aik/schema/frontmatter.schema.json`; templates in `templates/`), then the title, then the generated review banner (do not write it; run `node scripts/sync-status.mjs`),
+- Frontmatter first (schema: `.aik/schema/frontmatter.schema.json`; templates in `templates/`), then the title, then the generated one-line review status (do not write it; run `node scripts/sync-status.mjs`),
   then a one-line summary at the top of the body.
 - Plain language. Link terms to `kb/glossary.md` on first use. Explain, do not list everything you found.
 - Keep the body clean: footnote markers in the text, the definitions in an `## Evidence` section at the bottom.

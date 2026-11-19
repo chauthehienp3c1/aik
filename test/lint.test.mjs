@@ -113,3 +113,63 @@ test('--mermaid-cli fails clearly when mmdc is missing, instead of pretending', 
   assert.equal(r.status, 1);
   assert.match(r.stderr, /mmdc/);
 });
+
+// ---- writing: placeholder content ------------------------------------------------------------------------------------------------------
+
+const FILLER_BODY = [
+  '', '# T', '', '> One line.', '',
+  '## Endpoints', '',
+  '| Method | Validation | Note |',
+  '|---|---|---|',
+  '| POST | not found [^1] | **None** |',
+  '| GET | `@PreAuthorize` [^1] | Charges the order. [^1] |', '',
+  '- Unknown',
+  '- N/A.',
+  '- tbd [^1]',
+  '- Checkout charges the order. [^1]', '',
+  '## Nothing here', '',
+  '## Parent', '',
+  '### Child', '',
+  'Checkout rejects an empty cart. [^1]', '',
+  '```',
+  '| literal | none |',
+  '```', '',
+  '## Evidence', '',
+  '[^1]: [pebble-api@2d462c2] src/orders/checkout.ts:3-6', '',
+].join('\n');
+
+test('placeholder-content: filler cells and items and headings with nothing under them are errors; real content, fences and parent headings are not', () => {
+  const r = lintWith({ 'kb/flows/filler.md': page(GOOD_FM.replace('roles: [developer]', 'roles: [developer]\nkind: flow'), FILLER_BODY) }, { sync: true });
+  const hits = [...r.stdout.matchAll(/kb\/flows\/filler\.md:(\d+) error \[placeholder-content\] (.+)/g)];
+  assert.equal(r.status, 1);
+  assert.deepEqual(hits.map((m) => m[2].replace(/ is filler.*| has nothing under it.*/, '')), [
+    'table cell "not found [^1]"', 'table cell "**None**"', 'list item "Unknown"', 'list item "N/A."', 'list item "tbd [^1]"', 'heading "Nothing here"',
+  ]);
+  const lineOf = (needle) => FILLER_BODY.split('\n').findIndex((l) => l.includes(needle)) + 1;
+  const offset = bodyOffset() + 4; // sync-status put the three banner lines and a blank line under the title
+  assert.equal(Number(hits[0][1]), lineOf('not found') + offset);
+  assert.equal(Number(hits[5][1]), lineOf('## Nothing here') + offset);
+  assert.match(hits[5][2], /write what the sources show, or remove the heading/);
+});
+
+function bodyOffset() {
+  // page() writes "---\n<frontmatter>\n---\n" and then the body, so body line k is file line k + frontmatter lines + 2
+  return GOOD_FM.replace('roles: [developer]', 'roles: [developer]\nkind: flow').split('\n').length + 2;
+}
+
+test('placeholderFindings: the whole text decides (case-insensitive, markup and footnote markers ignored); sentences that merely contain the words are fine; comments do not count as content', async () => {
+  const { placeholderFindings, isFiller } = await import('../engine/scripts/lib/placeholder-content.mjs');
+  for (const f of ['not found', 'Not Found.', 'UNKNOWN', 'none', '*None*', '(none)', 'none shown', 'None shown [^3]', 'n/a', 'N/A', 'TBD', 'not found in the sources', '`unknown`']) assert.ok(isFiller(f), f);
+  for (const f of ['None of the callers retry [^1]', 'Unknown-host handler', 'The order is not found when the id is wrong. [^1]', 'N/A rate applies to refunds', '']) assert.ok(!isFiller(f), f);
+  assert.deepEqual(placeholderFindings('# T\n\nA claim. [^1]\n', 1), []);
+  assert.deepEqual(placeholderFindings('# T\n\n## Open questions\n\n<!-- delete when empty -->\n', 1).map((f) => f.line), [3], 'a heading holding only a template comment is empty');
+  assert.deepEqual(placeholderFindings('# T\n\n## Evidence\n\n[^1]: [a@b] c:1-1\n', 5), [], 'footnote definitions are content');
+  assert.deepEqual(placeholderFindings('a | b\n---|---\nx | none\n', 1).map((f) => f.line), [3], 'a table without outer pipes');
+});
+
+test('a page with real content in every table, list and section is not flagged, and the demo workspace has no placeholder-content', () => {
+  const r = lintWith({ 'kb/flows/ok2.md': page(GOOD_FM.replace('roles: [developer]', 'roles: [developer]\nkind: flow'), CITED) }, { sync: true });
+  assert.ok(!r.codes.includes('placeholder-content'));
+  const demo = node([path.join(DEMO, 'scripts', 'lint-kb.mjs'), '--workspace', DEMO]);
+  assert.doesNotMatch(demo.stdout, /placeholder-content/);
+});

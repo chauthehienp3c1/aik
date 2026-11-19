@@ -16,6 +16,8 @@ import { readYamlFile, replaceTopLevelBlock, loadConfig } from './workspace.mjs'
 import { stringify } from './yaml-lite.mjs';
 import { analyseTemplate, adaptTemplateInWorkdir, ensureOfflineSearch, CONFIG_FILES, SIDEBAR_FILES, hasDocsPlugin } from './site-template-adapt.mjs';
 import { linkifyFootnotes } from './site-citation-links.mjs';
+import { parseCitation } from './citations.mjs';
+import { reviewSummary, reviewDetails, stripBanner } from './status.mjs';
 import { augmentPagesForSite, buildSiteNavbar, ALL_PAGES_REL as SITE_ALL_PAGES } from './site-ux.mjs';
 import { buildNewcomerSidebar, buildPlanSidebar } from './site-sidebar.mjs';
 import { loadManifest, loadLocal } from './workspace.mjs';
@@ -35,6 +37,7 @@ const MAX_TEMPLATE_BYTES = 20 * 1024 * 1024;
 export const docPathOf = (rel) => (rel.startsWith('kb/') ? rel.slice(3) : rel);
 const docIdOf = (rel) => docPathOf(rel).replace(/\.md$/, '');
 
+const LANDING_REL = 'kb/index.md';
 const EVIDENCE_LABEL = { verified: 'Verified', 'documented-only': 'Documented only', inferred: 'Inferred' };
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 
@@ -45,6 +48,109 @@ function evidenceLine(data) {
   const v = data.verified_at;
   if (v?.date) parts.push(`checked ${v.date}${v.commit ? ` at commit ${v.commit}` : ''}`);
   return parts.join(' · ');
+}
+
+/**
+ * The header of a knowledge-base page on the site: one short line (state of the review, second-agent check, source commit) and, collapsed
+ * under it, the full account. Returns the lines to put right under the title, or [] when the page carries no review records
+ * (generated pages such as the landing page and the catalogue).
+ */
+export function siteHeaderLines(data, body) {
+  if (!data || (!data.evidence && !data.verified_at && !data.verification && !data.human_review)) return [];
+  const opts = { inference: 'label' };
+  return [
+    `> ${reviewSummary(data, body, opts)}`,
+    '',
+    '<details class="aik-review-details"><summary>Review details</summary>',
+    '',
+    ...reviewDetails(data, body, opts),
+    '',
+    '</details>',
+  ];
+}
+
+// ---- footnotes as a Sources section ---------------------------------------------------------------------------------------------------
+
+const FOOTNOTE_DEF = /^\[\^([A-Za-z0-9_-]+)\]:[ \t]+(.*)$/;
+const FOOTNOTE_REF = /\[\^([A-Za-z0-9_-]+)\](?!:)/g;
+export const sourceAnchor = (n) => `aik-src-${n}`;
+
+const mdEscapeText = (t) => String(t).replace(/([\\[\]])/g, '\\$1');
+
+/** A quote as an inline code span: nothing in it is read as Markdown; "&lt;" put there to make raw HTML inert is shown as "<". */
+function codeSpan(text) {
+  const t = String(text).replace(/&lt;/g, '<');
+  const longest = Math.max(0, ...(t.match(/`+/g) ?? []).map((r) => r.length));
+  const ticks = '`'.repeat(longest + 1);
+  return `${ticks}${/^`|`$/.test(t) ? ` ${t} ` : t}${ticks}`;
+}
+
+function locatorLabel(cit) {
+  if (cit.kind === 'code') return `${cit.path}:${cit.start}${cit.end !== cit.start ? `-${cit.end}` : ''}`;
+  if (cit.kind === 'lines') return `L${cit.start}${cit.end !== cit.start ? `-${cit.end}` : ''}`;
+  if (cit.kind === 'pr') return `#${cit.pr}`;
+  return `@${cit.ts}`;
+}
+
+/** One tidy row: where the statement comes from (source, then path:lines as a link when the remote is known), the quoted text collapsed. */
+function sourceRow(n, text, { manifest, local, gitlabHosts, clickable }) {
+  const anchor = `<a id="${sourceAnchor(n)}"></a>`;
+  const parsed = parseCitation(text);
+  if (parsed.error) return `${n}. ${anchor}${text}`;
+  const { cit } = parsed;
+  let url = null;
+  if (clickable && manifest?.sources?.length) {
+    const linked = linkifyFootnotes(`[^x]: ${text}`, manifest, { enabled: true, local, gitlabHosts });
+    url = /\]\((https?:\/\/[^)\s]+)\)/.exec(linked)?.[1] ?? null;
+  }
+  const loc = mdEscapeText(locatorLabel(cit));
+  const parts = [`**${cit.source}**`, url ? `[${loc}](${url})` : loc];
+  if (cit.quote) parts.push(`<details class="aik-source-quote"><summary>Quoted text</summary>${codeSpan(cit.quote)}</details>`);
+  return `${n}. ${anchor}${parts.join(' · ')}`;
+}
+
+/**
+ * The footnotes of a page as a "Sources" section: each inline marker becomes a link to its row, each definition one row (source,
+ * path:lines, quote collapsed), numbered in the order the markers appear. A page with no footnotes is returned as it is.
+ */
+export function sourcesSection(body, { manifest = null, local = null, gitlabHosts = [], clickable = true } = {}) {
+  const lines = body.split('\n');
+  const defs = new Map();
+  const defAt = new Set();
+  const fenced = new Set();
+  let fence = null;
+  lines.forEach((line, i) => {
+    if (fence) {
+      fenced.add(i);
+      const close = FENCE.exec(line);
+      if (close && close[1][0] === fence[0] && close[1].length >= fence.length && line.trim() === close[1]) fence = null;
+      return;
+    }
+    const open = FENCE.exec(line);
+    if (open) { fence = open[1]; fenced.add(i); return; }
+    const d = FOOTNOTE_DEF.exec(line);
+    if (d && !defs.has(d[1])) { defs.set(d[1], d[2].trim()); defAt.add(i); }
+  });
+  if (!defs.size) return body;
+  const numbers = new Map();
+  const numberOf = (id) => { if (!numbers.has(id)) numbers.set(id, numbers.size + 1); return numbers.get(id); };
+  const kept = [];
+  const keptFenced = new Set();
+  lines.forEach((line, i) => {
+    if (defAt.has(i)) return;
+    if (fenced.has(i)) { keptFenced.add(kept.length); kept.push(line); return; }
+    kept.push(line.split(/(`+[^`]*`+)/).map((part, k) => (k % 2 === 1 ? part : part.replace(FOOTNOTE_REF, (all, id) => (defs.has(id) ? `[\\[${numberOf(id)}\\]](#${sourceAnchor(numberOf(id))})` : all)))).join(''));
+  });
+  for (const id of defs.keys()) numberOf(id);
+  // an "Evidence" heading that only held the definitions is replaced by the Sources section
+  let end = kept.length;
+  while (end > 0 && kept[end - 1].trim() === '') end--;
+  const ev = kept.findLastIndex((l, i) => !keptFenced.has(i) && /^#{1,6}\s+Evidence\s*#*\s*$/i.test(l));
+  const head = ev !== -1 && kept.slice(ev + 1, end).every((l) => l.trim() === '') ? kept.slice(0, ev) : kept.slice(0, end);
+  while (head.length && head[head.length - 1].trim() === '') head.pop();
+  const titled = kept.some((l, i) => !keptFenced.has(i) && /^#{2}\s+Sources\s*#*\s*$/i.test(l));
+  const rows = [...numbers].sort((a, b) => a[1] - b[1]).map(([id, n]) => sourceRow(n, defs.get(id), { manifest, local, gitlabHosts, clickable }));
+  return [...head, '', `## ${titled ? 'Source references' : 'Sources'}`, '', ...rows, ''].join('\n');
 }
 
 /** When a link target is not published, plain text plus an optional reason from unpublishedNoteMap. */
@@ -185,19 +291,25 @@ export function protectUrls(body) {
  */
 export function convertPage(page, {
   byRel, unresolved, workspace, commit, date, stamp, demoteNotes = new Map(), manifest = null,
-  clickableCitations = true, local = null, gitlabHosts = [],
+  clickableCitations = true, local = null, gitlabHosts = [], presentation = 'site',
 }) {
   const here = docPathOf(page.rel);
   const link = makeLinker(byRel, page.rel, {
     unresolved,
     onTarget: (target, frag) => ({ href: path.posix.relative(path.posix.dirname(here), docPathOf(target.rel)) + frag }),
   });
-  const bodyText = linkifyFootnotes(neutraliseMarkdown(page.body), manifest, { enabled: clickableCitations, local, gitlabHosts });
+  // presentation "site" (the Docusaurus template): the review banner in the body is replaced by a short header, the footnotes become a
+  // Sources section. presentation "plain" (the handover bundle, for a publisher aik does not know) keeps the banner, the evidence line
+  // and the footnotes as footnotes, with clickable locators, so no markup beyond Markdown is added.
+  const site = presentation === 'site';
+  const reviewed = site && page.rel.startsWith('kb/') && page.rel !== LANDING_REL && page.rel !== SITE_ALL_PAGES && page.data;
+  const neutral = neutraliseMarkdown(reviewed ? stripBanner(page.body) : page.body);
+  const bodyText = site ? sourcesSection(neutral, { manifest, local, gitlabHosts, clickable: clickableCitations }) : linkifyFootnotes(neutral, manifest, { enabled: clickableCitations, local, gitlabHosts });
   let lines = rewriteLinks(protectUrls(bodyText).text, link, { fromRel: page.rel, demoteNotes }).replace(/^\n+/, '').split('\n');
-  const meta = evidenceLine(page.data);
-  if (meta) {
+  const meta = reviewed ? siteHeaderLines(page.data, page.body) : [evidenceLine(page.data)].filter(Boolean);
+  if (meta.length) {
     const h1 = lines.findIndex((l, i) => i < 6 && /^# /.test(l));
-    lines.splice(h1 >= 0 ? h1 + 1 : 0, 0, ...(h1 >= 0 ? ['', meta] : [meta, '']));
+    lines.splice(h1 >= 0 ? h1 + 1 : 0, 0, ...(h1 >= 0 ? ['', ...meta] : [...meta, '']));
   }
   // the id is stated, not derived: Docusaurus drops a numeric prefix (0001-) from a file name, and the sidebar names pages by id
   const title = resolvePageTitle(page);
@@ -278,7 +390,7 @@ export function assertNavbarRoutes(navbar, docs) {
 /** Every page as a document, with a landing home page when kb/index.md is not published. */
 export function convertPages(pages, {
   workspace, team, commit, date = today(), stamp, left = [], ws = null, siteUx = false,
-  clickableCitations = true, field = null, profile = 'software', manifest = null, gitlabHosts = [], sitePlan = null,
+  clickableCitations = true, field = null, profile = 'software', manifest = null, gitlabHosts = [], sitePlan = null, presentation = 'site',
 } = {}) {
   let list = pages.slice().map((p) => ({ ...p, title: resolvePageTitle(p) }));
   let byRel = new Map(list.map((p) => [p.rel, p]));
@@ -297,7 +409,7 @@ export function convertPages(pages, {
   const manifestData = manifest ?? (ws && fs.existsSync(path.join(ws, 'sources', 'manifest.yaml')) ? loadManifest(ws, { check: false }) : null);
   const localData = ws && fs.existsSync(path.join(ws, '.aik', 'local.yaml')) ? loadLocal(ws) : null;
   const docs = list.map((p) => convertPage(p, {
-    byRel, unresolved, workspace, commit, date, stamp, demoteNotes, manifest: manifestData, clickableCitations, local: localData, gitlabHosts,
+    byRel, unresolved, workspace, commit, date, stamp, demoteNotes, manifest: manifestData, clickableCitations, local: localData, gitlabHosts, presentation,
   }));
   const seen = new Set();
   for (const d of docs) { if (seen.has(d.path)) throw new Error(`two pages would both be published as docs/${d.path}`); seen.add(d.path); }

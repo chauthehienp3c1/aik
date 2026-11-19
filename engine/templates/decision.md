@@ -13,13 +13,13 @@ evidence: documented-only     # documented-only when the reason comes from a doc
 
 # <Decision>
 
-<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. Leave out what the sources do not show: no "not found", "unknown" or "N/A" cells, no empty table, no heading with nothing under it (`lint-kb` rejects them), including Open questions when there are none. Standard: knowledge-work playbook, section 12. -->
 
 > <The same one-line summary.>
 
 <!-- One page per decision. State only what the sources record: what the code shows (cited to code), and what a record says about WHY
      (cited to the doc, PR or transcript with a verbatim quote, attributed: "In the 3 Sep sync, Ada said ..."). If no source records the reason,
-     do NOT reconstruct one. Write "No record of the reason was found", and put the question on open-questions.md with a person to ask.
+     do NOT reconstruct one. Leave the "Why, as recorded" section out, and put the question on open-questions.md with a person to ask.
      This template has no "inferred" status: reasoning from code and history belongs in a question, not in the page (see AGENTS.md rule 4).
      Every paragraph, list item and table row ends with a footnote marker; definitions go in "Evidence". See templates/page.md. -->
 
@@ -29,7 +29,7 @@ evidence: documented-only     # documented-only when the reason comes from a doc
 
 ## Why, as recorded
 
-<The reason as a source states it, attributed and cited, with the quote in the footnote. Or: "No record of the reason was found in the registered sources." Nothing else.> [^2]
+<The reason as a source states it, attributed and cited, with the quote in the footnote. If no source states it, omit this section.> [^2]
 
 ## Alternatives the record mentions
 

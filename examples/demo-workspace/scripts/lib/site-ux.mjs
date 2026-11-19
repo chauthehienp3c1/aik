@@ -194,7 +194,7 @@ export function buildAllPagesMarkdown(pages) {
   const lines = [
     '# All pages',
     '',
-    'Every page published on this site. Per-page review banners on each article are unchanged.',
+    'Every page published on this site. Each article shows its review state in one short line under the title.',
     '',
     '| Page | Section | Evidence | Checked | Human reviewed |',
     '| --- | --- | --- | --- | --- |',
