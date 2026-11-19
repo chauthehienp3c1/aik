@@ -12,7 +12,7 @@ evidence: documented-only
 
 # Service map
 
-<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. -->
+<!-- Optional starting point, not a schema: keep the sections your sources can fill, rename or reorder them to suit the field, and skip the rest. Leave out what the sources do not show: no "not found", "unknown" or "N/A" cells, no empty table, no heading with nothing under it (`lint-kb` rejects them), including Open questions when there are none. Standard: knowledge-work playbook, section 12. -->
 
 > <The same one-line summary.>
 
@@ -48,6 +48,8 @@ Legend: solid arrow = REST; dotted arrow = Kafka/MQ; thick arrow = database or c
 | <order-service> | Postgres: <payments> | database | <payments> | [^4] |
 
 ## Not drawn
+
+<!-- Only when some edge is unmatched, unresolved or ambiguous; otherwise leave this section out. -->
 
 | Type | What | Status | Question |
 |---|---|---|---|

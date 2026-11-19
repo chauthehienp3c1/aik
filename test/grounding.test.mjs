@@ -115,10 +115,10 @@ test('hand-written review records go stale on any edit, and the banner says so',
   script(ws, 'sync-status.mjs');
   const r = lint(ws);
   assert.ok(codesOf(r).includes('review-outdated'), r.stdout);
-  assert.match(readFile(f), /but the page has changed since/);
+  assert.match(readFile(f), /^> Changed since review · not agent-checked · source /m);
   // a stale banner (edited by hand to claim review) is caught
   const ws2 = copyDemoWithClone();
-  edit(ws2, ORIENT, '**Not reviewed by a human.**', '**Reviewed by Somebody on 2026-11-16.**');
+  edit(ws2, ORIENT, '> Draft · ', '> Reviewed by Somebody 16 Nov 2026 · ');
   assert.ok(codesOf(lint(ws2)).includes('status-banner-stale'));
 });
 

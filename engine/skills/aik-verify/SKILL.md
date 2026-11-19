@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 **Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/code-review/playbook.md` first; otherwise follow `AGENTS.md`.
 
+**Writing:** every page, answer and document follows *Write as an expert practitioner* (`standards_dir/playbooks/knowledge-work/playbook.md`, section 12): a senior practitioner's writing, shaped by what this page's reader needs (a newcomer catching up or a member looking something up) and not by a template, leaving out what was not found in derived content and keeping process talk out of the prose. Grounding still wins over style. This skill checks the writing as well as the claims (see "Before you start" step 4 and step 3 below).
+
 A script can check that a citation points at something real and that a quote is verbatim. It cannot check that the quote *supports the sentence* it is attached to: that the
 number was not changed, the direction not reversed, a cause not added, "can" not turned into "does". That is the gap a language model falls into most easily, because its
 paraphrases read as faithful. This skill closes it with a second reader who has seen only the page and the cited text.
@@ -21,6 +23,7 @@ A checker with no access to that reasoning has only the page and the sources, wh
 2. Every code repository the page cites must have a local clone registered in `.aik/local.yaml`, because the packet shows the cited code. If the packet cannot be built, say which clone is missing and stop; do not skip the check.
 3. You need to be able to start a separate agent with a fresh context (in Cursor: a subagent via the Task tool). If you cannot, **stop and say so**. Leave the page unverified (its banner will say "not done"); do not verify it yourself, and do not run
    `verify-stamp.mjs` with a report you wrote. An honest "not verified" is worth more than a self-signed pass.
+4. The page follows the writing standard: `node scripts/lint-kb.mjs` reports no `placeholder-content` error (no "not found", "unknown", "none" or "N/A" cells or items, no heading with nothing under it), and the prose has no process talk ("the cited lines say", "per AGENTS.md", "at commit X"). A page that fails goes back to its writer before any verifier is launched.
 
 ## Steps
 
@@ -34,6 +37,7 @@ A checker with no access to that reasoning has only the page and the sources, wh
 3. **Read the report** (`.aik/verify/<name>.report.json`). Do not edit it. For every item that is not `supported`:
    - A statement: **remove it**, or if the question it raises matters, **turn it into a question** on `kb/open-questions.md` ("the sources say X; they do not say Y; who knows?"). Do not soften the wording and keep it: a hedged claim that is still unsupported is still unsupported.
      Do not "fix" it by rewording to match the quote unless the reworded statement says no more than the quote does.
+   - Whatever the removal empties goes too: a table row or column with nothing left, a list with no items, a heading with nothing under it. Do not leave a "not found" or "unknown" in their place.
    - A diagram box or arrow: remove it from the diagram (and the cited table or list that names it, if that was the only backing).
    - The summary line: rewrite it to say only what the supported statements say.
 4. **Run again from the top** (lint, `node scripts/sync-status.mjs`, a new packet, a **new** verifier agent) after any change, because the check applies to the exact page text. Repeat until every item is `supported`. If the same item keeps failing after three rounds, stop and tell the user which

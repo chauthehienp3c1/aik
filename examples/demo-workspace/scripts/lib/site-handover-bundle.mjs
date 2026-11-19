@@ -46,7 +46,7 @@ export function buildHandoverBundle(ws, {
   writeBundleFile(abs, HANDOVER_MARKER, `Created by "aik publish site" (publish-site adapter handover). Your team's publisher owns the next step. Edit the workspace and publish again.\n`);
 
   const convertOpts = siteConvertOpts(config, entry, { ws, commit, stamp: siteStamp, left, sitePlan });
-  const { docs, pages: all, unresolved, navbar } = convertPages(pages, convertOpts);
+  const { docs, pages: all, unresolved, navbar } = convertPages(pages, { ...convertOpts, presentation: 'plain' });
   const clickableCitations = convertOpts.clickableCitations;
   const gitlabHosts = convertOpts.gitlabHosts;
   const stats = publishStats(ws, all, left);

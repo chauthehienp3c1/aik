@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 **Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/knowledge-work/playbook.md` first; otherwise follow `AGENTS.md`.
 
+**Writing:** every page, answer and document follows *Write as an expert practitioner* (`standards_dir/playbooks/knowledge-work/playbook.md`, section 12): a senior practitioner's writing, shaped by what this page's reader needs (a newcomer catching up or a member looking something up) and not by a template, leaving out what was not found in derived content and keeping process talk out of the prose. Grounding still wins over style.
+
 Someone needs **short, true** pages about what each service does and how services connect. Scripts read the registered clones and list facts and edges; **you write plain prose and diagrams only on top of that output**. `AGENTS.md` governs citations, diagrams, samples, and review.
 
 **Scripts find; you describe.** Every sentence about the team's system needs a footnote from `node scripts/cite.mjs code <source-id> <path> --lines a-b`. A fact with `resolved: false`, or an edge that is `unmatched`, `unresolved`, or `ambiguous`, is **not** drawn and **not** stated as truth — it becomes a row on `kb/open-questions.md` (or the template's "Not drawn" table on the map). On a `@RestController`, a method-level `@RequestMapping` with no HTTP method is treated as **ANY** (all methods); method-less Feign mappings stay unresolved.

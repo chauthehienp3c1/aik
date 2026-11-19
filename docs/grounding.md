@@ -6,13 +6,19 @@
 2. **A second agent** (`/aik-verify`) that has seen only the page and the cited text judges whether each statement and each diagram element is actually supported.
 3. **A person** (a teammate running `node scripts/review.mjs`) reads the page, spot-checks it, and the page then says who and when.
 
-A reader sees which of these a page has had in the banner under its title and in the index. An agent drafting a page never sets the third one.
+A reader sees which of these a page has had in the one short line under its title (for example `Draft · agent-checked 19 Nov 2026 · source 01117ba`) and in the index. An agent drafting a page never sets the third one.
 
 ## The rule the agents follow
 
 A page contains only what a registered source states, with a citation. Not the agent's reasoning, not what systems like this usually do, not a summary of its impressions. If the sources do not say it, the agent says so, and adds a question to `kb/open-questions.md` with a person to ask. Chat answers follow the same rule; general background (what a message queue is) is allowed only when marked as such and kept out of statements about the team's system. If nothing is registered, the skills write no page at all (`doctor --require-sources` is the gate). The full text is in `engine/AGENTS.md` ("Grounding").
 
 **Strict inference mode is on by default** (`grounding.inference: forbid` in `aik.config.yaml`). A conclusion the agent drew rather than read ("it looks like X because of Y") cannot be a page statement; it becomes a question ("it looks like X because of Y; confirm with Z"). `label` mode allows statements labelled "Inferred", each still citing what it rests on. The linter enforces whichever mode is set.
+
+## How pages are written
+
+Grounding says what may be stated. A separate standard says how: every skill that writes a page follows [Write as an expert practitioner](../global/standards/professional-work/playbooks/knowledge-work/playbook.md) (section 12 of the knowledge-work playbook). The writer adopts the vocabulary, priorities and judgment of an experienced practitioner of the field the material belongs to, and chooses what a page contains from what its reader needs (a newcomer catching up, a member looking something up) rather than filling a template: overview, workflow and reference are common patterns, not required sections or a required order, and a focused lookup page may hold only the reference. The representation is the one that field uses (an annotated source tree for code layout, a flow for a process, a ledger or a control matrix where the material is that), chosen from the sources. In derived prose, tables and diagrams, what was not found is left out; explicit `unknown`, conflict and coverage status stays in inventories, review metadata and open questions, where uncertainty itself is the content. Process talk ("the cited lines say", "at commit X") stays out of the prose because provenance is the footnote. Where the standard and the grounding rules disagree, grounding wins.
+
+The linter enforces the part a script can: `placeholder-content` (an error) flags a table cell or list item whose whole plain text is "not found" (also "not found in repo"), "unknown", "none shown", "no data", "N/A", "TBD" or a lone dash, and a heading with nothing under it. A value in code (`None`) or a lone "None" is a value, not an absence, and is not flagged; `kb/open-questions.md` and pages with front matter `kind: reference` (inventories that record what is unknown) are not checked. `/aik-verify` checks the rest: it sends a page back to its writer when the prose has process talk, and removes whatever a deleted statement leaves hollow (a row, a list, a heading) instead of putting "not found" in its place. A cited absence ("the service has no authentication") is a sentence, not a cell, and is allowed where a reader would otherwise assume the opposite.
 
 ## Citation format
 
@@ -56,7 +62,7 @@ Quotes are at least 20 characters (except when the quote is the **entire trimmed
 ## What a pass means
 
 - **Script pass:** every statement has a citation that resolves, and every quote is where it says it is. It does not mean the statements are true or supported. In CI, code citations were not opened.
-- **Second-agent pass:** for this exact page text, a separate model found every statement stated by its cited text and every diagram element backed. The record carries a hash of the page, so any later edit turns the banner into "changed since".
+- **Second-agent pass:** for this exact page text, a separate model found every statement stated by its cited text and every diagram element backed. The record carries a hash of the page, so any later edit turns the status line into "agent check out of date".
 - **Human review:** a named person said they read it. The record also goes stale on edit.
 
 ## What still gets through, plainly
@@ -79,6 +85,7 @@ Quotes are at least 20 characters (except when the quote is the **entire trimmed
 | The linter | `engine/scripts/lint-kb.mjs`; [docs/lint-kb.md](lint-kb.md) |
 | The second-agent skill and its brief | `engine/skills/aik-verify/` |
 | Packet, stamp | `engine/scripts/verify-packet.mjs`, `verify-stamp.mjs` |
-| Banner and index status | `engine/scripts/sync-status.mjs`, `build-index.mjs` |
+| Status line and index status | `engine/scripts/sync-status.mjs`, `build-index.mjs` |
+| The writing standard and its lint rule | `global/standards/professional-work/playbooks/knowledge-work/playbook.md` section 12; `engine/scripts/lib/placeholder-content.mjs` |
 | Human review | `engine/scripts/review.mjs` |
 | Citation lookup for writers | `engine/scripts/cite.mjs` |

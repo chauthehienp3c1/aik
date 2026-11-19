@@ -13,7 +13,7 @@ In Cursor, `/aik-publish` chooses between a **handover bundle** (when a `publish
    ```bash
    aik publish markdown
    ```
-2. Open `_markdown/`: the pages, each with its review banner, and a README saying it is a copy. By default each page ends with an aik attribution line and a hidden `<!-- aik:stamp v… -->` comment. Turn that off with `stamp.enabled: false` in `aik.config.yaml` or `aik publish markdown --no-stamp`.
+2. Open `_markdown/`: the pages, each with its one-line review status under the title, and a README saying it is a copy. By default each page ends with an aik attribution line and a hidden `<!-- aik:stamp v… -->` comment. Turn that off with `stamp.enabled: false` in `aik.config.yaml` or `aik publish markdown --no-stamp`.
 
 When `signing.key` (or the `AIK_SIGNING_KEY` environment variable) points at an SSH private key, the output folder also gets `aik-provenance.json` (every file and its SHA-256) and `aik-provenance.json.sig`. Without a key, publish prints a warning and still succeeds. Check a copy later with `aik verify _markdown/`; sign again with `aik sign _markdown/`.
 
@@ -39,7 +39,7 @@ You build it on your own machine first and look at it; nothing goes online until
    It repeats that warning, asks you to type the repository name (`owner/name`), builds again with the address GitHub Pages will use, and pushes the result to the `gh-pages` branch of this workspace's own remote with your existing git login. It refuses to run without a terminal, refuses to overwrite a `gh-pages` branch that holds anything aik did not publish, and **never changes a repository setting**.
 4. **Switch Pages on yourself:** on GitHub, Settings > Pages > Source: Deploy from a branch > `gh-pages`, folder `/` > Save. The site is then at `https://<owner>.github.io/<repository>/`.
 
-The site is built in `.aik/site/` (git-ignored; `--out` picks another folder). It keeps each page's review banner, evidence line, footnotes and diagrams; a link to a page that is not published shows as plain text, and the command says how many.
+The site is built in `.aik/site/` (git-ignored; `--out` picks another folder). Each page has one short status line under its title (`Draft · agent-checked 19 Nov 2026 · source 01117ba`) with the full review account collapsed under it; the footnotes become a **Sources** section at the end of the page with one row per source (source, then `path:lines` as a link when the remote is known, the quoted text collapsed), each marker in the text links to its row, and hovering or focusing a marker previews the row (a small script in the default template, no dependencies; a custom template that does not include it still has working links). Diagrams are kept; a link to a page that is not published shows as plain text, and the command says how many.
 
 The bundled default template adds **offline full-text search** (no API key) and replaces the long generated `kb/index.md` catalogue with a **landing page** (start here, an Ask in Cursor block, status, sources) plus a separate **All pages** table. Footnote **code citations** link to the file and line range on GitHub, GitLab or Bitbucket when the source manifest entry has a recognised remote, or when the manifest records a **local clone path** and the clone's `origin` is a recognised remote (from `.aik/local.yaml`, no network). Opt out with `clickable_citations: false`. For self-hosted GitLab, add hostnames under `gitlab_hosts:` on the `site` publish entry.
 

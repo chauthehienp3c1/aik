@@ -10,3 +10,84 @@
 .markdown sup a {
   text-decoration: none;
 }
+
+/* The page header: one quiet line under the title; the full review account is collapsed under it. */
+.markdown > h1 + blockquote {
+  margin-bottom: 0.5rem;
+  padding: 0.15rem 0.75rem;
+  font-size: 0.85em;
+  color: var(--ifm-color-emphasis-700);
+  border-left-width: 2px;
+}
+
+.aik-review-details {
+  margin-bottom: 1.25rem;
+  font-size: 0.85em;
+  color: var(--ifm-color-emphasis-700);
+}
+
+.aik-review-details > summary {
+  cursor: pointer;
+}
+
+/* Source markers in the text: small, superscript, quiet. */
+.markdown a[href^="#aik-src-"] {
+  vertical-align: super;
+  font-size: 0.7em;
+  line-height: 0;
+  text-decoration: none;
+}
+
+/* The Sources section: one tidy row per source. */
+.markdown ol:has(a[id^="aik-src-"]) {
+  padding-left: 1.5rem;
+  font-size: 0.9em;
+}
+
+.markdown ol:has(a[id^="aik-src-"]) > li {
+  margin-bottom: 0.35rem;
+}
+
+.markdown ol:has(a[id^="aik-src-"]) > li:has(> a:target) {
+  background: var(--ifm-color-emphasis-200);
+}
+
+.aik-source-quote {
+  display: inline;
+}
+
+.aik-source-quote > summary {
+  display: inline;
+  cursor: pointer;
+  color: var(--ifm-color-emphasis-700);
+}
+
+.aik-source-quote[open] > code {
+  display: block;
+  margin-top: 0.25rem;
+  white-space: pre-wrap;
+}
+
+/* The hover and focus preview (src/client/aik-sources.js). */
+.aik-source-preview {
+  position: absolute;
+  z-index: 1000;
+  max-width: calc(100vw - 16px);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.85rem;
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: var(--ifm-global-radius);
+  box-shadow: var(--ifm-global-shadow-md);
+  pointer-events: none;
+}
+
+.aik-source-preview[hidden] {
+  display: none;
+}
+
+.aik-source-preview-quote {
+  display: block;
+  margin-top: 0.35rem;
+  white-space: pre-wrap;
+}

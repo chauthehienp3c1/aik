@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 **Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/knowledge-work/playbook.md` first; otherwise follow `AGENTS.md`.
 
+**Writing:** every page, answer and document follows *Write as an expert practitioner* (`standards_dir/playbooks/knowledge-work/playbook.md`, section 12): a senior practitioner's writing, shaped by what this page's reader needs (a newcomer catching up or a member looking something up) and not by a template, leaving out what was not found in derived content and keeping process talk out of the prose. Grounding still wins over style.
+
 Publishing makes a **one-way copy** of the pages. The workspace in git stays the only place anyone edits; a copy is never read back. You build and preview; **you never deploy**.
 
 Work from the workspace root. `AGENTS.md` and `.aik/publishers/README.md` hold the rules the publishers keep.

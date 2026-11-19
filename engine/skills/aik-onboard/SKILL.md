@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 **Standards:** When `standards_dir` is present in `aik resolve --json`, read `standards_dir/playbooks/knowledge-work/playbook.md` first; otherwise follow `AGENTS.md`.
 
+**Writing:** every page, answer and document follows *Write as an expert practitioner* (`standards_dir/playbooks/knowledge-work/playbook.md`, section 12): a senior practitioner's writing, shaped by what this page's reader needs (a newcomer catching up or a member looking something up) and not by a template, leaving out what was not found in derived content and keeping process talk out of the prose. Grounding still wins over style.
+
 A person has joined a team that already has a lot of material: code, pull requests, tickets, meeting transcripts and a
 large amount of documentation, much of it AI-generated, so fluent but of unknown accuracy. Your job is to get them
 productive quickly *and* leave the workspace knowledge base better than you found it, so the next person starts further ahead.

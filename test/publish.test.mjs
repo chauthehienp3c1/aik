@@ -90,7 +90,7 @@ test('markdown bundle: the pages with their banners, a README that says it is a 
   assert.equal(r.status, 0, r.stderr);
   const out = path.join(ws, '_markdown');
   assert.match(readFile(path.join(out, 'README.md')), /read-only copy\. Do not edit/);
-  assert.match(readFile(path.join(out, 'kb', 'flows', 'place-order.md')), /Review status\./);
+  assert.match(readFile(path.join(out, 'kb', 'flows', 'place-order.md')), /^> Draft · not agent-checked · source 75319f4$/m);
   assert.ok(!fs.existsSync(path.join(out, 'kb', 'system', 'integrations.md')));
   assert.ok(fs.existsSync(path.join(out, '.aik-publish')));
 });
@@ -186,7 +186,7 @@ test('confluence: --apply creates pages, records only ids, marks pages as genera
     const flows = created.find((p) => p.title === 'KB - Flows');
     assert.match(flows.body, /<ac:link><ri:page ri:content-title="KB - Order lifecycle" \/>/);
     assert.match(order.body, /Generated from the demo-workspace workspace \(<code>kb\/flows\/place-order\.md<\/code>\)\. Do not edit this page here/);
-    assert.match(order.body, /Review status\./);
+    assert.match(order.body, /Draft · not agent-checked · source 75319f4/);
     assert.match(order.body, /Diagram \(Mermaid source/);
     assert.ok(created.some((p) => /open questions/i.test(p.title)), 'open-questions publishes by default unless exclude lists it');
     // the secret never lands in anything the workspace keeps

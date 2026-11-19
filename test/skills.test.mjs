@@ -108,3 +108,30 @@ test('page templates are optional starting points: every one says so, none point
   assert.doesNotMatch(fs.readFileSync(path.join(dir, 'start-here.md'), 'utf8'), /Your reading path/);
   assert.doesNotMatch(fs.readFileSync(path.join(dir, 'service-depth.md'), 'utf8'), /Fill every section/);
 });
+
+test('the expert-writing standard exists, every writing skill and AGENTS.md point at it, aik-verify checks it, and the templates carry no "not found" placeholders', () => {
+  const playbook = fs.readFileSync(path.join(ROOT, 'global', 'standards', 'professional-work', 'playbooks', 'knowledge-work', 'playbook.md'), 'utf8');
+  const section = playbook.slice(playbook.indexOf('## 12. Write as an expert practitioner'));
+  assert.ok(section.length > 500, 'section 12 exists');
+  for (const part of ['### Who you are', '### Who reads', '### What good looks like', '### What to leave out', '### Voice', '### Before you save']) assert.ok(section.includes(part), part);
+  assert.match(section, /grounding wins/i, 'grounding rules win over style');
+  assert.match(section, /annotated source tree/i);
+  assert.match(section, /ledger|flow of funds/i);
+  assert.match(section, /control matrix/i);
+  assert.match(section, /placeholder-content/);
+  for (const skill of ['aik-learn', 'aik-learn-code', 'aik-onboard', 'aik-refresh', 'aik-ask', 'aik-publish', 'aik-verify']) {
+    const text = fs.readFileSync(path.join(skillsDir, skill, 'SKILL.md'), 'utf8');
+    assert.match(text, /\*\*Writing:\*\*[^\n]*Write as an expert practitioner[^\n]*playbooks\/knowledge-work\/playbook\.md[^\n]*section 12/, `${skill}: references the standard`);
+  }
+  const verify = fs.readFileSync(path.join(skillsDir, 'aik-verify', 'SKILL.md'), 'utf8');
+  assert.match(verify, /placeholder-content/, 'verify checks the placeholder rule');
+  assert.match(verify, /process talk/, 'verify checks for meta talk');
+  assert.match(verify, /Whatever the removal empties goes too/, 'removing an unsupported statement does not leave a hollow row or heading');
+  const agents = fs.readFileSync(path.join(ROOT, 'engine', 'AGENTS.md'), 'utf8');
+  assert.match(agents, /Binding for every page, answer and document you write/);
+  assert.match(agents, /knowledge-work\/playbook\.md`, section 12/);
+  for (const f of walk(path.join(ROOT, 'engine', 'templates')).filter((x) => x.endsWith('.md'))) {
+    const text = fs.readFileSync(path.join(ROOT, 'engine', 'templates', f), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    assert.doesNotMatch(text, /\bor "not found"|\bor unknown>|<none\b|\|\s*(?:not found|unknown|n\/a|none)\s*\|/i, `${f}: no filler placeholder`);
+  }
+});

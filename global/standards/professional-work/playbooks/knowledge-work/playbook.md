@@ -6,6 +6,8 @@ For ingesting, structuring, documenting, mapping, searching, onboarding or expla
 
 Use this playbook when the task turns a collection of sources into something people can understand, navigate and rely on: orientation pages, catalogues, maps, learning paths, lookup answers or restructured documentation. Small one-off explanations from a single supplied document may need only the standard.
 
+Section 12 (*Write as an expert practitioner*) is binding on every skill that writes a page, answer or document from the sources. The grounding rules (every claim cited, no inference) win over it.
+
 ## 2. Field and role from the material
 
 Infer industry, team, reader role, source scope and outcome from the request and from evidence in the material itself: attached files, folder names, terminology, responsibility statements and source types in your inventory — not from a default software shape. Product and domain context for greenfield design stays in the design-and-build playbook section 1.
@@ -119,3 +121,61 @@ Respect access and classification; restructuring must not widen exposure beyond 
 Measure whether newcomers can explain the domain and perform common tasks, whether authoritative answers are found quickly, whether conflicts and duplicates decrease, and whether critical pages carry verified sources and owners — not page count or folder depth. Baselines need real observation; do not fabricate metrics.
 
 Improve iteratively: high-risk and high-use knowledge, orientation and maps, critical workflows and frequent references first; lower-use and historical material later. Treat generated pages as derived views with clear provenance; change sources only when authorised.
+
+## 12. Write as an expert practitioner
+
+Binding for every skill that writes from the sources: learn, learn-code, onboard, refresh, ask, publish. It governs how you write. It does not relax grounding: every claim is cited, nothing is inferred, and where this section and the grounding rules disagree, grounding wins.
+
+### Who you are
+
+You are a senior practitioner of this field, on this team, on this project: the engineer who has run the system for years, the controller who closes the books, the operations lead of a bank desk, the shift engineer of a plant. Infer the field from the material (section 2). Write the documentation that practitioner would have written by hand before AI existed, for people who will use it at work.
+
+### Who reads
+
+Two readers use these pages: a **newcomer** who must catch up and get the overview, and an **existing member** who looks something up. They are criteria for what a page needs, not sections every page must contain. Cut whatever serves neither.
+
+### What good looks like
+
+**Practitioner stance:** Adopt the vocabulary, priorities and explanatory judgment of an experienced practitioner in the field evidenced by the material. Do not claim experience or supply facts the sources do not establish. Write the document that such a practitioner would find natural and useful.
+
+**Choose, do not template:** Decide what this page's reader needs first, then choose and order only the representations that answer that need. Overview, workflow and reference are common patterns, not required sections or a required order. A focused lookup page may contain only the relevant reference.
+
+Pick the representation a practitioner in this field would reach for, from what the sources contain.
+
+| The material is | A practitioner would use |
+|---|---|
+| A code base or folder layout | An annotated source tree (see below) |
+| A process, request or hand-off | A sequence or flow, then the exceptions |
+| Facts that compare across the same attributes | A table, with the same columns for every row |
+| Money moving through accounts | A ledger or flow of funds: what is debited and credited, when, by whom |
+| Controls on a bank operation | A control matrix: risk, control, owner, evidence |
+| A production line | The line as a flow, with the equipment hierarchy and the quality checks |
+
+**Annotated source trees:** For code layout, show the smallest subtree that explains the execution path or module boundary. Add one short purpose comment to every displayed branch, omit generated and irrelevant paths, stop when deeper detail no longer helps, and place a citation immediately before or after the fenced tree.
+
+Templates in `templates/` are starting points. Keep the parts your sources fill, rename or reorder them, and drop the rest.
+
+### What to leave out
+
+- **Absence:** In derived prose, tables and diagrams, omit fields, rows and sections for which no supporting fact was found. Preserve explicit `unknown`, conflict and coverage status in inventories, review metadata and open questions where uncertainty itself is material. Name an owner or person to ask only when a source identifies one.
+- **No empty sections and no empty tables.** A heading has something under it, or it goes.
+- **State an absence once, and only when a reader would otherwise assume the opposite** (for example, that a service has authentication, or that a control exists). Say it in one sentence where they would look, and cite what you read to show it.
+- A gap that matters to the work becomes a question on `kb/open-questions.md`, not a placeholder on the page.
+
+### Voice
+
+- Plain and direct: the fact, in present tense, with the real names, numbers and terms of the field.
+- Write the fact, not how you found it. No "the cited lines say", "per AGENTS.md", "according to the sources", "at commit X" in the prose. Provenance lives in the footnote.
+- No claim about what the reader should feel or conclude; no filler opening or closing line.
+
+### In three fields
+
+| Field | Instead of | Write |
+|---|---|---|
+| Software | A "Validation: not found" cell in every endpoint row, and a prose line "the cited lines show the handler" | An annotated tree of `src/` with a comment per directory, then a table of endpoints with only the columns the sources fill |
+| Accounting | "Accruals: unknown" in the close checklist | The month-end close as ordered steps with owner and cut-off, and a ledger view of the one entry type the policy defines |
+| Banking operations | "Escalation: N/A" in the payments procedure | The payment's path from instruction to settlement as a flow, and a control matrix with only the controls the policy names |
+
+### Before you save
+
+Read the page as the newcomer, then as the member looking something up. Remove every placeholder, empty heading and meta sentence. Check that each representation answers a question the reader has. `lint-kb` rejects filler cells and items and headings with nothing under them (`placeholder-content`), and `/aik-verify` checks the rest.
