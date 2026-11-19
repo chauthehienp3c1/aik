@@ -655,7 +655,7 @@ test('`aik init` from a clone installs nothing and says why; from the installed 
   });
 });
 
-test('`aik doctor` warns when the rule is missing, confirms it when present, and degrades to a warning if it cannot be read', () => {
+test('`aik doctor` reports one row per tool for the professional-work rule, read-order paths, and multi-workspace folders', () => {
   const demo = copyDemo();
   const bare = tmp('rules-bare-');
   const missing = aik(['doctor', demo, '--skip-tools'], { env: { HOME: bare } });
@@ -664,22 +664,64 @@ test('`aik doctor` warns when the rule is missing, confirms it when present, and
   const h = fakeHome({ claude: true });
   installGlobalRules(opts(h));
   const ok = aik(['doctor', demo, '--skip-tools'], { env: { HOME: h.home } });
-  assert.match(ok.stdout, /professional-work rule is installed for Cursor and Claude Code/);
+  assert.match(ok.stdout, /professional-work rule is current for Cursor/);
+  assert.match(ok.stdout, /professional-work rule is current for Claude Code/);
+  assert.match(ok.stdout, /professional-work rule is skipped.*Codex/);
+
+  const cursorOnly = fakeHome();
+  installGlobalRules(opts(cursorOnly));
+  write(cursorFile(cursorOnly), readFile(cursorFile(cursorOnly)).replace('practitioner', 'PRACTITIONER'));
+  const outdated = aik(['doctor', demo, '--skip-tools'], { env: { HOME: cursorOnly.home } });
+  assert.match(outdated.stdout, /professional-work rule is out of date for Cursor/);
+
+  const foreignHome = tmp('rules-foreign-');
+  fs.mkdirSync(path.join(foreignHome, '.cursor', 'rules'), { recursive: true });
+  write(path.join(foreignHome, '.cursor', 'rules', 'aik-professional-work.mdc'), 'foreign rule without marker');
+  const foreignRun = aik(['doctor', demo, '--skip-tools'], { env: { HOME: foreignHome } });
+  assert.match(foreignRun.stdout, /not the aik one, so it was left alone/);
 
   const all = fakeHome({ claude: true, codex: true, gemini: true });
   installGlobalRules(opts(all));
   const full = aik(['doctor', demo, '--skip-tools'], { env: { HOME: all.home } });
-  assert.match(full.stdout, /professional-work rule is installed for Cursor, Claude Code, Codex and Antigravity/);
+  assert.match(full.stdout, /professional-work rule is current for Antigravity/);
   write(path.join(all.codexDir, 'AGENTS.override.md'), 'override\n');
   const overridden = aik(['doctor', demo, '--skip-tools'], { env: { HOME: all.home } });
   assert.match(overridden.stdout, /AGENTS\.override\.md in the Codex home makes Codex ignore AGENTS\.md/);
 
-  assert.deepEqual(ruleDoctorChecks(opts(h)).map((c) => c.level), ['ok']);
+  const levels = ruleDoctorChecks(opts(h)).map((c) => c.level);
+  assert.ok(levels.includes('ok'));
+  assert.ok(levels.includes('info'));
+
   const brokenEngine = tmp('rules-broken-engine-');
   const checks = ruleDoctorChecks(opts(h, { engineRoot: brokenEngine }));
   assert.equal(checks.length, 1);
   assert.equal(checks[0].level, 'warn');
   assert.match(checks[0].msg, /could not check the professional-work rule/);
+
+  const brokenPlaybook = tmp('rules-broken-playbook-');
+  fs.cpSync(path.join(ROOT, 'global'), path.join(brokenPlaybook, 'global'), { recursive: true });
+  fs.rmSync(path.join(brokenPlaybook, 'global', 'standards', 'professional-work', 'playbooks', 'code-review', 'playbook.md'));
+  const missPb = ruleDoctorChecks({ ...opts(h), engineRoot: brokenPlaybook });
+  assert.ok(missPb.some((c) => c.level === 'fail' && /cites a missing file:.*code-review/.test(c.msg)));
+
+  const home = tmp('rules-machine-');
+  const aikHomeDir = tmp('rules-aikhome-');
+  const base = path.join(tmp('rules-umbrella-'), 'team');
+  fs.mkdirSync(base, { recursive: true });
+  const a = path.join(base, 'alpha-aik');
+  const b = path.join(base, 'beta-aik');
+  fs.cpSync(demo, a, { recursive: true });
+  fs.cpSync(demo, b, { recursive: true });
+  write(path.join(aikHomeDir, 'workspaces.json'), JSON.stringify({
+    workspaces: [
+      { name: 'alpha-aik', team: 'Alpha', path: fs.realpathSync(a), added: '2026-01-01' },
+      { name: 'beta-aik', team: 'Beta', path: fs.realpathSync(b), added: '2026-01-01' },
+    ],
+  }, null, 2));
+  const multi = aik(['doctor', '--skip-tools'], { cwd: base, env: { HOME: home, AIK_HOME: aikHomeDir } });
+  assert.match(multi.stdout, /professional-work rule is not installed for Cursor/);
+  assert.match(multi.stderr, /More than one workspace is under this folder/);
+  assert.equal(multi.status, 1);
 });
 
 test('a failed write removes its temp file', () => {

@@ -279,21 +279,35 @@ async function main() {
   }
   if (cmd === 'doctor') {
     if (positionals.length > 1) { console.error(USAGE); process.exit(1); }
-    const ws = resolveWorkspace(workspaceArg(cmd, positionals[0], wsName));
-    const info = engineInfo();
-    const r = runDoctor(ws, { version: info.version, hashes: managedHashes() }, { skipTools: values['skip-tools'], requireSources: values['require-sources'] });
-    // Only for the engine installed by install.sh: is the `aik` command found on this PATH?
+    const machine = [];
     const onPath = diagnosePath({ engineRoot: ENGINE_ROOT, aikHomeDir: aikHome() });
-    if (onPath?.state === 'ok') r.checks.push({ level: 'ok', msg: `the aik command is on your PATH (${onPath.shim})` });
-    else if (onPath?.state === 'not-on-path') r.checks.push({ level: 'warn', msg: describeProblem(onPath) });
+    if (onPath?.state === 'ok') machine.push({ level: 'ok', msg: `the aik command is on your PATH (${onPath.shim})` });
+    else if (onPath?.state === 'not-on-path') machine.push({ level: 'warn', msg: describeProblem(onPath) });
     const g = globalSkillStatus();
-    if (g.missing.length) r.checks.push({ level: 'warn', msg: `the global Cursor commands are not installed for: ${g.missing.map((n) => `/${n}`).join(' ')}. Run \`aik update\` (or the installer) to install them` });
-    else r.checks.push({ level: 'ok', msg: `the global Cursor commands are installed (/aik and ${g.installed.length - 1} /aik-<verb> routers)` });
-    r.checks.push(...ruleDoctorChecks());
+    if (g.missing.length) machine.push({ level: 'warn', msg: `the global Cursor commands are not installed for: ${g.missing.map((n) => `/${n}`).join(' ')}. Run \`aik update\` (or the installer) to install them` });
+    else machine.push({ level: 'ok', msg: `the global Cursor commands are installed (/aik and ${g.installed.length - 1} /aik-<verb> routers)` });
+    machine.push(...ruleDoctorChecks());
     const depsLine = depsDoctorLine(aikHome());
-    if (depsLine) r.checks.push({ level: depsLine.startsWith('Document libraries: degraded') ? 'warn' : 'ok', msg: depsLine });
-    printDoctor(r);
-    process.exit(r.failed ? 1 : 0);
+    if (depsLine) machine.push({ level: depsLine.startsWith('Document libraries: degraded') ? 'warn' : 'ok', msg: depsLine });
+    let failed = machine.some((c) => c.level === 'fail');
+    let ws;
+    if (positionals[0] && wsName !== undefined) { console.error(`aik ${cmd}: give a folder or --ws, not both.`); process.exit(1); }
+    if (positionals[0]) {
+      ws = path.resolve(positionals[0]);
+    } else {
+      try { ws = pickWorkspace('doctor', { name: wsName }); } catch (e) {
+        printDoctor({ checks: machine, failed });
+        if (e instanceof WorkspaceChooseError) { console.log(JSON.stringify(e.report, null, 2)); process.exit(failed ? 1 : e.report.exit); }
+        console.error(e.message);
+        process.exit(failed ? 1 : 1);
+      }
+    }
+    const info = engineInfo();
+    const wr = runDoctor(ws, { version: info.version, hashes: managedHashes() }, { skipTools: values['skip-tools'], requireSources: values['require-sources'] });
+    const checks = [...machine, ...wr.checks];
+    failed = checks.some((c) => c.level === 'fail');
+    printDoctor({ checks, failed });
+    process.exit(failed ? 1 : 0);
   }
 }
 
