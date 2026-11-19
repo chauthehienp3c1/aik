@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { copyDemo, write, tmp } from './helpers.mjs';
-import { serviceFlowLinkGaps, sectionSummaryFromPages, newcomerSections, newcomerSectionOf } from '../engine/scripts/lib/kb-sections.mjs';
+import { sectionSummaryFromPages, newcomerSections, newcomerSectionOf } from '../engine/scripts/lib/kb-sections.mjs';
 
 test('sectionSummaryFromPages uses real summaries only', () => {
   const text = sectionSummaryFromPages([
@@ -15,15 +13,6 @@ test('sectionSummaryFromPages uses real summaries only', () => {
   assert.doesNotMatch(text, /Not filled in yet/);
 });
 
-test('serviceFlowLinkGaps flags service pages without flow files', () => {
-  const ws = tmp('flowgap-');
-  write(path.join(ws, 'kb', 'system', 'api-gateway.md'), '---\ntitle: GW\nevidence: documented-only\n---\n# GW\nNo flow link.\n');
-  write(path.join(ws, 'kb', 'system', 'map.md'), '---\ntitle: M\nevidence: documented-only\n---\n# M\n');
-  const gaps = serviceFlowLinkGaps(ws).filter((g) => g.service === 'kb/system/api-gateway.md');
-  assert.equal(gaps.length, 1);
-  assert.equal(gaps[0].service, 'kb/system/api-gateway.md');
-  assert.match(gaps[0].suggest, /api-gateway/);
-});
 test('newcomerSections: software keeps its labels, general is neutral, keys and order match', () => {
   const sw = newcomerSections('software');
   const gen = newcomerSections('general');

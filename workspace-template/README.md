@@ -44,9 +44,9 @@ The terminal brings material in. **Cursor is required for the catch-up part**: t
    /aik-onboard
    ```
 
-   Several workspaces? `/aik-onboard @<name>`. Answer its one question card (roles, background, first task, time, your repos). Say "continue" after each stage.
+   Several workspaces? `/aik-onboard @<name>`. Answer its one question card (background, first task, time, your repos). Say "continue" after each stage.
 
-5. **Read and ask.** Your path is a file in `roles/` (developer, tech-lead, product-owner, stakeholder, solution-designer, engineering-manager, ba-product, designer, qa, …). Then, in Cursor chat (not the terminal):
+5. **Read and ask.** Start from `kb/orientation.md`. Then, in Cursor chat (not the terminal):
 
    ```text
    /aik-ask
@@ -58,7 +58,7 @@ The terminal brings material in. **Cursor is required for the catch-up part**: t
    /aik-explore
    ```
 
-   It plays a new joiner in your role and walks you through the answers. [How it works](.aik/docs/explore.md)
+   It plays a curious new joiner and walks you through the answers. [How it works](.aik/docs/explore.md)
 
 No `aik` command? Every `aik <verb>` here is also `node scripts/<script>.mjs`. Three names differ: `aik sync` is `sync-sources`, `aik stale` is `check-stale`, `aik lint` is `lint-kb`. The rest share their name.
 

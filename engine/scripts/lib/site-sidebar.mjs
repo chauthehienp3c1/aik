@@ -2,6 +2,7 @@
 import path from 'node:path';
 import { ALL_PAGES_REL } from './site-ux.mjs';
 import { newcomerSectionOf, newcomerSections, sectionSummaryFromPages } from './kb-sections.mjs';
+import { placedRels, START_HERE_LABEL } from './site-plan.mjs';
 
 const docPathOf = (rel) => (rel.startsWith('kb/') ? rel.slice(3) : rel);
 const docIdOf = (rel) => docPathOf(rel).replace(/\.md$/, '');
@@ -156,6 +157,27 @@ export function buildNewcomerSidebar(pages, { profile = 'software' } = {}) {
       });
     }
   }
+  return out;
+}
+
+/**
+ * Sidebar from a site plan (publish/site-plan.json): the home page, Start here, the plan's groups in its order, then All pages and
+ * Open questions when published and not placed by the plan. Pages the plan does not list stay out of the menu and are in All pages.
+ */
+export function buildPlanSidebar(pages, plan) {
+  const byRel = new Map(pages.map((p) => [p.rel, p]));
+  const category = (label, rels) => ({
+    type: 'category',
+    label,
+    collapsed: false,
+    link: { type: 'generated-index', description: sectionSummaryFromPages(rels.map((r) => byRel.get(r)).filter(Boolean)) },
+    items: rels.map(docIdOf),
+  });
+  const out = ['index'];
+  if (plan.start_here.length) out.push(category(START_HERE_LABEL, plan.start_here));
+  for (const g of plan.groups) out.push(category(g.label, g.pages));
+  if (byRel.has(ALL_PAGES_REL)) out.push('aik-all-pages');
+  if (byRel.has('kb/open-questions.md') && !placedRels(plan).includes('kb/open-questions.md')) out.push('open-questions');
   return out;
 }
 

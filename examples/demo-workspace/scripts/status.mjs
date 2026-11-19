@@ -15,9 +15,6 @@ import { loadExploreQuietly, summarize } from './lib/explore-state.mjs';
 import { describeAdapters, providerLabel } from './lib/adapters.mjs';
 import { coverageSummaryLine } from './lib/kb-coverage.mjs';
 import { inventoryTruncationWarnings } from './lib/repo-inventory.mjs';
-import {
-  kbSectionGaps, formatKbSectionGaps, serviceFlowLinkGaps, formatServiceFlowGaps,
-} from './lib/kb-sections.mjs';
 
 const USAGE = cliUsage(`Usage: node scripts/status.mjs [--workspace <dir>]
 
@@ -97,15 +94,12 @@ export function workspaceStatus(ws) {
 
   const coverage = coverageSummaryLine(ws);
   const inventoryTruncated = inventoryTruncationWarnings(ws);
-  const kbGaps = kbSectionGaps(ws);
-  const flowGaps = serviceFlowLinkGaps(ws);
 
   return {
     workspace: config.workspace, team: config.team, engine: config.engine_version,
     sources: { total: manifest.sources.length, byType, noClone, pendingExports: pending.length },
     pages: { written, placeholders, generated, reviewed },
     outOfDate, openFindings: open, explore, adapters, next, coverage, inventoryTruncated,
-    kbGaps, flowGaps,
   };
 }
 
@@ -124,14 +118,6 @@ export function renderStatus(s) {
     L.push(`  Inventory    WARNING: ${s.inventoryTruncated.length} repo(s) hit extraction caps (truncated) — run aik coverage`);
   }
   if (s.adapters.active.length) L.push(`  Adapters     ${s.adapters.active.map((a) => `${a.key}: ${a.provider} (${a.origin}${a.level === 'warn' ? ', needs attention' : a.level === 'todo' ? ', TODO' : ''})`).join('; ')}; ${hint('adapters')} for details`);
-  if (s.kbGaps?.length) {
-    L.push('');
-    L.push(...formatKbSectionGaps(s.kbGaps, { prefix: 'KB gaps (no filled pages yet)' }));
-  }
-  if (s.flowGaps?.length) {
-    L.push('');
-    L.push(...formatServiceFlowGaps(s.flowGaps));
-  }
   L.push('');
   L.push(`You are here: ${s.next.here}`);
   L.push(s.next.cursor ? `Next, in Cursor chat (not the terminal): ${s.next.cursor}` : `Next: ${s.next.do}`);

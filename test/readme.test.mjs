@@ -154,7 +154,7 @@ test('workspace README: tasks in order, numbered one-line steps, and the way to 
   }
   assert.match(workspaceReadme, /No `aik` command\? Every `aik <verb>` here is also `node scripts\/<script>\.mjs`/);
   assert.match(workspaceReadme, /`aik sync` is `sync-sources`, `aik stale` is `check-stale`, `aik lint` is `lint-kb`/);
-  for (const role of ['developer', 'tech-lead', 'product-owner', 'stakeholder', 'solution-designer', 'engineering-manager', 'ba-product', 'designer', 'qa']) assert.ok(workspaceReadme.includes(role), role);
+  assert.doesNotMatch(workspaceReadme, /\broles?\b/i, 'the workspace README does not mention roles');
 });
 
 test('engine README: nothing stale; core commands and docs link stay', () => {

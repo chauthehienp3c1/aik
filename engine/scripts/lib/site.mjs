@@ -17,7 +17,7 @@ import { stringify } from './yaml-lite.mjs';
 import { analyseTemplate, adaptTemplateInWorkdir, ensureOfflineSearch, CONFIG_FILES, SIDEBAR_FILES, hasDocsPlugin } from './site-template-adapt.mjs';
 import { linkifyFootnotes } from './site-citation-links.mjs';
 import { augmentPagesForSite, buildSiteNavbar, ALL_PAGES_REL as SITE_ALL_PAGES } from './site-ux.mjs';
-import { buildNewcomerSidebar } from './site-sidebar.mjs';
+import { buildNewcomerSidebar, buildPlanSidebar } from './site-sidebar.mjs';
 import { loadManifest, loadLocal } from './workspace.mjs';
 
 export const BUNDLED_TEMPLATE = '.aik/publishers/docusaurus/default';
@@ -278,12 +278,12 @@ export function assertNavbarRoutes(navbar, docs) {
 /** Every page as a document, with a landing home page when kb/index.md is not published. */
 export function convertPages(pages, {
   workspace, team, commit, date = today(), stamp, left = [], ws = null, siteUx = false,
-  clickableCitations = true, field = null, profile = 'software', manifest = null, gitlabHosts = [],
+  clickableCitations = true, field = null, profile = 'software', manifest = null, gitlabHosts = [], sitePlan = null,
 } = {}) {
   let list = pages.slice().map((p) => ({ ...p, title: resolvePageTitle(p) }));
   let byRel = new Map(list.map((p) => [p.rel, p]));
   if (siteUx && ws) {
-    const augmented = augmentPagesForSite(ws, list, left, { team, field, profile });
+    const augmented = augmentPagesForSite(ws, list, left, { team, field, profile, plan: sitePlan });
     list = augmented.pages;
     byRel = new Map(list.map((p) => [p.rel, p]));
   } else if (!byRel.has('kb/index.md')) {
@@ -302,7 +302,7 @@ export function convertPages(pages, {
   const seen = new Set();
   for (const d of docs) { if (seen.has(d.path)) throw new Error(`two pages would both be published as docs/${d.path}`); seen.add(d.path); }
   assertConvertedDocLinks(docs);
-  const navbar = siteUx ? buildSiteNavbar(list) : [];
+  const navbar = siteUx ? buildSiteNavbar(list, { plan: sitePlan }) : [];
   if (siteUx) assertNavbarRoutes(navbar, docs);
   return { docs, pages: list, unresolved, navbar };
 }
@@ -316,8 +316,10 @@ const titleCase = (s) => s.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpper
 /**
  * The sidebar: the home page, the knowledge base (pages in the order kb/index.md lists them, then the rest by name; folders become
  * categories). Folders other than kb/ (work/, findings/, roles/, when a team publishes them) are categories of their own.
+ * With siteUx and a site plan (publish/site-plan.json) the menu is the plan's groups instead (lib/site-sidebar.mjs).
  */
-export function buildSidebar(pages, { siteUx = false, profile = 'software' } = {}) {
+export function buildSidebar(pages, { siteUx = false, profile = 'software', plan = null } = {}) {
+  if (siteUx && plan) return buildPlanSidebar(pages, plan);
   if (siteUx) return buildNewcomerSidebar(pages, { profile });
   const index = pages.find((p) => p.rel === 'kb/index.md');
   const hasAllPages = pages.some((p) => p.rel === SITE_ALL_PAGES);

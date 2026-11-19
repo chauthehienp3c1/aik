@@ -248,7 +248,7 @@ test('resolveTeamSkillPath H4: workspace folder, SKILL.md path, ~, missing, wron
 test('aik-publish skill: handover section before template; zero further aik questions', () => {
   const text = readFile(path.join(ROOT, 'engine', 'skills', 'aik-publish', 'SKILL.md'));
   const handover = text.indexOf('## 1. Publish-site adapter first');
-  const template = text.indexOf('## 2. The site template');
+  const template = text.indexOf('## 3. The site template');
   const what = text.indexOf('## 2. What do they want?');
   assert.ok(handover >= 0 && handover < template, 'handover before template');
   assert.ok(handover < what, 'handover before website choice');

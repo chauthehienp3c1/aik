@@ -34,8 +34,28 @@ A template is a Docusaurus 3 project. aik writes **only** these into the **stagi
 | Path | What |
 |---|---|
 | `<docs.path>/` (default `docs/`) | the pages as plain `.md` (not MDX): front matter `id`, `title`, `description`, and `slug: /` for the home page; the review banner in the page; the evidence line under the title; footnotes; Mermaid blocks; a note at the end that the page is a generated copy |
-| `sidebars.generated.json` | the sidebar: landing home, **All pages**, newcomer-ordered KB sections (start → system → flows → current work → reference; section overviews are category links only, not duplicated; single-page folders flatten), then any other published folder (`work/`, `findings/`, `roles/`) as its own category; the landing page has an "Ask in Cursor" block and no role-based navigation. Section labels are software-oriented when `knowledge.profile` is `software` and neutral ("How it is organised", "How work flows", "Reference") when it is `general`; `knowledge.field` appears in the landing intro |
+| `sidebars.generated.json` | the sidebar. With a [site plan](#the-site-plan-optional): landing home, **Start here**, the plan's groups, **All pages**, and **Open questions** when published and not placed by the plan. Without one (automatic grouping): landing home, **All pages**, newcomer-ordered KB sections (start → system → flows → current work → reference; section overviews are category links only, not duplicated; single-page folders flatten), then any other published folder (`work/`, `findings/`, `roles/`) as its own category. The landing page has an "Ask in Cursor" block and no role-based navigation. Section labels are software-oriented when `knowledge.profile` is `software` and neutral ("How it is organised", "How work flows", "Reference") when it is `general`; `knowledge.field` appears in the landing intro |
 | `aik-site.json` | `title`, `tagline`, `url`, `baseUrl`, `organizationName`, `projectName`, `footer`, `navbar`, `generated`, `commit`, `workspace`, `team` |
+
+## The site plan (optional)
+
+`publish/site-plan.json` lets the model design the menu and the landing intro of the site at publish time, from the material (`/aik-publish` asks who will read the site, or infers it and says so in one line, then writes the plan). aik never writes it. Schema: `engine/schema/site-plan.schema.json` (`.aik/schema/` in a workspace); it is not one of the files versioned by `schema_version`.
+
+```json
+{
+  "version": 1,
+  "audience": "one line: who reads the site",
+  "intro": "one or two plain sentences for the landing page",
+  "start_here": ["kb/orientation.md"],
+  "groups": [{ "label": "Plain label, 40 characters at most", "pages": ["kb/system/map.md"] }]
+}
+```
+
+- **Checked on every publish.** Every path must exist and be published (not excluded, not a placeholder), no page may be listed twice (in `start_here` or any group), `kb/index.md` and the generated All pages catalogue cannot be listed, labels are plain text, at most 40 characters and distinct (not "Start here" or "All pages"), `audience` and `intro` are plain text (no links, addresses, HTML, backticks or line breaks). A plan that fails does not publish: the command prints every problem and builds nothing. Delete the file to go back to the automatic menu.
+- **What it changes.** The sidebar (above), the landing intro, a "Written for" line and the Start here list, and the navbar's Start here link (its first `start_here` page). Pages it does not list are not in the menu but stay published and in **All pages**. Everything else on the landing page (Ask in Cursor, status, sources) is unchanged.
+- **No plan:** the automatic grouping is used exactly as before. The handover bundle carries the plan as `site_plan` in `handover.json` (null without one).
+
+`aik publish site` prints `Site menu: …` (the plan or the automatic grouping) and the sidebar tree. It does not print hints about empty fixed sections.
 
 ## What a template must have
 

@@ -40,16 +40,17 @@ export function buildHandoverBundle(ws, {
   pages, left, outRel, team, workspace, commit, stamp, config, adapter,
   entry = {}, siteStamp, engineVersion,
   teamSkillPath = null,
+  sitePlan = null,
 }) {
   const abs = prepareOut(ws, outRel, { marker: HANDOVER_MARKER });
   writeBundleFile(abs, HANDOVER_MARKER, `Created by "aik publish site" (publish-site adapter handover). Your team's publisher owns the next step. Edit the workspace and publish again.\n`);
 
-  const convertOpts = siteConvertOpts(config, entry, { ws, commit, stamp: siteStamp, left });
+  const convertOpts = siteConvertOpts(config, entry, { ws, commit, stamp: siteStamp, left, sitePlan });
   const { docs, pages: all, unresolved, navbar } = convertPages(pages, convertOpts);
   const clickableCitations = convertOpts.clickableCitations;
   const gitlabHosts = convertOpts.gitlabHosts;
   const stats = publishStats(ws, all, left);
-  const sidebar = buildSidebar(all, { siteUx: true, profile: convertOpts.profile });
+  const sidebar = buildSidebar(all, { siteUx: true, profile: convertOpts.profile, plan: sitePlan });
 
   const byRel = new Map(all.map((p) => [p.rel, p]));
   const pageIndex = [];
@@ -91,6 +92,7 @@ export function buildHandoverBundle(ws, {
     pages: pageIndex,
     nav: navbar,
     sidebar,
+    site_plan: sitePlan,
     landing: { rel: 'kb/index.md', path: 'pages/kb/index.md', markdown_path: 'pages/kb/index.md' },
     all_pages: { rel: ALL_PAGES_REL, path: `pages/${ALL_PAGES_REL}`, markdown_path: `pages/${ALL_PAGES_REL}` },
     citation_policy: { clickable_citations: clickableCitations, gitlab_hosts: gitlabHosts },

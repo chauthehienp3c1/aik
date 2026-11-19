@@ -10,7 +10,7 @@ export const DEFAULT_HANDOVER_DIR = '_site-handover';
 export const ADAPTER_KEY = 'publish-site';
 
 /** Same convertPages options as the Docusaurus site path in publish.mjs. */
-export function siteConvertOpts(config, entry, { ws, commit, stamp, left }) {
+export function siteConvertOpts(config, entry, { ws, commit, stamp, left, sitePlan = null }) {
   return {
     workspace: config.workspace,
     team: config.team,
@@ -23,6 +23,7 @@ export function siteConvertOpts(config, entry, { ws, commit, stamp, left }) {
     field: resolveField(config),
     profile: resolveProfile(config),
     gitlabHosts: Array.isArray(entry.gitlab_hosts) ? entry.gitlab_hosts : [],
+    sitePlan,
   };
 }
 
@@ -52,6 +53,7 @@ export function exportSiteHandover(ws, {
   entry = {},
   siteStamp = null,
   engineVersion,
+  sitePlan = null,
 }) {
   let teamSkillPath = null;
   if (adapter.provider?.kind === 'skill') {
@@ -61,7 +63,7 @@ export function exportSiteHandover(ws, {
   }
   const bundle = buildHandoverBundle(ws, {
     pages, left, outRel, team, workspace: config.workspace, commit, stamp, config, adapter,
-    entry, siteStamp, engineVersion, teamSkillPath,
+    entry, siteStamp, engineVersion, teamSkillPath, sitePlan,
   });
   return {
     outRel: bundle.outRel,
