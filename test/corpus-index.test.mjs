@@ -37,6 +37,7 @@ test('sanitizeFtsQuery quotes tokens and rejects injection', () => {
 test('incremental index add, change, delete', async (t) => {
   if (!(await ensureSqliteFts())) {
     t.skip('Node 22.5+ with FTS5 required');
+    return;
   }
   const ws = copyDemo();
   try { fs.rmSync(path.join(ws, '.aik', 'index.db')); } catch { /* */ }

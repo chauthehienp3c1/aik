@@ -125,9 +125,9 @@ function main() {
     default:
       throw new Error(`unknown command "${cmd}"\n\n${USAGE}`);
   }
-  process.exit(code);
+  process.exitCode = code;
 }
 
 if (isMain(import.meta.url)) {
-  try { main(); } catch (e) { console.error(`error: ${e.message}`); process.exit(1); }
+  try { main(); } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
 }
