@@ -2,9 +2,9 @@
 
 <p align="center"><img src="assets/monogram.svg" width="72" height="72" alt="aik monogram"/></p>
 
-aik reads a team's or a person's material — code, documents, meeting transcripts, pull requests — and keeps a short knowledge base current. Every statement cites the line it came from; gaps become questions, not guesses. It works in the chat of [Cursor](https://cursor.com), [Claude Code](https://code.claude.com), [OpenAI Codex](https://learn.chatgpt.com) and [Google Antigravity](https://antigravity.google/) for technical and non-technical people: software teams, operations, policy, finance, HR, healthcare, manufacturing, and other fields; team workspaces or one person’s folder.
+aik reads a team's or a person's material — code, documents, meeting transcripts, pull requests — and keeps a short knowledge base current. Every statement cites its source; gaps become questions, not guesses. Works in [Cursor](https://cursor.com), [Claude Code](https://code.claude.com), [OpenAI Codex](https://learn.chatgpt.com) and [Google Antigravity](https://antigravity.google/) for software, operations, policy, finance, HR, healthcare, manufacturing and other fields.
 
-You need Node 18.17+, git, one of those chat tools, and a Mac, Linux, or WSL. Status: working draft, v0.19.0. [What is and is not built](docs/status.md)
+Needs Node 18.17+, git, one of those tools, and macOS, Linux, or WSL. Status: working draft, v0.19.0. [What is and is not built](docs/status.md)
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ The terminal installs, registers workspaces, and imports. **A chat tool is requi
 
 > Everything you import is committed to the workspace repository: check your company's policy first.
 
-1. **Install once** — [more options](docs/install.md). Installs `/aik` and `/aik-<verb>` for each chat tool found on your machine (Cursor always; Claude Code, Codex and Antigravity when their folder exists, see [chat commands](#chat-commands)).
+1. **Install once** — [more options](docs/install.md). Installs `/aik` and `/aik-<verb>` for Cursor, Claude Code, Codex and Antigravity (see [install.md](docs/install.md)).
 
    ```bash
    git clone https://github.com/chauthehienp3c1/aik.git ~/aik && bash ~/aik/bin/install
@@ -77,19 +77,6 @@ The terminal installs, registers workspaces, and imports. **A chat tool is requi
    ```
 
    `aik status` and `aik help` when lost.
-
-## Chat commands
-
-aik installs the same `/aik` and `/aik-<verb>` commands for each tool. Each one is written only where that tool's folder already exists, except Cursor, which is always set up:
-
-| Tool | Commands folder | Written when |
-|---|---|---|
-| Cursor | `~/.cursor/skills/` | always |
-| Claude Code | `~/.claude/skills/` | `~/.claude` exists |
-| OpenAI Codex | `~/.agents/skills/` | the Codex home (`$CODEX_HOME` or `~/.codex`) exists |
-| Google Antigravity | `~/.gemini/config/skills/` | `~/.gemini` exists |
-
-The commands run on your own machine. Remote and cloud agents do not get them. They are checked by automated tests; they have not yet been run end to end in each tool (see [status](docs/status.md)).
 
 ## Cheatsheet — chat
 
