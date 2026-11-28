@@ -14,7 +14,7 @@ time npm test          # gate; fails if wall time > 180s even when tests pass
 npm run test:full      # gate files plus slow / end-to-end coverage
 ```
 
-The gate list lives in `test/suites.mjs` (`GATE_FILES`). The runner is `test/run-suite.mjs`.
+The gate list lives in `test/suites.mjs` (`GATE_FILES`). The runner is `test/run-suite.mjs`. It starts the files in `SLOW_FIRST` (same file) before the others, so a long file does not start late and run alone at the end; keep that list in step with the slowest files.
 
 ## What belongs in the gate
 
