@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { aik, tmp, ROOT } from './helpers.mjs';
+import { aik, tmp, ROOT, initWorkspaceCopy } from './helpers.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { renderTemplate } from '../src/init.mjs';
 import { readmeHash, renderReadme } from '../src/readme.mjs';
@@ -13,7 +13,7 @@ const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 
 function ws(name = 'team-x', team = 'Team X') {
   const dir = path.join(tmp(), name);
-  assert.equal(aik(['init', name, dir, '--team', team]).status, 0);
+  assert.equal(initWorkspaceCopy(name, dir, ['--team', team]).status, 0);
   return dir;
 }
 const readmeOf = (dir) => fs.readFileSync(path.join(dir, 'README.md'), 'utf8');

@@ -3,14 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { aik, node, tmp, ROOT, readFile, write, codesOf } from './helpers.mjs';
+import { aik, node, tmp, ROOT, readFile, write, codesOf, initWorkspaceCopy } from './helpers.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { textHash } from '../src/placeholders.mjs';
 
 /** A workspace that looks like one made by 0.2.0: schema 2, no work/ or findings/, no lifecycle block. */
 function v2Workspace() {
   const dir = path.join(tmp(), 'ws');
-  assert.equal(aik(['init', 'ws', dir]).status, 0);
+  assert.equal(initWorkspaceCopy('ws', dir).status, 0);
   fs.rmSync(path.join(dir, 'work'), { recursive: true, force: true });
   fs.rmSync(path.join(dir, 'findings'), { recursive: true, force: true });
   const cfg = path.join(dir, 'aik.config.yaml');

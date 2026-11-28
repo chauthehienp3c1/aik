@@ -5,12 +5,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { aik, node, tmp, write, readFile, copyDemo, copyDemoWithClone, ROOT, TEST_AIK_HOME } from './helpers.mjs';
+import { aik, node, tmp, write, readFile, copyDemo, copyDemoWithClone, ROOT, TEST_AIK_HOME, initWorkspaceCopy } from './helpers.mjs';
 import { VERBS } from '../engine/scripts/lib/cli-hint.mjs';
 
 function initWs(name = 'team-x') {
   const dir = path.join(tmp(), name);
-  const r = aik(['init', name, dir, '--team', 'Team X']);
+  const r = initWorkspaceCopy(name, dir, ['--team', 'Team X']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return dir;
 }

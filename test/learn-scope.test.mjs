@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { tmp, aik, node, ROOT } from './helpers.mjs';
+import { tmp, aik, node, ROOT, initWorkspaceCopy } from './helpers.mjs';
 
 const LEARN = path.join(ROOT, 'engine/scripts/learn.mjs');
 const learn = (ws, ...args) => node([LEARN, '--workspace', ws, ...args]);
@@ -25,7 +25,7 @@ function fixtureRepo(parent, name) {
 function wsWithRepos() {
   const base = tmp('learn-scope-');
   const ws = path.join(base, 'ws');
-  assert.equal(aik(['init', 'team', ws, '--team', 'Team', '--no-git']).status, 0);
+  assert.equal(initWorkspaceCopy('team', ws, ['--team', 'Team', '--no-git']).status, 0);
   const code = path.join(base, 'code');
   fs.mkdirSync(code);
   const order = fixtureRepo(code, 'order-service');

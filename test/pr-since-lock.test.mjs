@@ -7,14 +7,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { ROOT, tmp, write, aik, node, readFile } from './helpers.mjs';
+import { ROOT, tmp, write, aik, node, readFile, initWorkspaceCopy } from './helpers.mjs';
 import { lockWorkspace, LOCK_FILE, STALE_MS, WorkspaceBusy } from '../engine/scripts/lib/workspace-lock.mjs';
 
 function setup() {
   const base = tmp('pr-lock-');
   const env = { AIK_HOME: path.join(base, 'aik-home'), HOME: path.join(base, 'home') };
   const wsDir = path.join(base, 'team-aik');
-  const r = aik(['init', 'team-aik', wsDir, '--team', 'Team'], { env });
+  const r = initWorkspaceCopy('team-aik', wsDir, ['--team', 'Team'], { env });
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const ws = fs.realpathSync(wsDir);
   return { base, env, ws };

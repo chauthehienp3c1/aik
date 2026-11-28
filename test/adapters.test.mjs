@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { aik, tmp, write, readFile, TEST_CURSOR_HOME } from './helpers.mjs';
+import { aik, tmp, write, readFile, TEST_CURSOR_HOME, initWorkspaceCopy } from './helpers.mjs';
 import { loadSchema } from '../engine/scripts/lib/workspace.mjs';
 import { validate } from '../engine/scripts/lib/schema.mjs';
 import { resolveAdapter, readProvides, checkSkill, parseValue, describeAdapters, editAdaptersBlock } from '../engine/scripts/lib/adapters.mjs';
@@ -14,7 +14,7 @@ const ENV = { AIK_CURSOR_HOME: TEST_CURSOR_HOME, PATH: process.env.PATH };
 
 function initWs(name = 'team-x') {
   const dir = path.join(tmp(), name);
-  const r = aik(['init', name, dir]);
+  const r = initWorkspaceCopy(name, dir);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return dir;
 }

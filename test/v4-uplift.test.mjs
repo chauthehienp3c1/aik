@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { aik, tmp, write, readFile, node, script } from './helpers.mjs';
+import { aik, tmp, write, readFile, node, script, initWorkspaceCopy } from './helpers.mjs';
 import { engineSchemaVersion } from '../engine/scripts/lib/workspace.mjs';
 import { discoverRepos, writeDiscover, applyDiscoverSkill } from '../engine/scripts/lib/adapter-discover.mjs';
 import { entryRequired, isCiEnv, resolveAdapter, adapterFindings } from '../engine/scripts/lib/adapters.mjs';
@@ -30,7 +30,7 @@ const adaptersScript = (ws) => path.join(ws, 'scripts', 'adapters.mjs');
 
 function initWs(name = 'v4-team') {
   const dir = path.join(tmp(), name);
-  assert.equal(aik(['init', name, dir]).status, 0);
+  assert.equal(initWorkspaceCopy(name, dir).status, 0);
   return dir;
 }
 

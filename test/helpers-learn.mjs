@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { tmp, aik, ROOT } from './helpers.mjs';
+import { tmp, aik, ROOT, initWorkspaceCopy } from './helpers.mjs';
 
 export const git = (cwd, ...args) => {
   const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd, encoding: 'utf8' });
@@ -36,7 +36,7 @@ export function wsWithLearnRepos() {
   if (learnWsMemo) return learnWsMemo;
   const { order, pay, base } = getLearnFixtureRepos();
   const ws = path.join(base, 'ws');
-  const init = aik(['init', 'team', ws, '--team', 'Team', '--no-git']);
+  const init = initWorkspaceCopy('team', ws, ['--team', 'Team', '--no-git']);
   if (init.status !== 0) throw new Error(init.stderr);
   const ing = aik(['ingest', 'repo', order, pay], { cwd: ws });
   if (ing.status !== 0) throw new Error(ing.stderr);

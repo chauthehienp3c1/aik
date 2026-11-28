@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { aik, node, tmp, write, readFile, copyDemo, copyDemoWithClone, ROOT, pebbleClone } from './helpers.mjs';
+import { aik, node, tmp, write, readFile, copyDemo, copyDemoWithClone, ROOT, pebbleClone, initWorkspaceCopy } from './helpers.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { loadExplore, saveExplore, emptyState, addQuestion, LIMITS } from '../engine/scripts/lib/explore-state.mjs';
 
@@ -15,7 +15,7 @@ const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8', en
 
 function initWs(name = 'team-x') {
   const dir = path.join(tmp(), name);
-  const r = aik(['init', name, dir, '--team', 'Team X']);
+  const r = initWorkspaceCopy(name, dir, ['--team', 'Team X']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return dir;
 }

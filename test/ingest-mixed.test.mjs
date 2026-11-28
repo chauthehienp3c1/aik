@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { zipSync, strToU8 } from 'fflate';
-import { tmp, write, aik } from './helpers.mjs';
+import { tmp, write, aik, initWorkspaceCopy } from './helpers.mjs';
 import { ingestMixed, classify } from '../src/ingest-mixed.mjs';
 import { loadManifest } from '../engine/scripts/lib/workspace.mjs';
 import { ingest as urlIngest } from '../engine/scripts/adapters/url.mjs';
@@ -47,7 +47,7 @@ async function server() {
 
 function newWorkspace(name) {
   const dir = path.join(tmp(), name);
-  const r = aik(['init', name, dir, '--no-git']);
+  const r = initWorkspaceCopy(name, dir, ['--no-git']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   return dir;
 }

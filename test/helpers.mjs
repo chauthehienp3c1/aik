@@ -65,6 +65,26 @@ export const script = (ws, name, extra = []) => node([path.join(ws, 'scripts', n
 export const TEST_AIK_HOME = tmp('aik-home-');
 export const aik = (args, opts = {}) => node([path.join(ROOT, 'bin', 'aik'), ...args], { ...opts, env: { AIK_HOME: TEST_AIK_HOME, ...(opts.env ?? {}) } });
 
+const initTemplates = new Map();
+/**
+ * The workspace `aik init <name> <dir> ...args` makes, registered in the aik home of `opts.env` like init registers it.
+ * For tests that need a workspace but do not test init. The first call with the same name and arguments runs `aik init`
+ * into a scratch folder; every call copies that workspace (it holds no absolute path of its own) and records the copy with
+ * `aik add`, which takes a fraction of init's time. Returns the failed init's result, or the result of `aik add`.
+ */
+export function initWorkspaceCopy(name, dir, args = [], opts = {}) {
+  const key = JSON.stringify([name, ...args]);
+  if (!initTemplates.has(key)) {
+    const made = path.join(tmp('aik-ws-template-'), name);
+    const r = aik(['init', name, made, ...args], { env: { AIK_HOME: tmp('aik-template-home-') } });
+    if (r.status !== 0) return r;
+    initTemplates.set(key, made);
+  }
+  fs.mkdirSync(path.dirname(dir), { recursive: true });
+  fs.cpSync(initTemplates.get(key), dir, { recursive: true });
+  return aik(['add', dir], opts);
+}
+
 export function write(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { tmp, write, aik, readFile, ROOT } from './helpers.mjs';
+import { tmp, write, aik, readFile, ROOT, initWorkspaceCopy } from './helpers.mjs';
 import { isRepoUrl, repoIdFromInput, repoKey, cloneDir } from '../engine/scripts/lib/repo-ingest.mjs';
 import { parse } from '../engine/scripts/lib/yaml-lite.mjs';
 
@@ -40,7 +40,7 @@ function setup() {
   const ah = path.join(base, 'aik-home');
   const env = { AIK_HOME: ah, HOME: path.join(base, 'home') };
   const wsDir = path.join(base, 'team-aik');
-  const r = aik(['init', 'team-aik', wsDir, '--team', 'Team', '--no-git'], { env });
+  const r = initWorkspaceCopy('team-aik', wsDir, ['--team', 'Team', '--no-git'], { env });
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const ws = fs.realpathSync(wsDir);
   const code = path.join(base, 'code');

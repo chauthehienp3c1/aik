@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { aik, tmp, ROOT, readFile, write } from './helpers.mjs';
+import { aik, tmp, ROOT, readFile, write, initWorkspaceCopy } from './helpers.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { textHash, templateKbPages } from '../src/placeholders.mjs';
 
 function initWs() {
   const dir = path.join(tmp(), 'ws');
-  const r = aik(['init', 'ws', dir]);
+  const r = initWorkspaceCopy('ws', dir);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return dir;
 }

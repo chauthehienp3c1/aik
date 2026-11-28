@@ -6,24 +6,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { aik, tmp, write, readFile, copyDemo, copyDemoWithClone, edit, ROOT } from './helpers.mjs';
+import { aik, tmp, write, readFile, copyDemo, copyDemoWithClone, edit, ROOT, initWorkspaceCopy } from './helpers.mjs';
 import { resolveWorkspaceChoice, resolveReport, usingLine, chooseInteractively, pickWorkspace, isAgentMode, WorkspaceChooseError, matchName, registeredWorkspaces, setDefault, clearDefault, defaultFor, readDefaults, discoverLocalWorkspaces, EXIT } from '../src/resolve.mjs';
 import { takeWsFlag } from '../src/run.mjs';
-
-// `aik init` takes about 0.6 seconds and `aik add` about 0.1, and most tests here make two or three workspaces. Each
-// (name, team) pair is initialised once per test process; a test copies that workspace and registers the copy with `aik add`.
-// A workspace holds no absolute path of its own, so the copy is the same workspace the resolver would see.
-const templates = new Map();
-function template(name, team) {
-  const key = `${name}\0${team}`;
-  if (!templates.has(key)) {
-    const dir = path.join(tmp('aik-ws-template-'), name);
-    const r = aik(['init', name, dir, '--team', team], { env: { AIK_HOME: tmp('aik-template-home-') } });
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    templates.set(key, dir);
-  }
-  return templates.get(key);
-}
 
 /** A fresh aik home and an umbrella folder; `ws(name, team, where)` creates and registers a workspace. */
 function machine() {
@@ -32,9 +17,7 @@ function machine() {
   const env = { AIK_HOME: home };
   const ws = (name, team, parent = base) => {
     const dir = path.join(parent, name);
-    fs.mkdirSync(parent, { recursive: true });
-    fs.cpSync(template(name, team), dir, { recursive: true });
-    const r = aik(['add', dir], { env });
+    const r = initWorkspaceCopy(name, dir, ['--team', team], { env });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     return fs.realpathSync(dir);
   };

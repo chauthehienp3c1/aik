@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { node, write, tmp, aik, ROOT, readFile } from './helpers.mjs';
+import { node, write, tmp, aik, ROOT, readFile, initWorkspaceCopy } from './helpers.mjs';
 import { computeCoverage, renderCoverage } from '../engine/scripts/lib/kb-coverage.mjs';
 
 const COV = path.join(ROOT, 'engine/scripts/coverage.mjs');
@@ -11,7 +11,7 @@ function wsMini() {
   const base = tmp('cov-');
   const wsDir = path.join(base, 'ws');
   const env = { AIK_HOME: path.join(base, 'ah'), HOME: path.join(base, 'home') };
-  const r = aik(['init', 'cov', wsDir, '--team', 'T', '--no-git'], { env });
+  const r = initWorkspaceCopy('cov', wsDir, ['--team', 'T', '--no-git'], { env });
   assert.equal(r.status, 0);
   const ws = fs.realpathSync(wsDir);
   write(path.join(ws, 'sources/normalized/doc-a.md'), `---
