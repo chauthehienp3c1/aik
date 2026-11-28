@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { aik, tmp, write, readFile, ROOT, initWorkspaceCopy } from './helpers.mjs';
+import { aikVerb } from './helpers-verb.mjs';
 import { walk } from '../engine/scripts/lib/fs-safe.mjs';
 import { secretReason, findSecrets, adapterFindings } from '../engine/scripts/lib/adapters.mjs';
 import { loadConfig } from '../engine/scripts/lib/workspace.mjs';
@@ -16,7 +17,7 @@ function initWs(name = 'team-x') {
   assert.equal(initWorkspaceCopy(name, dir).status, 0);
   return dir;
 }
-const lint = (ws) => aik(['lint'], { cwd: ws });
+const lint = (ws) => aikVerb('lint', [], { cwd: ws });
 const codes = (r) => [...r.stdout.matchAll(/\[([a-z-]+)\]/g)].map((m) => m[1]);
 const addBlock = (ws, text) => fs.appendFileSync(path.join(ws, 'aik.config.yaml'), `\nadapters:\n${text}`);
 const GH = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCD';

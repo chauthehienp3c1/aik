@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { aik, node, tmp, write, readFile, copyDemo, copyDemoWithClone, ROOT, pebbleClone, initWorkspaceCopy } from './helpers.mjs';
+import { aikVerb } from './helpers-verb.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { loadExplore, saveExplore, emptyState, addQuestion, LIMITS } from '../engine/scripts/lib/explore-state.mjs';
 
@@ -19,7 +20,7 @@ function initWs(name = 'team-x') {
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return dir;
 }
-const exp = (ws, ...args) => aik(['explore', ...args], { cwd: ws });
+const exp = (ws, ...args) => aikVerb('explore', args, { cwd: ws });
 const ok = (r, what = '') => { assert.equal(r.status, 0, `${what}\n${r.stdout}${r.stderr}`); return r.stdout; };
 const refused = (r, re) => { assert.equal(r.status, 1, r.stdout + r.stderr); assert.match(r.stderr, re); };
 const add = (ws, n, extra = []) => exp(ws, 'add', '--topic', 'Boundaries', '--ask', `Why does the queue exist ${n}?`, '--why', 'The draft and the code disagree', '--basis', 'F-0004', ...extra);
@@ -34,7 +35,7 @@ test('explore is a verb, listed in help with the advanced Cursor names, and the 
   assert.match(help, /ADVANCED CURSOR[\s\S]*\/aik-explore[\s\S]*TERMINAL ON WORKSPACE/);
   const ws = initWs();
   for (const f of ['scripts/explore.mjs', 'scripts/lib/explore-state.mjs', '.aik/skills/explore/SKILL.md']) assert.ok(fs.existsSync(path.join(ws, f)), f);
-  assert.match(ok(exp(ws, 'status')), /no role recorded yet, guided[\s\S]*No agenda yet\./);
+  assert.match(ok(aik(['explore', 'status'], { cwd: ws })), /no role recorded yet, guided[\s\S]*No agenda yet\./);
   assert.match(ok(exp(ws, '--help')), /node scripts\/explore\.mjs|aik explore/);
   refused(exp(ws, 'nonsense'), /unknown command/);
 });

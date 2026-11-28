@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { tmp, write, aik, readFile, ROOT, initWorkspaceCopy } from './helpers.mjs';
+import { aikVerb } from './helpers-verb.mjs';
 import { isRepoUrl, repoIdFromInput, repoKey, cloneDir } from '../engine/scripts/lib/repo-ingest.mjs';
 import { parse } from '../engine/scripts/lib/yaml-lite.mjs';
 
@@ -45,7 +46,7 @@ function setup() {
   const ws = fs.realpathSync(wsDir);
   const code = path.join(base, 'code');
   fs.mkdirSync(code);
-  const ingest = (args, opts = {}) => aik(['ingest', ...args], { cwd: ws, env, ...opts });
+  const ingest = (args, opts = {}) => aikVerb('ingest', args, { cwd: ws, env, ...opts });
   const manifest = () => parse(readFile(path.join(ws, 'sources/manifest.yaml'))).sources ?? [];
   const local = () => parse(readFile(path.join(ws, '.aik/local.yaml')));
   return { base, ah, env, ws, code, ingest, manifest, local };

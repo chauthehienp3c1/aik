@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { registerWorkspace } from '../src/home.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEMO = path.join(ROOT, 'examples', 'demo-workspace');
@@ -70,7 +71,7 @@ const initTemplates = new Map();
  * The workspace `aik init <name> <dir> ...args` makes, registered in the aik home of `opts.env` like init registers it.
  * For tests that need a workspace but do not test init. The first call with the same name and arguments runs `aik init`
  * into a scratch folder; every call copies that workspace (it holds no absolute path of its own) and records the copy with
- * `aik add`, which takes a fraction of init's time. Returns the failed init's result, or the result of `aik add`.
+ * the function `aik add` uses. Returns the failed init's result, or { status, stdout, stderr } of recording the copy.
  */
 export function initWorkspaceCopy(name, dir, args = [], opts = {}) {
   const key = JSON.stringify([name, ...args]);
@@ -82,7 +83,12 @@ export function initWorkspaceCopy(name, dir, args = [], opts = {}) {
   }
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   fs.cpSync(initTemplates.get(key), dir, { recursive: true });
-  return aik(['add', dir], opts);
+  try {
+    const e = registerWorkspace(dir, opts.env?.AIK_HOME ?? TEST_AIK_HOME);
+    return { status: 0, stdout: `Recorded ${e.name} (${e.team}) at ${e.path}\n`, stderr: '' };
+  } catch (e) {
+    return { status: 1, stdout: '', stderr: e.message };
+  }
 }
 
 export function write(file, text) {

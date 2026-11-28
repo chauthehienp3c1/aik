@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { aik, tmp, write, readFile, TEST_CURSOR_HOME, initWorkspaceCopy } from './helpers.mjs';
+import { aikVerb } from './helpers-verb.mjs';
 import { loadSchema } from '../engine/scripts/lib/workspace.mjs';
 import { validate } from '../engine/scripts/lib/schema.mjs';
 import { resolveAdapter, readProvides, checkSkill, parseValue, describeAdapters, editAdaptersBlock } from '../engine/scripts/lib/adapters.mjs';
@@ -20,7 +21,7 @@ function initWs(name = 'team-x') {
 }
 const cfgPath = (ws) => path.join(ws, 'aik.config.yaml');
 const skill = (ws, name, provides = '[docs.fetch, docs.search]') => write(path.join(ws, 'adapters', name, 'SKILL.md'), `---\nname: ${name}\ndescription: "Fetch: pages from somewhere"\nprovides: ${provides}\n---\nbody\n`);
-const adaptersOf = (ws) => aik(['adapters'], { cwd: ws });
+const adaptersOf = (ws) => aikVerb('adapters', [], { cwd: ws });
 
 // ---- the config schema ------------------------------------------------------------------------------------------------------
 
