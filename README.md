@@ -2,9 +2,9 @@
 
 <p align="center"><img src="assets/monogram.svg" width="72" height="72" alt="aik monogram"/></p>
 
-aik reads a team's or a person's material — code, documents, meeting transcripts, pull requests — and keeps a short knowledge base current. Every statement cites the line it came from; gaps become questions, not guesses. It works in [Cursor](https://cursor.com) for technical and non-technical people: software teams, operations, policy, finance, HR, healthcare, manufacturing, and other fields; team workspaces or one person’s folder.
+aik reads a team's or a person's material — code, documents, meeting transcripts, pull requests — and keeps a short knowledge base current. Every statement cites the line it came from; gaps become questions, not guesses. It works in the chat of [Cursor](https://cursor.com), [Claude Code](https://code.claude.com), [OpenAI Codex](https://learn.chatgpt.com) and [Google Antigravity](https://antigravity.google/) for technical and non-technical people: software teams, operations, policy, finance, HR, healthcare, manufacturing, and other fields; team workspaces or one person’s folder.
 
-You need Node 18.17+, git, Cursor, and a Mac, Linux, or WSL. Status: working draft, v0.19.0. [What is and is not built](docs/status.md)
+You need Node 18.17+, git, one of those chat tools, and a Mac, Linux, or WSL. Status: working draft, v0.19.0. [What is and is not built](docs/status.md)
 
 ```mermaid
 flowchart LR
@@ -20,13 +20,13 @@ flowchart LR
   Check --> Share
 ```
 
-The terminal installs, registers workspaces, and imports. **Cursor is required for catch-up:** type `/aik` or `/aik-<word>` in chat from any folder, not in the terminal.
+The terminal installs, registers workspaces, and imports. **A chat tool is required for catch-up:** type `/aik` or `/aik-<word>` in its chat from any folder, not in the terminal.
 
 ## Get started
 
 > Everything you import is committed to the workspace repository: check your company's policy first.
 
-1. **Install once** — [more options](docs/install.md). Installs `/aik` and `/aik-<verb>` for Cursor.
+1. **Install once** — [more options](docs/install.md). Installs `/aik` and `/aik-<verb>` for each chat tool found on your machine (Cursor always; Claude Code, Codex and Antigravity when their folder exists, see [chat commands](#chat-commands)).
 
    ```bash
    git clone https://github.com/chauthehienp3c1/aik.git ~/aik && bash ~/aik/bin/install
@@ -52,13 +52,13 @@ The terminal installs, registers workspaces, and imports. **Cursor is required f
    aik ingest repo ~/code/api git@github.com:org/web.git
    ```
 
-   In Cursor chat (not the terminal), with a spot-check:
+   In your chat (not the terminal), with a spot-check:
 
    ```text
    /aik add
    ```
 
-4. **Catch up and ask** — in Cursor chat (not the terminal):
+4. **Catch up and ask** — in your chat (not the terminal):
 
    ```text
    /aik learn
@@ -78,7 +78,20 @@ The terminal installs, registers workspaces, and imports. **Cursor is required f
 
    `aik status` and `aik help` when lost.
 
-## Cheatsheet — Cursor chat
+## Chat commands
+
+aik installs the same `/aik` and `/aik-<verb>` commands for each tool. Each one is written only where that tool's folder already exists, except Cursor, which is always set up:
+
+| Tool | Commands folder | Written when |
+|---|---|---|
+| Cursor | `~/.cursor/skills/` | always |
+| Claude Code | `~/.claude/skills/` | `~/.claude` exists |
+| OpenAI Codex | `~/.agents/skills/` | the Codex home (`$CODEX_HOME` or `~/.codex`) exists |
+| Google Antigravity | `~/.gemini/config/skills/` | `~/.gemini` exists |
+
+The commands run on your own machine. Remote and cloud agents do not get them. They are checked by automated tests; they have not yet been run end to end in each tool (see [status](docs/status.md)).
+
+## Cheatsheet — chat
 
 Type `/aik`, a plain sentence (`/aik is the refund policy page still right?`), or `/aik-<word>`. Seven everyday words (menus in **bold**):
 
@@ -123,7 +136,7 @@ Grouped like `aik help` (workspace verbs run on the workspace you are in, or nam
 | Which workspace | `aik use [<name>\|--clear]` | Default workspace for this folder |
 | | `aik resolve [--json]` | Which workspace would run |
 | | `aik list` / `aik add` / `aik remove` | Registered workspaces |
-| More | `aik update` / `-f|--force` / `--release` / `--to vX.Y.Z` | Engine, Cursor skills, workspaces |
+| More | `aik update` / `-f|--force` / `--release` / `--to vX.Y.Z` | Engine, chat commands, workspaces |
 | | `aik upgrade <dir>` | One workspace engine bump |
 | | `aik uninstall` | Remove install; keep workspaces |
 | | `aik --version` | Installed engine version |
