@@ -48,7 +48,7 @@ test('engine README: one diagram from material to share', () => {
   assert.match(diagram, /Material/);
   assert.match(diagram, /Workspace/);
   assert.match(diagram, /Share/);
-  assert.match(engineReadme, /\*\*Cursor is required for catch-up/);
+  assert.match(engineReadme, /\*\*A chat tool is required for catch-up/);
   assert.match(workspaceReadme, /\*\*Cursor is required for the catch-up part\*\*/);
 });
 
@@ -71,8 +71,8 @@ test('engine README: get started names install, workspace, ingest, learn, ask, u
 });
 
 test('engine README: seven everyday words and advanced names', () => {
-  const cheat = sections(engineReadme).find((s) => s.title.startsWith('Cheatsheet — Cursor'));
-  assert.ok(cheat, 'Cursor cheatsheet');
+  const cheat = sections(engineReadme).find((s) => s.title.startsWith('Cheatsheet — chat'));
+  assert.ok(cheat, 'chat cheatsheet');
   const text = cheat.lines.join('\n');
   for (const w of ['add', 'learn', 'ask', 'prepare', 'check', 'handover', 'share']) {
     assert.match(text, new RegExp(`\\*\\*${w}\\*\\*`), w);
