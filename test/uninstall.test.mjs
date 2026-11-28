@@ -31,7 +31,8 @@ function machine() {
   write(path.join(h, '.zshrc'), `export FOO=1\n${'# added by aik installer'}\nexport PATH="${bin}:$PATH"\n`);
   // a workspace with an export and an output, registered on this machine
   const ws = path.join(h, 'team-aik');
-  assert.equal(aik(['init', 'team-aik', ws, '--no-git']).status, 0);
+  const init = aik(['init', 'team-aik', ws, '--no-git']);
+  assert.equal(init.status, 0, init.stdout + init.stderr);
   write(path.join(ws, 'sources', 'exports', 'handover.docx'), 'raw export, precious');
   write(path.join(ws, 'output', 'deck.txt'), 'an output, precious');
   const clone = path.join(aikHome, 'repos', 'team-aik', 'api');
