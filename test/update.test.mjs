@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { write, ROOT } from './helpers.mjs';
+import { write, ROOT, aik, tmp } from './helpers.mjs';
 import { skillVerbs } from '../src/globalskills.mjs';
 
 function expectedGlobalSkillNames() {
@@ -30,17 +30,42 @@ function release(remote, version, { routerLine } = {}) {
   tagAtHead(remote.dir, `v${version}`);
 }
 
+// Each test needs its own remote and workspaces, but they are the same in every test, so each is built once per test process
+// and copied. A copy of a git repository is the same repository, and a workspace holds no absolute path of its own. Copying
+// and `aik add` take a fraction of the time of building one with `aik init`. Every test still gets fresh copies.
+let remoteTemplate;
+function remoteCopy() {
+  remoteTemplate ??= makeRemote();
+  const dir = path.join(tmp('aik-remote-'), 'aik');
+  fs.cpSync(remoteTemplate.dir, dir, { recursive: true });
+  return { dir, url: `file://${dir}` };
+}
+
+const workspaceTemplates = new Map();
+/** Registers a workspace named `name` at `dir` with the installed `aik`, from a copy of a workspace made once with `aik init`. */
+function addWorkspace(m, name, dir, team) {
+  const key = `${name}\0${team}`;
+  if (!workspaceTemplates.has(key)) {
+    const made = path.join(tmp('aik-ws-template-'), name);
+    const r = aik(['init', name, made, '--team', team], { env: { AIK_HOME: tmp('aik-template-home-') } });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    workspaceTemplates.set(key, made);
+  }
+  fs.cpSync(workspaceTemplates.get(key), dir, { recursive: true });
+  const a = run(m.h, ['add', dir]);
+  assert.equal(a.status, 0, a.stderr + a.stdout);
+}
+
 /** A machine with the engine installed from the local remote, and the workspaces made through the installed command. */
 function machine(names = []) {
   const { h, env } = home();
-  const remote = makeRemote();
+  const remote = remoteCopy();
   const r = installFromRemote(env, remote);
   assert.equal(r.status, 0, r.out);
   const wss = {};
   for (const n of names) {
     const dir = path.join(h, n);
-    const i = run(h, ['init', n, dir, '--team', `Team ${n}`]);
-    assert.equal(i.status, 0, i.stderr + i.stdout);
+    addWorkspace({ h }, n, dir, `Team ${n}`);
     wss[n] = fs.realpathSync(dir);
   }
   return { h, remote, wss, skills: path.join(h, '.cursor/skills'), registry: path.join(h, '.aik/workspaces.json') };
@@ -96,11 +121,11 @@ test('every registered workspace is brought level in the same run: per-workspace
   // three that cannot be upgraded, listed FIRST in the record so that a later workspace being done proves they did not stop it:
   // a folder that is gone, a folder that is not a workspace, and a workspace already on a newer engine than the one installed
   const gone = path.join(m.h, 'gone-aik');
-  assert.equal(run(m.h, ['init', 'gone-aik', gone, '--team', 'Gone']).status, 0);
+  addWorkspace(m, 'gone-aik', gone, 'Gone');
   const plain = path.join(m.h, 'plain-folder');
   write(path.join(plain, 'README.md'), 'not a workspace\n');
   const newer = path.join(m.h, 'newer-aik');
-  assert.equal(run(m.h, ['init', 'newer-aik', newer, '--team', 'Newer']).status, 0);
+  addWorkspace(m, 'newer-aik', newer, 'Newer');
   const lockFile = path.join(newer, '.aik/engine.lock.json');
   const lock = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
   lock.engine_version = '99.0.0';
@@ -197,7 +222,7 @@ test('update --check reports the engine, the commands and each workspace, and wr
 test('a missing recorded workspace does not fail update when the others succeed', () => {
   const m = machine(['alpha-aik']);
   const gone = path.join(m.h, 'ghost-aik');
-  assert.equal(run(m.h, ['init', 'ghost-aik', gone, '--team', 'Ghost']).status, 0);
+  addWorkspace(m, 'ghost-aik', gone, 'Ghost');
   const rec = JSON.parse(fs.readFileSync(m.registry, 'utf8'));
   rec.workspaces.unshift(rec.workspaces.find((w) => w.name === 'ghost-aik'));
   fs.writeFileSync(m.registry, JSON.stringify(rec, null, 2) + '\n');
@@ -232,7 +257,7 @@ test('self-update is gone, update takes no folder, and a workspace that is behin
   assert.equal(r.status, 1);
 
   const lone = path.join(m.h, 'lone-aik');
-  assert.equal(run(m.h, ['init', 'lone-aik', lone, '--team', 'Lone']).status, 0);
+  addWorkspace(m, 'lone-aik', lone, 'Lone');
   const rec = JSON.parse(fs.readFileSync(m.registry, 'utf8'));
   rec.workspaces = rec.workspaces.filter((w) => w.name !== 'lone-aik');
   fs.writeFileSync(m.registry, JSON.stringify(rec, null, 2) + '\n');
