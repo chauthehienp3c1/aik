@@ -118,6 +118,11 @@ const splitLines = (text) => {
   return lines;
 };
 
+// A commit that exists in a clone keeps existing, and a path at a commit never changes, so every resolver of the
+// process shares these (lint-kb lints work/ too, with a resolver of its own).
+const commitsInClones = new Set();
+const shownInClones = new Map();
+
 /**
  * A resolver bound to one workspace. resolve(cit, {pageCommit}) returns
  *   { status: 'ok' | 'unchecked' | 'error', code?, msg?, text? , startLine?, endLine? }
@@ -153,13 +158,22 @@ export function createResolver(ws, manifest, local) {
     if (!root || !fs.existsSync(root)) return { unchecked: `no local clone of "${id}" is registered in .aik/local.yaml` };
     const key = `${id}@${commit}:${relPath}`;
     if (repoCache.has(key)) return repoCache.get(key);
-    let result;
-    try {
-      git(['cat-file', '-e', `${commit}^{commit}`], { cwd: root });
-    } catch {
-      result = { error: { code: 'citation-commit-unknown', msg: `commit ${commit} does not exist in the local clone of "${id}"` } };
+    const clone = path.resolve(root);
+    const shownKey = `${clone}\0${commit}:${relPath}`;
+    let result = shownInClones.get(shownKey);
+    if (result) {
       repoCache.set(key, result);
       return result;
+    }
+    if (!commitsInClones.has(`${clone}\0${commit}`)) {
+      try {
+        git(['cat-file', '-e', `${commit}^{commit}`], { cwd: root });
+        commitsInClones.add(`${clone}\0${commit}`);
+      } catch {
+        result = { error: { code: 'citation-commit-unknown', msg: `commit ${commit} does not exist in the local clone of "${id}"` } };
+        repoCache.set(key, result);
+        return result;
+      }
     }
     try {
       const text = git(['show', `${commit}:${relPath}`], { cwd: root });
@@ -167,6 +181,7 @@ export function createResolver(ws, manifest, local) {
     } catch {
       result = { error: { code: 'citation-file-missing', msg: `${relPath} does not exist in "${id}" at commit ${commit}` } };
     }
+    shownInClones.set(shownKey, result);
     repoCache.set(key, result);
     return result;
   }

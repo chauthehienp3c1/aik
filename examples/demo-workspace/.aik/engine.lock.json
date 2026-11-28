@@ -92,7 +92,7 @@
     "scripts/lib/adapter-discover.mjs": "afe640483613b6d60c2cb7d47ac7d94ecc56cbea4c93708050f87bba241b958f",
     "scripts/lib/adapters.mjs": "84a632d24e5b35812364a9ce166719317d30e0704338992f0fe808c40709032b",
     "scripts/lib/changelog.mjs": "07a0be863fd06d92ffd0ea0a7027e7c53a39af0e3bab2b858c8fdcae58be2534",
-    "scripts/lib/citations.mjs": "f3a1f244590b4f4c4df97b3ceb90c15514fd6b49b1bd20338c338af27f849976",
+    "scripts/lib/citations.mjs": "21011f9ce18216f1309caf073f0b31a74144c255acd05a74b35db9ef1942ebb1",
     "scripts/lib/claims.mjs": "87cece5e13e329ba0e3d9eca03919d8d6ef8d0263d541090fecae59e6013f721",
     "scripts/lib/cli-hint.mjs": "31f5939ca32b9285bec1eb9fcb1293aa45619d1e20476a6d09a4e7f08da031ca",
     "scripts/lib/confluence.mjs": "c3c41ba1c6664a18ca81c434d1b2e03b6397b320a6a899359a69dbef9082edd1",
