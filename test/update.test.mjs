@@ -30,17 +30,9 @@ function release(remote, version, { routerLine } = {}) {
   tagAtHead(remote.dir, `v${version}`);
 }
 
-// Each test needs its own remote and workspaces, but they are the same in every test, so each is built once per test process
-// and copied. A copy of a git repository is the same repository, and a workspace holds no absolute path of its own. Copying
-// and `aik add` take a fraction of the time of building one with `aik init`. Every test still gets fresh copies.
-let remoteTemplate;
-function remoteCopy() {
-  remoteTemplate ??= makeRemote();
-  const dir = path.join(tmp('aik-remote-'), 'aik');
-  fs.cpSync(remoteTemplate.dir, dir, { recursive: true });
-  return { dir, url: `file://${dir}` };
-}
-
+// Each test needs its own workspaces, but they are the same in every test, so each is built once per test process and
+// copied. A workspace holds no absolute path of its own, and copying plus `aik add` takes a fraction of the time of
+// `aik init`. Every test still gets fresh copies.
 const workspaceTemplates = new Map();
 /** Registers a workspace named `name` at `dir` with the installed `aik`, from a copy of a workspace made once with `aik init`. */
 function addWorkspace(m, name, dir, team) {
@@ -59,7 +51,7 @@ function addWorkspace(m, name, dir, team) {
 /** A machine with the engine installed from the local remote, and the workspaces made through the installed command. */
 function machine(names = []) {
   const { h, env } = home();
-  const remote = remoteCopy();
+  const remote = makeRemote();
   const r = installFromRemote(env, remote);
   assert.equal(r.status, 0, r.out);
   const wss = {};

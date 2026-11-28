@@ -26,9 +26,11 @@ export function tagAtHead(dir, tag) {
   assert.equal(gitc(dir, 'update-ref', `refs/tags/${tag}`, head).status, 0);
 }
 
-/** A local git repository standing in for the GitHub one: the current engine tagged TAG, plus optional later releases. */
-export function makeRemote(extraVersions = []) {
-  const dir = path.join(tmp('aik-remote-'), 'aik');
+// The first remote of a test process is built from the source tree; later ones are copies of it, since a copy of a git
+// repository is the same repository. Each call still returns its own repository, so a test may commit to it.
+let baseRemote;
+function buildBaseRemote() {
+  const dir = path.join(tmp('aik-remote-base-'), 'aik');
   fs.mkdirSync(dir, { recursive: true });
   for (const p of ['.gitignore', 'package.json', 'package-lock.json', 'install.sh', 'bin', 'src', 'engine', 'global', 'workspace-template', 'docs']) {
     fs.cpSync(path.join(ROOT, p), path.join(dir, p), { recursive: true, filter: (s) => !s.includes('node_modules') });
@@ -38,6 +40,14 @@ export function makeRemote(extraVersions = []) {
   gitc(dir, 'commit', '-q', '-m', 'release');
   tagAtHead(dir, TAG);
   gitc(dir, 'branch', '-f', TAG);
+  return dir;
+}
+
+/** A local git repository standing in for the GitHub one: the current engine tagged TAG, plus optional later releases. */
+export function makeRemote(extraVersions = []) {
+  baseRemote ??= buildBaseRemote();
+  const dir = path.join(tmp('aik-remote-'), 'aik');
+  fs.cpSync(baseRemote, dir, { recursive: true });
   for (const v of extraVersions) {
     const pj = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
     pj.version = v;
