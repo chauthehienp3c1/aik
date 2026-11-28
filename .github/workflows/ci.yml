@@ -30,20 +30,9 @@ jobs:
         run: npm ci
       - name: Release gate tests
         run: npm test
-      - name: Start sampling the busiest processes on macOS (diagnostic)
-        if: runner.os == 'macOS' && github.event_name == 'pull_request' && github.base_ref == 'main'
-        run: |
-          sysctl -n hw.ncpu hw.memsize machdep.cpu.brand_string || true
-          nohup sh -c 'while :; do top -l 2 -s 3 -o cpu -n 12 -stats pid,cpu,mem,command | awk "/^PID/{n++} n==2" >> "$RUNNER_TEMP/top.log"; sleep 10; done' >/dev/null 2>&1 &
       - name: Full test suite (pull requests to main)
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
         run: npm run test:full
-      - name: Busiest processes during the full suite on macOS (diagnostic)
-        if: always() && runner.os == 'macOS' && github.event_name == 'pull_request' && github.base_ref == 'main'
-        run: |
-          awk '$1 ~ /^[0-9]+$/ { c = $4; for (i = 5; i <= NF; i++) c = c " " $i; cpu[c] += $2; n[c]++ } END { for (c in cpu) printf "%8.1f %5d %s\n", cpu[c], n[c], c }' "$RUNNER_TEMP/top.log" | sort -rn | head -25
-          vm_stat || true
-          memory_pressure | tail -3 || true
       - name: Demo workspace passes the engine's own checks (code citations unchecked, as in a workspace's CI)
         run: |
           node examples/demo-workspace/scripts/doctor.mjs --workspace examples/demo-workspace --skip-tools --require-sources
