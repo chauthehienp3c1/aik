@@ -28,9 +28,9 @@ const cfgPath = (ws) => path.join(ws, 'aik.config.yaml');
 const ingestScript = (ws) => path.join(ws, 'scripts', 'ingest.mjs');
 const adaptersScript = (ws) => path.join(ws, 'scripts', 'adapters.mjs');
 
-function initWs(name = 'v4-team') {
-  const dir = path.join(tmp(), name);
-  assert.equal(initWorkspaceCopy(name, dir).status, 0);
+function initWs(folder = 'v4-team') {
+  const dir = path.join(tmp(), folder);
+  assert.equal(initWorkspaceCopy('v4-team', dir).status, 0);
   return dir;
 }
 

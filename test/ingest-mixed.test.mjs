@@ -45,9 +45,9 @@ async function server() {
   return { base, hits, close: () => new Promise((r) => srv.close(r)) };
 }
 
-function newWorkspace(name) {
-  const dir = path.join(tmp(), name);
-  const r = initWorkspaceCopy(name, dir, ['--no-git']);
+function newWorkspace(folder) {
+  const dir = path.join(tmp(), folder);
+  const r = initWorkspaceCopy('mix-ws', dir, ['--no-git']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   return dir;
 }
