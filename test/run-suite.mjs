@@ -4,11 +4,13 @@
  * Gate (`npm test`): default 90s wall on the whole gate set.
  * Full (`npm run test:full`): default 180s wall on the whole suite.
  * Override: AIK_GATE_WALL_SEC, AIK_FULL_WALL_SEC, AIK_TEST_CONCURRENCY, AIK_TEST_TIMEOUT_MS.
+ * Files run at once by default: 6 (gate) or 8 (full), and never more than the machine's CPU count.
  *
  * Usage: node test/run-suite.mjs gate|full
  */
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import os from 'node:os';
 import path from 'node:path';
 import { GATE_FILES, FULL_FILES } from './suites.mjs';
 
@@ -25,7 +27,8 @@ const testTimeoutMs = Number(process.env.AIK_TEST_TIMEOUT_MS ?? 120_000);
 const wallBudgetSec = mode === 'gate'
   ? Number(process.env.AIK_GATE_WALL_SEC ?? 90)
   : Number(process.env.AIK_FULL_WALL_SEC ?? 180);
-const concurrency = Number(process.env.AIK_TEST_CONCURRENCY ?? (mode === 'gate' ? 6 : 8));
+const cpus = os.availableParallelism?.() ?? os.cpus().length;
+const concurrency = Number(process.env.AIK_TEST_CONCURRENCY ?? Math.min(mode === 'gate' ? 6 : 8, cpus));
 
 function runOneFile(file) {
   return new Promise((resolve) => {
@@ -117,5 +120,5 @@ for (const r of results) {
 }
 
 const exit = suiteExit || budgetExit;
-console.error(`${mode} suite: ${wallSec.toFixed(1)}s wall, exit ${exit}`);
+console.error(`${mode} suite: ${wallSec.toFixed(1)}s wall, ${concurrency} files at a time, exit ${exit}`);
 process.exit(exit);
