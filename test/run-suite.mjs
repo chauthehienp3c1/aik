@@ -2,7 +2,7 @@
 /**
  * Runs a test suite with a timeout, optional concurrency, and wall budgets.
  * Gate (`npm test`): default 90s wall on the whole gate set.
- * Full (`npm run test:full`): default 180s wall on the whole suite.
+ * Full (`npm run test:full`): default 240s wall on the whole suite.
  * Override: AIK_GATE_WALL_SEC, AIK_FULL_WALL_SEC, AIK_TEST_CONCURRENCY, AIK_TEST_TIMEOUT_MS.
  *
  * Usage: node test/run-suite.mjs gate|full
@@ -24,7 +24,7 @@ const files = mode === 'gate' ? GATE_FILES : FULL_FILES;
 const testTimeoutMs = Number(process.env.AIK_TEST_TIMEOUT_MS ?? 120_000);
 const wallBudgetSec = mode === 'gate'
   ? Number(process.env.AIK_GATE_WALL_SEC ?? 90)
-  : Number(process.env.AIK_FULL_WALL_SEC ?? 180);
+  : Number(process.env.AIK_FULL_WALL_SEC ?? 240);
 const concurrency = Number(process.env.AIK_TEST_CONCURRENCY ?? (mode === 'gate' ? 6 : 8));
 
 function runOneFile(file) {

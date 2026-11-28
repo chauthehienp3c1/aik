@@ -19,7 +19,7 @@ Open-source engine for team knowledge-base workspaces (Cursor skills, scripts, t
 
 ```bash
 npm test              # release gate (≤90s wall, critical paths only)
-npm run test:full     # gate + extra tests (≤180s wall)
+npm run test:full     # gate + extra tests (≤240s wall)
 npm run demo:check    # demo workspace in sync with engine
 ```
 
@@ -28,7 +28,7 @@ npm run demo:check    # demo workspace in sync with engine
 - **`npm test` is the release gate** — must finish in **≤90s** wall time and exit 0 before any `vX.Y.Z` tag (`test/run-suite.mjs`; override with `AIK_GATE_WALL_SEC`).
 - **Gate** files are listed in `test/suites.mjs`; they cover CLI core, config/manifest, lint/citations, install/update, README contract. Details: [docs/testing.md](docs/testing.md).
 - **New tests** default to the full suite unless they protect a gate path; edit `test/suites.mjs` deliberately when promoting a test into the gate. Keep new tests fast: no network I/O, no real remote `git clone`, unless listed in `test/slow-allowlist.json` with owner approval.
-- **`npm run test:full`** runs gate + slow end-to-end tests (publish, explore, work, adapters, …). Wall budget **180s** (`AIK_FULL_WALL_SEC`). PRs to `main` run both in CI.
+- **`npm run test:full`** runs gate + slow end-to-end tests (publish, explore, work, adapters, …). Wall budget **240s** (`AIK_FULL_WALL_SEC`). PRs to `main` run both in CI.
 - Tests use `test/helpers.mjs` temp dirs and `minimalPath()` so a developer's installed `aik` is never picked up.
 - **Timings:** each file prints as `test/foo.test.mjs: 12.3s`; on wall-budget failure the runner lists the ten slowest files. One file: `time node --test --test-timeout=120000 test/<file>.test.mjs`.
 
