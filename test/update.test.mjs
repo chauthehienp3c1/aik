@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { write, ROOT, aik, tmp } from './helpers.mjs';
+import { write, ROOT, aik, tmp, copyTree } from './helpers.mjs';
 import { skillVerbs } from '../src/globalskills.mjs';
 
 function expectedGlobalSkillNames() {
@@ -43,7 +43,7 @@ function addWorkspace(m, name, dir, team) {
     assert.equal(r.status, 0, r.stdout + r.stderr);
     workspaceTemplates.set(key, made);
   }
-  fs.cpSync(workspaceTemplates.get(key), dir, { recursive: true });
+  copyTree(workspaceTemplates.get(key), dir);
   const a = run(m.h, ['add', dir]);
   assert.equal(a.status, 0, a.stderr + a.stdout);
 }

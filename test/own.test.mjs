@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { copyDemo, copyDemoWithClone, pebbleClone, script, node, tmp, write, edit, readFile, codesOf, ROOT } from './helpers.mjs';
+import { copyDemo, copyDemoWithClone, pebbleClone, script, node, tmp, write, edit, readFile, codesOf, ROOT, copyTree } from './helpers.mjs';
 import { recordApproval } from '../engine/scripts/work.mjs';
 import {
   recordNote, parseTarget, signNote, noteState, resolveInput, validateInput, renderNote, parseNote, noteHash, setPlacement, placement,
@@ -44,7 +44,7 @@ const PRP_B = 'A held text must be sent exactly once, even if the sending job re
 /** A private copy of the pebble-api clone with a deep PRP document committed on main (the shared clone is never changed). */
 function docClone() {
   const dir = path.join(tmp('doc-clone-'), 'pebble-api');
-  fs.cpSync(pebbleClone(), dir, { recursive: true });
+  copyTree(pebbleClone(), dir);
   write(path.join(dir, PRP_REL), `# Quiet hours PRP\n\n## Decision\n\n${PRP_A}\n\n## Risk\n\n${PRP_B}\n`);
   write(path.join(dir, 'docs', 'design.md'), '# Design\n\nThe design note says the queue is drained at 07:00 local time.\n');
   git(dir, 'add', '-A');

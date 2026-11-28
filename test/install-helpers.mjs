@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, tmp, minimalPath } from './helpers.mjs';
+import { ROOT, tmp, minimalPath, copyTree } from './helpers.mjs';
 import { writeInstallChannel } from '../src/update-state.mjs';
 
 export const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -47,7 +47,7 @@ function buildBaseRemote() {
 export function makeRemote(extraVersions = []) {
   baseRemote ??= buildBaseRemote();
   const dir = path.join(tmp('aik-remote-'), 'aik');
-  fs.cpSync(baseRemote, dir, { recursive: true });
+  copyTree(baseRemote, dir);
   for (const v of extraVersions) {
     const pj = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
     pj.version = v;
