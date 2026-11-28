@@ -19,6 +19,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Temporary files in memory on macOS (the full suite writes about 260,000 temporary files, about 2 GB)
+        if: runner.os == 'macOS'
+        run: |
+          dev="$(hdiutil attach -nomount ram://6291456 | awk '{print $1}')"
+          diskutil erasevolume HFS+ aik-tmp "$dev"
+          touch /Volumes/aik-tmp/.metadata_never_index
+          sudo mdutil -i off /Volumes/aik-tmp || true
+          echo "TMPDIR=/Volumes/aik-tmp/" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
