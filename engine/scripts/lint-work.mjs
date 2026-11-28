@@ -10,7 +10,7 @@ import { isMain, isInside } from './lib/fs-safe.mjs';
 import { splitFrontmatter } from './lib/frontmatter.mjs';
 import { resolveLifecycle, budgetWords } from './lib/lifecycle.mjs';
 import { listWork, isArtifact, workState, workBanner, bodyWords, sentences, mustCite, leftOutFile, BANNER_START, BANNER_END } from './lib/work.mjs';
-import { parseFootnotes, parseCitation, createResolver } from './lib/citations.mjs';
+import { parseFootnotes, parseCitation, createResolver, codeCitations } from './lib/citations.mjs';
 import { segmentBody, needsCitation, plainText } from './lib/claims.mjs';
 import { SECRET_PATTERNS } from './lib/secrets.mjs';
 import { leftOutState } from './lib/left-out.mjs';
@@ -118,6 +118,7 @@ export function lintWork(ws, { requireChecked = false } = {}) {
   const items = hasWork ? listWork(ws, lc) : [];
   const arts = items.filter((a) => a.named && !a.stray && !a.generated);
   const byRel = new Map(arts.map((a) => [a.rel, a]));
+  resolver.prefetch(arts.flatMap((a) => codeCitations(a.body)));
 
   for (const it of items.filter((x) => x.stray)) {
     if (it.id === null) add(it.rel, 1, 'error', 'work-file-stray', 'files in work/ live in a folder per work item: work/<ID>/<kind>.md');
@@ -277,6 +278,7 @@ export function lintWork(ws, { requireChecked = false } = {}) {
 
   // findings
   const fl = hasFindings ? listFindings(ws) : [];
+  resolver.prefetch(fl.flatMap((f) => codeCitations(f.body)));
   for (const f of fl) {
     checkSecrets(f.rel, f.text);
     if (!f.named) { add(f.rel, 1, 'error', 'finding-name', 'findings are named F-0001.md, F-0002.md, ...'); continue; }

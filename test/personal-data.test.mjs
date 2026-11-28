@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, tmp, write, aik, node, readFile } from './helpers.mjs';
+import { ROOT, tmp, write, node, readFile, initWorkspaceCopy } from './helpers.mjs';
+import { aikVerb } from './helpers-verb.mjs';
 import { personalDataKinds } from '../engine/scripts/lib/personal-data.mjs';
 
 const kinds = (s) => personalDataKinds(s);
@@ -43,9 +44,9 @@ function setup() {
   const base = tmp('pii-');
   const env = { AIK_HOME: path.join(base, 'aik-home'), HOME: path.join(base, 'home') };
   const wsDir = path.join(base, 'team-aik');
-  assert.equal(aik(['init', 'team-aik', wsDir, '--team', 'Team', '--no-git'], { env }).status, 0);
+  assert.equal(initWorkspaceCopy('team-aik', wsDir, ['--team', 'Team', '--no-git'], { env }).status, 0);
   const ws = fs.realpathSync(wsDir);
-  return { ws, env, scan: (...args) => aik(['ingest', 'scan', ...args], { cwd: ws, env }), ingestMd: (name, text) => { write(path.join(ws, 'sources/exports', `${name}.md`), text); const r = aik(['ingest', 'markdown', path.join(ws, 'sources/exports', `${name}.md`), '--id', name], { cwd: ws, env }); assert.equal(r.status, 0, r.stderr + r.stdout); } };
+  return { ws, env, scan: (...args) => aikVerb('ingest', ['scan', ...args], { cwd: ws, env }), ingestMd: (name, text) => { write(path.join(ws, 'sources/exports', `${name}.md`), text); const r = aikVerb('ingest', ['markdown', path.join(ws, 'sources/exports', `${name}.md`), '--id', name], { cwd: ws, env }); assert.equal(r.status, 0, r.stderr + r.stdout); } };
 }
 
 test('aik ingest scan lists file:line and kind for e-mail addresses and phone numbers, never the value, and exits 1', () => {
@@ -86,7 +87,7 @@ test('a repository snapshot is scanned too (a commit subject can carry an addres
   write(path.join(repo, 'README.md'), '# api\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'docs: ask priya.sample@acme.io about the retry');
-  const r = aik(['ingest', 'repo', repo], { cwd: t.ws, env: t.env });
+  const r = aikVerb('ingest', ['repo', repo], { cwd: t.ws, env: t.env });
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const scan = t.scan('api');
   assert.equal(scan.status, 1);

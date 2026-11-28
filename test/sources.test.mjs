@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { aik, node, tmp, write, readFile, copyDemo, pebbleClone } from './helpers.mjs';
+import { aik, node, tmp, write, readFile, copyDemo, pebbleClone, initWorkspaceCopy, copyTree } from './helpers.mjs';
 import { dateFromName, looksLikeTranscript } from '../engine/scripts/lib/folder-ingest.mjs';
 
 function freshWs() {
   const dir = path.join(tmp(), 'w');
-  assert.equal(aik(['init', 'src-ws', dir]).status, 0);
+  assert.equal(initWorkspaceCopy('src-ws', dir).status, 0);
   return dir;
 }
 const ingest = (ws, args, env) => node([path.join(ws, 'scripts', 'ingest.mjs'), '--workspace', ws, ...args], env ? { env: { ...process.env, ...env } } : {});
@@ -145,7 +145,7 @@ test('ingest folder: by default it reads sources/exports/', () => {
 
 function privateClone() {
   const dir = path.join(tmp('clone-'), 'pebble-api');
-  fs.cpSync(pebbleClone(), dir, { recursive: true });
+  copyTree(pebbleClone(), dir);
   return dir;
 }
 

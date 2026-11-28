@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { aik, tmp, write, readFile, copyDemo, ROOT } from './helpers.mjs';
+import { aik, tmp, write, readFile, copyDemo, ROOT, initWorkspaceCopy } from './helpers.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { managedFileMap } from '../src/managed.mjs';
 import { sha256File, walk } from '../engine/scripts/lib/fs-safe.mjs';
@@ -21,7 +21,7 @@ const writeLock = (ws, lock) => fs.writeFileSync(path.join(ws, '.aik', 'engine.l
 
 function initWs(name = 'team-x', team = 'Team X') {
   const dir = path.join(tmp(), name);
-  const r = aik(['init', name, dir, '--team', team], { env: { AIK_HOME: tmp('aik-home-') } });
+  const r = initWorkspaceCopy(name, dir, ['--team', team], { env: { AIK_HOME: tmp('aik-home-') } });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return dir;
 }

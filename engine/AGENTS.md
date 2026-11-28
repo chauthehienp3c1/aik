@@ -1,5 +1,5 @@
 <!-- ENGINE-MANAGED by aik. Do not edit: `aik update` replaces this file (edits are backed up to .aik/backup/).
-     Team-specific agent guidance belongs in .cursor/rules/ instead. -->
+     Team-specific agent guidance belongs in .cursor/rules/ or .claude/rules/ instead. -->
 # Working rules for the team knowledge base and way of working
 
 This repository is a team's knowledge base about a product it builds and runs: pages in `kb/`, the sources they
@@ -37,9 +37,9 @@ checked (the page's review banner says exactly that).
 | `.aik/verify/` | Verification packets and reports. Git-ignored, regenerated. | `scripts/verify-packet.mjs` and the verifier |
 | `.aik/explore/` | One person's `/aik-explore` progress (role, agenda, which questions are covered) and digest. Git-ignored, per person; pointers to `kb/` pages, never answers. | `scripts/explore.mjs` |
 | `.aik/onboard/` | One person's `/aik-onboard` progress (stage reached, topics done, whether the site preview was offered), written by `scripts/onboard.mjs`. Git-ignored, per person; dates, numbers and page paths only, never an answer. | `/aik-onboard` through `scripts/onboard.mjs` |
-| `AGENTS.md`, `WORKING-AGREEMENT.md`, `.aik/skills/`, `templates/`, `scripts/`, `.aik/` | Engine-managed. | `aik update` only |
+| `AGENTS.md`, `CLAUDE.md`, `WORKING-AGREEMENT.md`, `.aik/skills/`, `templates/`, `scripts/`, `.aik/` | Engine-managed. | `aik update` only |
 
-Skills. Each verb's instructions are a file in this workspace, `.aik/skills/<verb>/SKILL.md` (some have companion files beside it), pinned to this workspace's engine version. Cursor does not scan `.aik/`, so the only `/aik-<verb>` commands it shows are the machine-wide ones that `aik` installs once per machine: they find a workspace (`aik resolve`) and follow that file. When you have no such commands (a cloud or remote agent, a teammate without aik installed), "run onboard" means: read `.aik/skills/onboard/SKILL.md` and follow it with this workspace as the working directory; every path in it is relative to this workspace. Never copy a skill into `.cursor/skills/`: a skill there with the same name hides the machine-wide command.
+Skills. Each verb's instructions are a file in this workspace, `.aik/skills/<verb>/SKILL.md` (some have companion files beside it), pinned to this workspace's engine version. Agent tools do not scan `.aik/`, so the only `/aik-<verb>` commands they show are the machine-wide ones that `aik` installs once per machine (Cursor, Claude Code, Codex and Antigravity): they find a workspace (`aik resolve`) and follow that file. When you have no such commands (a cloud or remote agent, a teammate without aik installed), "run onboard" means: read `.aik/skills/onboard/SKILL.md` and follow it with this workspace as the working directory; every path in it is relative to this workspace. Never copy a skill into `.cursor/skills/`, `.claude/skills/` or `.agents/skills/`: a skill there with the same name hides the machine-wide command.
 
 | Verb | Instructions | What it is for |
 |---|---|---|

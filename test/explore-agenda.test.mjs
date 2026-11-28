@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { aik, node, tmp, write, readFile, copyDemo, copyDemoWithClone, ROOT, pebbleClone } from './helpers.mjs';
+import { node, tmp, write, readFile, copyDemo, copyDemoWithClone, ROOT, pebbleClone, initWorkspaceCopy } from './helpers.mjs';
+import { aikVerb } from './helpers-verb.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { loadExplore, saveExplore, emptyState, addQuestion, LIMITS } from '../engine/scripts/lib/explore-state.mjs';
 
@@ -15,11 +16,11 @@ const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8', en
 
 function initWs(name = 'team-x') {
   const dir = path.join(tmp(), name);
-  const r = aik(['init', name, dir, '--team', 'Team X']);
+  const r = initWorkspaceCopy(name, dir, ['--team', 'Team X']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return dir;
 }
-const exp = (ws, ...args) => aik(['explore', ...args], { cwd: ws });
+const exp = (ws, ...args) => aikVerb('explore', args, { cwd: ws });
 const ok = (r, what = '') => { assert.equal(r.status, 0, `${what}\n${r.stdout}${r.stderr}`); return r.stdout; };
 const refused = (r, re) => { assert.equal(r.status, 1, r.stdout + r.stderr); assert.match(r.stderr, re); };
 const add = (ws, n, extra = []) => exp(ws, 'add', '--topic', 'Boundaries', '--ask', `Why does the queue exist ${n}?`, '--why', 'The draft and the code disagree', '--basis', 'F-0004', ...extra);
@@ -71,7 +72,7 @@ test('the progress file round-trips awkward text and a hand edit that breaks it 
   fs.writeFileSync(stateFile(ws), readFile(stateFile(ws)).replace('status: maybe', 'status: covered'));
   refused(exp(ws, 'status'), /q1 is covered but names no page/);
   // aik status does not trip over it either
-  assert.equal(aik(['status'], { cwd: ws }).status, 0);
+  assert.equal(aikVerb('status', [], { cwd: ws }).status, 0);
 });
 
 test('check: a digest over its word budget and a page that moved are both reported (exit 2)', () => {
@@ -95,5 +96,5 @@ test('check: a digest over its word budget and a page that moved are both report
 
 // ---- aik status ----------------------------------------------------------------------------------------------------
 
-const status = (ws) => ok(aik(['status'], { cwd: ws }));
+const status = (ws) => ok(aikVerb('status', [], { cwd: ws }));
 

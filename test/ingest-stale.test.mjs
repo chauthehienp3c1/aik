@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { copyDemo, script, tmp, write, node, ROOT, aik } from './helpers.mjs';
+import { copyDemo, script, tmp, write, node, ROOT, aik, initWorkspaceCopy } from './helpers.mjs';
 import { pathsOverlap, checkStale } from '../engine/scripts/check-stale.mjs';
 import { wsWithLearnRepos } from './helpers-learn.mjs';
 import { spawnSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { stripCredentials } from '../engine/scripts/lib/git.mjs';
 
 function freshWs() {
   const dir = path.join(tmp(), 'w');
-  assert.equal(aik(['init', 'ing-ws', dir]).status, 0);
+  assert.equal(initWorkspaceCopy('ing-ws', dir).status, 0);
   return dir;
 }
 const ingest = (ws, args, env) => node([path.join(ws, 'scripts', 'ingest.mjs'), '--workspace', ws, ...args], env ? { env: { ...process.env, ...env } } : {});

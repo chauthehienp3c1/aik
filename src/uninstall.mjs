@@ -63,10 +63,17 @@ export function planUninstall({ home = aikHome(), engineRoot = ENGINE_ROOT, env 
     codexDir: codexEnv ? (path.isAbsolute(codexEnv) ? path.resolve(codexEnv) : null) : path.join(userHome, '.codex'),
     geminiDir: path.join(userHome, '.gemini', 'config', 'rules'),
   };
+  const skillTargets = [
+    { target: 'cursor', label: '~/.cursor/skills', dir: path.join(userHome, '.cursor', 'skills') },
+    { target: 'claude', label: '~/.claude/skills', dir: path.join(userHome, '.claude', 'skills') },
+    { target: 'codex', label: '~/.agents/skills', dir: path.join(userHome, '.agents', 'skills') },
+    { target: 'antigravity', label: '~/.gemini/config/skills', dir: path.join(userHome, '.gemini', 'config', 'skills') },
+  ];
   const plan = {
     rules: removeGlobalRules({ dryRun: true, ...dirs }).filter((r) => r.action === 'removed'),
-    skillsDir: path.join(userHome, '.cursor', 'skills'),
+    skillsDir: skillTargets[0].dir,
     skills: [],
+    clientSkills: [],
     links: ours ? findCommandLinks({ engine: engineDir, env, home: userHome }) : [],
     engine,
     engineNote: !present ? `no installed engine at ${engineDir}` : !ours ? `${engineDir} exists but is not an aik engine (no package.json named "aik" with a bin/aik), so it was left alone` : installed ? undefined : `the aik running now is ${engineRoot}, not the installed engine`,
@@ -77,15 +84,19 @@ export function planUninstall({ home = aikHome(), engineRoot = ENGINE_ROOT, env 
     workspaces: [],
     pathLines: startupFilesWithMarker(userHome),
   };
-  // skills: read what is installed without removing it (removeGlobalSkills removes, so list by the same rule)
-  const skillsDir = plan.skillsDir;
-  try {
-    for (const name of fs.readdirSync(skillsDir).sort()) {
-      if (name !== 'aik' && !/^aik-[a-z0-9-]+$/.test(name)) continue;
-      const file = path.join(skillsDir, name, 'SKILL.md');
-      try { if (fs.readdirSync(path.join(skillsDir, name)).length === 1 && fs.readFileSync(file, 'utf8').includes('aik-global-skill')) plan.skills.push(name); } catch { /* not ours */ }
-    }
-  } catch { /* no skills folder */ }
+  // skills: read what is installed across all four clients without removing it (only folders carrying the aik marker)
+  for (const st of skillTargets) {
+    const found = [];
+    try {
+      for (const name of fs.readdirSync(st.dir).sort()) {
+        if (name !== 'aik' && !/^aik-[a-z0-9-]+$/.test(name)) continue;
+        const file = path.join(st.dir, name, 'SKILL.md');
+        try { if (fs.readdirSync(path.join(st.dir, name)).length === 1 && fs.readFileSync(file, 'utf8').includes('aik-global-skill')) found.push(name); } catch { /* not ours */ }
+      }
+    } catch { /* no skills folder */ }
+    if (st.target === 'cursor') plan.skills = found;
+    if (found.length) plan.clientSkills.push({ target: st.target, label: st.label, dir: st.dir, names: found });
+  }
   try { for (const n of fs.readdirSync(home)) if (SCRATCH.some((re) => re.test(n))) plan.scratch.push(path.join(home, n)); } catch { /* no aik home */ }
   for (const r of RECORDS) if (fs.existsSync(path.join(home, r))) (forgetRecords ? plan.records : plan.kept).push(path.join(home, r));
   const clones = path.join(home, 'repos');
@@ -106,9 +117,14 @@ export function applyUninstall(plan, { home = aikHome() } = {}) {
       if (removeCodexRule(path.dirname(r.file)).action === 'removed') removed.push(r.file);
     } else if (ruleFileState(r.file) === 'ours') { fs.rmSync(r.file); removed.push(r.file); }
   }
-  for (const name of plan.skills) {
-    const dir = path.join(plan.skillsDir, name);
-    if (globalSkillState(dir) === 'ours') { fs.rmSync(dir, { recursive: true }); removed.push(dir); }
+  const groups = plan.clientSkills?.length
+    ? plan.clientSkills
+    : (plan.skills.length ? [{ dir: plan.skillsDir, names: plan.skills }] : []);
+  for (const g of groups) {
+    for (const name of g.names) {
+      const dir = path.join(g.dir, name);
+      if (globalSkillState(dir) === 'ours') { fs.rmSync(dir, { recursive: true }); removed.push(dir); }
+    }
   }
   for (const l of plan.links) { try { if (fs.lstatSync(l).isSymbolicLink()) { fs.rmSync(l, { force: true }); removed.push(l); } } catch { /* already gone */ } }
   for (const s of plan.scratch) { fs.rmSync(s, { recursive: true, force: true }); removed.push(s); }
@@ -125,7 +141,10 @@ export function describePlan(plan, { forgetRecords = false } = {}) {
   out.push('aik uninstall will remove, from this machine:');
   const item = (label, list) => { if (list.length) out.push(`  ${label}`, ...list.map((x) => `      ${x}`)); };
   item('the always-applied rule (only files that carry the aik marker):', plan.rules.map((r) => r.file));
-  item('the Cursor commands /aik and /aik-<verb> (only folders that carry the aik marker):', plan.skills.map((s) => `~/.cursor/skills/${s}`));
+  const skillPaths = plan.clientSkills?.length
+    ? plan.clientSkills.flatMap((g) => g.names.map((s) => `${g.label}/${s}`))
+    : plan.skills.map((s) => `~/.cursor/skills/${s}`);
+  item('the agent commands /aik and /aik-<verb> (only folders that carry the aik marker):', skillPaths);
   item('the aik command link:', plan.links);
   item('the engine and update scratch files:', [...(plan.engine ? [plan.engine] : []), ...plan.scratch]);
   if (plan.engineNote) out.push(`  note: ${plan.engineNote}`);

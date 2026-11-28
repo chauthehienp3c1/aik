@@ -11,6 +11,7 @@ export const LOCK_PATH = '.aik/engine.lock.json';
  */
 export const MANAGED_PREFIXES = [
   'AGENTS.md',
+  'CLAUDE.md',
   'WORKING-AGREEMENT.md',
   '.aik/skills/',
   '.cursor/skills/aik-', // where skills lived before 0.10.0: kept so `aik upgrade` can remove the engine's old copies, and nothing else

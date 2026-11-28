@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { aik, tmp, write, readFile, copyDemo, copyDemoWithClone, edit, ROOT } from './helpers.mjs';
+import { aik, tmp, write, readFile, copyDemo, copyDemoWithClone, edit, ROOT, initWorkspaceCopy } from './helpers.mjs';
 import { resolveWorkspaceChoice, resolveReport, usingLine, chooseInteractively, pickWorkspace, isAgentMode, WorkspaceChooseError, matchName, registeredWorkspaces, setDefault, clearDefault, defaultFor, readDefaults, discoverLocalWorkspaces, EXIT } from '../src/resolve.mjs';
 import { takeWsFlag } from '../src/run.mjs';
 
@@ -17,8 +17,7 @@ function machine() {
   const env = { AIK_HOME: home };
   const ws = (name, team, parent = base) => {
     const dir = path.join(parent, name);
-    fs.mkdirSync(parent, { recursive: true });
-    const r = aik(['init', name, dir, '--team', team], { env });
+    const r = initWorkspaceCopy(name, dir, ['--team', team], { env });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     return fs.realpathSync(dir);
   };

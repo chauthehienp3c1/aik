@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, tmp, write, aik, readFile, copyDemo, node } from './helpers.mjs';
+import { ROOT, tmp, write, aik, readFile, copyDemo, node, initWorkspaceCopy } from './helpers.mjs';
+import { aikVerb } from './helpers-verb.mjs';
 import { renderRouter, skillVerbs } from '../src/globalskills.mjs';
 import { matchName } from '../src/resolve.mjs';
 import { noteUnreleased } from '../engine/scripts/lib/changelog.mjs';
@@ -21,10 +22,10 @@ function setup() {
   const base = tmp('live-check-');
   const env = { AIK_HOME: path.join(base, 'aik-home'), HOME: path.join(base, 'home') };
   const wsDir = path.join(base, 'team-aik');
-  const r = aik(['init', 'team-aik', wsDir, '--team', 'Team', '--no-git'], { env });
+  const r = initWorkspaceCopy('team-aik', wsDir, ['--team', 'Team', '--no-git'], { env });
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const ws = fs.realpathSync(wsDir);
-  return { base, env, ws, ingest: (args) => aik(['ingest', ...args], { cwd: ws, env }), changelog: () => readFile(path.join(ws, 'CHANGELOG.md')) };
+  return { base, env, ws, ingest: (args) => aikVerb('ingest', args, { cwd: ws, env }), changelog: () => readFile(path.join(ws, 'CHANGELOG.md')) };
 }
 
 function repoWith(parent, name, subject = 'first commit') {

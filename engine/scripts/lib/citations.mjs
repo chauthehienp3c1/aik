@@ -118,6 +118,11 @@ const splitLines = (text) => {
   return lines;
 };
 
+// A commit that exists in a clone keeps existing, and a path at a commit never changes, so every resolver of the
+// process shares these (lint-kb lints work/ too, with a resolver of its own).
+const commitsInClones = new Set();
+const shownInClones = new Map();
+
 /**
  * A resolver bound to one workspace. resolve(cit, {pageCommit}) returns
  *   { status: 'ok' | 'unchecked' | 'error', code?, msg?, text? , startLine?, endLine? }
@@ -153,13 +158,22 @@ export function createResolver(ws, manifest, local) {
     if (!root || !fs.existsSync(root)) return { unchecked: `no local clone of "${id}" is registered in .aik/local.yaml` };
     const key = `${id}@${commit}:${relPath}`;
     if (repoCache.has(key)) return repoCache.get(key);
-    let result;
-    try {
-      git(['cat-file', '-e', `${commit}^{commit}`], { cwd: root });
-    } catch {
-      result = { error: { code: 'citation-commit-unknown', msg: `commit ${commit} does not exist in the local clone of "${id}"` } };
+    const clone = path.resolve(root);
+    const shownKey = `${clone}\0${commit}:${relPath}`;
+    let result = shownInClones.get(shownKey);
+    if (result) {
       repoCache.set(key, result);
       return result;
+    }
+    if (!commitsInClones.has(`${clone}\0${commit}`)) {
+      try {
+        git(['cat-file', '-e', `${commit}^{commit}`], { cwd: root });
+        commitsInClones.add(`${clone}\0${commit}`);
+      } catch {
+        result = { error: { code: 'citation-commit-unknown', msg: `commit ${commit} does not exist in the local clone of "${id}"` } };
+        repoCache.set(key, result);
+        return result;
+      }
     }
     try {
       const text = git(['show', `${commit}:${relPath}`], { cwd: root });
@@ -167,6 +181,7 @@ export function createResolver(ws, manifest, local) {
     } catch {
       result = { error: { code: 'citation-file-missing', msg: `${relPath} does not exist in "${id}" at commit ${commit}` } };
     }
+    shownInClones.set(shownKey, result);
     repoCache.set(key, result);
     return result;
   }
@@ -295,5 +310,53 @@ export function createResolver(ws, manifest, local) {
     return { status: 'ok', text: nf.lines[idx], startLine: idx + 1, endLine: idx + 1 };
   }
 
-  return { resolve, integrity, sourceById: byId };
+  /**
+   * Reads the files that `cits` cite in each registered clone with one `git cat-file --batch`, so resolve() needs no git
+   * call for them. Whatever the batch does not answer with a commit or a file (missing, ambiguous, a folder) is left to
+   * resolve(), which asks git itself and reports what it says.
+   */
+  function prefetch(cits) {
+    const wanted = new Map();
+    for (const cit of cits) {
+      if (cit?.kind !== 'code' || !cit.commit || byId.get(cit.source)?.type !== 'repo') continue;
+      if (/(^|\/)\.\.?(\/|$)/.test(cit.path) || cit.path.startsWith('/')) continue;
+      const root = local.repo_paths?.[cit.source];
+      if (!root || !fs.existsSync(root)) continue;
+      const clone = path.resolve(root);
+      const object = `${cit.commit}:${cit.path}`;
+      if (shownInClones.has(`${clone}\0${object}`)) continue;
+      if (!wanted.has(clone)) wanted.set(clone, { root, commits: new Set(), objects: new Set() });
+      const w = wanted.get(clone);
+      if (!commitsInClones.has(`${clone}\0${cit.commit}`)) w.commits.add(cit.commit);
+      w.objects.add(object);
+    }
+    for (const [clone, { root, commits, objects }] of wanted) {
+      const asked = [...[...commits].map((c) => `${c}^{commit}`), ...objects];
+      let out;
+      try { out = git(['cat-file', '--batch'], { cwd: root, input: `${asked.join('\n')}\n`, encoding: 'buffer' }); } catch { continue; }
+      let pos = 0;
+      for (const name of asked) {
+        const eol = out.indexOf(10, pos);
+        if (eol === -1) break;
+        const head = /^[0-9a-f]+ ([a-z]+) (\d+)$/.exec(out.toString('utf8', pos, eol));
+        pos = eol + 1;
+        if (!head) continue;
+        const body = out.subarray(pos, pos + Number(head[2]));
+        pos += Number(head[2]) + 1;
+        if (name.endsWith('^{commit}')) {
+          if (head[1] === 'commit') commitsInClones.add(`${clone}\0${name.slice(0, -'^{commit}'.length)}`);
+        } else if (head[1] === 'blob' && commitsInClones.has(`${clone}\0${name.slice(0, name.indexOf(':'))}`)) {
+          const text = body.toString('utf8');
+          shownInClones.set(`${clone}\0${name}`, { text, lines: splitLines(text) });
+        }
+      }
+    }
+  }
+
+  return { resolve, prefetch, integrity, sourceById: byId };
+}
+
+/** The code citations ([source@commit] path:lines) among the footnote definitions of a page or artifact body. */
+export function codeCitations(body) {
+  return parseFootnotes(String(body ?? '')).defs.map((d) => parseCitation(d.text).cit).filter((c) => c?.kind === 'code' && c.commit);
 }

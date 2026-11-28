@@ -19,6 +19,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Spotlight off on macOS (the full suite writes about 260,000 temporary files, about 2 GB)
+        if: runner.os == 'macOS'
+        run: sudo mdutil -a -i off >/dev/null || true
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}

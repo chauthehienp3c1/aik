@@ -2,25 +2,15 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { engineInfo, managedHashes, compareVersions, ENGINE_ROOT } from '../src/managed.mjs';
-import { initWorkspace, printScaffoldSummary } from '../src/init.mjs';
 import { classifyWorkspaceFolder, errorMissingWorkspaceDir, errorNotStarterForAdd } from '../src/starter-workspace.mjs';
-import { upgradeWorkspace } from '../src/upgrade.mjs';
-import { runDoctor, printDoctor } from '../engine/scripts/doctor.mjs';
-import { resolveWorkspace } from '../engine/scripts/lib/workspace.mjs';
 import { registerWorkspace, removeWorkspace, describeWorkspaces, aikHome } from '../src/home.mjs';
-import { update, refreshGlobalRules, refreshGlobalSkills, depsDoctorLine } from '../src/update.mjs';
-import { diagnosePath, describeProblem } from '../src/pathsetup.mjs';
 import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript, takeWsFlag } from '../src/run.mjs';
 import { pickWorkspace, resolveReport, formatReport, useCommand, defaultFor, WorkspaceChooseError, isInteractive, readLineSync } from '../src/resolve.mjs';
-import { globalSkillStatus } from '../src/globalskills.mjs';
-import { ruleDoctorChecks } from '../src/globalrules.mjs';
-import { checkAdapterFlags, runAdapterStep } from '../src/adapters-step.mjs';
-import { parseMixed, runMixedIngest } from '../src/ingest-cli.mjs';
-import { planUninstall, applyUninstall, describePlan } from '../src/uninstall.mjs';
+// Every command starts a new process, so the modules only one or two commands need are imported where they are used.
 
 const USAGE = `aik - catch up on a team's code, docs and meetings; every claim cites its source
 Verbs run on a team workspace (its knowledge-base folder): the one you are in, or one you name.
-"Cursor:" lines are typed in Cursor chat (from any folder), not in this terminal.
+"Cursor:" lines work in Cursor, Claude Code, Codex or Antigravity chat, not in this terminal.
 SET UP
   init <name> [--team "Team"]  new workspace (any name; --team optional)
   status                       where you are, and the one next thing to do
@@ -30,8 +20,8 @@ BRING MATERIAL IN
   ingest folder [dir]          import every .md .pdf .vtt .txt (default: sources/exports)
   ingest repo <repo> ...       register code: clone paths or git URLs  (more kinds: ingest --help)
   adapters [set|remove]        how each source is brought in; manual unless you choose
-  Cursor: /aik-ingest        the same, plus a spot-check of what came in
-EVERYDAY (Cursor, from any folder)
+  Cursor: /aik-ingest          the same, plus a spot-check of what came in
+EVERYDAY (Cursor, Claude Code, Codex, Antigravity — from any folder)
   /aik                         seven words: add learn ask prepare check handover share
   /aik-add /aik-learn /aik-ask /aik-prepare /aik-check /aik-handover /aik-share
   resolve --intent "<text>"    map a plain sentence to a verb (read-only)
@@ -88,6 +78,7 @@ async function main() {
   if (cmd === '--version' || cmd === '-v') { console.log(engineInfo().version); return; }
   // `aik ingest <folder|file|URL|repo> ...` (the mixed form) is the engine's own; `aik ingest folder|repo|...` is the workspace's script, as before.
   if (cmd === 'ingest') {
+    const { parseMixed, runMixedIngest } = await import('../src/ingest-cli.mjs');
     const mixed = parseMixed(rest);
     if (mixed) { process.exitCode = await runMixedIngest(mixed, { wsName }); return; }
   }
@@ -120,6 +111,7 @@ async function main() {
 
   if (cmd === 'init') {
     if (positionals.length < 1 || positionals.length > 2) { console.error(`init takes <name> and an optional [path].\n\n${USAGE}`); process.exit(1); }
+    const { checkAdapterFlags, runAdapterStep } = await import('../src/adapters-step.mjs');
     let wanted;
     try { wanted = checkAdapterFlags({ adapters: values.adapters, yesInstall: values['yes-install'] }); } catch (e) { console.error(`aik init: ${e.message}`); process.exit(1); }
     let profile;
@@ -138,6 +130,9 @@ async function main() {
         process.exit(1);
       }
     }
+    const { initWorkspace, printScaffoldSummary } = await import('../src/init.mjs');
+    const { printDoctor } = await import('../engine/scripts/doctor.mjs');
+    const { refreshGlobalRules, refreshGlobalSkills } = await import('../src/update.mjs');
     const r = initWorkspace(positionals[0], positionals[1], {
       team: values.team,
       git: !values['no-git'],
@@ -169,6 +164,7 @@ async function main() {
   }
   if (cmd === 'upgrade') {
     if (positionals.length > 1) { console.error(USAGE); process.exit(1); }
+    const { upgradeWorkspace } = await import('../src/upgrade.mjs');
     const r = await upgradeWorkspace(workspaceArg('upgrade', positionals[0], wsName), { check: values.check });
     if (values.check && r.changes > 0) process.exit(1);
     return;
@@ -243,6 +239,8 @@ async function main() {
     if (kind === 'other') { console.error(errorNotStarterForAdd(dir)); process.exit(1); }
     let ws = dir;
     if (kind === 'starter-only') {
+      const { initWorkspace, printScaffoldSummary } = await import('../src/init.mjs');
+      const { printDoctor } = await import('../engine/scripts/doctor.mjs');
       const name = path.basename(dir);
       const r = initWorkspace(name, dir, { team: values.team, git: false });
       printScaffoldSummary(r, { createdLabel: 'Set up workspace' });
@@ -258,6 +256,7 @@ async function main() {
   if (cmd === 'update') {
     if (positionals.length) { console.error(USAGE); process.exit(1); }
     if (values.help) { console.log(USAGE); return; }
+    const { update } = await import('../src/update.mjs');
     const r = await update({ to: values.to, main: values.main, release: values.release, check: values.check, force: values.force, workspaces: !values['no-workspaces'], movedFrom: values['after-move'] });
     process.exitCode = r.exit ?? 0;
     return;
@@ -265,6 +264,7 @@ async function main() {
   if (cmd === 'uninstall') {
     if (positionals.length) { console.error(USAGE); process.exit(1); }
     const forgetRecords = Boolean(values['forget-records']);
+    const { planUninstall, applyUninstall, describePlan } = await import('../src/uninstall.mjs');
     const plan = planUninstall({ forgetRecords });
     console.log(describePlan(plan, { forgetRecords }));
     if (values['dry-run']) { console.log('\n--dry-run: nothing was removed.'); return; }
@@ -279,13 +279,16 @@ async function main() {
   }
   if (cmd === 'doctor') {
     if (positionals.length > 1) { console.error(USAGE); process.exit(1); }
+    const { runDoctor, printDoctor } = await import('../engine/scripts/doctor.mjs');
+    const { diagnosePath, describeProblem } = await import('../src/pathsetup.mjs');
+    const { depsDoctorLine } = await import('../src/update.mjs');
+    const { skillDoctorChecks } = await import('../src/globalskills.mjs');
+    const { ruleDoctorChecks } = await import('../src/globalrules.mjs');
     const machine = [];
     const onPath = diagnosePath({ engineRoot: ENGINE_ROOT, aikHomeDir: aikHome() });
     if (onPath?.state === 'ok') machine.push({ level: 'ok', msg: `the aik command is on your PATH (${onPath.shim})` });
     else if (onPath?.state === 'not-on-path') machine.push({ level: 'warn', msg: describeProblem(onPath) });
-    const g = globalSkillStatus();
-    if (g.missing.length) machine.push({ level: 'warn', msg: `the global Cursor commands are not installed for: ${g.missing.map((n) => `/${n}`).join(' ')}. Run \`aik update\` (or the installer) to install them` });
-    else machine.push({ level: 'ok', msg: `the global Cursor commands are installed (/aik and ${g.installed.length - 1} /aik-<verb> routers)` });
+    machine.push(...skillDoctorChecks());
     machine.push(...ruleDoctorChecks());
     const depsLine = depsDoctorLine(aikHome());
     if (depsLine) machine.push({ level: depsLine.startsWith('Document libraries: degraded') ? 'warn' : 'ok', msg: depsLine });

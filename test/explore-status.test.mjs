@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { aik, node, tmp, write, readFile, copyDemo, copyDemoWithClone, ROOT, pebbleClone } from './helpers.mjs';
+import { node, tmp, write, readFile, copyDemo, copyDemoWithClone, ROOT, pebbleClone, initWorkspaceCopy } from './helpers.mjs';
+import { aikVerb } from './helpers-verb.mjs';
 import { upgradeWorkspace } from '../src/upgrade.mjs';
 import { loadExplore, saveExplore, emptyState, addQuestion, LIMITS } from '../engine/scripts/lib/explore-state.mjs';
 
@@ -15,25 +16,25 @@ const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8', en
 
 function initWs(name = 'team-x') {
   const dir = path.join(tmp(), name);
-  const r = aik(['init', name, dir, '--team', 'Team X']);
+  const r = initWorkspaceCopy(name, dir, ['--team', 'Team X']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return dir;
 }
-const exp = (ws, ...args) => aik(['explore', ...args], { cwd: ws });
+const exp = (ws, ...args) => aikVerb('explore', args, { cwd: ws });
 const ok = (r, what = '') => { assert.equal(r.status, 0, `${what}\n${r.stdout}${r.stderr}`); return r.stdout; };
 const refused = (r, re) => { assert.equal(r.status, 1, r.stdout + r.stderr); assert.match(r.stderr, re); };
 const add = (ws, n, extra = []) => exp(ws, 'add', '--topic', 'Boundaries', '--ask', `Why does the queue exist ${n}?`, '--why', 'The draft and the code disagree', '--basis', 'F-0004', ...extra);
 const stateFile = (ws) => path.join(ws, '.aik', 'explore', 'state.yaml');
 const lockOf = (ws) => JSON.parse(readFile(path.join(ws, '.aik/engine.lock.json')));
 
-const status = (ws) => ok(aik(['status'], { cwd: ws }));
+const status = (ws) => ok(aikVerb('status', [], { cwd: ws }));
 
 test('status suggests /aik-explore only once sources AND an orientation exist, and nothing is stale', () => {
   const ws = initWs();
   assert.doesNotMatch(status(ws), /aik-explore/, 'nothing brought in');
   write(path.join(ws, 'sources', 'exports', 'design.md'), '# Design\n\nThe service has a queue.\n');
   assert.doesNotMatch(status(ws), /aik-explore/, 'material waiting to be imported');
-  ok(aik(['ingest', 'folder'], { cwd: ws }));
+  ok(aikVerb('ingest', ['folder'], { cwd: ws }));
   assert.doesNotMatch(status(ws), /aik-explore/, 'sources, but no page written');
   assert.match(status(ws), /Next, in Cursor chat \(not the terminal\): \/aik-onboard/);
   // a page is written but the orientation is still a placeholder: onboarding, not explore

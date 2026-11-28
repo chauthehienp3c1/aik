@@ -29,6 +29,11 @@ export function aikHome(env = process.env) {
 }
 
 export const globalSkillsDir = () => path.join(os.homedir(), '.cursor', 'skills');
+export const claudeSkillsDir = () => path.join(os.homedir(), '.claude', 'skills');
+/** OpenAI Codex's user-level skills folder (~/.agents/skills, https://learn.chatgpt.com/docs/build-skills.md). */
+export const codexSkillsDir = () => path.join(os.homedir(), '.agents', 'skills');
+/** Google Antigravity's global skills folder (~/.gemini/config/skills, https://antigravity.google/docs/skills/). */
+export const geminiSkillsDir = () => path.join(os.homedir(), '.gemini', 'config', 'skills');
 /** Cursor's user-level rules folder, and Claude Code's (documented at https://code.claude.com/docs/en/memory, section User-level rules). */
 export const globalRulesDir = () => path.join(os.homedir(), '.cursor', 'rules');
 export const claudeRulesDir = () => path.join(os.homedir(), '.claude', 'rules');
