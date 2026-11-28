@@ -28,7 +28,7 @@ jobs:
           mp="$RUNNER_TEMP/aik-tmp"
           mkdir -p "$mp"
           diskutil mount -mountPoint "$mp" -mountOptions nobrowse "$dev"
-          mkdir "$mp/.fseventsd"
+          mkdir -p "$mp/.fseventsd"
           touch "$mp/.fseventsd/no_log" "$mp/.metadata_never_index"
           diskutil unmount "$dev"
           diskutil mount -mountPoint "$mp" -mountOptions nobrowse "$dev"
