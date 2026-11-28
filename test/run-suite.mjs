@@ -10,7 +10,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { GATE_FILES, FULL_FILES, SLOW_FIRST } from './suites.mjs';
+import { GATE_FILES, FULL_FILES } from './suites.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -96,10 +96,8 @@ function printSlowest(results, n = 10) {
   }
 }
 
-const startOrder = [...SLOW_FIRST.filter((f) => files.includes(f)), ...files.filter((f) => !SLOW_FIRST.includes(f))];
-
 const suiteStarted = Date.now();
-const results = (await runPool(startOrder, concurrency)).sort((a, b) => files.indexOf(a.file) - files.indexOf(b.file));
+const results = await runPool(files, concurrency);
 const wallSec = (Date.now() - suiteStarted) / 1000;
 const suiteExit = results.some((r) => r.status !== 0) ? 1 : 0;
 

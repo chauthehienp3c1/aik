@@ -89,26 +89,3 @@ export const FULL_ONLY_FILES = [
 ];
 
 export const FULL_FILES = [...GATE_FILES, ...FULL_ONLY_FILES];
-
-/**
- * The slowest files, slowest first (measured on the 3-CPU macOS runner). run-suite.mjs starts them before the others, so a
- * long file does not start late and run alone at the end.
- */
-export const SLOW_FIRST = [
-  'test/adapters-consent.test.mjs',
-  'test/update.test.mjs',
-  'test/install-record.test.mjs',
-  'test/site.test.mjs',
-  'test/publish.test.mjs',
-  'test/run.test.mjs',
-  'test/resolve.test.mjs',
-  'test/install-shell.test.mjs',
-  'test/install-lifecycle.test.mjs',
-  'test/update-force.test.mjs',
-  'test/ingest-mixed.test.mjs',
-  'test/own.test.mjs',
-  'test/lint.test.mjs',
-  'test/cli.test.mjs',
-  'test/ingest-scale.test.mjs',
-  'test/readme-refresh.test.mjs',
-];
