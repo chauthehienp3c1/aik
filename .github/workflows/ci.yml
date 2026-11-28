@@ -31,6 +31,15 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+      - name: Node.js launch time on macOS, before and after clearing the binary's extended attributes
+        if: runner.os == 'macOS'
+        run: |
+          node_dir="$(dirname "$(dirname "$(command -v node)")")"
+          launch() { node -e 'const t=process.hrtime.bigint();const {execFileSync}=require("child_process");for(let i=0;i<10;i++)execFileSync(process.execPath,["-e","0"]);console.log(Number(process.hrtime.bigint()-t)/1e7+" ms per launch")'; }
+          echo "before: $(launch)"
+          xattr -l "$node_dir/bin/node" || true
+          sudo xattr -cr "$node_dir"
+          echo "after: $(launch)"
       - name: Install the engine's libraries (the Word, Excel, PDF, HTML and zip readers that the gate and full tests import)
         run: npm ci
       - name: Release gate tests
