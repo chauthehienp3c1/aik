@@ -188,6 +188,9 @@ main() {
   if [ "$ENGINE_ONLY" = "0" ]; then
     if [ "$SKILL_STATE" = "ours" ]; then say "  3. refresh the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; else say "  3. install the Cursor skill       $SKILL_DIR/SKILL.md   (/aik)"; fi
     say "     and one Cursor command per verb $SKILLS_DIR/aik-<verb>/SKILL.md   (/aik-ask, /aik-onboard, ...; only folders that are ours)"
+    if [ -d "$HOME/.claude" ]; then say "     and install/refresh them for Claude Code  $HOME/.claude/skills/aik(-<verb>)/SKILL.md"; else say "     (no ~/.claude folder, so no skills are written for Claude Code)"; fi
+    if [ -n "$CODEX_DIR" ] && [ -d "$CODEX_DIR" ]; then say "     and install/refresh them for Codex        $HOME/.agents/skills/aik(-<verb>)/SKILL.md"; elif [ -z "$CODEX_DIR" ]; then say "     (CODEX_HOME is not an absolute path, so no skills are written for Codex)"; else say "     (no Codex home folder, so no skills are written for Codex)"; fi
+    if [ -d "$HOME/.gemini" ]; then say "     and install/refresh them for Antigravity  $HOME/.gemini/config/skills/aik(-<verb>)/SKILL.md"; else say "     (no ~/.gemini folder, so no skills are written for Antigravity)"; fi
     case "$RULE_CURSOR_STATE" in
       ours) say "  4. refresh the always-applied rule  $RULES_DIR/aik-professional-work.mdc   (professional work standard)" ;;
       foreign) say "  4. leave alone                      $RULES_DIR/aik-professional-work.mdc   (exists and is not ours; the rule will not be installed for Cursor)" ;;
@@ -305,8 +308,30 @@ main() {
           say "  note: $SKILLS_DIR/$_s exists and is not an aik skill, so it was left alone (/$_s will not be available)"
         done
         say "  ok  Cursor commands: $SK_N /aik-<verb> commands in $SKILLS_DIR (they work from any folder)"
+        printf '%s\n' "$SK_OUT" | grep '^target=' | while IFS= read -r _tl; do
+          _tt="$(printf '%s' "$_tl" | sed -n 's/^target=\([a-z]*\) .*/\1/p')"
+          _ta="$(printf '%s' "$_tl" | sed -n 's/^target=[a-z]* action=\([a-z-]*\) .*/\1/p')"
+          _tc="$(printf '%s' "$_tl" | sed -n 's/^target=[a-z]* action=[a-z-]* count=\([0-9]*\) .*/\1/p')"
+          _td="$(printf '%s' "$_tl" | sed -n 's/^.* dir=//p')"
+          case "$_ta" in
+            skipped)
+              case "$_tt" in
+                claude) _th="no ~/.claude folder" ;;
+                codex) if [ -z "$CODEX_DIR" ]; then _th="CODEX_HOME is not an absolute path, so it is ignored"; else _th="no Codex home folder"; fi ;;
+                antigravity) _th="no ~/.gemini folder" ;;
+                *) _th="no folder for it" ;;
+              esac
+              say "  ok  agent commands ($_tt): skipped, $_th" ;;
+            *) say "  ok  agent commands ($_tt): $_tc /aik commands in $_td" ;;
+          esac
+        done
+        printf '%s\n' "$SK_OUT" | grep '^target_foreign=' | while IFS= read -r _fl; do
+          _fs="$(printf '%s' "$_fl" | sed -n 's/^target_foreign=[a-z]* skill=\([^ ]*\) .*/\1/p')"
+          _fd="$(printf '%s' "$_fl" | sed -n 's/^.* dir=//p')"
+          say "  note: $_fd/$_fs exists and is not an aik skill, so it was left alone (/$_fs will not be available)"
+        done
       else
-        say "  note: the per-verb Cursor commands could not be installed; run: aik update"
+        say "  note: the per-verb agent commands could not be installed; run: aik update"
       fi
     fi
     if [ -f "$ENGINE/src/globalrules.mjs" ]; then
@@ -392,8 +417,8 @@ main() {
   say "Next, for a team:"
   say "  aik init <team>-aik --team \"<Team>\"   create the team's workspace (skip if the team already has one: git clone it, then aik add <folder>)"
   say "  then run: aik status   (it says what to do next, each time; it works from any folder once the workspace is added)"
-  say "Bringing material in is done here with aik ingest; the catch-up (/aik-onboard) is typed in Cursor chat, from any folder."
-  say "In Cursor, /aik explains this and finds the workspace for you. Update later with: aik update"
+  say "Bringing material in is done here with aik ingest; the catch-up (/aik-onboard) is typed in Cursor, Claude Code, Codex or Antigravity chat, from any folder."
+  say "In agent chat, /aik explains this and finds the workspace for you. Update later with: aik update"
 }
 
 say() { printf '%s\n' "$*"; }

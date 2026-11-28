@@ -292,10 +292,13 @@ export const isInteractive = () => Boolean(process.stdin.isTTY && process.stderr
 
 const envTruthy = (v) => v === '1' || v === 'true' || v === 'yes';
 
-/** True when an agent (explicit `AIK_AGENT=1` or Cursor's `CURSOR_AGENT`) runs aik; never block on readLineSync. */
+/** True when an agent (explicit `AIK_AGENT=1`, Cursor, Claude Code, Codex, or Antigravity) runs aik; never block on readLineSync. */
 export function isAgentMode(env = process.env) {
   if (envTruthy(env.AIK_AGENT)) return true;
   if (envTruthy(env.CURSOR_AGENT)) return true;
+  if (envTruthy(env.CLAUDECODE) || Boolean(env.CLAUDE_CODE_ENTRYPOINT)) return true;
+  if (envTruthy(env.CODEX_CI) || Boolean(env.CODEX_THREAD_ID) || Boolean(env.CODEX_SANDBOX)) return true;
+  if (envTruthy(env.ANTIGRAVITY_AGENT) || envTruthy(env.GEMINI_CLI)) return true;
   return false;
 }
 

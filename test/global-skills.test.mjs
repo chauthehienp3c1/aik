@@ -8,7 +8,9 @@ import { ROOT, tmp, write, readFile } from './helpers.mjs';
 import { splitFrontmatter } from '../engine/scripts/lib/frontmatter.mjs';
 import { AIK_VERBS } from '../engine/scripts/lib/skill-layout.mjs';
 import { SKILL_MARKER } from '../src/home.mjs';
-import { skillVerbs, renderRouter, installGlobalSkills, removeGlobalSkills, globalSkillStatus, summarizeRows } from '../src/globalskills.mjs';
+import { skillVerbs, renderRouter, installGlobalSkills, removeGlobalSkills, globalSkillStatus, summarizeRows, installAllGlobalSkills, removeAllGlobalSkills, allGlobalSkillStatus, summarizeAllSkillRows, skillDoctorChecks } from '../src/globalskills.mjs';
+import { isAgentMode } from '../src/resolve.mjs';
+import { managedFileMap } from '../src/managed.mjs';
 
 const VERBS = skillVerbs();
 const fm = (text) => splitFrontmatter(text).data;
@@ -175,4 +177,82 @@ test('status reports what is installed, missing or foreign; remove deletes only 
   assert.equal(removed.length, VERBS.length - 1);
   assert.ok(!removed.includes('aik-check'));
   assert.deepEqual(fs.readdirSync(dir).sort(), ['aik-check', 'my-skill']);
+});
+
+test('multi-client skills: installs for Claude Code, Codex and Antigravity only when their home exists, skips absent homes, and leaves foreign folders alone', () => {
+  const h = tmp('multi-skills-');
+  const dirs = {
+    cursorDir: path.join(h, '.cursor', 'skills'),
+    claudeDir: path.join(h, '.claude', 'skills'),
+    codexDir: path.join(h, '.agents', 'skills'),
+    codexHomeDir: path.join(h, '.codex'),
+    geminiDir: path.join(h, '.gemini', 'config', 'skills'),
+  };
+  // Initially only Cursor is enabled; Claude Code, Codex and Antigravity homes do not exist
+  const first = installAllGlobalSkills(dirs);
+  assert.equal(first.find((r) => r.target === 'cursor').enabled, true);
+  for (const t of ['claude', 'codex', 'antigravity']) {
+    assert.equal(first.find((r) => r.target === t).enabled, false, `${t} skipped when home absent`);
+  }
+  assert.equal(fs.existsSync(path.join(h, '.claude')), false);
+  assert.equal(fs.existsSync(path.join(h, '.agents')), false);
+  assert.equal(fs.existsSync(path.join(h, '.gemini')), false);
+
+  // Create homes for Claude Code, Codex and Antigravity, plus a foreign skill in Claude Code
+  fs.mkdirSync(path.join(h, '.claude'), { recursive: true });
+  fs.mkdirSync(path.join(h, '.codex'), { recursive: true });
+  fs.mkdirSync(path.join(h, '.gemini'), { recursive: true });
+  write(path.join(dirs.claudeDir, 'aik-ask', 'SKILL.md'), '# someone else\n');
+
+  const second = installAllGlobalSkills(dirs);
+  for (const t of ['cursor', 'claude', 'codex', 'antigravity']) {
+    assert.equal(second.find((r) => r.target === t).enabled, true, `${t} enabled`);
+  }
+  assert.ok(fs.existsSync(path.join(dirs.claudeDir, 'aik', 'SKILL.md')));
+  assert.ok(fs.existsSync(path.join(dirs.codexDir, 'aik-ask', 'SKILL.md')));
+  assert.ok(fs.existsSync(path.join(dirs.geminiDir, 'aik-onboard', 'SKILL.md')));
+  assert.equal(readFile(path.join(dirs.claudeDir, 'aik-ask', 'SKILL.md')), '# someone else\n', 'foreign Claude skill untouched');
+
+  const summary = summarizeAllSkillRows(second);
+  assert.match(summary.otherLine, /Claude Code/);
+  assert.match(summary.otherLine, /Codex installed/);
+  assert.match(summary.otherLine, /Antigravity installed/);
+  assert.ok(summary.notes.some((n) => n.includes('aik-ask')));
+
+  const st = allGlobalSkillStatus(dirs);
+  assert.equal(st.cursor.state, 'installed');
+  assert.equal(st.claude.state, 'partial');
+  assert.deepEqual(st.claude.foreign, ['aik-ask']);
+  assert.equal(st.codex.state, 'installed');
+  assert.equal(st.antigravity.state, 'installed');
+
+  const checks = skillDoctorChecks(dirs);
+  assert.ok(checks.some((c) => c.level === 'ok' && c.msg.includes('Codex')));
+  assert.ok(checks.some((c) => c.level === 'ok' && c.msg.includes('Antigravity')));
+  assert.ok(checks.some((c) => c.level === 'warn' && c.msg.includes('Claude Code')));
+
+  // Non-absolute CODEX_HOME (passed as null) is skipped with reason
+  const badCodex = installAllGlobalSkills({ ...dirs, codexHomeDir: null }).find((r) => r.target === 'codex');
+  assert.equal(badCodex.enabled, false);
+  assert.match(badCodex.skipReason, /CODEX_HOME/);
+
+  // Remove cleans only aik-owned skills across all four tools
+  const removed = removeAllGlobalSkills(dirs);
+  assert.equal(removed.find((r) => r.target === 'codex').removed.length, VERBS.length + 1);
+  assert.equal(removed.find((r) => r.target === 'antigravity').removed.length, VERBS.length + 1);
+  assert.equal(readFile(path.join(dirs.claudeDir, 'aik-ask', 'SKILL.md')), '# someone else\n', 'foreign Claude skill survives removal');
+});
+
+test('isAgentMode detects Cursor, Claude Code, Codex and Antigravity env vars, and workspaces ship CLAUDE.md', () => {
+  assert.equal(isAgentMode({}), false);
+  assert.equal(isAgentMode({ AIK_AGENT: '1' }), true);
+  assert.equal(isAgentMode({ CURSOR_AGENT: '1' }), true);
+  assert.equal(isAgentMode({ CLAUDECODE: '1' }), true);
+  assert.equal(isAgentMode({ CLAUDE_CODE_ENTRYPOINT: 'cli' }), true);
+  assert.equal(isAgentMode({ CODEX_CI: '1' }), true);
+  assert.equal(isAgentMode({ CODEX_THREAD_ID: 't-123' }), true);
+  assert.equal(isAgentMode({ CODEX_SANDBOX: 'seatbelt' }), true);
+  assert.equal(isAgentMode({ ANTIGRAVITY_AGENT: '1' }), true);
+  assert.equal(isAgentMode({ GEMINI_CLI: '1' }), true);
+  assert.ok(managedFileMap().has('CLAUDE.md'), 'workspace ships engine-managed CLAUDE.md');
 });

@@ -7,9 +7,9 @@ disable-model-invocation: true
 
 # aik (smart front door)
 
-This skill is installed once per machine. It routes plain language to the right `/aik-<verb>` command (`~/.cursor/skills/aik-<verb>/SKILL.md` on the machine). The real work lives in each team's workspace under `.aik/skills/`, pinned to that workspace's engine version. The commands work from any folder, including the Cursor Agents Window.
+This skill is installed once per machine. It routes plain language to the right `/aik-<verb>` command (`~/.cursor/skills/aik-<verb>/SKILL.md` in Cursor, `~/.claude/skills/` in Claude Code, `~/.agents/skills/` in Codex, `~/.gemini/config/skills/` in Google Antigravity). The real work lives in each team's workspace under `.aik/skills/`, pinned to that workspace's engine version. The commands work from any folder, including the Cursor Agents Window, Claude Code, Codex and Antigravity.
 
-**Hard rule for agents:** run `AIK_AGENT=1 aik resolve --json` before any other `aik` command. On `choose`, show one `AskQuestion` card (step 1b), then continue with `--ws <picked>`. Never run `aik update` or `aik upgrade` for the person.
+**Hard rule for agents:** run `AIK_AGENT=1 aik resolve --json` before any other `aik` command. On `choose`, show one `AskQuestion` card (step 1b; or a numbered list in plain text if your client has no question card), then continue with `--ws <picked>`. Never run `aik update` or `aik upgrade` for the person.
 
 ## Step 0: plain input
 

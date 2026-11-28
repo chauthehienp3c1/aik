@@ -8,7 +8,7 @@ name: aik-{{verb}}
 
 This skill is installed once per machine, so `/aik-{{verb}}` works from any folder. It only finds the team workspace; the instructions for `{{verb}}` are the workspace's own copy, pinned to that workspace's engine version. Do the steps in order. Do not work from memory of what `{{verb}}` does.
 
-**Hard rule:** run step 1 (`aik resolve --json --verb {{verb}}`) before any other `aik` command for this request. Until resolve reports `status` `ok`, run no other `aik` verb and no `node scripts/...` in a workspace. On `choose`, step 1b only; then resolve again with `--ws`. Prefix every `aik` command you run in the terminal with `AIK_AGENT=1` (Cursor already sets `CURSOR_AGENT`; `aik` also accepts `AIK_AGENT=1`).
+**Hard rule:** run step 1 (`aik resolve --json --verb {{verb}}`) before any other `aik` command for this request. Until resolve reports `status` `ok`, run no other `aik` verb and no `node scripts/...` in a workspace. On `choose`, step 1b only; then resolve again with `--ws`. Prefix every `aik` command you run in the terminal with `AIK_AGENT=1` (aik also detects Cursor, Claude Code, Codex and Antigravity automatically).
 
 ## 1. Find the workspace
 
@@ -39,7 +39,7 @@ Read the JSON. `standards_dir` is the engine's professional-work folder when pre
 
 ### 1b. More than one workspace fits
 
-Show ONE question card (the `AskQuestion` tool; if you have none, ask the same in plain text) with two questions:
+Show ONE question card (your client's structured question tool such as `AskQuestion`; if you have none, ask the same in plain text) with two questions:
 
 1. Which workspace? One option per entry of `candidates`: `<name> (<team>), <path>, engine <engine_version>`. List those with `under_folder: true` first.
 2. Remember it for this folder? Options: `No, just this time (Recommended)` and `Yes, remember it for <folder>`.

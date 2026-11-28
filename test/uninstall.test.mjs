@@ -152,3 +152,34 @@ test('apply removes exactly the planned paths: Codex block and Cursor rule go, t
   assert.ok(!r.removed.includes(claude) && !r.removed.includes(unrelated));
   assert.ok(exists(path.join(m.skills, 'aik-mine', 'SKILL.md')) && exists(path.join(m.ws, 'aik.config.yaml')));
 });
+
+test('uninstall removes aik-owned skills across Claude Code, Codex and Antigravity while keeping foreign skills', () => {
+  const m = machine();
+  fs.mkdirSync(path.join(m.h, '.claude'), { recursive: true });
+  fs.mkdirSync(path.join(m.h, '.codex'), { recursive: true });
+  fs.mkdirSync(path.join(m.h, '.gemini'), { recursive: true });
+  write(path.join(m.h, '.claude', 'skills', 'aik-custom', 'SKILL.md'), '# custom claude skill\n');
+  write(path.join(m.h, '.agents', 'skills', 'aik-custom', 'SKILL.md'), '# custom codex skill\n');
+  write(path.join(m.h, '.gemini', 'config', 'skills', 'aik-custom', 'SKILL.md'), '# custom antigravity skill\n');
+  const env = { ...process.env, HOME: m.h, AIK_HOME: m.aikHome, AIK_BIN_DIR: m.bin, PATH: minimalPath(m.bin), SHELL: '/bin/zsh' };
+  for (const k of ['AIK_WORKSPACE', 'CODEX_HOME', 'AIK_KNOWLEDGE_DIR']) delete env[k];
+  assert.equal(spawnSync(process.execPath, [path.join(m.engine, 'src', 'globalskills.mjs'), 'apply'], { encoding: 'utf8', env }).status, 0);
+  assert.ok(exists(path.join(m.h, '.claude', 'skills', 'aik-ask', 'SKILL.md')));
+  assert.ok(exists(path.join(m.h, '.agents', 'skills', 'aik-ask', 'SKILL.md')));
+  assert.ok(exists(path.join(m.h, '.gemini', 'config', 'skills', 'aik-ask', 'SKILL.md')));
+
+  const dry = m.aik(['uninstall', '--dry-run']);
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.match(dry.stdout, /~\/\.claude\/skills\/aik-ask/);
+  assert.match(dry.stdout, /~\/\.agents\/skills\/aik-ask/);
+  assert.match(dry.stdout, /~\/\.gemini\/config\/skills\/aik-ask/);
+
+  const res = m.aik(['uninstall', '--yes']);
+  assert.equal(res.status, 0, res.stdout + res.stderr);
+  assert.ok(!exists(path.join(m.h, '.claude', 'skills', 'aik-ask')));
+  assert.ok(!exists(path.join(m.h, '.agents', 'skills', 'aik-ask')));
+  assert.ok(!exists(path.join(m.h, '.gemini', 'config', 'skills', 'aik-ask')));
+  assert.ok(exists(path.join(m.h, '.claude', 'skills', 'aik-custom', 'SKILL.md')));
+  assert.ok(exists(path.join(m.h, '.agents', 'skills', 'aik-custom', 'SKILL.md')));
+  assert.ok(exists(path.join(m.h, '.gemini', 'config', 'skills', 'aik-custom', 'SKILL.md')));
+});

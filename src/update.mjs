@@ -11,7 +11,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ENGINE_ROOT, engineInfo, compareVersions } from './managed.mjs';
 import { aikHome, describeWorkspaces, isInstalledEngine } from './home.mjs';
-import { installGlobalSkills, summarizeRows } from './globalskills.mjs';
+import { installAllGlobalSkills, summarizeAllSkillRows } from './globalskills.mjs';
 import { installGlobalRules, summarizeRuleRows } from './globalrules.mjs';
 import { diagnosePath, describeProblem, repairPath } from './pathsetup.mjs';
 import { upgradeWorkspace } from './upgrade.mjs';
@@ -63,7 +63,7 @@ function fetchTags(root, env = process.env) {
   throw new Error(`Could not fetch releases from ${where}:\n  ${scrub(r.stderr).trim().split('\n').join('\n  ')}\nIf the engine repository is private, log in with \`gh auth login\` and try again.`);
 }
 
-/** Install or refresh the machine-wide Cursor skills from the engine at `root`, and say what happened. */
+/** Install or refresh the machine-wide agent skills (Cursor always; Claude Code, Codex and Antigravity when their folder exists) from the engine at `root`, and say what happened. */
 export function refreshGlobalSkills(root, log, { check = false, force = false, requireInstalled = false, home = aikHome() } = {}) {
   try {
     if (requireInstalled) {
@@ -73,12 +73,12 @@ export function refreshGlobalSkills(root, log, { check = false, force = false, r
         return;
       }
     }
-    let { line, notes } = summarizeRows(installGlobalSkills({ engineRoot: root, dryRun: check, force }));
-    if (check && force) line = line.replace(/\bforced:/g, 'would be forced:');
-    for (const n of notes) log(`note: ~/.cursor/skills/${n}.`);
-    log(`Cursor commands (/aik and /aik-<verb>, from any folder): ${line}.`);
+    const { cursorLine, otherLine, notes } = summarizeAllSkillRows(installAllGlobalSkills({ engineRoot: root, dryRun: check, force }), { check, force });
+    for (const n of notes) log(`note: ${n}.`);
+    log(`Cursor commands (/aik and /aik-<verb>, from any folder): ${cursorLine}.`);
+    if (otherLine) log(`Other agent commands (/aik and /aik-<verb>, from any folder): ${otherLine}.`);
   } catch (e) {
-    log(`note: the global Cursor commands could not be ${check ? 'checked' : 'installed'}: ${String(e.message).split('\n')[0]}`);
+    log(`note: the global agent commands could not be ${check ? 'checked' : 'installed'}: ${String(e.message).split('\n')[0]}`);
   }
 }
 

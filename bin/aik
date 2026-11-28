@@ -12,7 +12,7 @@ import { update, refreshGlobalRules, refreshGlobalSkills, depsDoctorLine } from 
 import { diagnosePath, describeProblem } from '../src/pathsetup.mjs';
 import { VERBS, findWorkspace, notInWorkspace, runWorkspaceScript, takeWsFlag } from '../src/run.mjs';
 import { pickWorkspace, resolveReport, formatReport, useCommand, defaultFor, WorkspaceChooseError, isInteractive, readLineSync } from '../src/resolve.mjs';
-import { globalSkillStatus } from '../src/globalskills.mjs';
+import { skillDoctorChecks } from '../src/globalskills.mjs';
 import { ruleDoctorChecks } from '../src/globalrules.mjs';
 import { checkAdapterFlags, runAdapterStep } from '../src/adapters-step.mjs';
 import { parseMixed, runMixedIngest } from '../src/ingest-cli.mjs';
@@ -20,7 +20,7 @@ import { planUninstall, applyUninstall, describePlan } from '../src/uninstall.mj
 
 const USAGE = `aik - catch up on a team's code, docs and meetings; every claim cites its source
 Verbs run on a team workspace (its knowledge-base folder): the one you are in, or one you name.
-"Cursor:" lines are typed in Cursor chat (from any folder), not in this terminal.
+"Cursor:" lines work in Cursor, Claude Code, Codex or Antigravity chat, not in this terminal.
 SET UP
   init <name> [--team "Team"]  new workspace (any name; --team optional)
   status                       where you are, and the one next thing to do
@@ -30,8 +30,8 @@ BRING MATERIAL IN
   ingest folder [dir]          import every .md .pdf .vtt .txt (default: sources/exports)
   ingest repo <repo> ...       register code: clone paths or git URLs  (more kinds: ingest --help)
   adapters [set|remove]        how each source is brought in; manual unless you choose
-  Cursor: /aik-ingest        the same, plus a spot-check of what came in
-EVERYDAY (Cursor, from any folder)
+  Cursor: /aik-ingest          the same, plus a spot-check of what came in
+EVERYDAY (Cursor, Claude Code, Codex, Antigravity — from any folder)
   /aik                         seven words: add learn ask prepare check handover share
   /aik-add /aik-learn /aik-ask /aik-prepare /aik-check /aik-handover /aik-share
   resolve --intent "<text>"    map a plain sentence to a verb (read-only)
@@ -283,9 +283,7 @@ async function main() {
     const onPath = diagnosePath({ engineRoot: ENGINE_ROOT, aikHomeDir: aikHome() });
     if (onPath?.state === 'ok') machine.push({ level: 'ok', msg: `the aik command is on your PATH (${onPath.shim})` });
     else if (onPath?.state === 'not-on-path') machine.push({ level: 'warn', msg: describeProblem(onPath) });
-    const g = globalSkillStatus();
-    if (g.missing.length) machine.push({ level: 'warn', msg: `the global Cursor commands are not installed for: ${g.missing.map((n) => `/${n}`).join(' ')}. Run \`aik update\` (or the installer) to install them` });
-    else machine.push({ level: 'ok', msg: `the global Cursor commands are installed (/aik and ${g.installed.length - 1} /aik-<verb> routers)` });
+    machine.push(...skillDoctorChecks());
     machine.push(...ruleDoctorChecks());
     const depsLine = depsDoctorLine(aikHome());
     if (depsLine) machine.push({ level: depsLine.startsWith('Document libraries: degraded') ? 'warn' : 'ok', msg: depsLine });
