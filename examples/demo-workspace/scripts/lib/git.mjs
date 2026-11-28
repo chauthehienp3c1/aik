@@ -1,14 +1,14 @@
 import { execFileSync } from 'node:child_process';
 
 /**
- * Run a command with an argument array (never a shell string) and return stdout.
+ * Run a command with an argument array (never a shell string) and return stdout (a string, or a Buffer with encoding: 'buffer').
  * Throws an Error whose message includes stderr (callers must not pass secrets in args).
  */
-export function run(file, args, { cwd, env, timeout = 120000, input } = {}) {
+export function run(file, args, { cwd, env, timeout = 120000, input, encoding = 'utf8' } = {}) {
   try {
     return execFileSync(file, args, {
       cwd,
-      encoding: 'utf8',
+      ...(encoding === 'buffer' ? {} : { encoding }),
       timeout,
       input,
       maxBuffer: 256 * 1024 * 1024,

@@ -12,7 +12,7 @@ import { splitFrontmatter } from './lib/frontmatter.mjs';
 import { extractMermaid, checkBlock, mermaidCliAvailable, parseWithCli } from './lib/mermaid.mjs';
 import { DIAGRAMS_BY_KIND, DIAGRAM_LABEL, DIAGRAM_NODES_WARN, DIAGRAM_NODES_ERROR } from './lib/constants.mjs';
 import { buildIndex } from './build-index.mjs';
-import { parseFootnotes, parseCitation, createResolver } from './lib/citations.mjs';
+import { parseFootnotes, parseCitation, createResolver, codeCitations } from './lib/citations.mjs';
 import { segmentBody, needsCitation, plainText, wordCount } from './lib/claims.mjs';
 import { diagramModel, uncoveredElements } from './lib/diagram-model.mjs';
 import { reviewState, bannerText } from './lib/status.mjs';
@@ -93,6 +93,7 @@ export function lintWorkspace(ws, { strict = false, mermaidCli = false, requireC
   const pages = listPages(ws);
   const inference = groundingMode(config);
   const resolver = createResolver(ws, manifest, loadLocal(ws));
+  resolver.prefetch(pages.flatMap((p) => codeCitations(p.body)));
   const citations = { total: 0, checked: 0, unchecked: 0, uncheckedBy: {} };
   const reviewCounts = { filled: 0, human: 0, agentOnly: 0, neither: 0 };
 
