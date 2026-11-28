@@ -19,14 +19,20 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Temporary files in memory on macOS (the full suite writes about 260,000 temporary files, about 2 GB)
+      - name: Temporary files in memory on macOS, out of sight of Spotlight, Finder and the file-event log (the full suite writes about 260,000 temporary files, about 2 GB)
         if: runner.os == 'macOS'
         run: |
+          sudo mdutil -a -i off >/dev/null || true
           dev="$(hdiutil attach -nomount ram://6291456 | awk '{print $1}')"
-          diskutil erasevolume HFS+ aik-tmp "$dev"
-          touch /Volumes/aik-tmp/.metadata_never_index
-          sudo mdutil -i off /Volumes/aik-tmp || true
-          echo "TMPDIR=/Volumes/aik-tmp/" >> "$GITHUB_ENV"
+          newfs_hfs -v aik-tmp "$dev" >/dev/null
+          mp="$RUNNER_TEMP/aik-tmp"
+          mkdir -p "$mp"
+          diskutil mount -mountPoint "$mp" -mountOptions nobrowse "$dev"
+          mkdir "$mp/.fseventsd"
+          touch "$mp/.fseventsd/no_log" "$mp/.metadata_never_index"
+          diskutil unmount "$dev"
+          diskutil mount -mountPoint "$mp" -mountOptions nobrowse "$dev"
+          echo "TMPDIR=$mp/" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
