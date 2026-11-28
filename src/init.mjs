@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { assertName, safeJoin, walk, sha256, today, writeFileEnsured } from '../engine/scripts/lib/fs-safe.mjs';
 import { LOCK_PATH } from '../engine/scripts/lib/lock.mjs';
 import { runDoctor } from '../engine/scripts/doctor.mjs';
+import { writeIndex } from '../engine/scripts/build-index.mjs';
 import { ENGINE_ROOT, engineInfo, managedFileMap, managedHashes } from './managed.mjs';
 import { recordPlaceholders } from './placeholders.mjs';
 import { recordRendered } from './readme.mjs';
@@ -136,7 +137,7 @@ export function initWorkspace(name, targetArg, { team, git = true, kbTemplate, p
   if (git && !fs.existsSync(path.join(target, '.git'))) {
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: target, stdio: 'ignore' });
   }
-  execFileSync(process.execPath, [path.join(target, 'scripts', 'build-index.mjs'), '--workspace', target], { stdio: 'pipe' });
+  writeIndex(target);
 
   if (kbTemplate) {
     const spec = parseKbTemplateArg(kbTemplate);
