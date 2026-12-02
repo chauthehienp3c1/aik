@@ -6,16 +6,16 @@ import { isMain } from './lib/fs-safe.mjs';
 import { cliUsage } from './lib/cli-hint.mjs';
 import { searchCorpus } from './lib/corpus-index.mjs';
 
-const USAGE = cliUsage(`Usage: node scripts/search.mjs <query> [--workspace <dir>] [--limit N] [--json]
+const USAGE = cliUsage(`Usage: node scripts/search.mjs <query> [--workspace <dir>] [--limit N] [--keyword] [--json]
 
 Returns matching chunks with path, source, commit, line range, snippet and score.
-Uses the FTS index when Node 22.5+ is available; otherwise scans the same files.`);
+Uses hybrid search (meaning + keyword via RRF) when vectors are indexed, else FTS5, else plain-text scan.`);
 
 async function main() {
   let args;
   try {
     args = parseArgs({
-      options: { workspace: { type: 'string' }, limit: { type: 'string' }, json: { type: 'boolean' }, help: { type: 'boolean' } },
+      options: { workspace: { type: 'string' }, limit: { type: 'string' }, keyword: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean' } },
       allowPositionals: true,
       strict: true,
     });
@@ -27,7 +27,7 @@ async function main() {
   const query = args.positionals.join(' ').trim();
   if (!query) { console.error(`Give a search query.\n\n${USAGE}`); process.exit(1); }
   const ws = resolveWorkspace(args.values.workspace);
-  const { hits, mode } = await searchCorpus(ws, query, { limit: args.values.limit });
+  const { hits, mode } = await searchCorpus(ws, query, { limit: args.values.limit, mode: args.values.keyword ? 'fts' : 'auto' });
   if (args.values.json) {
     console.log(JSON.stringify({ mode, query, hits }, null, 2));
     return;
