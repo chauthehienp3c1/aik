@@ -5,6 +5,7 @@ import path from 'node:path';
 import { tmp, copyDemo, write, aik, script } from './helpers.mjs';
 import { ensureSqliteFts } from '../engine/scripts/lib/corpus-index.mjs';
 import { chunkLines, sanitizeFtsQuery, incrementalIndex, searchCorpus, indexStatus } from '../engine/scripts/lib/corpus-index.mjs';
+import { loadSqliteVec, reciprocalRankFusion } from '../engine/scripts/lib/vector-index.mjs';
 import { buildIndex } from '../engine/scripts/build-index.mjs';
 
 test('chunkLines respects line ranges and heading breaks', () => {
@@ -116,4 +117,76 @@ test('ingest and sync honor --no-index and otherwise update index', async () => 
   }
   const syncNo = script(dir, 'sync-sources.mjs', ['--no-index']);
   assert.equal(syncNo.status, 0);
+});
+
+test('reciprocalRankFusion merges rankings and preserves first-list tie order', () => {
+  const fused = reciprocalRankFusion([[1, 2], [2, 3]], 3, 60);
+  assert.equal(fused[0].key, 2); // appears in both lists
+  assert.equal(fused[1].key, 1); // tie with 3, first list wins
+  assert.equal(fused[2].key, 3);
+});
+
+test('hybrid RAG vector index finds semantic matches and falls back on model mismatch', async (t) => {
+  if (!(await ensureSqliteFts()) || !(await loadSqliteVec())) {
+    t.skip('Node 22.5+ with FTS5 and sqlite-vec required');
+    return;
+  }
+  // Tiny deterministic 3-dim fake embedder with unique topics so demo pages don't collide
+  const makeEmbedder = (model = 'fake/test-v1', dimension = 3) => ({
+    model,
+    dimension,
+    async embed(texts) {
+      return texts.map((txt) => {
+        const s = txt.toLowerCase();
+        if (/zephyr|aurora|breeze/.test(s)) return new Float32Array([1, 0, 0]);
+        if (/quartz|marble|granite/.test(s)) return new Float32Array([0, 1, 0]);
+        return new Float32Array([0, 0, 1]);
+      });
+    },
+  });
+
+  const ws = copyDemo();
+  try { fs.rmSync(path.join(ws, '.aik', 'index.db')); } catch { /* */ }
+  const windDoc = path.join(ws, 'sources', 'normalized', 'zephyr-guide.md');
+  write(windDoc, '---\nsource_id: zephyr-guide\ntype: markdown\n---\n\nZephyr wind patterns and gentle breeze notes.\n');
+  const stoneDoc = path.join(ws, 'sources', 'normalized', 'quartz-guide.md');
+  write(stoneDoc, '---\nsource_id: quartz-guide\ntype: markdown\n---\n\nQuartz crystal and granite formations.\n');
+
+  const embedder = makeEmbedder();
+  const idx = await incrementalIndex(ws, { full: true, embedder });
+  assert.ok(idx.vectors >= 2);
+  assert.equal(idx.embeddingModel, 'fake/test-v1');
+
+  const st = await indexStatus(ws);
+  assert.equal(st.vectors, idx.vectors);
+  assert.equal(st.embeddingModel, 'fake/test-v1');
+
+  // Query uses "aurora" which does NOT appear literally in zephyr-guide.md -> vector match brings it to the top
+  const hybrid = await searchCorpus(ws, 'aurora', { limit: 5, embedder });
+  assert.equal(hybrid.mode, 'hybrid');
+  assert.ok(hybrid.hits.length >= 1);
+  assert.ok(hybrid.hits[0].path.endsWith('zephyr-guide.md'));
+
+  // Keyword-only mode skips vectors
+  const kwOnly = await searchCorpus(ws, 'quartz', { limit: 5, mode: 'fts', embedder });
+  assert.equal(kwOnly.mode, 'fts');
+  assert.ok(kwOnly.hits.some((h) => h.path.endsWith('quartz-guide.md')));
+
+  // Different model refuses to compare vectors and falls back to FTS5
+  const otherModel = makeEmbedder('fake/other-v2', 3);
+  const fallback = await searchCorpus(ws, 'quartz', { limit: 5, embedder: otherModel });
+  assert.equal(fallback.mode, 'fts');
+  assert.ok(fallback.hits.some((h) => h.path.endsWith('quartz-guide.md')));
+
+  // Vector-phase error keeps committed FTS5 index and returns vectors: 0 with a warning
+  const warnings = [];
+  const brokenEmbedder = {
+    model: 'fake/broken-v1',
+    dimension: 3,
+    async embed() { throw new Error('boom'); },
+  };
+  const degraded = await incrementalIndex(ws, { full: true, embedder: brokenEmbedder, notice: (m) => warnings.push(m) });
+  assert.ok(degraded.totalChunks > 0);
+  assert.equal(degraded.vectors, 0);
+  assert.ok(warnings.some((w) => /boom/.test(w)));
 });

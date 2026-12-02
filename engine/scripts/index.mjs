@@ -16,15 +16,15 @@ import {
   ensureSqliteFts,
 } from './lib/corpus-index.mjs';
 
-const USAGE = cliUsage(`Usage: node scripts/index.mjs [--workspace <dir>] [--check] [--full] [--status]
+const USAGE = cliUsage(`Usage: node scripts/index.mjs [--workspace <dir>] [--check] [--full] [--status] [--no-vectors]
 
-  (default)   regenerate kb/index.md when needed, then update the search index (.aik/index.db)
-  --check     exit 1 if kb/index.md is out of date (FTS is not checked; used by CI)
-  --full      drop and rebuild the whole FTS index (kb/index.md is still regenerated)
-  --status    FTS index counts and stale paths only (read-only; needs Node 22.5+)
+  (default)     regenerate kb/index.md when needed, then update the search index (.aik/index.db)
+  --check       exit 1 if kb/index.md is out of date (FTS/vectors are not checked; used by CI)
+  --full        drop and rebuild the whole search index (kb/index.md is still regenerated)
+  --status      search index counts and stale paths only (read-only; needs Node 22.5+)
+  --no-vectors  skip vector embeddings and build keyword (FTS5) index only
 
-The FTS part needs Node 22.5+ (node:sqlite). On older Node, kb/index.md is still updated and a one-line notice is printed for the search index.
-Keyword search only; semantic search is a future opt-in.`);
+The search index needs Node 22.5+ (node:sqlite). When sqlite-vec and the local embedding model are available, vectors are stored in the same .aik/index.db for hybrid RAG search.`);
 
 async function writeKbIndex(ws, { check = false } = {}) {
   const next = buildIndex(ws);
@@ -48,14 +48,15 @@ async function writeKbIndex(ws, { check = false } = {}) {
   return { ok: true, wrote: true };
 }
 
-async function runFts(ws, { full = false, notice = (m) => console.error(m) }) {
+async function runFts(ws, { full = false, vectors = true, notice = (m) => console.error(m) }) {
   if (!(await ensureSqliteFts())) {
     notice(`note: ${INDEX_UNAVAILABLE_MSG.replace(/\.$/, '')}; skipping search index update.`);
     return { skipped: true };
   }
-  const r = await incrementalIndex(ws, { full });
+  const r = await incrementalIndex(ws, { full, vectors });
+  const vecPart = r.vectors ? `, ${r.vectors} vector(s) (${r.embeddingModel ?? 'local'})` : '';
   console.log(
-    `Search index: ${r.totalFiles} file(s), ${r.totalChunks} chunk(s) (${r.added} new, ${r.updated} changed, ${r.removed} removed).`,
+    `Search index: ${r.totalFiles} file(s), ${r.totalChunks} chunk(s) (${r.added} new, ${r.updated} changed, ${r.removed} removed)${vecPart}.`,
   );
   return { ok: r };
 }
@@ -69,6 +70,7 @@ async function main() {
         check: { type: 'boolean' },
         full: { type: 'boolean' },
         status: { type: 'boolean' },
+        'no-vectors': { type: 'boolean' },
         help: { type: 'boolean' },
       },
       strict: true,
@@ -90,7 +92,8 @@ async function main() {
       console.log(`No search index yet. Run: ${hint('index')}`);
       return;
     }
-    console.log(`Search index: ${s.files} file(s), ${s.chunks} chunk(s).`);
+    const vecPart = s.vectors ? `, ${s.vectors} vector(s) (${s.embeddingModel ?? 'local'})` : '';
+    console.log(`Search index: ${s.files} file(s), ${s.chunks} chunk(s)${vecPart}.`);
     if (s.lastBuild) console.log(`Last build: ${s.lastBuild}`);
     if (s.stale?.length) {
       console.log(`${s.stale.length} stale path(s) (run ${hint('index')}):`);
@@ -108,7 +111,7 @@ async function main() {
   const release = lockOrExit(ws, 'index');
   try {
     await writeKbIndex(ws);
-    await runFts(ws, { full: args.values.full });
+    await runFts(ws, { full: args.values.full, vectors: !args.values['no-vectors'] });
   } finally {
     release();
   }

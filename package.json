@@ -21,12 +21,14 @@
     "general:check": "node bin/aik upgrade examples/general-demo --check"
   },
   "dependencies": {
+    "@huggingface/transformers": "4.3.2",
     "@mozilla/readability": "0.6.0",
     "exceljs": "4.4.0",
     "fflate": "0.8.3",
     "linkedom": "0.18.15",
     "mammoth": "1.13.0",
     "pdfjs-dist": "4.10.38",
+    "sqlite-vec": "0.1.9",
     "turndown": "7.2.5"
   },
   "overrides": {

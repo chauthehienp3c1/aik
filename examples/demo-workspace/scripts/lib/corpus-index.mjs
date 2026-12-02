@@ -1,4 +1,4 @@
-// Local FTS5 search index over sources/normalized/ and kb/ (rebuildable at .aik/index.db).
+// Local FTS5 + sqlite-vec hybrid RAG search index over sources/normalized/ and kb/ (rebuildable at .aik/index.db).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -7,6 +7,14 @@ import { splitFrontmatter } from './frontmatter.mjs';
 import { listPages, INDEX_FILE } from './kb.mjs';
 import { inventoryIndexText } from './repo-inventory.mjs';
 import { ensureLocallyIgnored } from './workspace-lock.mjs';
+import {
+  attachSqliteVec,
+  loadDefaultEmbedder,
+  ensureVectorTable,
+  dropVectorTable,
+  hasVectorTable,
+  reciprocalRankFusion,
+} from './vector-index.mjs';
 
 export const INDEX_DB_REL = '.aik/index.db';
 export const INDEX_UNAVAILABLE_MSG =
@@ -224,18 +232,28 @@ function schemaSql() {
   `;
 }
 
-function openDb(ws) {
+function openDb(ws, { allowExtension = false } = {}) {
   const mod = sqliteModule;
   if (!mod) throw new Error('sqlite unavailable');
   const file = indexDbPath(ws);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   try { ensureLocallyIgnored(ws, INDEX_DB_REL, 'aik corpus index (added by aik)'); } catch { /* lock still works */ }
-  const db = new mod.DatabaseSync(file);
+  let db;
+  if (allowExtension) {
+    try {
+      db = new mod.DatabaseSync(file, { allowExtension: true });
+    } catch {
+      db = new mod.DatabaseSync(file);
+    }
+  } else {
+    db = new mod.DatabaseSync(file);
+  }
   db.exec('PRAGMA foreign_keys = ON;');
   return db;
 }
 
-function dropIndexData(db) {
+function dropIndexData(db, { vecLoaded = false } = {}) {
+  if (vecLoaded) dropVectorTable(db);
   db.exec(`
     DROP TRIGGER IF EXISTS chunks_ai;
     DROP TRIGGER IF EXISTS chunks_ad;
@@ -248,95 +266,167 @@ function dropIndexData(db) {
   db.exec(schemaSql());
 }
 
+function getMeta(db, key) {
+  return db.prepare('SELECT value FROM meta WHERE key = ?').get(key)?.value ?? null;
+}
+
 function setMeta(db, key, value) {
   db.prepare('INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
 }
 
-function deletePath(db, filePath) {
+function deletePath(db, filePath, { hasVec = false } = {}) {
+  if (hasVec) {
+    db.prepare('DELETE FROM chunks_vec WHERE rowid IN (SELECT id FROM chunks WHERE path = ?)').run(filePath);
+  }
   db.prepare('DELETE FROM chunks WHERE path = ?').run(filePath);
   db.prepare('DELETE FROM files WHERE path = ?').run(filePath);
 }
 
-function indexOneFile(db, rec, indexedAt) {
-  deletePath(db, rec.path);
+function indexOneFile(db, rec, indexedAt, { hasVec = false } = {}) {
+  deletePath(db, rec.path, { hasVec });
   const insChunk = db.prepare(
     'INSERT INTO chunks(path, source_id, source_commit, start_line, end_line, text) VALUES (?, ?, ?, ?, ?, ?)',
   );
   const insFile = db.prepare(
     'INSERT INTO files(path, source_id, source_commit, content_hash, indexed_at) VALUES (?, ?, ?, ?, ?)',
   );
+  const inserted = [];
   for (const c of rec.chunks) {
-    insChunk.run(rec.path, rec.sourceId, rec.commit, c.startLine, c.endLine, c.text);
+    const info = insChunk.run(rec.path, rec.sourceId, rec.commit, c.startLine, c.endLine, c.text);
+    inserted.push({ id: Number(info.lastInsertRowid), text: c.text });
   }
   insFile.run(rec.path, rec.sourceId, rec.commit, rec.contentHash, indexedAt);
+  return inserted;
 }
 
 /**
- * @returns {{ added: number, updated: number, removed: number, totalFiles: number, totalChunks: number }}
+ * @returns {Promise<{ added: number, updated: number, removed: number, totalFiles: number, totalChunks: number, vectors: number, embeddingModel: string | null }>}
  */
-export async function incrementalIndex(ws, { full = false } = {}) {
+export async function incrementalIndex(ws, { full = false, vectors = true, embedder = null, notice = (m) => console.error(m) } = {}) {
   if (!(await ensureSqliteFts())) throw new Error(INDEX_UNAVAILABLE_MSG);
   const files = collectIndexables(ws);
-  const db = openDb(ws);
+  const db = openDb(ws, { allowExtension: vectors });
   const indexedAt = new Date().toISOString();
+  const vecLoaded = vectors ? await attachSqliteVec(db) : false;
+  const activeEmbedder = vectors && vecLoaded ? (embedder ?? await loadDefaultEmbedder({ notice })) : null;
+
+  let added = 0;
+  let updated = 0;
+  let removed = 0;
+  const newlyInserted = [];
+  let totals;
+
   try {
     db.exec('BEGIN IMMEDIATE;');
-    if (full) dropIndexData(db);
+    if (full) dropIndexData(db, { vecLoaded });
     else db.exec(schemaSql());
 
+    const hasVec = vecLoaded && hasVectorTable(db);
     const existing = new Map(
       db.prepare('SELECT path, content_hash FROM files').all().map((r) => [r.path, r.content_hash]),
     );
     const want = new Map(files.map((f) => [f.path, f.contentHash]));
 
-    let added = 0;
-    let updated = 0;
-    let removed = 0;
-
     for (const [p] of existing) {
       if (!want.has(p)) {
-        deletePath(db, p);
+        deletePath(db, p, { hasVec });
         removed++;
       }
     }
     for (const rec of files) {
       const prev = existing.get(rec.path);
       if (prev === undefined) {
-        indexOneFile(db, rec, indexedAt);
+        newlyInserted.push(...indexOneFile(db, rec, indexedAt, { hasVec }));
         added++;
       } else if (prev !== rec.contentHash) {
-        indexOneFile(db, rec, indexedAt);
+        newlyInserted.push(...indexOneFile(db, rec, indexedAt, { hasVec }));
         updated++;
       }
     }
-    const totals = {
+    totals = {
       totalFiles: db.prepare('SELECT COUNT(*) AS n FROM files').get().n,
       totalChunks: db.prepare('SELECT COUNT(*) AS n FROM chunks').get().n,
     };
     setMeta(db, 'last_build', indexedAt);
-    setMeta(db, 'engine', 'corpus-index-1');
+    setMeta(db, 'engine', 'corpus-index-2');
     db.exec('COMMIT;');
-    return { added, updated, removed, ...totals };
   } catch (e) {
     try { db.exec('ROLLBACK;'); } catch { /* */ }
+    db.close();
     throw e;
+  }
+
+  let vectorCount = 0;
+  const prevModel = getMeta(db, 'embedding_model');
+  let embeddingModel = prevModel;
+  try {
+    if (activeEmbedder) {
+      const prevDim = Number(getMeta(db, 'embedding_dim') || 0);
+      const needsFullVec =
+        full ||
+        !hasVectorTable(db) ||
+        prevModel !== activeEmbedder.model ||
+        prevDim !== activeEmbedder.dimension;
+
+      let toEmbed;
+      if (needsFullVec) {
+        dropVectorTable(db);
+        ensureVectorTable(db, activeEmbedder.dimension);
+        toEmbed = db.prepare('SELECT id, text FROM chunks ORDER BY id').all();
+      } else {
+        toEmbed = newlyInserted;
+      }
+
+      if (toEmbed.length) {
+        const vecs = await activeEmbedder.embed(toEmbed.map((c) => c.text));
+        db.exec('BEGIN IMMEDIATE;');
+        try {
+          const insVec = db.prepare('INSERT INTO chunks_vec(rowid, embedding) VALUES (?, ?)');
+          for (let i = 0; i < toEmbed.length; i++) {
+            const v = vecs[i] instanceof Float32Array ? vecs[i] : new Float32Array(vecs[i]);
+            insVec.run(BigInt(toEmbed[i].id), v);
+          }
+          setMeta(db, 'embedding_model', activeEmbedder.model);
+          setMeta(db, 'embedding_dim', String(activeEmbedder.dimension));
+          db.exec('COMMIT;');
+        } catch (e) {
+          try { db.exec('ROLLBACK;'); } catch { /* */ }
+          throw e;
+        }
+      } else if (needsFullVec) {
+        setMeta(db, 'embedding_model', activeEmbedder.model);
+        setMeta(db, 'embedding_dim', String(activeEmbedder.dimension));
+      }
+
+      vectorCount = db.prepare('SELECT COUNT(*) AS n FROM chunks_vec').get().n;
+      embeddingModel = activeEmbedder.model;
+    } else if (vecLoaded && hasVectorTable(db)) {
+      vectorCount = db.prepare('SELECT COUNT(*) AS n FROM chunks_vec').get().n;
+    }
+  } catch (e) {
+    notice(`warning: vector index not updated (${e.message}); keyword search still works.`);
+    vectorCount = 0;
   } finally {
     db.close();
   }
+  return { added, updated, removed, ...totals, vectors: vectorCount, embeddingModel };
 }
 
 export async function indexStatus(ws) {
   const file = indexDbPath(ws);
   const onDisk = collectIndexables(ws);
   if (!fs.existsSync(file)) {
-    return { exists: false, files: 0, chunks: 0, lastBuild: null, stale: onDisk.map((f) => f.path) };
+    return { exists: false, files: 0, chunks: 0, vectors: 0, embeddingModel: null, lastBuild: null, stale: onDisk.map((f) => f.path) };
   }
   if (!(await ensureSqliteFts())) return { exists: true, unreadable: true };
-  const db = openDb(ws);
+  const db = openDb(ws, { allowExtension: true });
   try {
+    const vecLoaded = await attachSqliteVec(db);
     const files = db.prepare('SELECT COUNT(*) AS n FROM files').get().n;
     const chunks = db.prepare('SELECT COUNT(*) AS n FROM chunks').get().n;
-    const lastBuild = db.prepare('SELECT value FROM meta WHERE key = ?').get('last_build')?.value ?? null;
+    const vectors = vecLoaded && hasVectorTable(db) ? db.prepare('SELECT COUNT(*) AS n FROM chunks_vec').get().n : 0;
+    const embeddingModel = getMeta(db, 'embedding_model');
+    const lastBuild = getMeta(db, 'last_build');
     const hashes = new Map(db.prepare('SELECT path, content_hash FROM files').all().map((r) => [r.path, r.content_hash]));
     const stale = [];
     for (const f of onDisk) {
@@ -345,7 +435,7 @@ export async function indexStatus(ws) {
     for (const p of hashes.keys()) {
       if (!onDisk.some((f) => f.path === p)) stale.push(p);
     }
-    return { exists: true, files, chunks, lastBuild, stale: [...new Set(stale)].sort() };
+    return { exists: true, files, chunks, vectors, embeddingModel, lastBuild, stale: [...new Set(stale)].sort() };
   } finally {
     db.close();
   }
@@ -388,7 +478,7 @@ function normalizeHits(rows) {
   }));
 }
 
-export async function searchCorpus(ws, query, { limit = 10 } = {}) {
+export async function searchCorpus(ws, query, { limit = 10, mode = 'auto', embedder = null } = {}) {
   const lim = Math.max(1, Math.min(50, Number(limit) || 10));
   const fts = sanitizeFtsQuery(query);
   if (!fts) return { mode: 'empty', hits: [] };
@@ -398,22 +488,74 @@ export async function searchCorpus(ws, query, { limit = 10 } = {}) {
   } else if (await ensureSqliteFts()) {
     const file = indexDbPath(ws);
     if (!fs.existsSync(file)) {
-      await incrementalIndex(ws, { full: true });
+      await incrementalIndex(ws, { full: true, vectors: mode !== 'fts', embedder });
     }
-    const db = openDb(ws);
+    const db = openDb(ws, { allowExtension: mode !== 'fts' });
     try {
-      const rows = db
-        .prepare(
-          `SELECT c.path, c.source_id, c.source_commit, c.start_line, c.end_line, c.text,
-                  bm25(chunks_fts) AS rank_score
-           FROM chunks_fts
-           JOIN chunks c ON c.id = chunks_fts.rowid
-           WHERE chunks_fts MATCH ?
-           ORDER BY rank_score
-           LIMIT ?`,
-        )
-        .all(fts, lim);
-      return { mode: 'fts', hits: normalizeHits(rows) };
+      const candidateLim = Math.max(lim * 2, 20);
+      const ftsRows = mode === 'vector'
+        ? []
+        : db
+          .prepare(
+            `SELECT c.id, c.path, c.source_id, c.source_commit, c.start_line, c.end_line, c.text,
+                    bm25(chunks_fts) AS rank_score
+             FROM chunks_fts
+             JOIN chunks c ON c.id = chunks_fts.rowid
+             WHERE chunks_fts MATCH ?
+             ORDER BY rank_score
+             LIMIT ?`,
+          )
+          .all(fts, mode === 'fts' ? lim : candidateLim);
+
+      if (mode !== 'fts' && (await attachSqliteVec(db)) && hasVectorTable(db)) {
+        const activeEmbedder = embedder ?? await loadDefaultEmbedder();
+        const storedModel = getMeta(db, 'embedding_model');
+        const storedDim = Number(getMeta(db, 'embedding_dim') || 0);
+        if (
+          activeEmbedder &&
+          storedModel === activeEmbedder.model &&
+          storedDim === activeEmbedder.dimension
+        ) {
+          const [rawVec] = await activeEmbedder.embed([query]);
+          const qVec = rawVec instanceof Float32Array ? rawVec : new Float32Array(rawVec);
+          const vecMatches = db
+            .prepare('SELECT rowid AS id, distance FROM chunks_vec WHERE embedding MATCH ? AND k = ? ORDER BY distance')
+            .all(qVec, candidateLim);
+          if (vecMatches.length) {
+            const byId = new Map(ftsRows.map((r) => [Number(r.id), r]));
+            const missingIds = vecMatches.map((m) => Number(m.id)).filter((id) => !byId.has(id));
+            if (missingIds.length) {
+              const placeholders = missingIds.map(() => '?').join(',');
+              const extra = db
+                .prepare(`SELECT id, path, source_id, source_commit, start_line, end_line, text FROM chunks WHERE id IN (${placeholders})`)
+                .all(...missingIds);
+              for (const r of extra) byId.set(Number(r.id), r);
+            }
+            if (mode === 'vector') {
+              const rows = vecMatches
+                .slice(0, lim)
+                .map((m) => {
+                  const r = byId.get(Number(m.id));
+                  return r ? { ...r, rank_score: 1 - Number(m.distance) } : null;
+                })
+                .filter(Boolean);
+              return { mode: 'vector', hits: normalizeHits(rows) };
+            }
+            const fused = reciprocalRankFusion(
+              [ftsRows.map((r) => Number(r.id)), vecMatches.map((m) => Number(m.id))],
+              lim,
+            );
+            const rows = fused
+              .map(({ key, score }) => {
+                const r = byId.get(key);
+                return r ? { ...r, rank_score: score } : null;
+              })
+              .filter(Boolean);
+            return { mode: 'hybrid', hits: normalizeHits(rows) };
+          }
+        }
+      }
+      return { mode: 'fts', hits: normalizeHits(ftsRows.slice(0, lim)) };
     } finally {
       db.close();
     }
