@@ -91,3 +91,75 @@
   margin-top: 0.35rem;
   white-space: pre-wrap;
 }
+
+/* ---- reader aids (aik engine/scripts/lib/site-reader.mjs) ---- */
+
+.aik-page-summary {
+  margin: 0.75rem 0 1.5rem;
+  padding: 0.5rem 1rem;
+  border-left: 4px solid var(--ifm-color-primary);
+  border-radius: var(--ifm-global-radius);
+  background: var(--ifm-color-emphasis-100);
+}
+
+.aik-page-summary p {
+  margin: 0;
+}
+
+.aik-page-summary__facts {
+  font-size: 0.85rem;
+  color: var(--ifm-color-emphasis-700);
+}
+
+/* Tables: header stays in view while scrolling a long table; alternate rows shaded */
+.markdown table thead th {
+  position: sticky;
+  top: var(--ifm-navbar-height);
+  z-index: 1;
+  background: var(--ifm-background-surface-color);
+}
+
+.markdown table tbody tr:nth-child(2n) {
+  background: var(--ifm-color-emphasis-100);
+}
+
+/* Glossary tips */
+abbr.aik-term {
+  text-decoration: underline dotted;
+  cursor: help;
+}
+
+/* Step cards (src/client/aik-steps.js adds the class and the checkboxes) */
+ol.aik-steps {
+  list-style: none;
+  padding-left: 0;
+  counter-reset: aik-step;
+}
+
+ol.aik-steps > li {
+  counter-increment: aik-step;
+  position: relative;
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.9rem 0.6rem 3.2rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: var(--ifm-global-radius);
+}
+
+ol.aik-steps > li::before {
+  content: counter(aik-step);
+  position: absolute;
+  left: 0.9rem;
+  top: 0.6rem;
+  font-weight: 700;
+  color: var(--ifm-color-primary);
+}
+
+ol.aik-steps > li > .aik-step-check {
+  position: absolute;
+  left: 2rem;
+  top: 0.85rem;
+}
+
+ol.aik-steps > li.aik-step-done {
+  opacity: 0.6;
+}

@@ -22,7 +22,7 @@ module.exports = {
   },
   themes: ['@docusaurus/theme-mermaid'],
   // hover and focus preview for the source markers (see the file's header)
-  clientModules: [require.resolve('./src/client/aik-sources.js')],
+  clientModules: [require.resolve('./src/client/aik-sources.js'), require.resolve('./src/client/aik-steps.js')],
   plugins: [
     [
       require.resolve('@easyops-cn/docusaurus-search-local'),
