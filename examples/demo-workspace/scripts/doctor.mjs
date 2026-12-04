@@ -9,7 +9,7 @@ import { loadConfig, loadManifest, engineSchemaVersion, resolveWorkspace } from 
 import { readLock, isManagedPath } from './lib/lock.mjs';
 import { legacyNestedSkills } from './lib/skill-layout.mjs';
 import { sha256File, isInside, isMain } from './lib/fs-safe.mjs';
-import { commandStatus, run } from './lib/git.mjs';
+import { COMMAND_TIMEOUT_MS, commandStatus, run } from './lib/git.mjs';
 const USAGE = `Usage: node scripts/doctor.mjs [--workspace <dir>] [--skip-tools] [--require-sources]
   --skip-tools       do not check for git/gh/pdftotext/mmdc (used in CI, where adapters are not run)
   --require-sources  fail unless at least one source is registered (the skills run this first: no sources, no knowledge pages)
@@ -110,7 +110,7 @@ export function runDoctor(ws, engine, { skipTools = false, requireSources = fals
   const present = (name, args = ['--version']) => {
     const status = commandStatus(name, args);
     if (status === 'slow') {
-      warn(`${name} did not answer within 10 s, so it could not be checked; it may be installed but slow. Run \`${name} ${args.join(' ')}\` to check`);
+      warn(`${name} did not answer within ${COMMAND_TIMEOUT_MS / 1000} s, so it could not be checked; it may be installed but slow. Run \`${name} ${args.join(' ')}\` to check`);
       return null;
     }
     return status === 'ok';

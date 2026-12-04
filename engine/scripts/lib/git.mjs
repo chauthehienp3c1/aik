@@ -36,13 +36,15 @@ export function git(args, opts = {}) {
  * so it is probably installed but slow, for example a cold first run on a fresh machine) or 'failed' (it ran and exited
  * non-zero, or could not start for another reason).
  */
-export function commandStatus(name, args = ['--version'], { timeout = 10000 } = {}) {
+export const COMMAND_TIMEOUT_MS = 10000;
+
+export function commandStatus(name, args = ['--version'], { timeout = COMMAND_TIMEOUT_MS } = {}) {
   try {
     execFileSync(name, args, { stdio: 'ignore', timeout });
     return 'ok';
   } catch (error) {
     if (error?.code === 'ENOENT') return 'missing';
-    if (error?.code === 'ETIMEDOUT' || error?.signal === 'SIGTERM') return 'slow';
+    if (error?.code === 'ETIMEDOUT') return 'slow';
     return 'failed';
   }
 }
