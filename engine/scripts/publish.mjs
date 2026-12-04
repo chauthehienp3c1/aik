@@ -16,6 +16,7 @@ import {
 import {
   DEFAULT_SITE_DIR, convertPages, buildSidebar, siteSettings, parseChoice, choiceLabel, materialiseTemplate, assertTemplate,
   recordTemplate, siteDir, assembleSite, buildSite, buildWarnings, defaultRun,
+  expandSplitPages,
 } from './lib/site.mjs';
 import { VISIBILITY_WARNING, needsTerminal, planDeploy, confirmationWord, pushSite, afterPush } from './lib/site-deploy.mjs';
 import {
@@ -160,8 +161,8 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
   const siteConvertOptsVal = siteConvertOpts(config, entry, { ws, commit, stamp: siteStamp, left, sitePlan });
   const customCommand = typeof entry.command === 'string' ? entry.command.trim() : '';
   if (customCommand) {
-    const { docs, pages: all, unresolved, navbar } = convertPages(pages, siteConvertOptsVal);
-    const sidebar = buildSidebar(all, { siteUx: true, profile: resolveProfile(config), plan: sitePlan });
+    const { docs, pages: all, unresolved, navbar, splits } = convertPages(pages, siteConvertOptsVal);
+    const sidebar = expandSplitPages(buildSidebar(all, { siteUx: true, profile: resolveProfile(config), plan: sitePlan }), splits);
     const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
     const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
     const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl };
@@ -204,8 +205,8 @@ export async function publishSite(ws, config, entry, args, { out, run = defaultR
     out(`Recorded the template (${choiceLabel(materialised.choice)}) in aik.config.yaml.`);
   }
 
-  const { docs, pages: all, unresolved, navbar } = convertPages(pages, siteConvertOptsVal);
-  const sidebar = buildSidebar(all, { siteUx: true, profile: resolveProfile(config), plan: sitePlan });
+  const { docs, pages: all, unresolved, navbar, splits } = convertPages(pages, siteConvertOptsVal);
+  const sidebar = expandSplitPages(buildSidebar(all, { siteUx: true, profile: resolveProfile(config), plan: sitePlan }), splits);
   const remote = run('git', ['-C', ws, 'config', '--get', 'remote.origin.url']);
   const remoteUrl = remote.status === 0 ? remote.stdout.trim() : '';
   const common = { team: config.team, workspace: config.workspace, commit, remote: remoteUrl, navbar };

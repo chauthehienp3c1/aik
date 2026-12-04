@@ -20,6 +20,8 @@ import { parseCitation } from './citations.mjs';
 import { reviewSummary, reviewDetails, stripBanner } from './status.mjs';
 import { augmentPagesForSite, buildSiteNavbar, ALL_PAGES_REL as SITE_ALL_PAGES } from './site-ux.mjs';
 import { buildNewcomerSidebar, buildPlanSidebar } from './site-sidebar.mjs';
+import { addGlossaryTips, addProcedureAids, summaryBoxLines, parseGlossary, splitLongDocs, GLOSSARY_REL } from './site-reader.mjs';
+export { expandSplitPages } from './site-reader.mjs';
 import { loadManifest, loadLocal } from './workspace.mjs';
 
 export const BUNDLED_TEMPLATE = '.aik/publishers/docusaurus/default';
@@ -300,7 +302,7 @@ export function protectUrls(body) {
  */
 export function convertPage(page, {
   byRel, unresolved, workspace, commit, date, stamp, demoteNotes = new Map(), manifest = null,
-  clickableCitations = true, local = null, gitlabHosts = [], presentation = 'site',
+  clickableCitations = true, local = null, gitlabHosts = [], presentation = 'site', glossary = null,
 }) {
   const here = docPathOf(page.rel);
   const link = makeLinker(byRel, page.rel, {
@@ -319,6 +321,16 @@ export function convertPage(page, {
   if (meta.length) {
     const h1 = lines.findIndex((l, i) => i < 6 && /^# /.test(l));
     lines.splice(h1 >= 0 ? h1 + 1 : 0, 0, ...(h1 >= 0 ? ['', ...meta] : [...meta, '']));
+  }
+  // reader aids (lib/site-reader.mjs): summary box, procedure diagrams and step cards, glossary tips; site presentation only
+  if (reviewed) {
+    if (page.rel !== GLOSSARY_REL) lines = addGlossaryTips(lines, glossary);
+    lines = addProcedureAids(lines);
+    // under the review header: title, review line and details, then the summary box
+    const h1 = lines.findIndex((l, i) => i < 6 && /^# /.test(l));
+    const closing = lines.indexOf('</details>', h1);
+    const at = meta.length && closing >= 0 && closing < h1 + meta.length + 4 ? closing + 1 : h1 + 1;
+    lines.splice(at, 0, '', ...summaryBoxLines(page.data, page.body));
   }
   // the id is stated, not derived: Docusaurus drops a numeric prefix (0001-) from a file name, and the sidebar names pages by id
   const title = resolvePageTitle(page);
@@ -417,15 +429,18 @@ export function convertPages(pages, {
   const unresolved = [];
   const manifestData = manifest ?? (ws && fs.existsSync(path.join(ws, 'sources', 'manifest.yaml')) ? loadManifest(ws, { check: false }) : null);
   const localData = ws && fs.existsSync(path.join(ws, '.aik', 'local.yaml')) ? loadLocal(ws) : null;
-  const docs = list.map((p) => convertPage(p, {
-    byRel, unresolved, workspace, commit, date, stamp, demoteNotes, manifest: manifestData, clickableCitations, local: localData, gitlabHosts, presentation,
+  const glossary = presentation === 'site' ? parseGlossary(byRel.get(GLOSSARY_REL)?.body) : null;
+  let docs = list.map((p) => convertPage(p, {
+    byRel, unresolved, workspace, commit, date, stamp, demoteNotes, manifest: manifestData, clickableCitations, local: localData, gitlabHosts, presentation, glossary,
   }));
+  let splits = new Map();
+  if (presentation === 'site') ({ docs, splits } = splitLongDocs(docs, { skip: new Set(['index.md', docPathOf(SITE_ALL_PAGES)]) }));
   const seen = new Set();
   for (const d of docs) { if (seen.has(d.path)) throw new Error(`two pages would both be published as docs/${d.path}`); seen.add(d.path); }
   assertConvertedDocLinks(docs);
   const navbar = siteUx ? buildSiteNavbar(list, { plan: sitePlan }) : [];
   if (siteUx) assertNavbarRoutes(navbar, docs);
-  return { docs, pages: list, unresolved, navbar };
+  return { docs, pages: list, unresolved, navbar, splits };
 }
 
 // ---- the sidebar -------------------------------------------------------------------------------------------------------------------

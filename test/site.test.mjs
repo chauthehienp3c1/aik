@@ -192,7 +192,7 @@ test('the default template registers a client module that previews a source row 
   const { parseHTML } = await import('linkedom');
   const require = createRequire(import.meta.url);
   const config = readFile(path.join(BUNDLED, 'docusaurus.config.js'));
-  assert.match(config, /clientModules: \[require\.resolve\('\.\/src\/client\/aik-sources\.js'\)\]/);
+  assert.match(config, /clientModules: \[require\.resolve\('\.\/src\/client\/aik-sources\.js'\), require\.resolve\('\.\/src\/client\/aik-steps\.js'\)\]/);
   const mod = require(path.join(BUNDLED, 'src', 'client', 'aik-sources.js'));
   const { document, window } = parseHTML(`<html><body>
     <p>Claim.<a id="m" href="#aik-src-1">[1]</a> Other.<a id="n" href="#aik-src-9">[9]</a></p>

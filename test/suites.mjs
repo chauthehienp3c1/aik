@@ -18,6 +18,7 @@ export const GATE_FILES = [
   'test/lint.test.mjs',
   'test/lock-after-confirm.test.mjs',
   'test/mermaid.test.mjs',
+  'test/site-reader.test.mjs',
   'test/migration-0002.test.mjs',
   'test/onboard-inventory.test.mjs',
   'test/personal-data.test.mjs',
