@@ -9,7 +9,7 @@ import { loadConfig, loadManifest, engineSchemaVersion, resolveWorkspace } from 
 import { readLock, isManagedPath } from './lib/lock.mjs';
 import { legacyNestedSkills } from './lib/skill-layout.mjs';
 import { sha256File, isInside, isMain } from './lib/fs-safe.mjs';
-import { hasCommand, run } from './lib/git.mjs';
+import { commandStatus, run } from './lib/git.mjs';
 const USAGE = `Usage: node scripts/doctor.mjs [--workspace <dir>] [--skip-tools] [--require-sources]
   --skip-tools       do not check for git/gh/pdftotext/mmdc (used in CI, where adapters are not run)
   --require-sources  fail unless at least one source is registered (the skills run this first: no sources, no knowledge pages)
@@ -106,24 +106,38 @@ export function runDoctor(ws, engine, { skipTools = false, requireSources = fals
   }
   const major = Number(process.versions.node.split('.')[0]);
   if (major >= 18) ok(`node ${process.versions.node}`); else fail(`node ${process.versions.node} is too old; need 18 or newer`);
-  if (hasCommand('git')) ok('git is installed'); else fail('git is not installed (needed by the repo adapter and check-stale)');
+  // true when it answered, false when it is not there; null when it was too slow to tell (a warning, never "not installed")
+  const present = (name, args = ['--version']) => {
+    const status = commandStatus(name, args);
+    if (status === 'slow') {
+      warn(`${name} did not answer within 10 s, so it could not be checked; it may be installed but slow. Run \`${name} ${args.join(' ')}\` to check`);
+      return null;
+    }
+    return status === 'ok';
+  };
+  const git = present('git');
+  if (git) ok('git is installed'); else if (git === false) fail('git is not installed (needed by the repo adapter and check-stale)');
   const used = new Set([...(manifest?.sources ?? []).map((s) => s.type), ...(config?.sources ?? []).map((s) => s.type)]);
   const tool = (name, args, adapter, how) => {
     const needed = used.has(adapter);
-    if (hasCommand(name, args)) ok(`${name} is installed (for the ${adapter} adapter)`);
-    else (needed ? fail : warn)(`${name} not found: the ${adapter} adapter ${needed ? 'is in use here and ' : ''}needs it. ${how}`);
+    const found = present(name, args);
+    if (found) ok(`${name} is installed (for the ${adapter} adapter)`);
+    else if (found === false) (needed ? fail : warn)(`${name} not found: the ${adapter} adapter ${needed ? 'is in use here and ' : ''}needs it. ${how}`);
   };
   tool('pdftotext', ['-v'], 'pdf', 'Install poppler (macOS: brew install poppler; Debian/Ubuntu: apt install poppler-utils).');
-  if (hasCommand('gh')) {
+  const gh = present('gh');
+  if (gh) {
     try { run('gh', ['auth', 'status'], { timeout: 15000 }); ok('gh is installed and logged in (for the github-pr adapter)'); } catch { warn('gh is installed but not logged in; run `gh auth login` before using the github-pr adapter'); }
-  } else (used.has('github-pr') ? fail : warn)('gh not found: the github-pr adapter needs the GitHub CLI (https://cli.github.com).');
-  if (hasCommand('mmdc', ['--version'])) ok('mmdc (Mermaid CLI) is installed: lint-kb --mermaid-cli can fully parse diagrams');
-  else checks.push({ level: 'info', msg: 'mmdc (Mermaid CLI) not installed: optional; lint-kb checks diagrams structurally only' });
+  } else if (gh === false) (used.has('github-pr') ? fail : warn)('gh not found: the github-pr adapter needs the GitHub CLI (https://cli.github.com).');
+  const mmdc = present('mmdc');
+  if (mmdc) ok('mmdc (Mermaid CLI) is installed: lint-kb --mermaid-cli can fully parse diagrams');
+  else if (mmdc === false) checks.push({ level: 'info', msg: 'mmdc (Mermaid CLI) not installed: optional; lint-kb checks diagrams structurally only' });
 
   // the Docusaurus site is built with the person's own Node and npm: only a warning, and only when the site is in use
   if ((config?.publish ?? []).some((e) => e.target === 'site')) {
     if (major >= 20) ok(`node ${process.versions.node} can build the Docusaurus site`); else warn(`node ${process.versions.node} is too old to build the Docusaurus site (aik publish site); it needs Node 20 or newer`);
-    if (hasCommand('npm', ['--version'])) ok('npm is installed (for aik publish site)'); else warn('npm not found: aik publish site builds the Docusaurus site with it. Install Node.js 20 or newer (https://nodejs.org).');
+    const npm = present('npm');
+    if (npm) ok('npm is installed (for aik publish site)'); else if (npm === false) warn('npm not found: aik publish site builds the Docusaurus site with it. Install Node.js 20 or newer (https://nodejs.org).');
   }
 
   for (const t of ['confluence', 'onedrive', 'rally']) if (used.has(t)) fail(`source type "${t}" is registered but its adapter is not implemented in this engine version (see .aik/adapters/${t}.md)`);
