@@ -7,7 +7,7 @@ import { pathsOverlap, checkStale } from '../engine/scripts/check-stale.mjs';
 import { wsWithLearnRepos } from './helpers-learn.mjs';
 import { spawnSync } from 'node:child_process';
 import { parseVtt } from '../engine/scripts/adapters/transcript.mjs';
-import { stripCredentials } from '../engine/scripts/lib/git.mjs';
+import { stripCredentials, commandStatus } from '../engine/scripts/lib/git.mjs';
 
 function freshWs() {
   const dir = path.join(tmp(), 'w');
@@ -170,4 +170,11 @@ test('ingest: pdf adapter says plainly when pdftotext is missing', () => {
   const r = node([path.join(ws, 'scripts', 'ingest.mjs'), '--workspace', ws, 'pdf', path.join(src, 'a.pdf'), '--id', 'a'], { env: { ...process.env, PATH: path.dirname(process.execPath) } });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /pdftotext is not installed/);
+});
+
+test('commandStatus tells a slow program from a missing one, so doctor never calls a slow git "not installed"', () => {
+  assert.equal(commandStatus(process.execPath, ['--version']), 'ok');
+  assert.equal(commandStatus('aik-no-such-program-here'), 'missing');
+  assert.equal(commandStatus(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], { timeout: 200 }), 'slow');
+  assert.equal(commandStatus(process.execPath, ['-e', 'process.exit(3)']), 'failed');
 });

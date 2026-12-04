@@ -31,13 +31,26 @@ export function git(args, opts = {}) {
   return run('git', ['-c', 'core.fsmonitor=false', ...args], opts);
 }
 
-export function hasCommand(name, args = ['--version']) {
+/**
+ * Whether a program answers: 'ok' (it ran), 'missing' (no such program), 'slow' (it did not answer within `timeout` ms,
+ * so it is probably installed but slow, for example a cold first run on a fresh machine) or 'failed' (it ran and exited
+ * non-zero, or could not start for another reason).
+ */
+export const COMMAND_TIMEOUT_MS = 10000;
+
+export function commandStatus(name, args = ['--version'], { timeout = COMMAND_TIMEOUT_MS } = {}) {
   try {
-    execFileSync(name, args, { stdio: 'ignore', timeout: 10000 });
-    return true;
-  } catch {
-    return false;
+    execFileSync(name, args, { stdio: 'ignore', timeout });
+    return 'ok';
+  } catch (error) {
+    if (error?.code === 'ENOENT') return 'missing';
+    if (error?.code === 'ETIMEDOUT') return 'slow';
+    return 'failed';
   }
+}
+
+export function hasCommand(name, args = ['--version']) {
+  return commandStatus(name, args) === 'ok';
 }
 
 /** Remove userinfo (user:password@ or token@) from http(s) URLs so credentials never reach the manifest. */
