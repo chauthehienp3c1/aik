@@ -18,9 +18,10 @@ const files = execFileSync('git', ['ls-files', '-z', '--', '*.mjs', '*.js'], { c
 
 function check(file) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['--check', file], { cwd: ROOT });
+    const child = spawn(process.execPath, ['--check', `./${file}`], { cwd: ROOT });
     let stderr = '';
     child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('error', (error) => resolve({ file, message: error.message }));
     child.on('close', (code) => resolve(code === 0 ? null : { file, message: stderr.trim() }));
   });
 }
