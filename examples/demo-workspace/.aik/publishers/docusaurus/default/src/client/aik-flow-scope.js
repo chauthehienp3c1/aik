@@ -36,3 +36,22 @@ if (typeof window !== 'undefined') {
 export function onRouteDidUpdate() {
   scope();
 }
+
+// "Copied" for screen readers: Docusaurus's copy button changes only its icon, so announce it in one polite live region.
+if (typeof window !== 'undefined') {
+  document.addEventListener('click', (e) => {
+    const b = e.target instanceof Element ? e.target.closest(".theme-code-block button[class*='copyButton']") : null;
+    if (!b) return;
+    let live = document.getElementById('aik-live');
+    if (!live) {
+      live = document.createElement('div');
+      live.id = 'aik-live';
+      live.className = 'aik-live';
+      live.setAttribute('aria-live', 'polite');
+      live.setAttribute('role', 'status');
+      document.body.appendChild(live);
+    }
+    live.textContent = '';
+    setTimeout(() => { live.textContent = 'Copied'; }, 50);
+  });
+}

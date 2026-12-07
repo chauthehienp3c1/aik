@@ -244,9 +244,48 @@ export function buildServicesSidebar(pages) {
   const keys = [...domains.keys()].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b));
   const serviceItems = keys.length === 1
     ? domains.get(keys[0])
-    : keys.map((d) => ({ type: 'category', label: d || 'Other', collapsed: false, items: domains.get(d) }));
+    : keys.map((d) => ({
+      type: 'category', label: `${d || 'Other'} (${domains.get(d).length})`, collapsible: true, collapsed: false,
+      customProps: { domain: d || 'Other', count: domains.get(d).length }, items: domains.get(d),
+    }));
   items.push({ type: 'category', label: 'Services', collapsed: false, items: serviceItems });
   return { items, placed };
+}
+
+/**
+ * Next and previous inside a service: Docusaurus follows the sidebar order across categories, so without this the last page of
+ * one service would lead into the next service. Returns Map(docId -> { pagination_prev?: null, pagination_next?: null }) for the
+ * service overview (no previous) and the service's last page (no next; the Flow Explorer link follows it in the menu).
+ */
+export function servicePagination(sidebar) {
+  const out = new Map();
+  const ids = (items) => items.flatMap((x) => (typeof x === 'string' ? [x] : x.type === 'doc' ? [x.id] : x.type === 'category' ? [...(x.link?.type === 'doc' ? [x.link.id] : []), ...ids(x.items ?? [])] : []));
+  const walk = (items) => {
+    for (const x of items) {
+      if (!x || typeof x !== 'object' || x.type !== 'category') continue;
+      if (x.customProps?.service) {
+        const list = ids([x]);
+        if (!list.length) continue;
+        const set = (id, key) => out.set(id, { ...(out.get(id) ?? {}), [key]: null });
+        set(list[0], 'pagination_prev');
+        set(list[list.length - 1], 'pagination_next');
+      } else walk(x.items ?? []);
+    }
+  };
+  walk(sidebar);
+  return out;
+}
+
+/** Adds the front-matter keys of `servicePagination` to the converted docs ({ path, text }); other docs are returned as they are. */
+export function withServicePagination(docs, sidebar) {
+  const keys = servicePagination(sidebar);
+  if (!keys.size) return docs;
+  return docs.map((d) => {
+    const k = keys.get(d.path.replace(/\.md$/, ''));
+    if (!k || !d.text.startsWith('---\n')) return d;
+    const lines = Object.keys(k).map((key) => `${key}: null`).join('\n');
+    return { ...d, text: `---\n${lines}\n${d.text.slice(4)}` };
+  });
 }
 
 /**

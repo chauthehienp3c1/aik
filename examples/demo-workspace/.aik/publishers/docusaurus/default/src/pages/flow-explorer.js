@@ -4,7 +4,8 @@
 import React, { useMemo } from 'react';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
-import { useLocation } from '@docusaurus/router';
+import { useLocation, useHistory } from '@docusaurus/router';
+import useBaseUrl from '@docusaurus/useBaseUrl';
 import sidebar from '../../sidebars.generated.json';
 
 const idOf = (item) => (typeof item === 'string' ? item : item.type === 'doc' ? item.id : null);
@@ -34,6 +35,8 @@ function collect(items) {
 
 export default function FlowExplorer() {
   const { search } = useLocation();
+  const history = useHistory();
+  const explorerUrl = useBaseUrl('/flow-explorer');
   const scope = new URLSearchParams(search).get('service');
   const { services, cases } = useMemo(() => collect(sidebar), []);
   const svc = services.find((s) => s.id === scope);
@@ -45,13 +48,31 @@ export default function FlowExplorer() {
         <p className="aik-flow__scope">
           {svc ? <>Scoped to <strong>{svc.label}</strong>. <Link to="/flow-explorer">Show all services</Link></> : 'All services.'}
         </p>
-        {services.length > 0 && (
-          <nav className="aik-flow__services" aria-label="Scope">
-            <Link className={`aik-flow__chip${svc ? '' : ' is-on'}`} to="/flow-explorer">All services</Link>
+        {services.length > 0 && services.length <= 5 && (
+          <nav className="aik-flow__services" aria-label="Flow scope">
+            <Link className="aik-flow__scope-link" aria-current={svc ? undefined : 'page'} to="/flow-explorer">All services</Link>
             {services.map((s) => (
-              <Link key={s.id} className={`aik-flow__chip${svc?.id === s.id ? ' is-on' : ''}`} to={`/flow-explorer?service=${encodeURIComponent(s.id)}`}>{s.label}</Link>
+              <Link key={s.id} className="aik-flow__scope-link" aria-current={svc?.id === s.id ? 'page' : undefined} to={`/flow-explorer?service=${encodeURIComponent(s.id)}`}>{s.label}</Link>
             ))}
           </nav>
+        )}
+        {services.length > 5 && (
+          <p className="aik-flow__services">
+            <label htmlFor="aik-flow-scope">Scope </label>
+            <select id="aik-flow-scope" value={svc?.id ?? ''} onChange={(e) => history.push(e.target.value ? `${explorerUrl}?service=${encodeURIComponent(e.target.value)}` : explorerUrl)}>
+              <option value="">All services</option>
+              {[...new Set(services.map((s) => s.domain || 'Other'))].sort().map((d) => (
+                <optgroup key={d} label={d}>
+                  {services.filter((s) => (s.domain || 'Other') === d).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </p>
+        )}
+        {svc && cases.length > shown.length && (
+          <p className="aik-flow__left-out" role="note">
+            This view leaves out {cases.length - shown.length} of {cases.length} end-to-end cases that do not touch {svc.label}. <Link to="/flow-explorer">See the full flow</Link>
+          </p>
         )}
         <h2>End-to-end cases</h2>
         {shown.length ? (

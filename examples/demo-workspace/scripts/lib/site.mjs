@@ -19,7 +19,7 @@ import { linkifyFootnotes } from './site-citation-links.mjs';
 import { parseCitation } from './citations.mjs';
 import { reviewSummary, reviewDetails, stripBanner } from './status.mjs';
 import { augmentPagesForSite, buildSiteNavbar, ALL_PAGES_REL as SITE_ALL_PAGES } from './site-ux.mjs';
-import { buildNewcomerSidebar, buildPlanSidebar } from './site-sidebar.mjs';
+import { buildNewcomerSidebar, buildPlanSidebar, withServicePagination } from './site-sidebar.mjs';
 import { addGlossaryTips, addProcedureAids, summaryBoxLines, parseGlossary, splitLongDocs, GLOSSARY_REL } from './site-reader.mjs';
 export { expandSplitPages } from './site-reader.mjs';
 import { loadManifest, loadLocal } from './workspace.mjs';
@@ -669,7 +669,7 @@ export function assembleSite(workdir, templateDir, { docs, sidebar, settings }) 
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(path.join(templateDir, rel), dest);
   }
-  for (const d of docs) writeFileEnsured(safeJoin(workdir, docsDir, d.path), d.text);
+  for (const d of withServicePagination(docs, sidebar)) writeFileEnsured(safeJoin(workdir, docsDir, d.path), d.text);
   writeFileEnsured(path.join(workdir, GENERATED.sidebar), `${JSON.stringify(sidebar, null, 2)}\n`);
   writeFileEnsured(path.join(workdir, GENERATED.settings), `${JSON.stringify(settings, null, 2)}\n`);
   adaptTemplateInWorkdir(workdir, analysis);

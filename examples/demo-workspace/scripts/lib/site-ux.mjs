@@ -136,6 +136,13 @@ export function buildLandingMarkdown({ team, pages, byRel, stats, field = null, 
   lines.push(plan ? plan.intro : landingIntro({ field, profile }));
   lines.push('');
   if (plan) lines.push(`**Written for:** ${plan.audience}`, '');
+  if (!plan) {
+    const onboarding = onboardingLandingLines(byRel);
+    if (onboarding.length) {
+      lines.push(...onboarding);
+      return finishLanding(lines, { pages, byRel, stats });
+    }
+  }
   lines.push('## Start here', '');
   const startRels = plan
     ? plan.start_here.filter((rel) => byRel.has(rel))
@@ -143,6 +150,66 @@ export function buildLandingMarkdown({ team, pages, byRel, stats, field = null, 
   for (const rel of startRels) lines.push(`- [${resolvePageTitle(byRel.get(rel))}](${publishMarkdownHref(LANDING_REL, rel)})`);
   lines.push(`- [All pages](${publishMarkdownHref(LANDING_REL, ALL_PAGES_REL)}) — full catalogue with review status`);
   lines.push('');
+  return finishLanding(lines, { pages, byRel, stats });
+}
+
+const SERVICE_RE = /^kb\/services\/([^/]+)\/(overview|index)\.md$/;
+const summaryOf = (p) => (typeof p?.data?.summary === 'string' && !/^not filled in yet/i.test(p.data.summary) ? p.data.summary.trim() : '');
+const minutesOf = (p) => { const n = Number(p?.data?.read_minutes); return Number.isFinite(n) && n > 0 ? ` (${n} min)` : ''; };
+
+/**
+ * The overview of a site whose knowledge base has kb/services/: what happens in plain words first (the summary of kb/e2e.md, never
+ * invented), then the services grouped by domain, then a staged path. Reading times come from front matter `read_minutes` only.
+ * Wire details (topics, keys, endpoints) belong on the contract page, so none are listed here. Empty without service pages.
+ */
+export function onboardingLandingLines(byRel) {
+  const services = [...byRel.values()].filter((p) => SERVICE_RE.test(p.rel)).sort((a, b) => a.rel.localeCompare(b.rel));
+  if (!services.length) return [];
+  const link = (rel, label) => `[${label ?? resolvePageTitle(byRel.get(rel))}](${publishMarkdownHref(LANDING_REL, rel)})`;
+  const lines = [];
+  const e2e = byRel.get('kb/e2e.md');
+  lines.push('## What happens, in one picture', '');
+  lines.push(summaryOf(e2e) || 'Not written yet: give `kb/e2e.md` a `summary` that says, in plain words, what the system does from start to end.');
+  if (e2e) lines.push('', `See the main end-to-end flow: ${link('kb/e2e.md')}.`);
+  lines.push('', '## Services', '');
+  const byDomain = new Map();
+  for (const p of services) {
+    const d = String(p.data?.domain ?? '').trim() || 'Other';
+    if (!byDomain.has(d)) byDomain.set(d, []);
+    byDomain.get(d).push(p);
+  }
+  const domains = [...byDomain.keys()].sort((a, b) => (a === 'Other') - (b === 'Other') || a.localeCompare(b));
+  for (const d of domains) {
+    if (domains.length > 1) lines.push(`**${d}**`, '');
+    for (const p of byDomain.get(d)) {
+      const s = summaryOf(p);
+      lines.push(`- ${link(p.rel, String(p.data?.service_name ?? resolvePageTitle(p)))}${s ? `: ${s}` : ''}`);
+    }
+    lines.push('');
+  }
+  lines.push('## Start here', '');
+  const first = services[0];
+  const id = SERVICE_RE.exec(first.rel)[1];
+  const stages = [
+    ['Get oriented', ['kb/start-here.md', 'kb/orientation.md']],
+    ['Follow a case from start to end', ['kb/e2e.md']],
+    ['Learn the contract between services', ['kb/event-contract.md']],
+    ['See where the data lives', ['kb/databases.md']],
+    ['Read one service in depth', [first.rel, `kb/services/${id}/apis.md`, `kb/services/${id}/databases.md`]],
+  ];
+  let n = 0;
+  for (const [label, rels] of stages) {
+    const here = rels.filter((r) => byRel.has(r));
+    if (!here.length) continue;
+    n += 1;
+    lines.push(`${n}. **${label}**: ${here.map((r) => `${link(r)}${minutesOf(byRel.get(r))}`).join(', ')}`);
+  }
+  lines.push(`${n + 1}. **See it move**: open **Flow Explorer** in the top menu`, '');
+  lines.push(`Every page: ${link(ALL_PAGES_REL, 'All pages')}.`, '');
+  return lines;
+}
+
+function finishLanding(lines, { pages, byRel, stats }) {
   lines.push('## Ask in Cursor', '');
   lines.push('Run `/aik ask <your question>` in Cursor for an answer written for your field and role, with citations to the sources; run `/aik learn` to get oriented.');
   lines.push('');

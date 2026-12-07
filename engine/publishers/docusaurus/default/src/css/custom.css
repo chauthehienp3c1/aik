@@ -168,6 +168,11 @@ ol.aik-steps > li.aik-step-done {
 .navbar__link.aik-flow-nav[data-scope]::after { content: attr(data-scope); margin-left: .4rem; font-size: .75em; opacity: .65; }
 .menu__link.aik-flow-link::before { content: '▶'; font-size: .7em; margin-right: .4rem; }
 .aik-flow__services { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0 1.5rem; }
-.aik-flow__chip { padding: .2rem .7rem; border: 1px solid var(--ifm-color-emphasis-300); border-radius: 999px; font-size: .9rem; }
-.aik-flow__chip.is-on { background: var(--ifm-color-primary); border-color: var(--ifm-color-primary); color: var(--ifm-color-white); }
+.aik-flow__scope-link { padding: .1rem .2rem; }
+.aik-flow__scope-link[aria-current='page'] { font-weight: 700; text-decoration: underline; }
+.aik-flow__left-out { padding: .5rem .8rem; border-left: 3px solid var(--ifm-color-warning); background: var(--ifm-color-emphasis-100); }
+/* copy buttons always visible (Docusaurus shows them on hover only) */
+.theme-code-block button[class*='copyButton'] { opacity: .6 !important; }
+.theme-code-block button[class*='copyButton']:hover, .theme-code-block button[class*='copyButton']:focus-visible { opacity: 1 !important; }
+.aik-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .aik-flow__touches { color: var(--ifm-color-emphasis-600); font-size: .9rem; }
