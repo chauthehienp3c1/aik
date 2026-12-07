@@ -37,6 +37,22 @@ A template is a Docusaurus 3 project. aik writes **only** these into the **stagi
 | `sidebars.generated.json` | the sidebar. With a [site plan](#the-site-plan-optional): landing home, **Start here**, the plan's groups, **All pages**, and **Open questions** when published and not placed by the plan. Without one (automatic grouping): landing home, **All pages**, newcomer-ordered KB sections (start → system → flows → current work → reference; section overviews are category links only, not duplicated; single-page folders flatten), then any other published folder (`work/`, `findings/`, `roles/`) as its own category. The landing page has an "Ask in Cursor" block and no role-based navigation. Section labels are software-oriented when `knowledge.profile` is `software` and neutral ("How it is organised", "How work flows", "Reference") when it is `general`; `knowledge.field` appears in the landing intro |
 | `aik-site.json` | `title`, `tagline`, `url`, `baseUrl`, `organizationName`, `projectName`, `footer`, `navbar`, `generated`, `commit`, `workspace`, `team` |
 
+## The onboarding structure (services)
+
+When the knowledge base has pages under `kb/services/<service>/`, the automatic sidebar (no site plan) starts with the standard onboarding menu, before the newcomer sections:
+
+- **Overview**: the home page.
+- **Across services**: `kb/e2e.md` with the cases in `kb/e2e/` (one page per end-to-end case), `kb/event-contract.md`, `kb/databases.md`; each only when published.
+- **Services**: one category per domain (front matter `domain` of the service overview; with one domain there is no domain level), each service a collapsed category. Its link is `overview.md` (or `index.md`); its items are `e2e.md` (End-to-end cases), `databases.md` (Databases), `apis.md` (APIs), its other pages by name, then a **Flow Explorer** link to `/flow-explorer?service=<service>`. The label is the overview's `service_name` or `title`.
+
+The sidebar carries what the Flow Explorer page needs: a service category has `customProps: { service, domain }`, and an end-to-end case whose front matter lists `services:` has `customProps: { services }`. Pages placed here are not repeated in the newcomer sections. With more than one domain, each domain is a category labelled with its number of services. Docusaurus opens the category that holds the current page by itself.
+
+Next and previous follow the menu: Overview, End-to-end cases, the contract, Databases, then the first service. Inside a service they stay in it: aik writes `pagination_prev: null` on its first page and `pagination_next: null` on its last page, so the last thing in that service's menu is its Flow Explorer link.
+
+The home page of such a site (when `kb/index.md` is not published and there is no site plan) starts with **What happens, in one picture** (the `summary` of `kb/e2e.md`, never invented), then **Services** grouped by domain with each overview's `summary`, then a staged **Start here** path: get oriented, follow a case, the contract, the data, one service in depth, then the Flow Explorer. Reading times are shown only from front matter `read_minutes`. Topics, keys and endpoints belong on the contract page, not here.
+
+The default template's top menu has only **Docs** (the sidebar) and **Flow Explorer** (`src/pages/flow-explorer.js`, the end-to-end cases of all services, or of one with `?service=`). The scope is a row of plain links, or one dropdown grouped by domain above five services, and a scoped view says how many cases it leaves out and links the full flow. Copy buttons on code blocks are always visible and a polite live region says "Copied". On a page under `/services/<service>/` the Flow Explorer link goes to that service's scoped explorer (`src/client/aik-flow-scope.js`). The right column is Docusaurus's own "On this page". `navbar` in `aik-site.json` is still written for templates that want aik's page links; the default template does not use it.
+
 ## The site plan (optional)
 
 `publish/site-plan.json` lets the model design the menu and the landing intro of the site at publish time, from the material (`/aik-publish` asks who will read the site, or infers it and says so in one line, then writes the plan). aik never writes it. Schema: `engine/schema/site-plan.schema.json` (`.aik/schema/` in a workspace); it is not one of the files versioned by `schema_version`.

@@ -718,7 +718,11 @@ test('`aik doctor` reports one row per tool for the professional-work rule, read
       { name: 'beta-aik', team: 'Beta', path: fs.realpathSync(b), added: '2026-01-01' },
     ],
   }, null, 2));
-  const multi = aik(['doctor', '--skip-tools'], { cwd: base, env: { HOME: home, AIK_HOME: aikHomeDir } });
+  const multi = aik(['doctor', '--skip-tools'], { cwd: base, env: {
+    HOME: home, AIK_HOME: aikHomeDir,
+    // a person's terminal: the agent markers of the client running the suite would make aik answer in JSON (isAgentMode)
+    AIK_AGENT: '', CURSOR_AGENT: '', CLAUDECODE: '', CLAUDE_CODE_ENTRYPOINT: '', CODEX_CI: '', CODEX_THREAD_ID: '', CODEX_SANDBOX: '', ANTIGRAVITY_AGENT: '', GEMINI_CLI: '',
+  } });
   assert.match(multi.stdout, /professional-work rule is not installed for Cursor/);
   assert.match(multi.stderr, /More than one workspace is under this folder/);
   assert.equal(multi.status, 1);

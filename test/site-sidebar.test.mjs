@@ -115,3 +115,53 @@ test('buildSidebar with a site plan uses its groups; without one the newcomer se
   assert.deepEqual(sidebarTreeLines(planned).slice(0, 4), ['index', '[Start here]', '  orientation', '[Parts]']);
   assert.deepEqual(buildSidebar(pages, { siteUx: true }), buildNewcomerSidebar(pages));
 });
+
+test('service pages give the onboarding menu: Across services, then Services by domain with fixed sub-pages', async () => {
+  const { buildServicesSidebar } = await import('../engine/scripts/lib/site-sidebar.mjs');
+  const pages = [
+    page('kb/index.md', '# Home\n'),
+    page('kb/e2e.md', '# Cases\n'),
+    page('kb/e2e/checkout.md', '# Checkout\n', { services: ['orders', 'pay'] }),
+    page('kb/event-contract.md', '# Events\n'),
+    page('kb/services/orders/overview.md', '# Orders\n', { title: 'Orders', domain: 'Commerce' }),
+    page('kb/services/orders/apis.md', '# A\n'),
+    page('kb/services/orders/e2e.md', '# E\n'),
+    page('kb/services/orders/databases.md', '# D\n'),
+    page('kb/services/pay/overview.md', '# Pay\n', { title: 'Pay', domain: 'Finance' }),
+    page('kb/glossary.md', '# G\n'),
+  ];
+  const sidebar = buildNewcomerSidebar(pages);
+  assert.deepEqual(sidebarTreeLines(sidebar), [
+    'index',
+    '[Across services]',
+    '  [End-to-end cases] → e2e',
+    '    e2e/checkout',
+    '  event-contract (Event contract)',
+    '[Services]',
+    '  [Commerce (1)]',
+    '    [Orders] → services/orders/overview',
+    '      services/orders/e2e (End-to-end cases)',
+    '      services/orders/databases (Databases)',
+    '      services/orders/apis (APIs)',
+    '      [Flow Explorer] → /flow-explorer?service=orders',
+    '  [Finance (1)]',
+    '    [Pay] → services/pay/overview',
+    '      [Flow Explorer] → /flow-explorer?service=pay',
+    '[Glossary and reference]',
+    '  glossary',
+  ]);
+  assert.deepEqual(sidebar[1].items[0].items[0].customProps, { services: ['orders', 'pay'] });
+  const { servicePagination, withServicePagination } = await import('../engine/scripts/lib/site-sidebar.mjs');
+  const pg = servicePagination(sidebar);
+  assert.deepEqual(pg.get('services/orders/overview'), { pagination_prev: null });
+  assert.deepEqual(pg.get('services/orders/apis'), { pagination_next: null });
+  assert.deepEqual(pg.get('services/pay/overview'), { pagination_prev: null, pagination_next: null });
+  const [doc] = withServicePagination([{ path: 'services/orders/apis.md', text: '---\nid: "apis"\n---\n# A\n' }], sidebar);
+  assert.equal(doc.text, '---\npagination_next: null\nid: "apis"\n---\n# A\n');
+  const { onboardingLandingLines } = await import('../engine/scripts/lib/site-ux.mjs');
+  const landing = onboardingLandingLines(new Map(pages.map((p) => [p.rel, p]))).join('\n');
+  assert.ok(landing.indexOf('## What happens, in one picture') < landing.indexOf('## Services'));
+  assert.ok(landing.indexOf('## Services') < landing.indexOf('## Start here'));
+  assert.match(landing, /\*\*Commerce\*\*/);
+  assert.deepEqual(buildServicesSidebar(pages.filter((p) => !p.rel.includes('services/'))), { items: [], placed: [] });
+});

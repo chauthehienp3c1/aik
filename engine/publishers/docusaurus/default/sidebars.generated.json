@@ -1,1 +1,69 @@
-["index"]
+[
+  "index",
+  {
+    "type": "category",
+    "label": "Across services",
+    "collapsed": false,
+    "items": [
+      {
+        "type": "category",
+        "label": "End-to-end cases",
+        "collapsed": true,
+        "items": [
+          {
+            "type": "doc",
+            "id": "e2e/sign-up",
+            "customProps": {
+              "services": [
+                "sample"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "category",
+    "label": "Services",
+    "collapsed": false,
+    "items": [
+      {
+        "type": "category",
+        "label": "Sample service",
+        "collapsed": true,
+        "link": {
+          "type": "doc",
+          "id": "services/sample/overview"
+        },
+        "customProps": {
+          "service": "sample",
+          "domain": "Sample domain"
+        },
+        "items": [
+          {
+            "type": "doc",
+            "id": "services/sample/e2e",
+            "label": "End-to-end cases"
+          },
+          {
+            "type": "doc",
+            "id": "services/sample/databases",
+            "label": "Databases"
+          },
+          {
+            "type": "doc",
+            "id": "services/sample/apis",
+            "label": "APIs"
+          },
+          {
+            "type": "link",
+            "label": "Flow Explorer",
+            "href": "/flow-explorer?service=sample",
+            "className": "aik-flow-link"
+          }
+        ]
+      }
+    ]
+  }
+]

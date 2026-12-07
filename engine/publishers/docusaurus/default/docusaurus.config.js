@@ -43,7 +43,13 @@ module.exports = {
     navbar: {
       title: site.title,
       logo: { alt: 'aik', src: 'img/logo.svg' },
-      items: Array.isArray(site.navbar) ? site.navbar : [],
+      // the standard onboarding top menu: Docs and the Flow Explorer, nothing else. site.navbar stays in aik-site.json for
+      // templates that want aik's page links; this one keeps the top menu to two items and puts every page in the left menu.
+      // The Flow Explorer link is scoped to the service being read by src/client/aik-flow-scope.js.
+      items: [
+        { type: 'docSidebar', sidebarId: 'main', label: 'Docs', position: 'left' },
+        { to: '/flow-explorer', label: 'Flow Explorer', position: 'left', className: 'aik-flow-nav' },
+      ],
     },
     footer: { style: 'light', copyright: site.footer },
     docs: { sidebar: { hideable: true } },
